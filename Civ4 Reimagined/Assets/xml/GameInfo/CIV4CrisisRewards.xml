@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- edited with XMLSPY v2004 rel. 2 U (http://www.xmlspy.com) by Alex Mantzaris (Firaxis Games) -->
+<!-- Sid Meier's Civilization 4 -->
+<!-- Copyright Firaxis Games 2005 -->
+<!-- -->
+<!-- Crisis Reward Infos -->
+<Civ4CrisisRewards xmlns="x-schema:CIV4GameInfoSchema.xml">
+	<CrisisRewards>
+		<CrisisRewardInfo>
+			<Type>CRISIS_REWARD_FREE_CIVIC_CHANGE</Type>
+			<Description>TXT_KEY_CRISIS_REWARD_FREE_CIVIC_CHANGE</Description>
+			<Civilopedia>TXT_KEY_CRISIS_REWARD_FREE_CIVIC_CHANGE_PEDIA</Civilopedia>
+			<Strategy>TXT_KEY_CRISIS_REWARD_FREE_CIVIC_CHANGE_STRATEGY</Strategy>
+			<CrisisType>CRISIS_ALL</CrisisType>
+			<RewardType>REWARD_TEMPORARY</RewardType>
+			<Duration>0</Duration>
+			<FreeCivicChange>1</FreeCivicChange>
+		</CrisisRewardInfo>
+	</CrisisRewards>
+</Civ4CrisisRewards>

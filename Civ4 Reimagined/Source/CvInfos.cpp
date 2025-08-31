@@ -19027,6 +19027,106 @@ bool CvCorporationInfo::read(CvXMLLoadUtility* pXML)
 }
 
 //======================================================================================================
+//					CvCrisisRewardInfo
+//======================================================================================================
+
+//------------------------------------------------------------------------------------------------------
+//
+//  FUNCTION:   CvCrisisRewardInfo()
+//
+//  PURPOSE :   Default constructor
+//
+//------------------------------------------------------------------------------------------------------
+DllExport CvCrisisRewardInfo::CvCrisisRewardInfo() :
+m_iDuration(0),
+m_iFreeCivicChange(0)
+{
+	reset();
+}
+
+//------------------------------------------------------------------------------------------------------
+//
+//  FUNCTION:   ~CvCrisisRewardInfo()
+//
+//  PURPOSE :   Default destructor
+//
+//------------------------------------------------------------------------------------------------------
+DllExport CvCrisisRewardInfo::~CvCrisisRewardInfo()
+{
+}
+
+DllExport void CvCrisisRewardInfo::reset()
+{
+	CvHotkeyInfo::reset();
+	m_iDuration = 0;
+	m_iFreeCivicChange = 0;
+	m_szCrisisType.clear();
+	m_szRewardType.clear();
+}
+
+DllExport int CvCrisisRewardInfo::getDuration() const
+{
+	return m_iDuration; 
+}
+
+void CvCrisisRewardInfo::setDuration(int i)
+{
+	m_iDuration = i; 
+}
+
+int CvCrisisRewardInfo::getFreeCivicChange() const
+{
+	return m_iFreeCivicChange; 
+}
+
+void CvCrisisRewardInfo::setFreeCivicChange(int i)
+{
+	m_iFreeCivicChange = i; 
+}
+
+const TCHAR* CvCrisisRewardInfo::getCrisisType() const
+{
+	return m_szCrisisType; 
+}
+
+void CvCrisisRewardInfo::setCrisisType(const TCHAR* szVal)
+{
+	m_szCrisisType = szVal; 
+}
+
+const TCHAR* CvCrisisRewardInfo::getRewardType() const
+{
+	return m_szRewardType; 
+}
+
+void CvCrisisRewardInfo::setRewardType(const TCHAR* szVal)
+{
+	m_szRewardType = szVal; 
+}
+
+//------------------------------------------------------------------------------------------------------
+//
+//  FUNCTION:   read()
+//
+//  PURPOSE :   read from xml
+//
+//------------------------------------------------------------------------------------------------------
+bool CvCrisisRewardInfo::read(CvXMLLoadUtility* pXML)
+{
+	if (!CvHotkeyInfo::read(pXML))
+	{
+		return false;
+	}
+
+	pXML->GetChildXmlValByName(&m_iDuration, "Duration");
+	pXML->GetChildXmlValByName(&m_iFreeCivicChange, "FreeCivicChange");
+	pXML->GetChildXmlValByName(m_szCrisisType, "CrisisType");
+	pXML->GetChildXmlValByName(m_szRewardType, "RewardType");
+
+	return true;
+}
+
+//======================================================================================================
 //					CvTraitInfo
 //======================================================================================================
 

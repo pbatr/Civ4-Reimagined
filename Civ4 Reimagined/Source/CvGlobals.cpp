@@ -2183,6 +2183,23 @@ CvCorporationInfo& CvGlobals::getCorporationInfo(CorporationTypes eCorporationNu
 	return *(m_paCorporationInfo[eCorporationNum]);
 }
 
+int CvGlobals::getNumCrisisRewardInfos()
+{
+	return (int)m_paCrisisRewardInfo.size();
+}
+
+std::vector<CvCrisisRewardInfo*>& CvGlobals::getCrisisRewardInfo()	// For Moose - XML Load Util, CvInfos
+{
+	return m_paCrisisRewardInfo;
+}
+
+CvCrisisRewardInfo& CvGlobals::getCrisisRewardInfo(int iIndex)
+{
+	FAssert(iIndex > -1);
+	FAssert(iIndex < GC.getNumCrisisRewardInfos());
+	return *(m_paCrisisRewardInfo[iIndex]);
+}
+
 int CvGlobals::getNumSpecialistInfos()
 {
 	return (int)m_paSpecialistInfo.size();

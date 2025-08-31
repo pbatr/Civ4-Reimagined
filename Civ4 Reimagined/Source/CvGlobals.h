@@ -564,6 +564,10 @@ public:
 	std::vector<CvCorporationInfo*>& getCorporationInfo();
 	CvCorporationInfo& getCorporationInfo(CorporationTypes eCorporationNum);
 
+	int getNumCrisisRewardInfos();
+	std::vector<CvCrisisRewardInfo*>& getCrisisRewardInfo();
+	CvCrisisRewardInfo& getCrisisRewardInfo(int iIndex);
+
 	int getNumSpecialistInfos();
 	std::vector<CvSpecialistInfo*>& getSpecialistInfo();
 	CvSpecialistInfo& getSpecialistInfo(SpecialistTypes eSpecialistNum);
@@ -1074,6 +1078,7 @@ protected:
 	std::vector<CvReligionInfo*> m_paReligionInfo;
 	std::vector<CvIdeologyInfo*> m_paIdeologyInfo; // Civ4 Reimagined
 	std::vector<CvCorporationInfo*> m_paCorporationInfo;
+	std::vector<CvCrisisRewardInfo*> m_paCrisisRewardInfo;
 	std::vector<CvActionInfo*> m_paActionInfo;
 	std::vector<CvMissionInfo*> m_paMissionInfo;
 	std::vector<CvControlInfo*> m_paControlInfo;

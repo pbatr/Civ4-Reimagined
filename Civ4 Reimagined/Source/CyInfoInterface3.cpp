@@ -287,6 +287,13 @@ void CyInfoPythonInterface3()
 		.def("getYieldProduced", &CvCorporationInfo::getYieldProduced, "int (int i)")
 		;
 
+	python::class_<CvCrisisRewardInfo, python::bases<CvInfoBase> >("CvCrisisRewardInfo")
+		.def("getDuration", &CvCrisisRewardInfo::getDuration, "int ()")
+		.def("getFreeCivicChange", &CvCrisisRewardInfo::getFreeCivicChange, "int ()")
+		.def("getCrisisType", &CvCrisisRewardInfo::getCrisisType, "string ()")
+		.def("getRewardType", &CvCrisisRewardInfo::getRewardType, "string ()")
+		;
+
 	python::class_<CvTraitInfo, python::bases<CvInfoBase> >("CvTraitInfo")
 		.def("getHealth", &CvTraitInfo::getHealth, "int ()")
 		.def("getHappiness", &CvTraitInfo::getHappiness, "int ()")

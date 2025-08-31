@@ -6879,4 +6879,44 @@ protected:
 	std::string m_szLoading;
 	std::string m_szLoadingSlideshow;
 };
+
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+//
+//  class : CvCrisisRewardInfo
+//
+//  DESC:   Crisis reward information
+//
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+class CvCrisisRewardInfo : public CvHotkeyInfo
+{
+	//---------------------------------------PUBLIC INTERFACE----------------------------------------
+public:
+
+	DllExport CvCrisisRewardInfo();
+	DllExport virtual ~CvCrisisRewardInfo();
+
+	DllExport virtual void reset();
+
+	DllExport int getDuration() const;								// Exposed to Python
+	DllExport void setDuration(int i);			
+	DllExport int getFreeCivicChange() const;							// Exposed to Python
+	DllExport void setFreeCivicChange(int i);			
+
+	DllExport const TCHAR* getCrisisType() const;						// Exposed to Python
+	DllExport void setCrisisType(const TCHAR* szVal);	
+	DllExport const TCHAR* getRewardType() const;						// Exposed to Python
+	DllExport void setRewardType(const TCHAR* szVal);			
+
+	DllExport bool read(CvXMLLoadUtility* pXML);
+
+	//---------------------------------------PROTECTED MEMBER VARIABLES---------------------------------
+protected:
+
+	int m_iDuration;					
+	int m_iFreeCivicChange;	
+
+	CvString m_szCrisisType;
+	CvString m_szRewardType;
+};
+
 #endif

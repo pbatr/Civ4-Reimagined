@@ -291,6 +291,12 @@ CvCorporationInfo* CyGlobalContext::getCorporationInfo(int i) const
 }
 
 
+CvCrisisRewardInfo* CyGlobalContext::getCrisisRewardInfo(int i) const
+{
+	return (i>=0 && i<GC.getNumCrisisRewardInfos()) ? &GC.getCrisisRewardInfo(i) : NULL;
+}
+
+
 CvSpecialistInfo* CyGlobalContext::getSpecialistInfo(int i) const
 {
 	return (i>=0 && i<GC.getNumSpecialistInfos()) ? &GC.getSpecialistInfo((SpecialistTypes) i) : NULL;
