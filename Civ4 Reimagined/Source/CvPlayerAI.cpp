@@ -7242,6 +7242,12 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 	PROFILE_FUNC();
 	FAssertMsg(!isAnarchy(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
 
+	// Civ4 Reimagined: Barbarians can't create projects, and rating The Internet for them overflows.
+	if (isBarbarian())
+	{
+		return 0;
+	}
+
 	long iTotalValue = 0;
 	std::vector<const CvCity*> relevant_cities; // (this will be populated when we find a building that needs to be evaluated)
 	const CvTeamAI& kTeam = GET_TEAM(getTeam()); // Civ4 Reimagined
