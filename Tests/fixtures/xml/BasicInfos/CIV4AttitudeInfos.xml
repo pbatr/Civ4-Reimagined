@@ -1,0 +1,20 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4AttitudeInfos>
+	<AttitudeInfos>
+		<AttitudeInfo>
+			<Type>ATTITUDE_FURIOUS</Type>
+		</AttitudeInfo>
+		<AttitudeInfo>
+			<Type>ATTITUDE_ANNOYED</Type>
+		</AttitudeInfo>
+		<AttitudeInfo>
+			<Type>ATTITUDE_CAUTIOUS</Type>
+		</AttitudeInfo>
+		<AttitudeInfo>
+			<Type>ATTITUDE_PLEASED</Type>
+		</AttitudeInfo>
+		<AttitudeInfo>
+			<Type>ATTITUDE_FRIENDLY</Type>
+		</AttitudeInfo>
+	</AttitudeInfos>
+</Civ4AttitudeInfos>

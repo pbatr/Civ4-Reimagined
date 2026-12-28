@@ -4472,7 +4472,7 @@ void CvUnitAI::AI_cityDefenseMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
-	if (collateralDamage == 0 && bDanger)
+	if (collateralDamage() == 0 && bDanger)
 	{
 		if (AI_leaveAttack(1, 70, 140)) // was ,,175
 		{
@@ -5723,7 +5723,7 @@ bool CvUnitAI::AI_greatPersonMove()
 				// Civ4 Reimagined: Hurry spaceship
 				if (bCanHurry)
 				{
-					for (iI = 0; iI < GC.getNumProjectInfos(); iI++)
+					for (int iI = 0; iI < GC.getNumProjectInfos(); iI++)
 					{
 						ProjectTypes eProject = (ProjectTypes)iI;
 						if (GC.getProjectInfo(eProject).isSpaceship() && pLoopCity->getProductionProject() == eProject)
@@ -20952,7 +20952,8 @@ bool CvUnitAI::AI_retreatToCity(bool bPrimary, bool bPrioritiseAirlift, int iMax
 	CvPlot* pBestPlot = NULL;
 	int iShortestPath = MAX_INT;
 
-	for (int iPass = (getGroup()->canDefend() ? 1 : 0) ; iPass < 3; iPass++)
+	int iPass = (getGroup()->canDefend() ? 1 : 0);
+	for (; iPass < 3; iPass++)
 	{
 		int iLoop;
 		bool bNeedsAirlift = false;
@@ -23063,7 +23064,7 @@ int CvUnitAI::AI_tradeMissionValue(CvPlot*& pBestPlot, int iThreshold)
 	pBestPlot = NULL;
 
 	int iBestValue = 0;
-	int iBestPathTurns = INT_MAX;
+	int iBestPathTurns = 0;
 	int iLoop;
 
 	if (getUnitInfo().getBaseTrade() <= 0 && getUnitInfo().getTradeMultiplier() <= 0)
@@ -23131,7 +23132,7 @@ int CvUnitAI::AI_greatWorkValue(CvPlot*& pBestPlot, int iThreshold)
 	pBestPlot = NULL;
 
 	int iBestValue = 0;
-	int iBestPathTurns = INT_MAX;
+	int iBestPathTurns = 0;
 	int iLoop;
 
 	if (getUnitInfo().getGreatWorkCulture() == 0)

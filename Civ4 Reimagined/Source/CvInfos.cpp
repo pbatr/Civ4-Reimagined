@@ -4225,7 +4225,7 @@ const TCHAR* CvUnitInfo::getEarlyArtDefineTag(int i, UnitArtStyleTypes eStyle) c
 		}
 	}
 
-	return (m_paszEarlyArtDefineTags) ? m_paszEarlyArtDefineTags[i] : NULL;
+	return (m_paszEarlyArtDefineTags) ? m_paszEarlyArtDefineTags[i].c_str() : "";
 }
 
 void CvUnitInfo::setEarlyArtDefineTag(int i, const TCHAR* szVal)
@@ -4254,7 +4254,7 @@ const TCHAR* CvUnitInfo::getLateArtDefineTag(int i, UnitArtStyleTypes eStyle) co
 
 	}
 
-	return (m_paszLateArtDefineTags) ? m_paszLateArtDefineTags[i] : NULL;
+	return (m_paszLateArtDefineTags) ? m_paszLateArtDefineTags[i].c_str() : "";
 }
 
 void CvUnitInfo::setLateArtDefineTag(int i, const TCHAR* szVal)
@@ -4283,7 +4283,7 @@ const TCHAR* CvUnitInfo::getMiddleArtDefineTag(int i, UnitArtStyleTypes eStyle) 
 
 	}
 
-	return (m_paszMiddleArtDefineTags) ? m_paszMiddleArtDefineTags[i] : NULL;
+	return (m_paszMiddleArtDefineTags) ? m_paszMiddleArtDefineTags[i].c_str() : "";
 }
 
 void CvUnitInfo::setMiddleArtDefineTag(int i, const TCHAR* szVal)
@@ -4297,7 +4297,7 @@ const TCHAR* CvUnitInfo::getUnitNames(int i) const
 {
 	FAssertMsg(i < getNumUnitNames(), "Index out of bounds");
 	FAssertMsg(i > -1, "Index out of bounds");
-	return (m_paszUnitNames) ? m_paszUnitNames[i] : NULL;
+	return (m_paszUnitNames) ? m_paszUnitNames[i].c_str() : "";
 }
 
 const TCHAR* CvUnitInfo::getFormationType() const
@@ -6731,7 +6731,7 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	for(i=0;i<GC.getNumImprovementInfos();i++)
 	{
 		m_ppiRadiusImprovementCommerceChanges[i]  = new int[NUM_COMMERCE_TYPES];
-		stream->Read(NUM_YIELD_TYPES, m_ppiRadiusImprovementCommerceChanges[i]);
+		stream->Read(NUM_COMMERCE_TYPES, m_ppiRadiusImprovementCommerceChanges[i]);
 	}
 	
 	// Civ4 Reimagined
@@ -6876,6 +6876,10 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	for(i=0;i<GC.getNumSpecialistInfos();i++)
 	{
 		stream->Write(NUM_YIELD_TYPES, m_ppiSpecialistYieldChanges[i]);
+	}
+
+	for(i=0;i<GC.getNumSpecialistInfos();i++)
+	{
 		stream->Write(NUM_COMMERCE_TYPES, m_ppiSpecialistCommerceChanges[i]);
 	}
 	
@@ -7352,7 +7356,7 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 							if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"ImprovementCommerce"))
 							{
 								// call the function that sets the yield change variable
-								pXML->SetYields(&m_ppiRadiusImprovementCommerceChanges[iIndex]);
+								pXML->SetCommerce(&m_ppiRadiusImprovementCommerceChanges[iIndex]);
 								gDLL->getXMLIFace()->SetToParent(pXML->GetXML());
 							}
 							else
@@ -10100,6 +10104,8 @@ void CvBuildingInfo::write(FDataStreamBase* stream)
 	stream->Write(m_iGlobalReligionCommerce);
 	stream->Write(m_iGlobalCorporationCommerce);
 	stream->Write(m_iPrereqAndBonus);
+	stream->Write(m_iBonusFatCross); // Civ4 Reimagined
+	stream->Write(m_iPlotTypeFatCross); // Civ4 Reimagined
 	stream->Write(m_iGreatPeopleUnitClass);
 	stream->Write(m_iGreatPeopleRateChange);
 	stream->Write(m_iGreatPeopleRateChangePerWorldWonder); // Civ4 Reimagined
@@ -10242,6 +10248,10 @@ void CvBuildingInfo::write(FDataStreamBase* stream)
 	for(i=0;i<GC.getNumTechInfos();i++)
 	{
 		stream->Write(NUM_YIELD_TYPES, m_ppaiTechYieldModifier[i]);
+	}
+
+	for(i=0;i<GC.getNumTechInfos();i++)
+	{
 		stream->Write(NUM_COMMERCE_TYPES, m_ppaiTechCommerceModifier[i]);
 	}
 	
@@ -11105,7 +11115,7 @@ bool CvBuildingInfo::read(CvXMLLoadUtility* pXML)
 					if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"CommerceModifiers"))
 					{
 						// call the function that sets the yield change variable
-						pXML->SetYields(&m_ppaiTechCommerceModifier[k]);
+						pXML->SetCommerce(&m_ppaiTechCommerceModifier[k]);
 						gDLL->getXMLIFace()->SetToParent(pXML->GetXML());
 					}
 					else

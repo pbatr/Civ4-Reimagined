@@ -1,0 +1,20 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4MPOptionInfos>
+	<MPOptionInfos>
+		<MPOptionInfo>
+			<Type>MPOPTION_SIMULTANEOUS_TURNS</Type>
+		</MPOptionInfo>
+		<MPOptionInfo>
+			<Type>MPOPTION_TAKEOVER_AI</Type>
+		</MPOptionInfo>
+		<MPOptionInfo>
+			<Type>MPOPTION_SHUFFLE_TEAMS</Type>
+		</MPOptionInfo>
+		<MPOptionInfo>
+			<Type>MPOPTION_ANONYMOUS</Type>
+		</MPOptionInfo>
+		<MPOptionInfo>
+			<Type>MPOPTION_TURN_TIMER</Type>
+		</MPOptionInfo>
+	</MPOptionInfos>
+</Civ4MPOptionInfos>

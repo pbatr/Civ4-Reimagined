@@ -1,0 +1,17 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4DomainInfos>
+	<DomainInfos>
+		<DomainInfo>
+			<Type>DOMAIN_SEA</Type>
+		</DomainInfo>
+		<DomainInfo>
+			<Type>DOMAIN_AIR</Type>
+		</DomainInfo>
+		<DomainInfo>
+			<Type>DOMAIN_LAND</Type>
+		</DomainInfo>
+		<DomainInfo>
+			<Type>DOMAIN_IMMOBILE</Type>
+		</DomainInfo>
+	</DomainInfos>
+</Civ4DomainInfos>

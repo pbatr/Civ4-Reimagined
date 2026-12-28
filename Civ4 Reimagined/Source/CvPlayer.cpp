@@ -644,6 +644,12 @@ void CvPlayer::initInGame(PlayerTypes eID)
 	resetPlotAndCityData();
 
 	// Civ4 Reimagined
+	if (isAlive())
+	{
+		updateUniquePowers((EraTypes)0);
+	}
+
+	// Civ4 Reimagined
 	setupEurekas();
 
 	AI_init();
@@ -6755,7 +6761,7 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 		PromotionTypes leadershipPromotion = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_LEADERSHIP");
 		PromotionTypes moralePromotion = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_MORALE");
 		PromotionTypes commandoPromotion = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_COMMANDO");
-		std::vector<const PromotionTypes> tPromotion;
+		std::vector<PromotionTypes> tPromotion;
 		PromotionTypes selectedPromotion;
 	
 		if (!pUnit->isHasPromotion(tacticsPromotion) 
@@ -11249,26 +11255,26 @@ int CvPlayer::getTypicalUnitValue(UnitAITypes eUnitAI, DomainTypes eDomain) cons
 				//eBestUnit = eLoopUnit;
 			}
 		}
-		
-		// Civ4 Reimagined: Quick and dirty adjustment for player traits.
-		for (int iK = 0; iK < GC.getNumTraitInfos(); iK++)
+	}
+
+	// Civ4 Reimagined: Quick and dirty adjustment for player traits.
+	for (int iK = 0; iK < GC.getNumTraitInfos(); iK++)
+	{
+		if (hasTrait((TraitTypes)iK))
 		{
-			if (hasTrait((TraitTypes)iK))
+			if (GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() != 0)
 			{
-				if (GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() != 0)
+				iHighestValue *= (100 - GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() / 3);
+				iHighestValue /= 100;
+			}
+
+			for (int iJ = 0; iJ < GC.getNumPromotionInfos(); iJ++)
+			{
+				if (GC.getTraitInfo((TraitTypes)iK).isFreePromotion(iJ))
 				{
-					iHighestValue *= (100 - GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() / 3);
-					iHighestValue /= 100;
-				}
-				
-				for (int iJ = 0; iJ < GC.getNumPromotionInfos(); iJ++)
-				{
-					if (GC.getTraitInfo((TraitTypes)iK).isFreePromotion(iJ))
-					{
-						iHighestValue *= 6;
-						iHighestValue /= 5;
-						break; // Protective shall have the same value as aggressive.
-					}
+					iHighestValue *= 6;
+					iHighestValue /= 5;
+					break; // Protective shall have the same value as aggressive.
 				}
 			}
 		}
@@ -13906,7 +13912,7 @@ void CvPlayer::onTurnLogging() const
 		{
 			CvWStringBuffer szBuffer;
 			GAMETEXT.setScoreHelp(szBuffer, getID());
-			logBBAI("%S", szBuffer);
+			logBBAI("%S", szBuffer.getCString());
 
 			int iGameTurn = GC.getGameINLINE().getGameTurn();
 			logBBAI("  Total Score: %d, Population Score: %d (%d total pop), Land Score: %d, Tech Score: %d, Wonder Score: %d", calculateScore(), getPopScore(false), getTotalPopulation(), getLandScore(false), getTechScore(), getWondersScore());
@@ -21856,9 +21862,9 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	ReadStreamableFFreeListTrashArray(m_eventsTriggered, pStream);
 
 	{
-		CvMessageQueue::_Alloc::size_type iSize;
+		unsigned int iSize;
 		pStream->Read(&iSize);
-		for (CvMessageQueue::_Alloc::size_type i = 0; i < iSize; i++)
+		for (unsigned int i = 0; i < iSize; i++)
 		{
 			CvTalkingHeadMessage message;
 			message.read(*pStream);
@@ -21868,9 +21874,9 @@ void CvPlayer::read(FDataStreamBase* pStream)
 
 	{
 		clearPopups();
-		CvPopupQueue::_Alloc::size_type iSize;
+		unsigned int iSize;
 		pStream->Read(&iSize);
-		for (CvPopupQueue::_Alloc::size_type i = 0; i < iSize; i++)
+		for (unsigned int i = 0; i < iSize; i++)
 		{
 			CvPopupInfo* pInfo = new CvPopupInfo();
 			if (NULL != pInfo)
@@ -21883,9 +21889,9 @@ void CvPlayer::read(FDataStreamBase* pStream)
 
 	{
 		clearDiplomacy();
-		CvDiploQueue::_Alloc::size_type iSize;
+		unsigned int iSize;
 		pStream->Read(&iSize);
-		for (CvDiploQueue::_Alloc::size_type i = 0; i < iSize; i++)
+		for (unsigned int i = 0; i < iSize; i++)
 		{
 			CvDiploParameters* pDiplo = new CvDiploParameters(NO_PLAYER);
 			if (NULL != pDiplo)
@@ -22543,7 +22549,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	WriteStreamableFFreeListTrashArray(m_eventsTriggered, pStream);
 
 	{
-		CvMessageQueue::_Alloc::size_type iSize = m_listGameMessages.size();
+		unsigned int iSize = m_listGameMessages.size();
 		pStream->Write(iSize);
 		CvMessageQueue::iterator it;
 		for (it = m_listGameMessages.begin(); it != m_listGameMessages.end(); ++it)
@@ -22564,7 +22570,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 		{
 			gDLL->getInterfaceIFace()->getDisplayedButtonPopups(currentPopups);
 		}
-		CvPopupQueue::_Alloc::size_type iSize = m_listPopups.size() + currentPopups.size();
+		unsigned int iSize = m_listPopups.size() + currentPopups.size();
 		pStream->Write(iSize);
 		CvPopupQueue::iterator it;
 		for (it = currentPopups.begin(); it != currentPopups.end(); ++it)
@@ -22586,7 +22592,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	}
 
 	{
-		CvDiploQueue::_Alloc::size_type iSize = m_listDiplomacy.size();
+		unsigned int iSize = m_listDiplomacy.size();
 		pStream->Write(iSize);
 		CvDiploQueue::iterator it;
 		for (it = m_listDiplomacy.begin(); it != m_listDiplomacy.end(); ++it)

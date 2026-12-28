@@ -6836,7 +6836,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 	{
 		for (int iJ = 0; iJ < GC.getNUM_OR_TECH_PREREQS(); iJ++)
 		{
-			const ePrereqTech = GC.getTechInfo(eTech).getPrereqOrTechs(iJ);
+			const int ePrereqTech = GC.getTechInfo(eTech).getPrereqOrTechs(iJ);
 
 			if (ePrereqTech != NO_TECH)
 			{
@@ -7094,7 +7094,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 		// Populate the relevant_cities list if we haven't done so already.
 		if (relevant_cities.empty())
 		{
-			int iEarliestTurn = INT_MAX;
+			int iEarliestTurn = GC.getGameINLINE().getGameTurn();
 
 			int iLoop;
 			for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
@@ -7266,7 +7266,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 		// Populate the relevant_cities list if we haven't done so already.
 		if (relevant_cities.empty())
 		{
-			int iEarliestTurn = INT_MAX;
+			int iEarliestTurn = GC.getGameINLINE().getGameTurn();
 
 			int iLoop;
 			for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
@@ -7798,8 +7798,8 @@ int CvPlayerAI::AI_techUnitValue(TechTypes eTech, int iPathLength, bool& bEnable
 				if (getCapitalCity() != NULL)
 				{
 					// Civ4 Reimagined
-					const iNumCities = getNumCities();
-					const iNumColonies = iNumCities - getCapitalCity()->area()->getCitiesPerPlayer(getID());
+					const int iNumCities = getNumCities();
+					const int iNumColonies = iNumCities - getCapitalCity()->area()->getCitiesPerPlayer(getID());
 					iNavalValue *= iNumCities/2 + iNumColonies;
 					iNavalValue /= iNumCities;
 

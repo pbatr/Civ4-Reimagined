@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Builds the DLL's sources together with the tests in this folder and runs them.
+
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage] [only run tests whose name contains this]
+
+--sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
+undefined results, such as a number that gets too big.
+--coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
+
+Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
+"""
+import concurrent.futures
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+TESTS = pathlib.Path(__file__).resolve().parent
+MOD = TESTS.parent / "Civ4 Reimagined"
+MODES = {
+    "normal": [],
+    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return"],
+    "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
+}
+MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
+BUILD = TESTS / "build" / MODE
+
+# Not built: the glue code that publishes the DLL's classes to Python
+SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
+
+FLAGS = [
+    # Accept what Visual C++ accepts
+    "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
+    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
+    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
+    f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
+    f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],
+]
+
+
+def convert_sources():
+    """Copies the DLL's sources to where clang can read them.
+
+    clang needs UTF-8 instead of Windows-1252, and on Linux the exact upper and lower case of included files.
+    """
+    folder = BUILD / "source"
+    folder.mkdir(parents=True, exist_ok=True)
+    names = {p.name for p in (MOD / "Source").iterdir() if p.suffix in (".cpp", ".h", ".inl")}
+    real_names = {name.lower(): name for name in names}
+
+    def fix_include(match):
+        name = match[2].removeprefix(".\\")
+        return match[1] + real_names.get(name.lower(), name)
+
+    for name in names:
+        text = (MOD / "Source" / name).read_bytes().decode("cp1252", errors="replace")
+        text = re.sub(r'(#\s*include\s*")([^"]+)', fix_include, text).encode("utf-8")
+        target = folder / name
+        if not target.exists() or target.read_bytes() != text:
+            target.write_bytes(text)
+    for old in folder.iterdir():
+        if old.name not in names:
+            old.unlink()
+    python_glue = {n for n in names if n.startswith("Cy") and "Interface" in n}
+    return [folder / n for n in sorted(names - SKIPPED - python_glue) if n.endswith(".cpp")]
+
+
+def is_current(obj, dep):
+    """dep is the list of files that the compiler read when it last made obj."""
+    if not obj.exists() or not dep.exists():
+        return False
+    files = dep.read_text().replace("\\\n", " ").split(": ", 1)[1].replace("\\ ", "\0").split()
+    made = obj.stat().st_mtime
+    try:
+        return all(os.stat(f.replace("\0", " ")).st_mtime <= made for f in files + [__file__])
+    except FileNotFoundError:
+        return False
+
+
+def compile_file(source):
+    obj = BUILD / "objects" / (source.name + ".o")
+    dep = obj.with_suffix(".d")
+    if not is_current(obj, dep):
+        result = subprocess.run(["clang++", *FLAGS, "-MMD", "-MF", dep, "-c", source, "-o", obj], capture_output=True, text=True)
+        if result.returncode != 0:
+            obj.unlink(missing_ok=True)
+            return obj, result.stderr
+    return obj, ""
+
+
+def write_coverage_report(program):
+    tool = ["xcrun"] if sys.platform == "darwin" else []
+    data = BUILD / "tests.profdata"
+    subprocess.run([*tool, "llvm-profdata", "merge", "-sparse", BUILD / "tests.profraw", "-o", data], check=True)
+    options = [program, f"-instr-profile={data}", BUILD / "source"]
+    subprocess.run([*tool, "llvm-cov", "show", *options, f"-output-dir={BUILD / 'report'}"], check=True)
+    subprocess.run([*tool, "llvm-cov", "report", *options], check=True)
+
+
+def main():
+    sources = convert_sources()
+    for folder in ("", "engine", "compat/posix", "compat/fastar"):
+        sources += sorted((TESTS / folder).glob("*.cpp"))
+    (BUILD / "objects").mkdir(exist_ok=True)
+    with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        results = list(pool.map(compile_file, sources))
+    errors = [error for _, error in results if error]
+    if errors:
+        print("\n".join(errors))
+        return f"{len(errors)} files don't compile"
+    program = BUILD / "tests"
+    objects = [obj for obj, _ in results]
+    if not program.exists() or any(obj.stat().st_mtime > program.stat().st_mtime for obj in objects):
+        link = subprocess.run(["clang++", *MODES[MODE], *objects, "-o", program])
+        if link.returncode != 0:
+            return "Linking failed"
+    only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
+    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+           "LLVM_PROFILE_FILE": str(BUILD / "tests.profraw")}
+    result = subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
+    if MODE == "coverage":
+        write_coverage_report(program)
+    return result
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,26 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4ForceControlInfos>
+	<ForceControlInfos>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_SPEED</Type>
+		</ForceControlInfo>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_HANDICAP</Type>
+		</ForceControlInfo>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_OPTIONS</Type>
+		</ForceControlInfo>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_VICTORIES</Type>
+		</ForceControlInfo>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_MAX_TURNS</Type>
+		</ForceControlInfo>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_MAX_CITY_ELIMINATION</Type>
+		</ForceControlInfo>
+		<ForceControlInfo>
+			<Type>FORCECONTROL_ADVANCED_START</Type>
+		</ForceControlInfo>
+	</ForceControlInfos>
+</Civ4ForceControlInfos>

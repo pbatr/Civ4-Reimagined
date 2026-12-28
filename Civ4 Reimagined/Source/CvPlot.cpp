@@ -5802,7 +5802,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 		// Civ4 Reimagined
 		if (GC.getGameINLINE().isFinalInitialized())
 		{
-			CvCity* pCity;
+			CvCity* pCity = NULL;
 			CvPlot* pLoopPlot;
 			
 			for (int iI = -2; iI <= 2; iI++)
@@ -6053,7 +6053,7 @@ CvString CvPlot::pickFeatureDummyTag(int mouseX, int mouseY)
 		return gDLL->getFeatureIFace()->pickDummyTag(m_pFeatureSymbol, mouseX, mouseY);
 	}
 
-	return NULL;
+	return CvString();
 }
 
 void CvPlot::resetFeatureModel()
