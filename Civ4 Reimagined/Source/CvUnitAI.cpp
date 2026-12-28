@@ -4472,7 +4472,7 @@ void CvUnitAI::AI_cityDefenseMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
-	if (collateralDamage == 0 && bDanger)
+	if (collateralDamage() == 0 && bDanger)
 	{
 		if (AI_leaveAttack(1, 70, 140)) // was ,,175
 		{
