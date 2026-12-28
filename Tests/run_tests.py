@@ -102,7 +102,7 @@ def main():
     only = [arg for arg in sys.argv[1:] if arg != "--sanitize"]
     # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
     env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
-    return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/XML", *only], env=env).returncode
+    return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
 
 
 if __name__ == "__main__":

@@ -4,13 +4,13 @@ on:
   push:
     paths:
       - 'Civ4 Reimagined/Source/**'
-      - 'Civ4 Reimagined/Assets/XML/**'
+      - 'Civ4 Reimagined/Assets/xml/**'
       - 'Tests/**'
       - '.github/workflows/unit-tests.yml'
   pull_request:
     paths:
       - 'Civ4 Reimagined/Source/**'
-      - 'Civ4 Reimagined/Assets/XML/**'
+      - 'Civ4 Reimagined/Assets/xml/**'
       - 'Tests/**'
       - '.github/workflows/unit-tests.yml'
   workflow_dispatch:
