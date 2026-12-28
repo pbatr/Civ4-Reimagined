@@ -4221,6 +4221,8 @@ void CvPlayer::doTurn()
 	// Civ4 Reimagined
 	updateBonusRatio(true);
 
+	checkFrenchRevolution(); // Civ4 Reimagined: The ideology can also change because of a tech or another player
+
 	if (getGoldenAgeTurns() > 0)
 	{
 		changeGoldenAgeTurns(-1);
@@ -8201,6 +8203,16 @@ void CvPlayer::processBuilding(BuildingTypes eBuilding, int iChange, CvArea* pAr
 	changeGreatGeneralRateModifier(GC.getBuildingInfo(eBuilding).getGreatGeneralRateModifier() * iChange);
 	changeDomesticGreatGeneralRateModifier(GC.getBuildingInfo(eBuilding).getDomesticGreatGeneralRateModifier() * iChange);
 	changeAnarchyModifier(GC.getBuildingInfo(eBuilding).getAnarchyModifier() * iChange);
+
+	// Civ4 Reimagined: Cristo Redentor makes all civic changes free
+	if (GC.getBuildingInfo(eBuilding).getAnarchyModifier() <= -100)
+	{
+		for (iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		{
+			changeHasNoAnarchyCivicOptionCount((CivicOptionTypes)iI, iChange);
+		}
+	}
+
 	changeGoldenAgeModifier(GC.getBuildingInfo(eBuilding).getGoldenAgeModifier() * iChange);
 	changeHurryModifier(GC.getBuildingInfo(eBuilding).getGlobalHurryModifier() * iChange);
 	changeFreeExperience(GC.getBuildingInfo(eBuilding).getGlobalFreeExperience() * iChange);
@@ -9537,17 +9549,9 @@ bool CvPlayer::canRevolution(CivicTypes* paeNewCivics) const
 			return false;
 		}
 		
-		// Check if the civic change would result in a complete ideology change
-		if (!isGoldenAge())
+		if (!canAdoptIdeology(computeIdeologyFromCivics(paeNewCivics)))
 		{
-			const IdeologyTypes eCurrentIdeology = getIdeology();
-			const IdeologyTypes eNewIdeology = computeIdeologyFromCivics(paeNewCivics);
-			
-			// If ideology would change completely, prevent the civic change
-			if (eNewIdeology != eCurrentIdeology)
-			{
-				return false;
-			}
+			return false;
 		}
 		
 		for (iI = 0; iI < GC.getNumCivicOptionInfos(); ++iI)
@@ -9615,11 +9619,24 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 	const int iIdeologicalInfluenceLoss = iOldIdeologicalInfluence - iNewIdeologicalInfluence;
 	if (iIdeologicalInfluenceLoss > 0)
 	{
-		const int iInstability = 2 * iIdeologicalInfluenceLoss;
-		changePoliticalInstabilityProgress(iInstability, "Ideological Influence loss");
+		int iInstability = 2 * iIdeologicalInfluenceLoss;
+		for (iI = 0; iI < GC.getNumTraitInfos(); iI++)
+		{
+			if (hasTrait((TraitTypes)iI))
+			{
+				iInstability = iInstability * std::max(0, 100 + GC.getTraitInfo((TraitTypes)iI).getCivicChangeInstabilityModifier()) / 100;
+			}
+		}
+
+		if (iInstability > 0)
+		{
+			changePoliticalInstabilityProgress(iInstability, "Ideological Influence loss");
+		}
 	}
 
 	setRevolutionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100) + iAnarchyLength);
+
+	checkFrenchRevolution(); // Civ4 Reimagined
 
 	if (getID() == GC.getGameINLINE().getActivePlayer())
 	{
@@ -10121,86 +10138,113 @@ int CvPlayer::getReligionAnarchyLength() const
 
 
 /*
- *	Calculate the gold cost for changing civics
- *	Base cost per civic changed, with potential for additional modifiers
+ *	The gold cost for changing civics. A larger population makes every changed civic more expensive,
+ *	and so does losing influence of the current ideology.
  */
 int CvPlayer::getCivicChangeGoldCost(CivicTypes* paeNewCivics) const
 {
-	int iGoldCost = 0;
-	int iCivicsChanged = 0;
-
-	if (paeNewCivics == NULL)
-	{
-		return 0;
-	}
-
-	if (isGoldenAge())
+	if (paeNewCivics == NULL || isGoldenAge())
 	{
 		return 0;
 	}
 
 	const IdeologyTypes eCurrentIdeology = getIdeology();
+	int iPercent = 0;
 
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
 		const CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)iI);
 		const CivicTypes eNewCivic = paeNewCivics[iI];
-		if (eNewCivic != eCurrentCivic)
+		if (eNewCivic == eCurrentCivic || isHasNoAnarchyCivicOption((CivicOptionTypes)iI))
 		{
-			if (!isHasNoAnarchyCivicOption((CivicOptionTypes)iI))
+			continue;
+		}
+
+		iPercent += 100;
+
+		if (!isBarbarian() && eCurrentCivic != NO_CIVIC && eNewCivic != NO_CIVIC)
+		{
+			int iInfluenceChange = 0;
+
+			switch (eCurrentIdeology)
 			{
-				iGoldCost += GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST");
+			case IDEOLOGY_CONSERVATISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getConservative() - GC.getCivicInfo(eCurrentCivic).getConservative();
+				break;
+			case IDEOLOGY_LIBERALISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getLiberal() - GC.getCivicInfo(eCurrentCivic).getLiberal();
+				break;
+			case IDEOLOGY_COMMUNISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getCommunist() - GC.getCivicInfo(eCurrentCivic).getCommunist();
+				break;
+			case IDEOLOGY_FASCISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getFascist() - GC.getCivicInfo(eCurrentCivic).getFascist();
+				break;
+			}
 
-				if (!isBarbarian() && eCurrentCivic != NO_CIVIC && eNewCivic != NO_CIVIC)
-				{
-					int iCurrentInfluenceChange = 0;
-					
-					switch (eCurrentIdeology)
-					{
-					case IDEOLOGY_CONSERVATISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getConservative() - GC.getCivicInfo(eCurrentCivic).getConservative();
-						break;
-					case IDEOLOGY_LIBERALISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getLiberal() - GC.getCivicInfo(eCurrentCivic).getLiberal();
-						break;
-					case IDEOLOGY_COMMUNISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getCommunist() - GC.getCivicInfo(eCurrentCivic).getCommunist();
-						break;
-					case IDEOLOGY_FASCISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getFascist() - GC.getCivicInfo(eCurrentCivic).getFascist();
-						break;
-					}
-
-					if (iCurrentInfluenceChange < 0)
-					{
-						iGoldCost += -iCurrentInfluenceChange * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_GOLD_COST");
-					}
-				}
+			if (iInfluenceChange < 0)
+			{
+				iPercent += -iInfluenceChange * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_COST_PERCENT");
 			}
 		}
 	}
 
-	// Apply handicap modifier (different difficulties have different costs)
+	int iGoldCost = GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST") + getTotalPopulation() * GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_PER_POPULATION");
+	iGoldCost = iGoldCost * iPercent / 100;
+	iGoldCost = iGoldCost * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getAnarchyPercent() / 100;
+
+	// The Holy Roman unique power
+	iGoldCost = iGoldCost * std::max(0, 100 + getAnarchyModifier()) / 100;
+
+	for (int iI = 0; iI < GC.getNumTraitInfos(); iI++)
+	{
+		if (hasTrait((TraitTypes)iI))
+		{
+			iGoldCost = iGoldCost * std::max(0, 100 + GC.getTraitInfo((TraitTypes)iI).getCivicChangeGoldModifier()) / 100;
+		}
+	}
+
 	const HandicapTypes eHandicap = GC.getGameINLINE().getHandicapType();
 	if (eHandicap != NO_HANDICAP)
 	{
-		int iHandicapModifier;
-		if (isHuman())
-		{
-			iHandicapModifier = GC.getHandicapInfo(eHandicap).getCivicChangeGoldModifier();
-		}
-		else
-		{
-			iHandicapModifier = GC.getHandicapInfo(eHandicap).getAICivicChangeGoldModifier();
-		}
-		
+		const int iHandicapModifier = isHuman() ? GC.getHandicapInfo(eHandicap).getCivicChangeGoldModifier() : GC.getHandicapInfo(eHandicap).getAICivicChangeGoldModifier();
 		if (iHandicapModifier > 0)
 		{
-			iGoldCost = (iGoldCost * iHandicapModifier) / 100;
+			iGoldCost = iGoldCost * iHandicapModifier / 100;
 		}
 	}
 
 	return std::max(0, iGoldCost);
+}
+
+
+/*
+ *	Whether the player may choose civics that lead to this ideology.
+ *	Changes that others force on the player (diplomacy, espionage, votes) don't ask for this.
+ */
+bool CvPlayer::canAdoptIdeology(IdeologyTypes eNewIdeology) const
+{
+	if (eNewIdeology == getIdeology() || isGoldenAge())
+	{
+		return true;
+	}
+
+	// French UP: The first change to Liberalism causes a golden age instead of needing one
+	if (isFrenchRevolution() && eNewIdeology == IDEOLOGY_LIBERALISM)
+	{
+		return true;
+	}
+
+	// Cristo Redentor: All civics can be changed freely
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		if (!isHasNoAnarchyCivicOption((CivicOptionTypes)iI))
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 
@@ -10852,25 +10896,6 @@ void CvPlayer::changeAnarchyTurns(int iChange)
 					}
 				}
 				// K-Mod end
-
-				// Civ4 Reimagined: French UP
-				CvCity* pCapitalCity = getCapitalCity();
-				if (isFrenchRevolution() && pCapitalCity != NULL && getIdeology() == IDEOLOGY_LIBERALISM)
-				{
-					const UnitTypes eGeneral = (UnitTypes)GC.getInfoTypeForString("UNIT_GREAT_GENERAL");
-
-					if (isGoldenAge())
-					{
-						pCapitalCity->createGreatPeople(eGeneral, false, false);
-						setIsFrenchRevolution(false);
-					}
-					else
-					{
-						pCapitalCity->createGreatPeople(eGeneral, false, false);
-						changeGoldenAgeTurns(getGoldenAgeLength() + 1);
-						setIsFrenchRevolution(false);
-					}
-				}
 			}
 
 			if (getID() == GC.getGameINLINE().getActivePlayer())
@@ -29133,27 +29158,24 @@ void CvPlayer::updateIdeology()
 		logBBAI("new ideology: %d", (int)eBestIdeology);
 
 		GC.getGameINLINE().checkWarPeaceEurekas();
+	}
+}
 
-		// Civ4 Reimagined: French UP
-		CvCity* pCapitalCity = getCapitalCity();
-		if (isFrenchRevolution() && pCapitalCity != NULL && eBestIdeology == IDEOLOGY_LIBERALISM)
-		{
-			const UnitTypes eGeneral = (UnitTypes)GC.getInfoTypeForString("UNIT_GREAT_GENERAL");
+// French UP. Changing a civic can move the ideology back and forth, so this must not run before the change is complete.
+void CvPlayer::checkFrenchRevolution()
+{
+	CvCity* pCapitalCity = getCapitalCity();
+	if (!isFrenchRevolution() || getIdeology() != IDEOLOGY_LIBERALISM || pCapitalCity == NULL || isAnarchy())
+	{
+		return;
+	}
 
-			if (isGoldenAge())
-			{
-				pCapitalCity->createGreatPeople(eGeneral, false, false);
-				setIsFrenchRevolution(false);
-			}
-			else if (!isAnarchy())
-			{
-				pCapitalCity->createGreatPeople(eGeneral, false, false);
-				changeGoldenAgeTurns(getGoldenAgeLength() + 1);
-				setIsFrenchRevolution(false);
-			}
+	setIsFrenchRevolution(false);
+	pCapitalCity->createGreatPeople((UnitTypes)GC.getInfoTypeForString("UNIT_GREAT_GENERAL"), false, false);
 
-			// otherwise, we wait until anarchy is over
-		}
+	if (!isGoldenAge())
+	{
+		changeGoldenAgeTurns(getGoldenAgeLength() + 1);
 	}
 }
 

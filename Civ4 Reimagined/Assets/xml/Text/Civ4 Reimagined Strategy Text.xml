@@ -314,7 +314,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_SENATE_STRATEGY</Tag>
-		<English>The [COLOR_BUILDING_TEXT]Senate[COLOR_REVERT] grants its builder access to all [COLOR_HIGHLIGHT_TEXT]Government[COLOR_REVERT] civics and allows him to switch [COLOR_HIGHLIGHT_TEXT]Government[COLOR_REVERT] civics without anarchy. It also increases the chances of a [COLOR_UNIT_TEXT]Great People[COLOR_REVERT] appearing.</English>
+		<English>The [COLOR_BUILDING_TEXT]Senate[COLOR_REVERT] grants its builder access to all [COLOR_HIGHLIGHT_TEXT]Government[COLOR_REVERT] civics and allows him to switch [COLOR_HIGHLIGHT_TEXT]Government[COLOR_REVERT] civics without paying [ICON_GOLD]. It also increases the chances of a [COLOR_UNIT_TEXT]Great People[COLOR_REVERT] appearing.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_STATUE_OF_ZEUS_STRATEGY</Tag>
@@ -672,7 +672,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_CRISTO_REDENTOR_STRATEGY</Tag>
-		<English>The [COLOR_BUILDING_TEXT]Cristo Redentor[COLOR_REVERT] allows its builder to switch [COLOR_HIGHLIGHT_TEXT]Civics[COLOR_REVERT] instantly, with no anarchy. It also increases the chances of a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT] appearing.</English>
+		<English>The [COLOR_BUILDING_TEXT]Cristo Redentor[COLOR_REVERT] allows its builder to switch [COLOR_HIGHLIGHT_TEXT]Civics[COLOR_REVERT] without paying [ICON_GOLD], and to change the Ideology without a Golden Age. It also increases the chances of a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT] appearing.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_GREAT_UNIVERSITY_STRATEGY</Tag>
@@ -700,7 +700,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_PENTAGON_STRATEGY</Tag>
-		<English>Once the [COLOR_BUILDING_TEXT]Pentagon[COLOR_REVERT] is built, all new units built in your civilization receive two experience points. It also allows you to switch military civics without anarchy. Its city is more likely to generate a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT].</English>
+		<English>Once the [COLOR_BUILDING_TEXT]Pentagon[COLOR_REVERT] is built, all new units built in your civilization receive two experience points. It also allows you to switch military civics without paying [ICON_GOLD]. Its city is more likely to generate a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_VERSAILLES_STRATEGY</Tag>

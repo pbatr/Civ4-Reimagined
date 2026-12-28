@@ -80,7 +80,7 @@
 			<ShortDescription>TXT_KEY_TRAIT_PROGRESSIVE_SHORT</ShortDescription>
 			<iHealth>0</iHealth>
 			<iHappiness>0</iHappiness>
-			<iMaxAnarchy>0</iMaxAnarchy>
+			<iMaxAnarchy>-1</iMaxAnarchy>
 			<iUpkeepModifier>0</iUpkeepModifier>
 			<iLevelExperienceModifier>0</iLevelExperienceModifier>
 			<iGreatPeopleRateModifier>0</iGreatPeopleRateModifier>
@@ -91,6 +91,8 @@
 			<iMaxPlayerBuildingProductionModifier>0</iMaxPlayerBuildingProductionModifier>
 			<iDistanceMaintenanceModifier>0</iDistanceMaintenanceModifier>
 			<iBonusValueModifier>0</iBonusValueModifier>
+			<iCivicChangeGoldModifier>-50</iCivicChangeGoldModifier>
+			<iCivicChangeInstabilityModifier>-100</iCivicChangeInstabilityModifier>
 			<ExtraYieldThresholds/>
 			<TradeYieldModifiers/>
 			<CommerceChanges/>

@@ -70,8 +70,9 @@ TEST(losing_influence_of_the_own_ideology_costs_extra)
 	const int loss = GC.getCivicInfo(type<CivicTypes>("CIVIC_DIRECT_RULE")).getConservative()
 		- GC.getCivicInfo(type<CivicTypes>("CIVIC_BUREAUCRACY")).getConservative();
 	CHECK(loss > 0);
-	const int extra = loss * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_GOLD_COST");
-	CHECK_EQUAL(percent(baseCost() + extra, difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_BUREAUCRACY"}));
+	const int extra = loss * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_COST_PERCENT");
+	CHECK(extra > 0);
+	CHECK_EQUAL(percent(percent(baseCost(), 100 + extra), difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_BUREAUCRACY"}));
 }
 
 TEST(gaining_influence_of_the_own_ideology_costs_nothing_extra)
@@ -91,6 +92,165 @@ TEST(difficulty_changes_the_cost_differently_for_humans_and_the_ai)
 		CHECK_EQUAL(percent(baseCost(), difficulty().getAICivicChangeGoldModifier()), cost(player(1), {"CIVIC_ORGANIZED_RELIGION"}));
 	}
 	CHECK(cost(player(1), {"CIVIC_ORGANIZED_RELIGION"}) < cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
+}
+
+static void foundCity(CvPlayer& p, int x, int y, int population)
+{
+	p.found(x, y);
+	GC.getMap().plot(x, y)->getPlotCity()->setPopulation(population);
+	p.resetInstabilityProgress();
+}
+
+TEST(a_larger_population_makes_civic_changes_more_expensive)
+{
+	newGame();
+	foundCity(player(0), 5, 5, 14);
+	foundCity(player(0), 10, 5, 6);
+	CHECK_EQUAL(20, player(0).getTotalPopulation());
+	const int perPopulation = GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_PER_POPULATION");
+	CHECK(perPopulation > 0);
+	CHECK_EQUAL(percent(baseCost() + 20 * perPopulation, difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
+}
+
+TEST(slower_games_make_civic_changes_more_expensive)
+{
+	newGame();
+	foundCity(player(0), 5, 5, 20);
+	GC.getInitCore().setGameSpeed(type<GameSpeedTypes>("GAMESPEED_NORMAL"));
+	const int normal = cost(player(0), {"CIVIC_ORGANIZED_RELIGION"});
+	GC.getInitCore().setGameSpeed(type<GameSpeedTypes>("GAMESPEED_MARATHON"));
+	const int marathon = cost(player(0), {"CIVIC_ORGANIZED_RELIGION"});
+	GC.getInitCore().setGameSpeed(type<GameSpeedTypes>("GAMESPEED_QUICK"));
+	const int quick = cost(player(0), {"CIVIC_ORGANIZED_RELIGION"});
+	CHECK_EQUAL(2 * normal, marathon);
+	CHECK(quick < normal);
+}
+
+TEST(progressive_leaders_pay_half_for_civic_changes)
+{
+	newGame();
+	foundCity(player(0), 5, 5, 20);
+	GC.getInitCore().setLeader(player(0).getID(), type<LeaderHeadTypes>("LEADER_VICTORIA"));
+	CHECK(!player(0).hasTrait(type<TraitTypes>("TRAIT_PROGRESSIVE")));
+	const int normal = cost(player(0), {"CIVIC_ORGANIZED_RELIGION"});
+	GC.getInitCore().setLeader(player(0).getID(), type<LeaderHeadTypes>("LEADER_LINCOLN"));
+	CHECK(player(0).hasTrait(type<TraitTypes>("TRAIT_PROGRESSIVE")));
+	CHECK_EQUAL(normal / 2, cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
+}
+
+TEST(holy_romans_pay_double_from_the_medieval_era)
+{
+	TestEngine::newGame({"CIVILIZATION_HOLY_ROMAN"});
+	giveTechs(player(0), {"TECH_POLYTHEISM"});
+	foundCity(player(0), 5, 5, 20);
+	player(0).setCurrentEra(ERA_CLASSICAL);
+	const int before = cost(player(0), {"CIVIC_ORGANIZED_RELIGION"});
+	CHECK(before > 0);
+	player(0).setCurrentEra(ERA_MEDIEVAL);
+	CHECK_EQUAL(2 * before, cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
+}
+
+TEST(cristo_redentor_makes_all_civic_changes_free)
+{
+	for (const char* civilization : {"CIVILIZATION_ENGLAND", "CIVILIZATION_HOLY_ROMAN"})
+	{
+		TestEngine::newGame({civilization});
+		CvPlayer& p = player(0);
+		unlockLiberalCivics(p);
+		p.setCurrentEra(ERA_RENAISSANCE);
+		foundCity(p, 5, 5, 5);
+		CvArea* area = GC.getMap().plot(5, 5)->area();
+		p.setGold(0);
+		std::vector<CivicTypes> civics = civicsWith(p, LIBERAL_CIVICS);
+		CHECK(cost(p, LIBERAL_CIVICS) > 0);
+		CHECK(!p.canAdoptIdeology(IDEOLOGY_LIBERALISM));
+
+		p.processBuilding(type<BuildingTypes>("BUILDING_CRISTO_REDENTOR"), 1, area);
+		CHECK_EQUAL(0, cost(p, LIBERAL_CIVICS));
+		CHECK(p.canRevolution(&civics[0]));
+
+		p.processBuilding(type<BuildingTypes>("BUILDING_CRISTO_REDENTOR"), -1, area);
+		CHECK(cost(p, LIBERAL_CIVICS) > 0);
+		CHECK(!p.canRevolution(&civics[0]));
+	}
+}
+
+TEST(the_pentagon_only_makes_military_civics_free)
+{
+	newGame();
+	unlockLiberalCivics(player(0));
+	foundCity(player(0), 5, 5, 5);
+	CHECK(cost(player(0), {"CIVIC_STANDING_ARMY"}) > 0);
+	player(0).processBuilding(type<BuildingTypes>("BUILDING_PENTAGON"), 1, GC.getMap().plot(5, 5)->area());
+	CHECK_EQUAL(0, cost(player(0), {"CIVIC_STANDING_ARMY"}));
+	CHECK(cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}) > 0);
+	CHECK(!player(0).canAdoptIdeology(IDEOLOGY_LIBERALISM));
+}
+
+// -------- The French unique power --------
+
+static int greatGenerals(const CvPlayer& p) { return p.getUnitClassCount(type<UnitClassTypes>("UNITCLASS_GREAT_GENERAL")); }
+
+static CvPlayer& newFrenchGame()
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"});
+	CvPlayer& france = player(0);
+	giveTechs(france, {"TECH_POLYTHEISM", "TECH_METAL_CASTING", "TECH_MONARCHY", "TECH_CIVIL_SERVICE"});
+	unlockLiberalCivics(france);
+	foundCity(france, 5, 5, 5);
+	france.setCurrentEra(ERA_RENAISSANCE);
+	france.setGold(10000);
+	CHECK(france.isFrenchRevolution());
+	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(0, greatGenerals(france));
+	return france;
+}
+
+TEST(france_becomes_liberal_without_a_golden_age_and_gets_one)
+{
+	CvPlayer& france = newFrenchGame();
+	std::vector<CivicTypes> civics = civicsWith(france, LIBERAL_CIVICS);
+	CHECK(!france.canAdoptIdeology(IDEOLOGY_FASCISM));
+	CHECK(france.canRevolution(&civics[0]));
+	france.revolution(&civics[0], false, false);
+	CHECK(france.getGold() < 10000);
+	CHECK_EQUAL(IDEOLOGY_LIBERALISM, france.getIdeology());
+	CHECK(france.isGoldenAge());
+	CHECK_EQUAL(1, greatGenerals(france));
+	CHECK(!france.isFrenchRevolution());
+}
+
+TEST(france_gets_its_power_when_a_tech_makes_it_liberal)
+{
+	CvPlayer& france = newFrenchGame();
+	france.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, 1000);
+	france.updateIdeology();
+	CHECK_EQUAL(IDEOLOGY_LIBERALISM, france.getIdeology());
+	france.doTurn();
+	CHECK(france.isGoldenAge());
+	CHECK_EQUAL(1, greatGenerals(france));
+	france.doTurn();
+	CHECK_EQUAL(1, greatGenerals(france));
+}
+
+// While a civic is replaced, its influence is missing for a moment. The AI also tries out civics this way.
+TEST(france_does_not_get_its_power_from_a_momentary_ideology)
+{
+	CvPlayer& france = newFrenchGame();
+	const CvCivicInfo& tyranny = GC.getCivicInfo(type<CivicTypes>("CIVIC_TYRANNY"));
+	CHECK(france.isCivic(type<CivicTypes>("CIVIC_TYRANNY")));
+	const int lead = france.getIdeologyInfluence(IDEOLOGY_CONSERVATISM) - france.getIdeologyInfluence(IDEOLOGY_LIBERALISM);
+	france.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, lead - 1);
+	CHECK(tyranny.getConservative() - tyranny.getLiberal() > 1); // Without Tyranny, France would be liberal
+	std::vector<CivicTypes> civics = civicsWith(france, {"CIVIC_DYNASTICISM"});
+	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.computeIdeologyFromCivics(&civics[0]));
+	france.revolution(&civics[0], false, false);
+	CHECK(france.isCivic(type<CivicTypes>("CIVIC_DYNASTICISM")));
+	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	france.doTurn();
+	CHECK(!france.isGoldenAge());
+	CHECK_EQUAL(0, greatGenerals(france));
+	CHECK(france.isFrenchRevolution());
 }
 
 TEST(civic_changes_are_free_in_a_golden_age)
@@ -158,6 +318,19 @@ TEST(losing_ideological_influence_causes_political_instability)
 	const int loss = before - player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM);
 	CHECK(loss > 0);
 	CHECK_EQUAL(2 * loss, player(0).getPoliticalInstabilityProgress());
+}
+
+TEST(progressive_leaders_can_weaken_their_ideology_without_instability)
+{
+	newGame();
+	GC.getInitCore().setLeader(player(0).getID(), type<LeaderHeadTypes>("LEADER_LINCOLN"));
+	CHECK(player(0).hasTrait(type<TraitTypes>("TRAIT_PROGRESSIVE")));
+	player(0).setGold(1000);
+	const int before = player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM);
+	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
+	player(0).revolution(&civics[0], false, false);
+	CHECK(player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM) < before);
+	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
 TEST(gaining_ideological_influence_causes_no_instability)

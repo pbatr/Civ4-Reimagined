@@ -4633,6 +4633,8 @@ public:
 	int getDistanceMaintenanceModifier() const; // Civ4 Reimagined
 	int getBonusValueModifier() const; // Civ4 Reimagined
 	int getVassalCommerceGain() const; // Civ4 Reimagined
+	int getCivicChangeInstabilityModifier() const; // Civ4 Reimagined
+	int getCivicChangeGoldModifier() const; // Civ4 Reimagined
 	bool isNoPillage() const; // Civ4 Reimagined
 
 	const TCHAR* getShortDescription() const;				// Exposed to Python
@@ -4670,6 +4672,8 @@ protected:
 	int m_iDistanceMaintenanceModifier;
 	int m_iBonusValueModifier; // Civ4 Reimagined
 	int m_iVassalCommerceGain; // Civ4 Reimagined
+	int m_iCivicChangeGoldModifier; // Civ4 Reimagined
+	int m_iCivicChangeInstabilityModifier; // Civ4 Reimagined
 	bool m_bIsNoPillage; // Civ4 Reimagined
 
 	CvString m_szShortDescription;

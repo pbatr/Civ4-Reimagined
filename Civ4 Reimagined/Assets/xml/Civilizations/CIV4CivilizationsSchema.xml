@@ -311,6 +311,8 @@
 	<ElementType name="iDistanceMaintenanceModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iBonusValueModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iVassalCommerceGain" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
+	<ElementType name="iCivicChangeGoldModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
+	<ElementType name="iCivicChangeInstabilityModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iExtraYieldThreshold" content="textOnly" dt:type="int"/>
 	<ElementType name="ExtraYieldThresholds" content="eltOnly">
 		<element type="iExtraYieldThreshold" minOccurs="0" maxOccurs="*"/>
@@ -371,6 +373,8 @@
 		<element type="iDistanceMaintenanceModifier"/> <!-- Civ4 Reimagined -->
 		<element type="iBonusValueModifier"/> <!-- Civ4 Reimagined -->
 		<element type="iVassalCommerceGain" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iCivicChangeGoldModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iCivicChangeInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="ExtraYieldThresholds"/>
 		<element type="TradeYieldModifiers"/>
 		<element type="CommerceChanges"/>
