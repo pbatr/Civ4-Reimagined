@@ -1,0 +1,14 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4SpecialUnitInfos>
+	<SpecialUnitInfos>
+		<SpecialUnitInfo>
+			<Type>SPECIALUNIT_FIGHTER</Type>
+		</SpecialUnitInfo>
+		<SpecialUnitInfo>
+			<Type>SPECIALUNIT_MISSILE</Type>
+		</SpecialUnitInfo>
+		<SpecialUnitInfo>
+			<Type>SPECIALUNIT_PEOPLE</Type>
+		</SpecialUnitInfo>
+	</SpecialUnitInfos>
+</Civ4SpecialUnitInfos>

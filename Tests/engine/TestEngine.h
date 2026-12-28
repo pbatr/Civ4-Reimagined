@@ -1,0 +1,26 @@
+#pragma once
+// Stands in for the game's .exe, so that the DLL's code can run in an ordinary program.
+#include "TestXml.h"
+#include "CvGameAI.h"
+#include "CvInitCore.h"
+#include "CvMap.h"
+#include "CvPlayerAI.h"
+#include "CvTeamAI.h"
+
+namespace TestEngine
+{
+	// Loads the mod's XML through the DLL's own loader. xmlFolders: later folders win.
+	void loadMod(const std::vector<std::string>& xmlFolders);
+
+	// Starts a single player game on a small, all-grassland map, with one player for each civilization.
+	// The first player is human. Discards the previous game.
+	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT");
+
+	// Error messages that the DLL wanted to show in a message box.
+	const std::vector<std::string>& messages();
+	const std::set<std::string>& missingXmlFiles();
+}
+
+// GC.getInfoTypeForString, but fails the test if the type doesn't exist.
+int findType(const char* name);
+template <class T> T type(const char* name) { return (T)findType(name); }

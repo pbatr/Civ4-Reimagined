@@ -16,6 +16,12 @@ Civ4 Reimagined is an extensive overhaul for Civilization IV: Beyond the Sword b
 
 The ["Varietas Delectat v9.2 Cheetah edition.FPK"](https://forums.civfanatics.com/threads/graphic-mod-varietas-delectat-v9-2-civ-specific-unit-sets.237192/) has been omitted from this repository due to file size limitations and needs to be placed into Civ4 Reimagined\Assets. You can download it here: https://sourceforge.net/projects/civ4bat/files/Varietas%20Delectat
 
+### Unit tests ###
+
+`python3 Tests/run_tests.py` compiles the DLL's sources together with the tests in `Tests` and runs them, without starting the game. It needs clang and Python 3 on Linux or a Mac (`xcode-select --install`). GitHub runs the tests on every push that changes the sources, the XML files or the tests.
+
+To add a test, write a `TEST` in one of the `Tests/test_*.cpp` files or in a new one. Graphics, sound, Python and the map scripts do nothing in the tests. Files that belong to the base game are replaced by short stand-ins in `Tests/fixtures`.
+
 ### CvGameCoreDLL (Civ4 SDK) ###
 
 This directory contains code originating from the Civilization IV

@@ -12364,7 +12364,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 			}
 
 			// Civ4 Reimagined
-			for (iI = 0; iI < GC.getNumIdeologyInfos(); iI++)
+			for (int iI = 0; iI < GC.getNumIdeologyInfos(); iI++)
 			{
 				if (kBuilding.getPrereqIdeology() == (IdeologyTypes)iI)
 				{
@@ -12377,7 +12377,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 		{
 			// < Building Civic Prereqs Start >
 			bFirst = true;
-			for (iI = 0; iI < GC.getNumCivicInfos(); iI++)
+			for (int iI = 0; iI < GC.getNumCivicInfos(); iI++)
 			{
 				if (kBuilding.isPrereqCivic(iI))
 				{
@@ -12394,7 +12394,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 			// < Building Civic Prereqs End   >
 
 			// Civ4 Reimagined
-			for (iI = 0; iI < GC.getNumIdeologyInfos(); iI++)
+			for (int iI = 0; iI < GC.getNumIdeologyInfos(); iI++)
 			{
 				if (kBuilding.getPrereqIdeology() == (IdeologyTypes)iI)
 				{
@@ -17649,7 +17649,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	// Civ4 Reimagined: CultureLevel
 	if (eCommerceType != COMMERCE_CULTURE && city.getCultureLevel() != NO_CULTURELEVEL)
 	{
-		const iCultureLevelMod = GC.getCultureLevelInfo(city.getCultureLevel()).getCommerceModifier();
+		const int iCultureLevelMod = GC.getCultureLevelInfo(city.getCultureLevel()).getCommerceModifier();
 
 		if (iCultureLevelMod > 0)
 		{

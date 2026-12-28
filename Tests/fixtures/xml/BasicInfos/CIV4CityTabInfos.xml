@@ -1,0 +1,14 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4CityTabInfos>
+	<CityTabInfos>
+		<CityTabInfo>
+			<Type>CITYTAB_UNITS</Type>
+		</CityTabInfo>
+		<CityTabInfo>
+			<Type>CITYTAB_BUILDINGS</Type>
+		</CityTabInfo>
+		<CityTabInfo>
+			<Type>CITYTAB_WONDERS</Type>
+		</CityTabInfo>
+	</CityTabInfos>
+</Civ4CityTabInfos>

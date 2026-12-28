@@ -1,0 +1,8 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4SeaLevelInfo>
+	<SeaLevelInfos>
+		<SeaLevelInfo>
+			<Type>SEALEVEL_MEDIUM</Type>
+		</SeaLevelInfo>
+	</SeaLevelInfos>
+</Civ4SeaLevelInfo>

@@ -1,0 +1,20 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4AutomateInfos>
+	<AutomateInfos>
+		<AutomateInfo>
+			<Type>AUTOMATE_BUILD</Type>
+		</AutomateInfo>
+		<AutomateInfo>
+			<Type>AUTOMATE_NETWORK</Type>
+		</AutomateInfo>
+		<AutomateInfo>
+			<Type>AUTOMATE_CITY</Type>
+		</AutomateInfo>
+		<AutomateInfo>
+			<Type>AUTOMATE_EXPLORE</Type>
+		</AutomateInfo>
+		<AutomateInfo>
+			<Type>AUTOMATE_RELIGION</Type>
+		</AutomateInfo>
+	</AutomateInfos>
+</Civ4AutomateInfos>

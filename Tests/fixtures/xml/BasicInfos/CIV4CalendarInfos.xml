@@ -1,0 +1,26 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4CalendarInfos>
+	<CalendarInfos>
+		<CalendarInfo>
+			<Type>CALENDAR_DEFAULT</Type>
+		</CalendarInfo>
+		<CalendarInfo>
+			<Type>CALENDAR_BI_YEARLY</Type>
+		</CalendarInfo>
+		<CalendarInfo>
+			<Type>CALENDAR_YEARS</Type>
+		</CalendarInfo>
+		<CalendarInfo>
+			<Type>CALENDAR_TURNS</Type>
+		</CalendarInfo>
+		<CalendarInfo>
+			<Type>CALENDAR_SEASONS</Type>
+		</CalendarInfo>
+		<CalendarInfo>
+			<Type>CALENDAR_MONTHS</Type>
+		</CalendarInfo>
+		<CalendarInfo>
+			<Type>CALENDAR_WEEKS</Type>
+		</CalendarInfo>
+	</CalendarInfos>
+</Civ4CalendarInfos>

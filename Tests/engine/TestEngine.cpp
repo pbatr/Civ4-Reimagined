@@ -1,0 +1,173 @@
+#include "TestEngine.h"
+#include "CvArtFileMgr.h"
+#include "CvInfos.h"
+#include "CvXMLLoadUtility.h"
+#include "compat/fastar/FAStar.h"
+#include <stdexcept>
+
+namespace
+{
+	// Everything that isn't overridden here does nothing and returns 0, false or "".
+	class TestUtility : public StubUtility
+	{
+	public:
+		TestXml xml;
+		std::vector<std::string> messages;
+
+		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
+		CvDLLInterfaceIFaceBase* getInterfaceIFace() override { return &interface_; }
+		CvDLLEngineIFaceBase* getEngineIFace() override { return &engine; }
+		CvDLLIniParserIFaceBase* getIniParserIFace() override { return &iniParser; }
+		CvDLLSymbolIFaceBase* getSymbolIFace() override { return &symbol; }
+		CvDLLFeatureIFaceBase* getFeatureIFace() override { return &feature; }
+		CvDLLRouteIFaceBase* getRouteIFace() override { return &route; }
+		CvDLLPlotBuilderIFaceBase* getPlotBuilderIFace() override { return &plotBuilder; }
+		CvDLLRiverIFaceBase* getRiverIFace() override { return &river; }
+		CvDLLFAStarIFaceBase* getFAStarIFace() override { return &fastar; }
+		CvDLLXmlIFaceBase* getXMLIFace() override { return &xml; }
+		CvDLLFlagEntityIFaceBase* getFlagEntityIFace() override { return &flagEntity; }
+		CvDLLPythonIFaceBase* getPythonIFace() override { return &python; }
+
+		void* newMem(size_t size) override { return malloc(size); }
+		void* newMem(size_t size, const char*, int) override { return malloc(size); }
+		void* newMemArray(size_t size, const char*, int) override { return malloc(size); }
+		void* reallocMem(void* p, unsigned int size, const char*, int) override { return realloc(p, size); }
+		void delMem(void* p) override { free(p); }
+		void delMem(void* p, const char*, int) override { free(p); }
+		void delMemArray(void* p, const char*, int) override { free(p); }
+		void clearVector(std::vector<int>& vec) override { vec.clear(); }
+		void clearVector(std::vector<byte>& vec) override { vec.clear(); }
+		void clearVector(std::vector<float>& vec) override { vec.clear(); }
+
+		void initGlobals() override
+		{
+			GC.setPathFinder(fastar.create());
+			GC.setInterfacePathFinder(fastar.create());
+			GC.setStepFinder(fastar.create());
+			GC.setRouteFinder(fastar.create());
+			GC.setBorderFinder(fastar.create());
+			GC.setAreaFinder(fastar.create());
+			GC.setPlotGroupFinder(fastar.create());
+		}
+
+		bool cacheWrite(CvCacheObject*) override { return true; }
+		bool fileManagerEnabled() override { return true; }
+		void MessageBox(const TCHAR* text, const TCHAR*) override { messages.push_back(text); }
+		CvWString getText(CvWString tag, ...) override { return tag; }
+		CvWString getObjectText(CvWString tag, uint, bool) override { return tag; }
+		uint getNumForms(CvWString) override { return 1; }
+
+	private:
+		CvDLLEntityIFaceBase entity;
+		StubInterface interface_;
+		StubEngine engine;
+		StubIniParser iniParser;
+		StubSymbol symbol;
+		StubFeature feature;
+		StubRoute route;
+		StubPlotBuilder plotBuilder;
+		StubRiver river;
+		oc4::host::PathFinder fastar;
+		StubFlagEntity flagEntity;
+		StubPython python;
+	};
+
+	// Never destroyed: the DLL's own globals still use it while the program exits.
+	TestUtility& utility = *new TestUtility;
+
+	void require(bool ok, const char* step)
+	{
+		if (!ok)
+			throw std::runtime_error(std::string(step) + " failed");
+	}
+}
+
+int findType(const char* name)
+{
+	const int result = GC.getInfoTypeForString(name, true);
+	if (result == -1)
+		throw std::runtime_error(std::string("unknown type ") + name);
+	return result;
+}
+
+const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
+const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
+
+// Same order as in the game
+void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
+{
+	for (const std::string& folder : xmlFolders)
+		utility.xml.addFolder(folder);
+
+	GC.setDLLIFace(&utility);
+	GC.init();
+	ARTFILEMGR.Init();
+
+	CvXMLLoadUtility loader;
+	require(loader.SetGlobalDefines(), "SetGlobalDefines");
+	require(loader.SetGlobalTypes(), "SetGlobalTypes");
+	require(loader.LoadBasicInfos(), "LoadBasicInfos");
+	require(loader.SetGlobalArtDefines(), "SetGlobalArtDefines");
+	ARTFILEMGR.buildArtFileInfoMaps();
+	require(loader.LoadPreMenuGlobals(), "LoadPreMenuGlobals");
+	require(loader.SetPostGlobalsGlobalDefines(), "SetPostGlobalsGlobalDefines");
+	require(loader.LoadPostMenuGlobals(), "LoadPostMenuGlobals");
+}
+
+void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra)
+{
+	CvInitCore& initCore = GC.getInitCore();
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
+	for (int i = 0; i < MAX_TEAMS; i++)
+		GET_TEAM((TeamTypes)i).reset((TeamTypes)i);
+
+	initCore.init(GAMEMODE_NORMAL);
+	initCore.setType(GAME_SP_NEW);
+	initCore.setWorldSize(type<WorldSizeTypes>("WORLDSIZE_STANDARD"));
+	initCore.setClimate((ClimateTypes)GC.getDefineINT("STANDARD_CLIMATE"));
+	initCore.setSeaLevel((SeaLevelTypes)GC.getDefineINT("STANDARD_SEALEVEL"));
+	initCore.setEra(type<EraTypes>(startEra));
+	initCore.setGameSpeed(type<GameSpeedTypes>("GAMESPEED_NORMAL"));
+	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
+	initCore.setSyncRandSeed(1);
+	initCore.setMapRandSeed(1);
+
+	for (size_t i = 0; i < civilizations.size(); i++)
+	{
+		const PlayerTypes player = (PlayerTypes)i;
+		const CivilizationTypes civilization = type<CivilizationTypes>(civilizations[i]);
+		initCore.setCiv(player, civilization);
+		for (int leader = GC.getNumLeaderHeadInfos() - 1; leader >= 0; leader--)
+			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
+				initCore.setLeader(player, (LeaderHeadTypes)leader);
+		initCore.setTeam(player, (TeamTypes)i);
+		initCore.setHandicap(player, type<HandicapTypes>("HANDICAP_NOBLE"));
+		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
+		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
+	}
+	initCore.setCiv(BARBARIAN_PLAYER, (CivilizationTypes)GC.getDefineINT("BARBARIAN_CIVILIZATION"));
+	initCore.setLeader(BARBARIAN_PLAYER, (LeaderHeadTypes)GC.getDefineINT("BARBARIAN_LEADER"));
+	initCore.setTeam(BARBARIAN_PLAYER, BARBARIAN_TEAM);
+	initCore.setHandicap(BARBARIAN_PLAYER, (HandicapTypes)GC.getDefineINT("BARBARIAN_HANDICAP"));
+	initCore.setSlotStatus(BARBARIAN_PLAYER, SS_COMPUTER);
+	initCore.setActivePlayer((PlayerTypes)0);
+
+	GC.getGame().init(type<HandicapTypes>("HANDICAP_NOBLE"));
+	CvMapInitData mapSize(20, 20);
+	GC.getMap().init(&mapSize);
+	for (int i = 0; i < MAX_TEAMS; i++)
+		GET_TEAM((TeamTypes)i).init((TeamTypes)i);
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		GET_PLAYER((PlayerTypes)i).init((PlayerTypes)i);
+	GC.getGame().initDiplomacy();
+
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		plot->setPlotType(PLOT_LAND, false, false);
+		plot->setTerrainType(type<TerrainTypes>("TERRAIN_GRASS"), false, false);
+	}
+	GC.getMap().recalculateAreas();
+	GC.getGame().setFinalInitialized(true);
+}

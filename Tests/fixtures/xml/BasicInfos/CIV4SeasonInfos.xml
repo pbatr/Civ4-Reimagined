@@ -1,0 +1,17 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4SeasonInfos>
+	<SeasonInfos>
+		<SeasonInfo>
+			<Type>SEASON_WINTER</Type>
+		</SeasonInfo>
+		<SeasonInfo>
+			<Type>SEASON_SPRING</Type>
+		</SeasonInfo>
+		<SeasonInfo>
+			<Type>SEASON_SUMMER</Type>
+		</SeasonInfo>
+		<SeasonInfo>
+			<Type>SEASON_FALL</Type>
+		</SeasonInfo>
+	</SeasonInfos>
+</Civ4SeasonInfos>

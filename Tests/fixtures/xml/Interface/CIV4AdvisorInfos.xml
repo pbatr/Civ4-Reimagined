@@ -1,0 +1,23 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4AdvisorInfos>
+	<AdvisorInfos>
+		<AdvisorInfo>
+			<Type>ADVISOR_CULTURE</Type>
+		</AdvisorInfo>
+		<AdvisorInfo>
+			<Type>ADVISOR_ECONOMY</Type>
+		</AdvisorInfo>
+		<AdvisorInfo>
+			<Type>ADVISOR_GROWTH</Type>
+		</AdvisorInfo>
+		<AdvisorInfo>
+			<Type>ADVISOR_MILITARY</Type>
+		</AdvisorInfo>
+		<AdvisorInfo>
+			<Type>ADVISOR_RELIGION</Type>
+		</AdvisorInfo>
+		<AdvisorInfo>
+			<Type>ADVISOR_SCIENCE</Type>
+		</AdvisorInfo>
+	</AdvisorInfos>
+</Civ4AdvisorInfos>
