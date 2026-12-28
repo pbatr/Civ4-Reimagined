@@ -1,5 +1,6 @@
 #include "TestEngine.h"
 #include "CvArtFileMgr.h"
+#include "CvEventReporter.h"
 #include "CvInfos.h"
 #include "CvXMLLoadUtility.h"
 #include "compat/fastar/FAStar.h"
@@ -168,6 +169,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setSlotStatus(BARBARIAN_PLAYER, SS_COMPUTER);
 	initCore.setActivePlayer((PlayerTypes)0);
 
+	CvEventReporter::getInstance().resetStatistics();
 	GC.getGame().init(type<HandicapTypes>("HANDICAP_NOBLE"));
 	CvMapInitData mapData(mapSize, mapSize);
 	GC.getMap().init(&mapData);
