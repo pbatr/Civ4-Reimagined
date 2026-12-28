@@ -6107,7 +6107,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 
 	/* ------------------ Building Value  ------------------ */
-	bool bEnablesWonder;
+	bool bEnablesWonder = false;
 	int iTechBuildingValue = AI_techBuildingValue(eTech, bAsync, bEnablesWonder); // changed by K-Mod
 	logBBAI("	AI_techBuildingValue: %d", iTechBuildingValue);
 	iValue += iTechBuildingValue;
