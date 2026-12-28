@@ -1,0 +1,8 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4TurnTimerInfo>
+	<TurnTimerInfos>
+		<TurnTimerInfo>
+			<Type>TURNTIMER_MEDIUM</Type>
+		</TurnTimerInfo>
+	</TurnTimerInfos>
+</Civ4TurnTimerInfo>
