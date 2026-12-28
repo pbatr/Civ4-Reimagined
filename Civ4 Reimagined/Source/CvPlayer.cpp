@@ -11177,26 +11177,26 @@ int CvPlayer::getTypicalUnitValue(UnitAITypes eUnitAI, DomainTypes eDomain) cons
 				//eBestUnit = eLoopUnit;
 			}
 		}
-		
-		// Civ4 Reimagined: Quick and dirty adjustment for player traits.
-		for (int iK = 0; iK < GC.getNumTraitInfos(); iK++)
+	}
+
+	// Civ4 Reimagined: Quick and dirty adjustment for player traits.
+	for (int iK = 0; iK < GC.getNumTraitInfos(); iK++)
+	{
+		if (hasTrait((TraitTypes)iK))
 		{
-			if (hasTrait((TraitTypes)iK))
+			if (GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() != 0)
 			{
-				if (GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() != 0)
+				iHighestValue *= (100 - GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() / 3);
+				iHighestValue /= 100;
+			}
+
+			for (int iJ = 0; iJ < GC.getNumPromotionInfos(); iJ++)
+			{
+				if (GC.getTraitInfo((TraitTypes)iK).isFreePromotion(iJ))
 				{
-					iHighestValue *= (100 - GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() / 3);
-					iHighestValue /= 100;
-				}
-				
-				for (int iJ = 0; iJ < GC.getNumPromotionInfos(); iJ++)
-				{
-					if (GC.getTraitInfo((TraitTypes)iK).isFreePromotion(iJ))
-					{
-						iHighestValue *= 6;
-						iHighestValue /= 5;
-						break; // Protective shall have the same value as aggressive.
-					}
+					iHighestValue *= 6;
+					iHighestValue /= 5;
+					break; // Protective shall have the same value as aggressive.
 				}
 			}
 		}

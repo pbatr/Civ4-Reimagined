@@ -7094,7 +7094,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 		// Populate the relevant_cities list if we haven't done so already.
 		if (relevant_cities.empty())
 		{
-			int iEarliestTurn = INT_MAX;
+			int iEarliestTurn = GC.getGameINLINE().getGameTurn();
 
 			int iLoop;
 			for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
@@ -7266,7 +7266,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 		// Populate the relevant_cities list if we haven't done so already.
 		if (relevant_cities.empty())
 		{
-			int iEarliestTurn = INT_MAX;
+			int iEarliestTurn = GC.getGameINLINE().getGameTurn();
 
 			int iLoop;
 			for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))

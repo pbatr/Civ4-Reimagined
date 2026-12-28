@@ -7,6 +7,21 @@
 
 namespace
 {
+	// The DLL doesn't set these results itself, it relies on the answer from Python.
+	class TestPython : public StubPython
+	{
+	public:
+		using StubPython::callFunction;
+		bool callFunction(const char* moduleName, const char* functionName, void*, long* result) override
+		{
+			const std::string function = functionName ? functionName : "";
+			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
+				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
+				*result = 0;
+			return false;
+		}
+	};
+
 	// Everything that isn't overridden here does nothing and returns 0, false or "".
 	class TestUtility : public StubUtility
 	{
@@ -69,7 +84,7 @@ namespace
 		StubRiver river;
 		oc4::host::PathFinder fastar;
 		StubFlagEntity flagEntity;
-		StubPython python;
+		TestPython python;
 	};
 
 	// Never destroyed: the DLL's own globals still use it while the program exits.
@@ -114,7 +129,7 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 	require(loader.LoadPostMenuGlobals(), "LoadPostMenuGlobals");
 }
 
-void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra)
+void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed)
 {
 	CvInitCore& initCore = GC.getInitCore();
 	for (int i = 0; i < MAX_PLAYERS; i++)
@@ -130,8 +145,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setEra(type<EraTypes>(startEra));
 	initCore.setGameSpeed(type<GameSpeedTypes>("GAMESPEED_NORMAL"));
 	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
-	initCore.setSyncRandSeed(1);
-	initCore.setMapRandSeed(1);
+	initCore.setSyncRandSeed(seed);
+	initCore.setMapRandSeed(seed);
 
 	for (size_t i = 0; i < civilizations.size(); i++)
 	{
@@ -154,8 +169,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setActivePlayer((PlayerTypes)0);
 
 	GC.getGame().init(type<HandicapTypes>("HANDICAP_NOBLE"));
-	CvMapInitData mapSize(20, 20);
-	GC.getMap().init(&mapSize);
+	CvMapInitData mapData(mapSize, mapSize);
+	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);
 	for (int i = 0; i < MAX_PLAYERS; i++)
@@ -165,8 +180,9 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	for (int i = 0; i < GC.getMap().numPlots(); i++)
 	{
 		CvPlot* plot = GC.getMap().plotByIndex(i);
-		plot->setPlotType(PLOT_LAND, false, false);
-		plot->setTerrainType(type<TerrainTypes>("TERRAIN_GRASS"), false, false);
+		const bool water = plot->getY() == 0;
+		plot->setPlotType(water ? PLOT_OCEAN : PLOT_LAND, false, false);
+		plot->setTerrainType(type<TerrainTypes>(water ? "TERRAIN_COAST" : "TERRAIN_GRASS"), false, false);
 	}
 	GC.getMap().recalculateAreas();
 	GC.getGame().setFinalInitialized(true);
