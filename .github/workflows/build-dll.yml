@@ -106,6 +106,8 @@ jobs:
           $sal = Join-Path $env:RUNNER_TEMP 'sal'
           New-Item -ItemType Directory -Force $sal | Out-Null
           Copy-Item "$vcInclude\sal.h", "$vcInclude\concurrencysal.h" $sal
+          # Annotation used by this SDK but dropped from modern sal.h; it has no effect on code.
+          Add-Content "$sal\sal.h" "`n#ifndef __inner_checkReturn`n#define __inner_checkReturn`n#endif"
           "TOOLKIT_DIR=$toolkit", "PSDK_DIR=$psdk", "NMAKE_EXE=$nmake", "INCLUDE=$sal" |
             Tee-Object -FilePath $env:GITHUB_ENV -Append
           "$toolkit\bin" >> $env:GITHUB_PATH
