@@ -129,6 +129,25 @@ TEST(changing_civics_takes_the_gold_and_causes_no_anarchy)
 	CHECK(player(0).getRevolutionTimer() > 0);
 }
 
+// Diplomacy can force a civic change that the player can't pay for.
+TEST(forced_civic_changes_never_cause_debt)
+{
+	newGame();
+	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
+	const int gold = player(0).getCivicChangeGoldCost(&civics[0]);
+	CHECK(gold > 5);
+	player(0).setGold(5);
+	player(0).revolution(&civics[0], true, false);
+	CHECK(player(0).isCivic(type<CivicTypes>("CIVIC_BUREAUCRACY")));
+	CHECK_EQUAL(0, player(0).getGold());
+
+	newGame();
+	player(0).setGold(gold + 7);
+	civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
+	player(0).revolution(&civics[0], true, false);
+	CHECK_EQUAL(7, player(0).getGold());
+}
+
 TEST(losing_ideological_influence_causes_political_instability)
 {
 	newGame();

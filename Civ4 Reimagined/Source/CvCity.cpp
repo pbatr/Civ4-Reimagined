@@ -3880,7 +3880,11 @@ void CvCity::hurry(HurryTypes eHurry)
 		GET_PLAYER(getOwnerINLINE()).gainSlavePoints(iHurryPopulation * GET_PLAYER(getOwnerINLINE()).getSlavePointsPerPopulationSacrificed(), this); // Civ4 Reimagined
 	}
 	
-	GET_PLAYER(getOwnerINLINE()).changePoliticalInstabilityProgress(1, "Slavery");
+	// Civ4 Reimagined
+	if (iHurryPopulation > 0)
+	{
+		GET_PLAYER(getOwnerINLINE()).changePoliticalInstabilityProgress(1, "Slavery");
+	}
 	
 	changeHurryAngerTimer(iHurryAngerLength);
 

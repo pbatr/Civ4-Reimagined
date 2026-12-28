@@ -2129,6 +2129,9 @@ void CvPlayer::initFreeState()
 	changeGold(GC.getEraInfo(GC.getGameINLINE().getStartEra()).getStartingGold());
 
 	clearResearchQueue();
+
+	// Civ4 Reimagined: The starting techs must not cause a crisis
+	resetInstabilityProgress();
 }
 
 
@@ -9579,7 +9582,8 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 		const int iGoldCost = getCivicChangeGoldCost(paeNewCivics);
 		if (iGoldCost > 0)
 		{
-			changeGold(-iGoldCost);
+			// A forced change (diplomacy) can cost more than the player has
+			changeGold(-std::min(iGoldCost, std::max(0, getGold())));
 		}
 	}
 
@@ -18312,7 +18316,7 @@ void CvPlayer::doGold()
 	if (getGold() < 0)
 	{
 		// Civ4 Reimagined
-		int iInstability = std::abs(std::max(1, getGold()/20));
+		int iInstability = std::max(1, -getGold()/20);
 		iInstability = std::min(iInstability, 5);
 		changeEconomicInstabilityProgress(iInstability, "Negative Treasury");
 
@@ -21833,6 +21837,10 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_bLegacyCivic); // Civ4 Reimagined
 	pStream->Read(&m_bFrenchRevolution); // Civ4 Reimagined
 	pStream->Read(&m_iCrisisTurns); // Civ4 Reimagined
+	if (uiFlag >= 6)
+	{
+		pStream->Read(&m_iCrisisCount); // Civ4 Reimagined
+	}
 	pStream->Read(&m_bCivilWarCrisis); // Civ4 Reimagined
 	pStream->Read(&m_bFamineCrisis); // Civ4 Reimagined
 	pStream->Read(&m_bInflationCrisis); // Civ4 Reimagined
@@ -22307,7 +22315,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag = 5;
+	uint uiFlag = 6;
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iStartingX);
@@ -22530,6 +22538,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_bLegacyCivic); // Civ4 Reimagined
 	pStream->Write(m_bFrenchRevolution); // Civ4 Reimagined
 	pStream->Write(m_iCrisisTurns); // Civ4 Reimagined
+	pStream->Write(m_iCrisisCount); // Civ4 Reimagined, uiFlag >= 6
 	pStream->Write(m_bCivilWarCrisis); // Civ4 Reimagined
 	pStream->Write(m_bFamineCrisis); // Civ4 Reimagined
 	pStream->Write(m_bInflationCrisis); // Civ4 Reimagined
@@ -26419,6 +26428,9 @@ bool CvPlayer::splitEmpire(int iAreaId)
 				}
 			}
 		}
+
+		// Civ4 Reimagined: The inherited techs must not cause a crisis
+		GET_PLAYER(eNewPlayer).resetInstabilityProgress();
 
 		for (int iTeam = 0; iTeam < MAX_TEAMS; ++iTeam)
 		{

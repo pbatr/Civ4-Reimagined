@@ -105,6 +105,45 @@ TEST(starting_techs_cause_no_instability)
 	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
+TEST(a_late_start_causes_no_instability)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_RENAISSANCE");
+	GC.getGame().initFreeState(); // gives the starting techs
+	CHECK(GET_TEAM(player(0).getTeam()).isHasTech(type<TechTypes>("TECH_CIVIL_SERVICE")));
+	CHECK_EQUAL(0, player(0).getInstabilityProgress());
+	CHECK_EQUAL(0, player(1).getInstabilityProgress());
+}
+
+TEST(inherited_techs_do_not_unsettle_new_colonies)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND"});
+	GC.getGame().setFinalInitialized(false); // the map isn't finished yet
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->getX() == 0 || plot->getX() == 10)
+		{
+			plot->setPlotType(PLOT_OCEAN, false, false);
+			plot->setTerrainType(type<TerrainTypes>("TERRAIN_COAST"), false, false);
+		}
+	}
+	GC.getMap().recalculateAreas();
+	GC.getGame().setFinalInitialized(true);
+	foundCity(0, 5, 5);
+	CvCity* overseas = foundCity(0, 14, 5);
+	foundCity(0, 14, 12);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).getEra() < ERA_RENAISSANCE)
+			giveTech(0, GC.getTechInfo((TechTypes)i).getType());
+	CHECK(player(0).splitEmpire(overseas->getArea()));
+	CHECK(player(1).isAlive());
+	CHECK_EQUAL(0, player(1).getParent());
+	CHECK_EQUAL(2, player(1).getNumCities());
+	CHECK(GET_TEAM(player(1).getTeam()).isHasTech(type<TechTypes>("TECH_CIVIL_SERVICE")));
+	CHECK_EQUAL(0, player(1).getPoliticalInstabilityProgress());
+	CHECK(player(1).getInstabilityProgress() < player(1).getInstabilityThreshold() / 10);
+}
+
 TEST(new_cities_cause_health_instability)
 {
 	newGame();
@@ -287,13 +326,17 @@ TEST(negative_income_causes_economic_instability)
 	CHECK_EQUAL(1, player(0).getEconomicInstabilityProgress());
 }
 
-TEST(running_out_of_gold_causes_economic_instability)
+TEST(more_debt_causes_more_economic_instability)
 {
-	newGame();
-	player(0).setGold(-10);
-	player(0).doTurn();
-	CHECK_EQUAL(0, player(0).getGold());
-	CHECK(player(0).getEconomicInstabilityProgress() > 0);
+	const int debts[][2] = {{10, 1}, {39, 1}, {40, 2}, {80, 4}, {100, 5}, {1000, 5}};
+	for (const auto& [debt, instability] : debts)
+	{
+		newGame();
+		player(0).setGold(-debt);
+		player(0).doTurn();
+		CHECK_EQUAL(0, player(0).getGold());
+		CHECK_EQUAL(instability, player(0).getEconomicInstabilityProgress());
+	}
 }
 
 TEST(sacrificing_population_causes_political_instability)
@@ -308,6 +351,19 @@ TEST(sacrificing_population_causes_political_instability)
 	city->hurry(sacrifice);
 	CHECK(city->getPopulation() < 10);
 	CHECK_EQUAL(1, player(0).getPoliticalInstabilityProgress());
+}
+
+TEST(buying_with_gold_causes_no_instability)
+{
+	newGame();
+	CvCity* city = foundCity(0, 5, 5);
+	player(0).setCivics(type<CivicOptionTypes>("CIVICOPTION_MILITARY"), type<CivicTypes>("CIVIC_MERCENARIES"));
+	player(0).setGold(10000);
+	city->pushOrder(ORDER_TRAIN, type<UnitTypes>("UNIT_WARRIOR"), UNITAI_ATTACK);
+	player(0).resetInstabilityProgress();
+	city->hurry(type<HurryTypes>("HURRY_GOLD_UNITS"));
+	CHECK(player(0).getGold() < 10000);
+	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
 // A city whose citizens are all healthy and happy
@@ -676,6 +732,7 @@ TEST(a_crisis_survives_saving_and_loading)
 	player(0).changeHealthInstabilityProgress(300, "test");
 	player(0).setIsInflationCrisis(true);
 	player(0).changeCrisisTurns(4);
+	player(0).changeCrisisCount(2);
 	MemoryStream save;
 	player(0).write(&save);
 	save.Rewind();
@@ -685,6 +742,7 @@ TEST(a_crisis_survives_saving_and_loading)
 	CHECK(save.AtEnd());
 	CHECK(player(0).isInflationCrisis() && !player(0).isCivilWarCrisis() && !player(0).isFamineCrisis());
 	CHECK_EQUAL(4, player(0).getCrisisTurns());
+	CHECK_EQUAL(2, player(0).getCrisisCount());
 	CHECK_EQUAL(1, player(0).getPoliticalInstabilityProgress());
 	CHECK_EQUAL(20, player(0).getEconomicInstabilityProgress());
 	CHECK_EQUAL(300, player(0).getHealthInstabilityProgress());
