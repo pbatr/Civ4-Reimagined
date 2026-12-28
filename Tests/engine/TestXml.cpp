@@ -133,6 +133,14 @@ void TestXml::addFolder(const std::string& folder)
 			files[normalise(fs::relative(entry.path(), folder).generic_string())] = entry.path().string();
 }
 
+void TestXml::enumerateFiles(std::vector<CvString>& result, const char* pattern) const
+{
+	const std::string path = normalise(pattern), folder = path.substr(0, path.find('*'));
+	for (const auto& file : files)
+		if (file.first.compare(0, folder.size(), folder) == 0)
+			result.push_back(file.first.c_str());
+}
+
 bool TestXml::LoadXml(FXml* xml, const TCHAR* file)
 {
 	const std::string key = normalise(file);

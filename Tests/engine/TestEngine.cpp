@@ -2,12 +2,28 @@
 #include "CvArtFileMgr.h"
 #include "CvEventReporter.h"
 #include "CvInfos.h"
+#include "CvGameTextMgr.h"
 #include "CvXMLLoadUtility.h"
+#include "TestTexts.h"
 #include "compat/fastar/FAStar.h"
 #include <stdexcept>
 
 namespace
 {
+	TestEngine::UserInterface user;
+
+	class TestInterface : public StubInterface
+	{
+	public:
+		int getLengthSelectionList() override { return user.unit ? 1 : 0; }
+		CvSelectionGroup* getSelectionList() override { return user.unit ? user.unit->getGroup() : NULL; }
+		CvUnit* getHeadSelectedUnit() override { return user.unit; }
+		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
+		CvPlot* getSelectionPlot() override { return user.unit ? user.unit->plot() : NULL; }
+		CvCity* getHeadSelectedCity() override { return user.city; }
+		bool isCityScreenUp() override { return user.city != NULL; }
+	};
+
 	// The DLL doesn't set these results itself, it relies on the answer from Python.
 	class TestPython : public StubPython
 	{
@@ -19,6 +35,8 @@ namespace
 			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
 				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
 				*result = 0;
+			if (function == "getOptionBOOL" || function == "getOptionINT")
+				*result = user.bugOptions ? 1 : 0;
 			return false;
 		}
 	};
@@ -28,6 +46,7 @@ namespace
 	{
 	public:
 		TestXml xml;
+		TestTexts texts;
 		std::vector<std::string> messages;
 
 		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
@@ -69,13 +88,26 @@ namespace
 		bool cacheWrite(CvCacheObject*) override { return true; }
 		bool fileManagerEnabled() override { return true; }
 		void MessageBox(const TCHAR* text, const TCHAR*) override { messages.push_back(text); }
-		CvWString getText(CvWString tag, ...) override { return tag; }
-		CvWString getObjectText(CvWString tag, uint, bool) override { return tag; }
+		bool shiftKey() override { return user.shift; }
+		bool ctrlKey() override { return user.ctrl; }
+		bool altKey() override { return user.alt; }
+		int getSymbolID(int symbol) override { return 0x2300 + symbol; }
+		void addText(const TCHAR* tag, const wchar* text, const wchar*, const wchar*) override { texts.add(tag, text); }
+		void enumerateFiles(std::vector<CvString>& files, const char* pattern) override { xml.enumerateFiles(files, pattern); }
+		CvWString getText(CvWString tag, ...) override
+		{
+			va_list args;
+			va_start(args, tag);
+			const std::wstring result = texts.format(tag.c_str(), args);
+			va_end(args);
+			return result.c_str();
+		}
+		CvWString getObjectText(CvWString tag, uint, bool) override { return getText(tag); }
 		uint getNumForms(CvWString) override { return 1; }
 
 	private:
 		CvDLLEntityIFaceBase entity;
-		StubInterface interface_;
+		TestInterface interface_;
 		StubEngine engine;
 		StubIniParser iniParser;
 		StubSymbol symbol;
@@ -106,7 +138,9 @@ int findType(const char* name)
 	return result;
 }
 
+TestEngine::UserInterface& TestEngine::userInterface() { return user; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
+const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
 
 // Same order as in the game
@@ -121,6 +155,7 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 
 	CvXMLLoadUtility loader;
 	require(loader.SetGlobalDefines(), "SetGlobalDefines");
+	require(loader.LoadGlobalText(), "LoadGlobalText");
 	require(loader.SetGlobalTypes(), "SetGlobalTypes");
 	require(loader.LoadBasicInfos(), "LoadBasicInfos");
 	require(loader.SetGlobalArtDefines(), "SetGlobalArtDefines");
@@ -128,11 +163,13 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 	require(loader.LoadPreMenuGlobals(), "LoadPreMenuGlobals");
 	require(loader.SetPostGlobalsGlobalDefines(), "SetPostGlobalsGlobalDefines");
 	require(loader.LoadPostMenuGlobals(), "LoadPostMenuGlobals");
+	GAMETEXT.assignFontIds(0x2100, 25);
 }
 
 void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed)
 {
 	CvInitCore& initCore = GC.getInitCore();
+	user = UserInterface();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
 	for (int i = 0; i < MAX_TEAMS; i++)
