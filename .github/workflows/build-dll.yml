@@ -97,10 +97,17 @@ jobs:
           $toolkit = $cl.Directory.Parent.FullName
           $psdk = $rc.Directory.Parent.FullName
           foreach ($p in "$toolkit\bin\link.exe", "$toolkit\lib\msvcrt.lib", "$toolkit\lib\msvcprt.lib",
-                         "$psdk\Include\windows.h", "$psdk\Include\crt\sal.h", "$psdk\Lib\winmm.lib", "$psdk\Lib\user32.lib") {
+                         "$psdk\Include\windows.h", "$psdk\Lib\winmm.lib", "$psdk\Lib\user32.lib") {
             if (-not (Test-Path $p)) { throw "Missing file: $p" }
           }
-          "TOOLKIT_DIR=$toolkit", "PSDK_DIR=$psdk", "NMAKE_EXE=$nmake" | Tee-Object -FilePath $env:GITHUB_ENV -Append
+          # The SDK headers need sal.h, which only ships with newer Visual Studio
+          # versions. Copy just the SAL headers so no other modern header leaks in.
+          $vcInclude = Join-Path (Get-Item $nmake).Directory.Parent.Parent.Parent.FullName 'include'
+          $sal = Join-Path $env:RUNNER_TEMP 'sal'
+          New-Item -ItemType Directory -Force $sal | Out-Null
+          Copy-Item "$vcInclude\sal.h", "$vcInclude\concurrencysal.h" $sal
+          "TOOLKIT_DIR=$toolkit", "PSDK_DIR=$psdk", "NMAKE_EXE=$nmake", "INCLUDE=$sal" |
+            Tee-Object -FilePath $env:GITHUB_ENV -Append
           "$toolkit\bin" >> $env:GITHUB_PATH
 
       - name: Save toolchain to cache
@@ -111,13 +118,10 @@ jobs:
           key: civ4-toolchain-v1
 
       # Paths given here override the ones hardcoded in the Makefile.
-      # INCLUDE is searched after the Makefile's own include paths, so the SDK's
-      # crt folder only supplies headers the 2003 toolkit lacks (sal.h).
       - name: Build release DLL
         shell: pwsh
         working-directory: Civ4 Reimagined/Source
         run: |
-          $env:INCLUDE = "$env:PSDK_DIR\Include\crt"
           & $env:NMAKE_EXE /NOLOGO Release "TOOLKIT=$env:TOOLKIT_DIR" "PSDK=$env:PSDK_DIR" 'YOURMOD=..'
           if ($LASTEXITCODE -ne 0) { throw "nmake failed with exit code $LASTEXITCODE" }
           Get-Item Release\CvGameCoreDLL.dll | Format-List FullName, Length
