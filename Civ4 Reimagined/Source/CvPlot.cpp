@@ -5802,7 +5802,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 		// Civ4 Reimagined
 		if (GC.getGameINLINE().isFinalInitialized())
 		{
-			CvCity* pCity;
+			CvCity* pCity = NULL;
 			CvPlot* pLoopPlot;
 			
 			for (int iI = -2; iI <= 2; iI++)
