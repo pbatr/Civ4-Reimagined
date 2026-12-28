@@ -2129,6 +2129,9 @@ void CvPlayer::initFreeState()
 	changeGold(GC.getEraInfo(GC.getGameINLINE().getStartEra()).getStartingGold());
 
 	clearResearchQueue();
+
+	// Civ4 Reimagined: The starting techs must not cause a crisis
+	resetInstabilityProgress();
 }
 
 
@@ -6755,7 +6758,7 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 		PromotionTypes leadershipPromotion = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_LEADERSHIP");
 		PromotionTypes moralePromotion = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_MORALE");
 		PromotionTypes commandoPromotion = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_COMMANDO");
-		std::vector<const PromotionTypes> tPromotion;
+		std::vector<PromotionTypes> tPromotion;
 		PromotionTypes selectedPromotion;
 	
 		if (!pUnit->isHasPromotion(tacticsPromotion) 
@@ -9579,7 +9582,8 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 		const int iGoldCost = getCivicChangeGoldCost(paeNewCivics);
 		if (iGoldCost > 0)
 		{
-			changeGold(-iGoldCost);
+			// A forced change (diplomacy) can cost more than the player has
+			changeGold(-std::min(iGoldCost, std::max(0, getGold())));
 		}
 	}
 
@@ -14086,7 +14090,7 @@ void CvPlayer::onTurnLogging() const
 		{
 			CvWStringBuffer szBuffer;
 			GAMETEXT.setScoreHelp(szBuffer, getID());
-			logBBAI("%S", szBuffer);
+			logBBAI("%S", szBuffer.getCString());
 
 			int iGameTurn = GC.getGameINLINE().getGameTurn();
 			logBBAI("  Total Score: %d, Population Score: %d (%d total pop), Land Score: %d, Tech Score: %d, Wonder Score: %d", calculateScore(), getPopScore(false), getTotalPopulation(), getLandScore(false), getTechScore(), getWondersScore());
@@ -18312,7 +18316,7 @@ void CvPlayer::doGold()
 	if (getGold() < 0)
 	{
 		// Civ4 Reimagined
-		int iInstability = std::abs(std::max(1, getGold()/20));
+		int iInstability = std::max(1, -getGold()/20);
 		iInstability = std::min(iInstability, 5);
 		changeEconomicInstabilityProgress(iInstability, "Negative Treasury");
 
@@ -21833,6 +21837,10 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_bLegacyCivic); // Civ4 Reimagined
 	pStream->Read(&m_bFrenchRevolution); // Civ4 Reimagined
 	pStream->Read(&m_iCrisisTurns); // Civ4 Reimagined
+	if (uiFlag >= 6)
+	{
+		pStream->Read(&m_iCrisisCount); // Civ4 Reimagined
+	}
 	pStream->Read(&m_bCivilWarCrisis); // Civ4 Reimagined
 	pStream->Read(&m_bFamineCrisis); // Civ4 Reimagined
 	pStream->Read(&m_bInflationCrisis); // Civ4 Reimagined
@@ -22036,9 +22044,9 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	ReadStreamableFFreeListTrashArray(m_eventsTriggered, pStream);
 
 	{
-		CvMessageQueue::_Alloc::size_type iSize;
+		unsigned int iSize;
 		pStream->Read(&iSize);
-		for (CvMessageQueue::_Alloc::size_type i = 0; i < iSize; i++)
+		for (unsigned int i = 0; i < iSize; i++)
 		{
 			CvTalkingHeadMessage message;
 			message.read(*pStream);
@@ -22048,9 +22056,9 @@ void CvPlayer::read(FDataStreamBase* pStream)
 
 	{
 		clearPopups();
-		CvPopupQueue::_Alloc::size_type iSize;
+		unsigned int iSize;
 		pStream->Read(&iSize);
-		for (CvPopupQueue::_Alloc::size_type i = 0; i < iSize; i++)
+		for (unsigned int i = 0; i < iSize; i++)
 		{
 			CvPopupInfo* pInfo = new CvPopupInfo();
 			if (NULL != pInfo)
@@ -22063,9 +22071,9 @@ void CvPlayer::read(FDataStreamBase* pStream)
 
 	{
 		clearDiplomacy();
-		CvDiploQueue::_Alloc::size_type iSize;
+		unsigned int iSize;
 		pStream->Read(&iSize);
-		for (CvDiploQueue::_Alloc::size_type i = 0; i < iSize; i++)
+		for (unsigned int i = 0; i < iSize; i++)
 		{
 			CvDiploParameters* pDiplo = new CvDiploParameters(NO_PLAYER);
 			if (NULL != pDiplo)
@@ -22307,7 +22315,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag = 5;
+	uint uiFlag = 6;
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iStartingX);
@@ -22530,6 +22538,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_bLegacyCivic); // Civ4 Reimagined
 	pStream->Write(m_bFrenchRevolution); // Civ4 Reimagined
 	pStream->Write(m_iCrisisTurns); // Civ4 Reimagined
+	pStream->Write(m_iCrisisCount); // Civ4 Reimagined, uiFlag >= 6
 	pStream->Write(m_bCivilWarCrisis); // Civ4 Reimagined
 	pStream->Write(m_bFamineCrisis); // Civ4 Reimagined
 	pStream->Write(m_bInflationCrisis); // Civ4 Reimagined
@@ -22723,7 +22732,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	WriteStreamableFFreeListTrashArray(m_eventsTriggered, pStream);
 
 	{
-		CvMessageQueue::_Alloc::size_type iSize = m_listGameMessages.size();
+		unsigned int iSize = m_listGameMessages.size();
 		pStream->Write(iSize);
 		CvMessageQueue::iterator it;
 		for (it = m_listGameMessages.begin(); it != m_listGameMessages.end(); ++it)
@@ -22744,7 +22753,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 		{
 			gDLL->getInterfaceIFace()->getDisplayedButtonPopups(currentPopups);
 		}
-		CvPopupQueue::_Alloc::size_type iSize = m_listPopups.size() + currentPopups.size();
+		unsigned int iSize = m_listPopups.size() + currentPopups.size();
 		pStream->Write(iSize);
 		CvPopupQueue::iterator it;
 		for (it = currentPopups.begin(); it != currentPopups.end(); ++it)
@@ -22766,7 +22775,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	}
 
 	{
-		CvDiploQueue::_Alloc::size_type iSize = m_listDiplomacy.size();
+		unsigned int iSize = m_listDiplomacy.size();
 		pStream->Write(iSize);
 		CvDiploQueue::iterator it;
 		for (it = m_listDiplomacy.begin(); it != m_listDiplomacy.end(); ++it)
@@ -25426,7 +25435,7 @@ void CvPlayer::doFamineCrisis()
 		changeUnhealthyPopulationModifier(150);
 	}
 
-	const iDisbandingUnits = getNumUnits() / 14;
+	const int iDisbandingUnits = getNumUnits() / 14;
 
 	if (iDisbandingUnits > 0)
 	{
@@ -26419,6 +26428,9 @@ bool CvPlayer::splitEmpire(int iAreaId)
 				}
 			}
 		}
+
+		// Civ4 Reimagined: The inherited techs must not cause a crisis
+		GET_PLAYER(eNewPlayer).resetInstabilityProgress();
 
 		for (int iTeam = 0; iTeam < MAX_TEAMS; ++iTeam)
 		{

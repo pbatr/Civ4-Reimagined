@@ -1,0 +1,44 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4CursorInfo>
+	<CursorInfos>
+		<CursorInfo>
+			<Type>CURSOR_AIRBOMB</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_AIRLIFT</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_AIRSTRIKE</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_DEFAULT</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_EDIT</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_GO_TO</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_GRIP</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_NUKE</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_PARADROP</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_PING</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_REBASE</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_RECON</Type>
+		</CursorInfo>
+		<CursorInfo>
+			<Type>CURSOR_ROUTE_TO</Type>
+		</CursorInfo>
+	</CursorInfos>
+</Civ4CursorInfo>

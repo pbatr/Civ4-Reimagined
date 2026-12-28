@@ -1,0 +1,11 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4EffectInfos>
+	<EffectInfos>
+		<EffectInfo>
+			<Type>EFFECT_BIRDSCATTER</Type>
+		</EffectInfo>
+		<EffectInfo>
+			<Type>EFFECT_FOOTSTEP_ON</Type>
+		</EffectInfo>
+	</EffectInfos>
+</Civ4EffectInfos>

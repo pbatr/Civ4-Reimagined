@@ -28,3 +28,12 @@ the Civ4 SDK code.
 
 This project is an unofficial fan-made modification and is not affiliated
 with or endorsed by Firaxis Games or 2K Games.
+
+## openciv4
+
+`Tests/compat` contains files from [openciv4-dll](https://github.com/bssth/openciv4-dll)
+and, in `Tests/compat/fastar`, from [openciv4](https://github.com/bssth/openciv4).
+They are only used to run the unit tests and are not part of the mod.
+
+Copyright (c) 2026 Borys Stelmakh and the openciv4 contributors. MIT License, see
+`Tests/compat/LICENSE` and `Tests/compat/fastar/LICENSE`.

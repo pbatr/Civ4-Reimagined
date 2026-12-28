@@ -6933,7 +6933,7 @@ int CvUnit::getTradeGold(const CvPlot* pPlot) const
 		iDistanceModifier /= GC.getMapINLINE().maxPlotDistance();
 		iDistanceModifier = std::min(65, iDistanceModifier);
 
-		const iBonusModifier = getTradeGoldHappinessBonusModifier(pCity);
+		const int iBonusModifier = getTradeGoldHappinessBonusModifier(pCity);
 		
 		iGold *= 100 + iPopulationModifier + iDistanceModifier + iBonusModifier;
 		iGold /= 100;
@@ -7398,7 +7398,7 @@ bool CvUnit::espionage(EspionageMissionTypes eMission, int iData)
 					setXY(pCity->getX_INLINE(), pCity->getY_INLINE(), false, false, false);
 
 					// Civ4 Reimagined
-					const iGreatSpyPoints = (100 + GC.getEspionageMissionInfo(eMission).getDifficultyMod()) * GC.getDefineINT("GREAT_SPY_POINTS_PER_MISSION") / 100;
+					const int iGreatSpyPoints = (100 + GC.getEspionageMissionInfo(eMission).getDifficultyMod()) * GC.getDefineINT("GREAT_SPY_POINTS_PER_MISSION") / 100;
 
 					if (iGreatSpyPoints > 0)
 					{

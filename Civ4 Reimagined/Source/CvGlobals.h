@@ -14,7 +14,7 @@ static inline int ROUND_DIVIDE(int numer, int denom)
     return result;
 }
 
-unsigned int round_div(unsigned int dividend, unsigned int divisor)
+inline unsigned int round_div(unsigned int dividend, unsigned int divisor)
 {
     return (dividend + (divisor / 2)) / divisor;
 }

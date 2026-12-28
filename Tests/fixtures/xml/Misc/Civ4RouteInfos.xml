@@ -1,0 +1,17 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4RouteInfos>
+	<RouteInfos>
+		<RouteInfo>
+			<Type>ROUTE_ROAD</Type>
+			<iAdvancedStartCost>12</iAdvancedStartCost>
+			<iMovement>30</iMovement>
+			<iFlatMovement>30</iFlatMovement>
+		</RouteInfo>
+		<RouteInfo>
+			<Type>ROUTE_RAILROAD</Type>
+			<iAdvancedStartCost>60</iAdvancedStartCost>
+			<iMovement>6</iMovement>
+			<iFlatMovement>6</iFlatMovement>
+		</RouteInfo>
+	</RouteInfos>
+</Civ4RouteInfos>

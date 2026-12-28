@@ -1,0 +1,11 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4InvisibleInfos>
+	<InvisibleInfos>
+		<InvisibleInfo>
+			<Type>INVISIBLE_SUBMARINE</Type>
+		</InvisibleInfo>
+		<InvisibleInfo>
+			<Type>INVISIBLE_STEALTH</Type>
+		</InvisibleInfo>
+	</InvisibleInfos>
+</Civ4InvisibleInfos>

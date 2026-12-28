@@ -1,0 +1,8 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4ClimateInfo>
+	<ClimateInfos>
+		<ClimateInfo>
+			<Type>CLIMATE_TEMPERATE</Type>
+		</ClimateInfo>
+	</ClimateInfos>
+</Civ4ClimateInfo>
