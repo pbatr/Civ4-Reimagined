@@ -23064,7 +23064,7 @@ int CvUnitAI::AI_tradeMissionValue(CvPlot*& pBestPlot, int iThreshold)
 	pBestPlot = NULL;
 
 	int iBestValue = 0;
-	int iBestPathTurns = INT_MAX;
+	int iBestPathTurns = 0;
 	int iLoop;
 
 	if (getUnitInfo().getBaseTrade() <= 0 && getUnitInfo().getTradeMultiplier() <= 0)
@@ -23132,7 +23132,7 @@ int CvUnitAI::AI_greatWorkValue(CvPlot*& pBestPlot, int iThreshold)
 	pBestPlot = NULL;
 
 	int iBestValue = 0;
-	int iBestPathTurns = INT_MAX;
+	int iBestPathTurns = 0;
 	int iLoop;
 
 	if (getUnitInfo().getGreatWorkCulture() == 0)
