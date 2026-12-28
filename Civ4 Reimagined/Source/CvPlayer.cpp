@@ -10189,6 +10189,15 @@ int CvPlayer::getCivicChangeGoldCost(CivicTypes* paeNewCivics) const
 		}
 	}
 
+	return calculateCivicChangeGold(iPercent);
+}
+
+
+/*
+ *	The price of changing civics. 100 percent is one civic without influence loss of the current ideology.
+ */
+int CvPlayer::calculateCivicChangeGold(int iPercent) const
+{
 	int iGoldCost = GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST") + getTotalPopulation() * GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_PER_POPULATION");
 	iGoldCost = iGoldCost * iPercent / 100;
 	iGoldCost = iGoldCost * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getAnarchyPercent() / 100;

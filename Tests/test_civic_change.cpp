@@ -415,3 +415,114 @@ TEST(ideologies_matter_from_the_first_era)
 	CHECK_EQUAL(0, player(0).AI_getDifferentIdeologyAttitude((PlayerTypes)1));
 	CHECK(player(0).AI_getSameIdeologyAttitude((PlayerTypes)1) > 0);
 }
+
+// -------- The AI --------
+
+// An AI with a city and enough techs for new civics, but without gold
+static CvPlayerAI& newAIGame()
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"});
+	CvPlayerAI& ai = player(1);
+	CHECK(!ai.isHuman());
+	giveTechs(ai, {"TECH_POLYTHEISM", "TECH_METAL_CASTING", "TECH_MONARCHY", "TECH_CIVIL_SERVICE"});
+	foundCity(ai, 5, 5, 10);
+	ai.setGold(0);
+	return ai;
+}
+
+// Lets the AI look at its civics
+static void thinkAboutCivics(CvPlayerAI& ai)
+{
+	ai.AI_setCivicTimer(0);
+	ai.setRevolutionTimer(0);
+	ai.AI_doTurnPre();
+}
+
+TEST(the_ai_saves_gold_for_better_civics_and_then_adopts_them)
+{
+	CvPlayerAI& ai = newAIGame();
+	const std::vector<CivicTypes> before = civicsWith(ai, {});
+	thinkAboutCivics(ai);
+	CHECK(before == civicsWith(ai, {}));
+	const int savings = ai.AI_getExtraGoldTarget();
+	CHECK(savings > 0);
+	CHECK(ai.AI_goldTarget() >= savings);
+
+	ai.setGold(savings);
+	thinkAboutCivics(ai);
+	CHECK(before != civicsWith(ai, {}));
+	CHECK(ai.getGold() >= 0);
+	CHECK(ai.getGold() < savings);
+	CHECK_EQUAL(0, ai.AI_getExtraGoldTarget());
+}
+
+TEST(the_ai_picks_the_most_valuable_civics_that_it_can_afford)
+{
+	CvPlayerAI& ai = newAIGame();
+	const std::vector<CivicTypes> wanted = civicsWith(ai, {"CIVIC_ORGANIZED_RELIGION", "CIVIC_STANDING_ARMY"});
+	std::vector<int> gain(wanted.size(), 0);
+	gain[GC.getCivicInfo(type<CivicTypes>("CIVIC_ORGANIZED_RELIGION")).getCivicOptionType()] = 50;
+	gain[GC.getCivicInfo(type<CivicTypes>("CIVIC_STANDING_ARMY")).getCivicOptionType()] = 30;
+	const int one = cost(ai, {"CIVIC_ORGANIZED_RELIGION"});
+
+	std::vector<CivicTypes> civics = wanted;
+	const int both = ai.AI_selectCivicChanges(civics, gain, 2 * one);
+	CHECK(civics == wanted);
+	civics = wanted;
+	const int best = ai.AI_selectCivicChanges(civics, gain, 2 * one - 1);
+	CHECK(civics == civicsWith(ai, {"CIVIC_ORGANIZED_RELIGION"}));
+	CHECK(0 < best && best < both);
+	civics = wanted;
+	CHECK_EQUAL(0, ai.AI_selectCivicChanges(civics, gain, one - 1));
+	CHECK(civics == civicsWith(ai, {}));
+}
+
+TEST(the_ai_leaves_out_civics_that_are_not_worth_their_price)
+{
+	CvPlayerAI& ai = newAIGame();
+	std::vector<CivicTypes> civics = civicsWith(ai, {"CIVIC_ORGANIZED_RELIGION", "CIVIC_STANDING_ARMY"});
+	std::vector<int> gain(civics.size(), 0);
+	gain[GC.getCivicInfo(type<CivicTypes>("CIVIC_ORGANIZED_RELIGION")).getCivicOptionType()] = 50;
+	CHECK(ai.AI_selectCivicChanges(civics, gain, 100000) > 0);
+	CHECK(civics == civicsWith(ai, {"CIVIC_ORGANIZED_RELIGION"}));
+}
+
+TEST(the_ai_keeps_its_ideology_until_a_golden_age)
+{
+	CvPlayerAI& ai = newAIGame();
+	unlockLiberalCivics(ai);
+	const std::vector<CivicTypes> wanted = civicsWith(ai, LIBERAL_CIVICS);
+	CHECK(!ai.canAdoptIdeology(IDEOLOGY_LIBERALISM));
+	std::vector<int> gain(wanted.size(), 50);
+	std::vector<CivicTypes> civics = wanted;
+	const int withoutGoldenAge = ai.AI_selectCivicChanges(civics, gain, 100000);
+	CHECK(withoutGoldenAge > 0); // Some of the civics are still possible
+	CHECK(civics != wanted);
+	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, ai.computeIdeologyFromCivics(&civics[0]));
+
+	ai.changeGoldenAgeTurns(5);
+	civics = wanted;
+	CHECK(ai.AI_selectCivicChanges(civics, gain, 0) > withoutGoldenAge);
+	CHECK(civics == wanted);
+}
+
+TEST(the_ai_values_a_golden_age_more_when_civic_changes_cost_gold)
+{
+	CvPlayerAI& ai = newAIGame();
+	CvArea* area = GC.getMap().plot(5, 5)->area();
+	CHECK(ai.AI_calculateGoldenAgeValue(true) > ai.AI_calculateGoldenAgeValue(false));
+	ai.processBuilding(type<BuildingTypes>("BUILDING_CRISTO_REDENTOR"), 1, area);
+	CHECK_EQUAL(ai.AI_calculateGoldenAgeValue(false), ai.AI_calculateGoldenAgeValue(true));
+}
+
+TEST(the_ai_values_free_civic_changes_only_once)
+{
+	CvPlayerAI& ai = newAIGame();
+	const CivicOptionTypes military = (CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_STANDING_ARMY")).getCivicOptionType();
+	const CivicOptionTypes religion = (CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_ORGANIZED_RELIGION")).getCivicOptionType();
+	const int value = ai.AI_freeCivicOptionValue(military);
+	CHECK(value > 0);
+	ai.processBuilding(type<BuildingTypes>("BUILDING_PENTAGON"), 1, GC.getMap().plot(5, 5)->area());
+	CHECK_EQUAL(0, ai.AI_freeCivicOptionValue(military));
+	CHECK_EQUAL(value, ai.AI_freeCivicOptionValue(religion));
+}

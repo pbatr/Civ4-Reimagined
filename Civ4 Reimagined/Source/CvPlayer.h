@@ -315,6 +315,7 @@ public:
 
 	DllExport int getCivicAnarchyLength(CivicTypes* paeNewCivics) const;	// Exposed to Python
 	int getCivicChangeGoldCost(CivicTypes* paeNewCivics) const;	// Exposed to Python
+	int calculateCivicChangeGold(int iPercent) const;
 	IdeologyTypes computeIdeologyFromCivics(CivicTypes* paeCivics) const;
 	bool canAdoptIdeology(IdeologyTypes eNewIdeology) const;
 	DllExport int getReligionAnarchyLength() const;	// Exposed to Python

@@ -4443,13 +4443,19 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				iValue += ((kBuilding.getGlobalGreatPeopleRateModifier() * iNumCities) / (kOwner.AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY) ? 2 : 4));
 
 			// Civ4 Reimagined
-			if (GET_PLAYER(getOwnerINLINE()).getMaxAnarchyTurns() > 0)
+			// The gold that we save when civic changes are free. (44 commerce are worth about 1 commerce per turn, see golden age buildings.)
+			for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 			{
-				iValue += (-kBuilding.getAnarchyModifier()) * std::max(3, (GC.getNumEraInfos() - kOwner.getCurrentEra())) / (GC.getNumEraInfos() + 1);
-				if (kBuilding.getNoAnarchyCivicOption() != NO_CIVICOPTION && !GET_PLAYER(getOwnerINLINE()).isHasNoAnarchyCivicOption((CivicOptionTypes)kBuilding.getNoAnarchyCivicOption()))
+				if (kBuilding.getNoAnarchyCivicOption() == iI || kBuilding.getAnarchyModifier() <= -100)
 				{
-					iValue += std::max(15, 30 * (GC.getNumEraInfos() - kOwner.getCurrentEra()) / (GC.getNumEraInfos() + 1));
+					iValue += kOwner.AI_freeCivicOptionValue((CivicOptionTypes)iI) / 11;
 				}
+			}
+
+			// Anarchy only happens when changing the religion.
+			if (kOwner.getMaxAnarchyTurns() > 0)
+			{
+				iValue += -kBuilding.getAnarchyModifier() / 10;
 			}
 
 			iValue += (-(kBuilding.getGlobalHurryModifier()) * 2);

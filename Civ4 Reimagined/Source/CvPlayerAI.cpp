@@ -29,6 +29,7 @@
 
 //#define GREATER_FOUND_RANGE			(5)
 #define CIVIC_CHANGE_DELAY			(10) // Civ4 Reimagined, was 20
+#define CIVIC_SAVING_DELAY			(3) // Civ4 Reimagined: turns until the AI looks again at civics that it can't have yet
 #define RELIGION_CHANGE_DELAY		(15)
 
 // statics
@@ -18428,45 +18429,39 @@ int CvPlayerAI::AI_calculateGoldenAgeValue(bool bConsiderRevolution) const
     }
 
 	// K-Mod. Add some value if we would use the opportunity to switch civics
-	// Note: this first "if" isn't necessary. It just saves us checking civics when we don't need to.
-	if (bConsiderRevolution && getMaxAnarchyTurns() != 0 && !isGoldenAge() && getAnarchyModifier() + 100 > 0)
+	// Civ4 Reimagined: A golden age saves the gold for the change and allows a new ideology.
+	if (bConsiderRevolution && !isGoldenAge() && getNumCities() > 0)
 	{
 		std::vector<CivicTypes> aeBestCivics(GC.getNumCivicOptionInfos());
-		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
-		{
-			aeBestCivics[iI] = getCivics((CivicOptionTypes)iI);
-		}
+		std::vector<int> aiGain(GC.getNumCivicOptionInfos(), 0);
+		int iGoldenAgeGain = 0;
 
 		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 		{
-			int iCurrentValue = AI_civicValue(aeBestCivics[iI]);
+			aeBestCivics[iI] = getCivics((CivicOptionTypes)iI);
+			if (aeBestCivics[iI] == NO_CIVIC)
+			{
+				continue;
+			}
+
+			const int iCurrentValue = AI_civicValue(aeBestCivics[iI]);
 			int iBestValue;
 			CivicTypes eNewCivic = AI_bestCivic((CivicOptionTypes)iI, &iBestValue);
-			
-			// using a 10 percent thresold. (cf the higher threshold used in AI_doCivics)
-			if (aeBestCivics[iI] != NO_CIVIC && 100*iBestValue > 110*iCurrentValue)
+
+			// using a 10 percent threshold, like AI_isWorthCivicChange
+			if (eNewCivic != NO_CIVIC && 10 * (iBestValue - iCurrentValue) > abs(iCurrentValue))
 			{
 				aeBestCivics[iI] = eNewCivic;
+				aiGain[iI] = iBestValue - iCurrentValue;
+				iGoldenAgeGain += aiGain[iI];
 				if (gPlayerLogLevel > 0) logBBAI("      %S wants a golden age to switch to %S (value: %d vs %d)", getCivilizationDescription(0), GC.getCivicInfo(eNewCivic).getDescription(0), iBestValue, iCurrentValue);
 			}
 		}
 
-		int iAnarchyLength = getCivicAnarchyLength(&aeBestCivics[0]);
-		const IdeologyTypes eIdeology = AI_bestIdeology(&aeBestCivics[0]);
-
-		if (iAnarchyLength > 0 && !(isFrenchRevolution() && eIdeology == IDEOLOGY_LIBERALISM))
+		if (iGoldenAgeGain > 0)
 		{
-			// we would switch; so what is the negation of anarchy worth?
-			for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
-			{
-				iTempValue = getCommerceRate((CommerceTypes)iI) * iAnarchyLength;
-				iTempValue *= AI_commerceWeight((CommerceTypes)iI);
-				iTempValue /= 100;
-				iValue += iTempValue;
-			}
-			// production and GGP matter too, but I don't really want to try to evaluate them properly. Sorry.
-			iValue += getTotalPopulation() * iAnarchyLength;
-			// On the other hand, I'm ignoring the negation of maintenance cost.
+			// What could we get without a golden age, if we save enough gold?
+			iValue += std::max(0, iGoldenAgeGain * AI_civicChangeTurns() - AI_selectCivicChanges(aeBestCivics, aiGain, MAX_INT));
 		}
 	}
 	// K-Mod end
@@ -19128,6 +19123,160 @@ void CvPlayerAI::AI_doCommerce()
 	verifyGoldCommercePercent();
 }
 
+// Civ4 Reimagined: For how many turns the AI expects to keep a civic when it compares its value with the price
+int CvPlayerAI::AI_civicChangeTurns() const
+{
+	return std::max(1, 20 * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getAnarchyPercent() / 100);
+}
+
+
+// Civ4 Reimagined: Whether a civic is clearly better than the current one, and worth its price.
+// The values are not exact, so a change needs an advantage of 10 percent. Otherwise the AI would switch back and forth.
+bool CvPlayerAI::AI_isWorthCivicChange(CivicTypes eNewCivic, int iCurrentValue, int iNewValue) const
+{
+	const int iGain = iNewValue - iCurrentValue;
+	if (iGain <= 0 || 10 * iGain <= abs(iCurrentValue))
+	{
+		return false;
+	}
+
+	std::vector<CivicTypes> aeCivics(GC.getNumCivicOptionInfos());
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		aeCivics[iI] = getCivics((CivicOptionTypes)iI);
+	}
+	aeCivics[GC.getCivicInfo(eNewCivic).getCivicOptionType()] = eNewCivic;
+
+	const int iCost = getCivicChangeGoldCost(&aeCivics[0]);
+	return iGain * AI_civicChangeTurns() > iCost * AI_commerceWeight(COMMERCE_GOLD) / 100;
+}
+
+
+// Civ4 Reimagined: Keeps the most valuable changes in aeCivics that are allowed and cost no more than iMaxGold,
+// and sets the other civic options back to the current civics.
+// aiGain is the additional value per turn for each civic option.
+// Returns how much all kept changes are worth after paying for them, in units of commerce.
+int CvPlayerAI::AI_selectCivicChanges(std::vector<CivicTypes>& aeCivics, const std::vector<int>& aiGain, int iMaxGold) const
+{
+	std::vector<CivicTypes> aeCurrent(GC.getNumCivicOptionInfos());
+	std::vector<int> aiChanged;
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		aeCurrent[iI] = getCivics((CivicOptionTypes)iI);
+		if (aeCivics[iI] != aeCurrent[iI])
+		{
+			aiChanged.push_back(iI);
+		}
+	}
+
+	std::vector<CivicTypes> aeBest = aeCurrent;
+	int iBestValue = 0;
+
+	// There are only a few civic options, so simply try every combination.
+	for (int iCombination = 1; iCombination < (1 << (int)aiChanged.size()); iCombination++)
+	{
+		std::vector<CivicTypes> aeTest = aeCurrent;
+		int iGain = 0;
+		for (int iI = 0; iI < (int)aiChanged.size(); iI++)
+		{
+			if (iCombination & (1 << iI))
+			{
+				aeTest[aiChanged[iI]] = aeCivics[aiChanged[iI]];
+				iGain += aiGain[aiChanged[iI]];
+			}
+		}
+
+		const int iCost = getCivicChangeGoldCost(&aeTest[0]);
+		const int iValue = iGain * AI_civicChangeTurns() - iCost * AI_commerceWeight(COMMERCE_GOLD) / 100;
+		if (iValue <= iBestValue || iCost > iMaxGold || !canAdoptIdeology(computeIdeologyFromCivics(&aeTest[0])))
+		{
+			continue;
+		}
+
+		bool bValid = true;
+		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		{
+			if (GC.getGameINLINE().isForceCivicOption((CivicOptionTypes)iI) && !GC.getGameINLINE().isForceCivic(aeTest[iI]))
+			{
+				bValid = false;
+			}
+		}
+
+		if (bValid)
+		{
+			iBestValue = iValue;
+			aeBest = aeTest;
+		}
+	}
+
+	aeCivics = aeBest;
+	return iBestValue;
+}
+
+
+// Civ4 Reimagined: Tries out the best civic for each civic option, one after the other. This way, each choice depends on the earlier ones.
+// Returns the additional value per turn of all changes. abWait marks the civic options that should stay as they are.
+int CvPlayerAI::AI_tryCivics(std::vector<CivicTypes>& aeCivics, std::vector<int>& aiGain, const std::vector<bool>& abWait, bool bStateReligion, IdeologyTypes eBestIdeology, bool bReverse)
+{
+	const int iNumOptions = GC.getNumCivicOptionInfos();
+	int iTotalGain = 0;
+
+	for (int iStep = 0; iStep < iNumOptions; iStep++)
+	{
+		const int iI = bReverse ? iNumOptions - 1 - iStep : iStep;
+		const CivicTypes eOldCivic = getCivics((CivicOptionTypes)iI);
+		aeCivics[iI] = eOldCivic;
+		aiGain[iI] = 0;
+
+		if (abWait[iI])
+		{
+			continue;
+		}
+
+		processCivics(eOldCivic, -1);
+
+		const int iOldValue = AI_civicValue(eOldCivic, false, bStateReligion, 0, eBestIdeology);
+		int iNewValue;
+		const CivicTypes eNewCivic = AI_bestCivic((CivicOptionTypes)iI, &iNewValue, false, bStateReligion, 0, eBestIdeology);
+
+		if (eNewCivic != NO_CIVIC && eNewCivic != eOldCivic && AI_isWorthCivicChange(eNewCivic, iOldValue, iNewValue))
+		{
+			if (gPlayerLogLevel > 0) logBBAI("    %S prefers %S to %S (value: %d vs %d)", getCivilizationDescription(0), GC.getCivicInfo(eNewCivic).getDescription(0), GC.getCivicInfo(eOldCivic).getDescription(0), iNewValue, iOldValue);
+			aeCivics[iI] = eNewCivic;
+			aiGain[iI] = iNewValue - iOldValue;
+			iTotalGain += aiGain[iI];
+		}
+
+		processCivics(aeCivics[iI], 1);
+	}
+
+	// Switch back to the old civics
+	for (int iI = 0; iI < iNumOptions; iI++)
+	{
+		if (aeCivics[iI] != getCivics((CivicOptionTypes)iI))
+		{
+			processCivics(aeCivics[iI], -1);
+			processCivics(getCivics((CivicOptionTypes)iI), 1);
+		}
+	}
+
+	return iTotalGain;
+}
+
+
+// Civ4 Reimagined: How much gold the AI expects to save if changes of this civic option are free, in units of commerce
+int CvPlayerAI::AI_freeCivicOptionValue(CivicOptionTypes eCivicOption) const
+{
+	if (isHasNoAnarchyCivicOption(eCivicOption))
+	{
+		return 0;
+	}
+
+	// About one paid change per era
+	return calculateCivicChangeGold(100) * AI_commerceWeight(COMMERCE_GOLD) / 100 * std::max(1, GC.getNumEraInfos() - getCurrentEra());
+}
+
+
 // K-Mod. I've rewriten most of this function, based on edits from BBAI. I don't know what's original bts code and what's not.
 // (the BBAI implementation had some bugs)
 // Heavily edited by Civ4 Reimagined
@@ -19163,17 +19312,12 @@ void CvPlayerAI::AI_doCivics()
 	// FAssertMsg(AI_getCivicTimer() == 0, "AI Civic timer is expected to be 0"); // Disabled by K-Mod
 
 	std::vector<CivicTypes> aeBestCivic(GC.getNumCivicOptionInfos());
-	std::vector<CivicTypes> aeNewCivic(GC.getNumCivicOptionInfos());
-	std::vector<CivicTypes> aeOldCivic(GC.getNumCivicOptionInfos());
 	std::vector<int> aiCurrentValue(GC.getNumCivicOptionInfos());
 	std::vector<int> aiHappy(GC.getNumCivicOptionInfos());
 	
-	int iAnarchyLength = 0;
 	int iPass = 0;
-	int iThreshold = 0;
 	
-	bool bWillSwitch = false;
-	bool bWantSwitch = false;
+	bool bSwitch = false;
 	bool bNoWarWeariness = false;
 	bool bStateReligion = GC.getCivicInfo(getCivics((CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_RELIGION"))).isStateReligion();
 
@@ -19182,9 +19326,6 @@ void CvPlayerAI::AI_doCivics()
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
 		aeBestCivic[iI] = getCivics((CivicOptionTypes)iI);
-		// Civ4 Reimagined: (NewCivic[] was not an array before, didn't calculate anarchy turns for civic changes.
-		aeNewCivic[iI] = aeBestCivic[iI];
-		aeOldCivic[iI] = aeBestCivic[iI];
 		
 		const CvCivicInfo& kCurrentCivic = GC.getCivicInfo(aeBestCivic[iI]);
 		if (kCurrentCivic.getWarWearinessModifier() == -100 )
@@ -19235,6 +19376,11 @@ void CvPlayerAI::AI_doCivics()
 	
 	if (gPlayerLogLevel > 2) logBBAI("----- Civic Evaluation %S ------",getCivilizationDescription(0));
 	
+	const std::vector<int> aiOldValue = aiCurrentValue;
+
+	AI_setExtraGoldTarget(0); // We decide again whether to save gold for new civics.
+
+	// First find out which civics we would like to have.
 	do
 	{
 		iPass++;
@@ -19246,338 +19392,153 @@ void CvPlayerAI::AI_doCivics()
 			{
 				aiCurrentValue[iI] = AI_civicValue(aeBestCivic[iI], bNoWarWeariness, bStateReligion, aiHappy[iI]);
 			}
-		
 		}
-		bWillSwitch = false;
-		bWantSwitch = false;
+
+		bSwitch = false;
 		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 		{
 			int iBestValue;
-			
-			aeNewCivic[iI] = AI_bestCivic((CivicOptionTypes)iI, &iBestValue, bNoWarWeariness, bStateReligion, aiHappy[iI]);
+			const CivicTypes eNewCivic = AI_bestCivic((CivicOptionTypes)iI, &iBestValue, bNoWarWeariness, bStateReligion, aiHappy[iI]);
 
-			int iTestAnarchy = getCivicAnarchyLength(&aeNewCivic[0]);
-			
-			if (aiCurrentValue[iI] >= 0)
+			if (eNewCivic == NO_CIVIC || eNewCivic == aeBestCivic[iI] || !AI_isWorthCivicChange(eNewCivic, aiCurrentValue[iI], iBestValue))
 			{
-				if (iTestAnarchy > iAnarchyLength)
-				{
-					if (iPass > 1 || bWantSwitch)
-						iThreshold = 20;
-					else
-						iThreshold = 100;
-				}
-				else
-				{
-					if (iPass > 2 || iTestAnarchy == 0)
-						iThreshold = 0;
-					else
-						iThreshold = 20;
-				}
+				continue;
 			}
-			else
-			{
-				if (iTestAnarchy > iAnarchyLength)
-				{
-					if (iPass > 1 || bWantSwitch)
-						iThreshold = -17;
-					else
-						iThreshold = -50;
-				}
-				else
-				{
-					if (iPass > 2 || iTestAnarchy == 0)
-						iThreshold = 0;
-					else
-						iThreshold = -17;
-				}
-			}
-			
-			//int iThreshold = aiCurrentValue[iI] >= 0 ? (iTestAnarchy > iAnarchyLength ? ((iPass > 1) | bWantSwitch ? 20 : 100) : 5) : (iTestAnarchy > iAnarchyLength ? (!bFirstPass | bWantSwitch ? -17 : -50) : -5);
 
-			if (aeNewCivic[iI] != aeBestCivic[iI])
+			FAssert(aeBestCivic[iI] != NO_CIVIC);
+			if (gPlayerLogLevel > 0) logBBAI("    %S would like to switch from %S to %S (value: %d vs %d)",
+				getCivilizationDescription(0),
+				GC.getCivicInfo(aeBestCivic[iI]).getDescription(0),
+				GC.getCivicInfo(eNewCivic).getDescription(0),
+				aiCurrentValue[iI],
+				iBestValue);
+
+			if (GC.getCivicInfo(eNewCivic).getWarWearinessModifier() == -100)
+				bNoWarWeariness = true;
+			else if (GC.getCivicInfo(aeBestCivic[iI]).getWarWearinessModifier() == -100)
+				bNoWarWeariness = false;
+
+			if (iI == GC.getInfoTypeForString("CIVICOPTION_RELIGION"))
 			{
-				if (((100*iBestValue > (100+iThreshold)*aiCurrentValue[iI]) && (iThreshold <= 20 || (iBestValue-aiCurrentValue[iI]) > 50)) || (iBestValue - aiCurrentValue[iI] > 100))
-				{
-					FAssert(aeBestCivic[iI] != NO_CIVIC);
-					if (gPlayerLogLevel > 0) logBBAI("    %S decides to switch from %S to %S (value: %d vs %d%S)", 
-						getCivilizationDescription(0), 
-						GC.getCivicInfo(aeBestCivic[iI]).getDescription(0), 
-						GC.getCivicInfo(aeNewCivic[iI]).getDescription(0), 
-						aiCurrentValue[iI], 
-						iBestValue, 
-						iPass > 1 ? "" : ", on recheck");
-					if (gPlayerLogLevel > 0) logBBAI("    Anarchy length: %d", iTestAnarchy);
-					if (gPlayerLogLevel > 0) logBBAI("    Threshold: %d", iThreshold);
-					if ( GC.getCivicInfo(aeNewCivic[iI]).getWarWearinessModifier() == -100 )
-						bNoWarWeariness = true;
-					else if ( GC.getCivicInfo(aeBestCivic[iI]).getWarWearinessModifier() == -100 )
-						bNoWarWeariness = false;
-					iAnarchyLength = iTestAnarchy;
-					aeBestCivic[iI] = aeNewCivic[iI];
-					aiCurrentValue[iI] = iBestValue;
-					bWillSwitch = true;
-					if ( iI == GC.getInfoTypeForString("CIVICOPTION_RELIGION") )
-					{
-						bStateReligion = GC.getCivicInfo(aeNewCivic[iI]).isStateReligion();
-						bWantSwitch = true; // Recheck because we changed our religion
-					}
-				}
-				else
-				{
-					if (aiCurrentValue[iI] >= 0)
-					{
-						if (100*iBestValue > ((iPass == 2) ? 100 : 120)*aiCurrentValue[iI])
-						{
-							bWantSwitch = true;
-							if (gPlayerLogLevel > 0) logBBAI("    %S wants to switch to %S", getCivilizationDescription(0), GC.getCivicInfo(aeNewCivic[iI]).getDescription(0));
-						}
-					}
-					else
-					{
-						if (100*iBestValue > ((iPass == 2) ? 100 : 80)*aiCurrentValue[iI])
-						{
-							bWantSwitch = true;
-							if (gPlayerLogLevel > 0) logBBAI("    %S wants to switch to %S", getCivilizationDescription(0), GC.getCivicInfo(aeNewCivic[iI]).getDescription(0));
-						}
-					}
-				}
-				aeNewCivic = aeBestCivic;
+				bStateReligion = GC.getCivicInfo(eNewCivic).isStateReligion();
 			}
+
+			aeBestCivic[iI] = eNewCivic;
+			aiCurrentValue[iI] = iBestValue;
+			bSwitch = true;
 		}
-	} while ((bWillSwitch || iPass == 2) && bWantSwitch);
-	// Recheck, just in case we can switch another good civic without adding more anarchy.
+	} while (bSwitch && iPass < 3); // The new civics can change the value of the others.
 
-
-	// finally, if our current research would give us a new civic, consider waiting for that.
-	if (iAnarchyLength > 0)
+	bool bAnyChange = false;
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
-		TechTypes eResearch = getCurrentResearch();
-		if (eResearch != NO_TECH)
-		{
-			int iResearchTurns = getResearchTurnsLeft(eResearch, true);
-			if (gPlayerLogLevel > 0) logBBAI("Research: %S (Turns: %d)", GC.getTechInfo(getCurrentResearch()).getDescription(), iResearchTurns);
-			if (iResearchTurns < CIVIC_CHANGE_DELAY * 2)
-			{
-				if (gPlayerLogLevel > 0) logBBAI("Checking if waiting for another tech before revolution makes sense...");
-				
-				// Civ4 Reimagined
-				if (!bStateReligion)
-				{
-					for (int iJ = 0; iJ < GC.getNumReligionInfos(); iJ++)
-					{
-						TechTypes eReligionTech = (TechTypes)GC.getReligionInfo((ReligionTypes)iJ).getTechPrereq();
-						if (eReligionTech == eResearch && !GC.getGameINLINE().isReligionSlotTaken((ReligionTypes)iJ))
-						{
-							if (gPlayerLogLevel > 0)
-								logBBAI("%S delays revolution because he might found a religion soon", getCivilizationDescription(0));
-							AI_setCivicTimer(iResearchTurns);
-							return;
-						}
-					}
-				}
-				
-				for (int iI = 0; iI < GC.getNumCivicInfos(); iI++)
-				{
-					const CvCivicInfo& kCivic = GC.getCivicInfo((CivicTypes)iI);
-					if (kCivic.getTechPrereq() == eResearch && !canDoCivics((CivicTypes)iI))
-					{
-						CivicTypes eOtherCivic = aeBestCivic[kCivic.getCivicOptionType()];
-						aeBestCivic[kCivic.getCivicOptionType()] = (CivicTypes)iI; // temporary switch just to test the anarchy length
-						if (getCivicAnarchyLength(&aeBestCivic[0]) <= iAnarchyLength)
-						{
-							// if the anarchy length would be the same, consider waiting for the new civic..
-							int iValue = AI_civicValue((CivicTypes)iI, bNoWarWeariness, bStateReligion, aiHappy[kCivic.getCivicOptionType()]);
-							
-							if (100 * iValue > (102+2*iResearchTurns) * aiCurrentValue[kCivic.getCivicOptionType()])
-							{
-								if (gPlayerLogLevel > 0)
-									logBBAI("%S delays revolution to wait for %S (value: %d vs %d)", 
-										getCivilizationDescription(0), 
-										kCivic.getDescription(0), 
-										iValue, 
-										aiCurrentValue[kCivic.getCivicOptionType()]);
-								AI_setCivicTimer(iResearchTurns);
-								return;
-							}
-							else
-							{
-								if (gPlayerLogLevel > 0)
-									logBBAI("%S not strong enough to delay Revolution (value: %d vs %d)", 
-										kCivic.getDescription(0), 
-										iValue, 
-										aiCurrentValue[kCivic.getCivicOptionType()]);
-							}
-						}
-						aeBestCivic[kCivic.getCivicOptionType()] = eOtherCivic;
-					}
-				}
-			}
-		}
+		bAnyChange = bAnyChange || aeBestCivic[iI] != getCivics((CivicOptionTypes)iI);
 	}
 
-	if (!canRevolution(&aeNewCivic[0]))
+	if (!bAnyChange)
 	{
 		return;
 	}
 
-	IdeologyTypes eBestIdeology = AI_bestIdeology(&aeNewCivic[0]);
+	// If our current research gives us something better soon, don't pay for a change that we would replace right away.
+	std::vector<bool> abWait(GC.getNumCivicOptionInfos(), false);
+	const TechTypes eResearch = getCurrentResearch();
+	const int iResearchTurns = eResearch != NO_TECH ? getResearchTurnsLeft(eResearch, true) : MAX_INT;
+	if (iResearchTurns < CIVIC_CHANGE_DELAY * 2)
+	{
+		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		{
+			if (aeBestCivic[iI] == getCivics((CivicOptionTypes)iI))
+			{
+				continue;
+			}
+
+			std::vector<CivicTypes> aeTestCivic(GC.getNumCivicOptionInfos());
+			for (int iJ = 0; iJ < GC.getNumCivicOptionInfos(); iJ++)
+			{
+				aeTestCivic[iJ] = iI == iJ ? aeBestCivic[iJ] : getCivics((CivicOptionTypes)iJ);
+			}
+
+			if ((aiCurrentValue[iI] - aiOldValue[iI]) * iResearchTurns >= getCivicChangeGoldCost(&aeTestCivic[0]) * AI_commerceWeight(COMMERCE_GOLD) / 100)
+			{
+				continue; // The change pays off before the research is done.
+			}
+
+			for (int iJ = 0; iJ < GC.getNumCivicInfos(); iJ++)
+			{
+				const CvCivicInfo& kCivic = GC.getCivicInfo((CivicTypes)iJ);
+				if (kCivic.getCivicOptionType() == iI && kCivic.getTechPrereq() == eResearch && !canDoCivics((CivicTypes)iJ)
+					&& AI_civicValue((CivicTypes)iJ, bNoWarWeariness, bStateReligion, aiHappy[iI]) > aiCurrentValue[iI])
+				{
+					abWait[iI] = true;
+				}
+			}
+
+			if (!bStateReligion && iI == GC.getInfoTypeForString("CIVICOPTION_RELIGION"))
+			{
+				for (int iJ = 0; iJ < GC.getNumReligionInfos(); iJ++)
+				{
+					if (GC.getReligionInfo((ReligionTypes)iJ).getTechPrereq() == eResearch && !GC.getGameINLINE().isReligionSlotTaken((ReligionTypes)iJ))
+					{
+						abWait[iI] = true; // We might found a religion soon.
+					}
+				}
+			}
+
+			if (abWait[iI] && gPlayerLogLevel > 0) logBBAI("    %S waits for %S before changing %S", getCivilizationDescription(0), GC.getTechInfo(eResearch).getDescription(0), GC.getCivicOptionInfo((CivicOptionTypes)iI).getDescription(0));
+		}
+	}
+
+	IdeologyTypes eBestIdeology = AI_bestIdeology(&aeBestCivic[0]);
+	if (!canAdoptIdeology(eBestIdeology))
+	{
+		eBestIdeology = getIdeology(); // Make the best of the ideology that we have.
+	}
 
 	if (gPlayerLogLevel > 0 && eBestIdeology != NO_IDEOLOGY)
 		logBBAI("best Ideology: %S", GC.getIdeologyInfo(eBestIdeology).getDescription());
 
-	// Civ4 Reimagined: Now switch civics iteratively. I hope to catch most correlations this way.
-	// Check Civics from left to right
-	if (gPlayerLogLevel > 0) logBBAI("*** %S iterative recheck 1 ***", getCivilizationDescription(0));
-	std::vector<CivicTypes> aeBestCivic2(GC.getNumCivicOptionInfos());
-	int iBestValue;
-	int iOldAccumulatedValue1 = 0;
-	int iOldAccumulatedValue2 = 0;
-	int iAccumulatedValue1 = 0;
-	int iAccumulatedValue2 = 0;
-	int iNumCivicSwitches1 = 0;
-	int iNumCivicSwitches2 = 0;
-	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	// Civ4 Reimagined: Now try out the civics iteratively, in both directions. I hope to catch most correlations this way.
+	std::vector<int> aiGain(GC.getNumCivicOptionInfos(), 0);
+	std::vector<CivicTypes> aeReverseCivic(GC.getNumCivicOptionInfos());
+	std::vector<int> aiReverseGain(GC.getNumCivicOptionInfos(), 0);
+	const int iTotalGain = AI_tryCivics(aeBestCivic, aiGain, abWait, bStateReligion, eBestIdeology, false);
+	const int iReverseTotalGain = AI_tryCivics(aeReverseCivic, aiReverseGain, abWait, bStateReligion, eBestIdeology, true);
+	if (iTotalGain < iReverseTotalGain)
 	{
-		processCivics(aeOldCivic[iI], -1);
-		if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Remove %S", GC.getCivicInfo(aeOldCivic[iI]).getDescription(0));
-		iOldAccumulatedValue1 += AI_civicValue(aeOldCivic[iI], false, bStateReligion, 0, eBestIdeology);
-		aeNewCivic[iI] = AI_bestCivic((CivicOptionTypes)iI, &iBestValue, false, bStateReligion, 0, eBestIdeology);
-		iAccumulatedValue1 += iBestValue;
-		if (aeNewCivic[iI] != aeBestCivic[iI])
-		{
-			aiCurrentValue[iI] = AI_civicValue(aeBestCivic[iI], false, bStateReligion, 0);
-			if (getCivicAnarchyLength(&aeNewCivic[0]) <= iAnarchyLength)
-			{
-				if (gPlayerLogLevel > 0) logBBAI("    %S switches to %S instead of %S (value: %d)", 
-					getCivilizationDescription(0), 
-					GC.getCivicInfo(aeNewCivic[iI]).getDescription(0), 
-					GC.getCivicInfo(aeBestCivic[iI]).getDescription(0), 
-					iBestValue);
-				aeBestCivic[iI] = aeNewCivic[iI];
-			}
-			else
-			{
-				iAccumulatedValue1 -= iBestValue;
-				iAccumulatedValue1 += AI_civicValue(aeOldCivic[iI], false, bStateReligion, 0, eBestIdeology);
-			}
-		}
-		
-		if (aeBestCivic[iI] != aeOldCivic[iI])
-		{
-			iNumCivicSwitches1++;
-		}
-		
-		processCivics(aeBestCivic[iI], 1);
-		if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Add %S", GC.getCivicInfo(aeBestCivic[iI]).getDescription(0));
+		aeBestCivic = aeReverseCivic;
+		aiGain = aiReverseGain;
 	}
-	
-	// Switch back to old civics to prepare for recheck 2
-	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
-	{
-		if (aeBestCivic[iI] != aeOldCivic[iI])
-		{
-			processCivics(aeBestCivic[iI], -1);
-			if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Remove %S", GC.getCivicInfo(aeBestCivic[iI]).getDescription(0));
-			processCivics(aeOldCivic[iI], 1);
-			if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Add %S", GC.getCivicInfo(aeOldCivic[iI]).getDescription(0));
-		}
-	}
-	
-	aeNewCivic = aeBestCivic;
-	aeBestCivic2 = aeBestCivic;
-	
-	// Check Civics from right to left
-	if (gPlayerLogLevel > 0) logBBAI("*** %S iterative recheck 2 ***", getCivilizationDescription(0));
-	for (int iI = GC.getNumCivicOptionInfos()-1; iI >= 0; iI--)
-	{
-		processCivics(aeOldCivic[iI], -1);
-		if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Remove %S", GC.getCivicInfo(aeOldCivic[iI]).getDescription(0));
-		iOldAccumulatedValue2 += AI_civicValue(aeOldCivic[iI], false, bStateReligion, 0, eBestIdeology);
-		aeNewCivic[iI] = AI_bestCivic((CivicOptionTypes)iI, &iBestValue, false, bStateReligion, 0, eBestIdeology);
-		iAccumulatedValue2 += iBestValue;
-		if (aeNewCivic[iI] != aeBestCivic[iI])
-		{
-			aiCurrentValue[iI] = AI_civicValue(aeBestCivic[iI], false, bStateReligion, 0);
-			if (getCivicAnarchyLength(&aeNewCivic[0]) <= iAnarchyLength)
-			{
-				if (gPlayerLogLevel > 0 && aeBestCivic[iI] != aeNewCivic[iI]) logBBAI
-					("    %S switches to %S instead of %S (value: %d)", 
-						getCivilizationDescription(0), 
-						GC.getCivicInfo(aeNewCivic[iI]).getDescription(0), 
-						GC.getCivicInfo(aeBestCivic[iI]).getDescription(0), 
-						iBestValue);
-				aeBestCivic2[iI] = aeNewCivic[iI];
-			}
-			else
-			{
-				iAccumulatedValue2 -= iBestValue;
-				iAccumulatedValue2 += AI_civicValue(aeOldCivic[iI], false, bStateReligion, 0, eBestIdeology);
-			}
-		}
-		
-		if (aeBestCivic2[iI] != aeOldCivic[iI])
-		{
-			iNumCivicSwitches2++;
-		}
-		
-		processCivics(aeBestCivic2[iI], 1);
-		if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Add %S", GC.getCivicInfo(aeBestCivic2[iI]).getDescription(0));
-	}
-	
-	if (gPlayerLogLevel > 0) logBBAI("Value difference of Civic Changes1: %d (new: %d, old: %d)", iAccumulatedValue1 - iOldAccumulatedValue1, iAccumulatedValue1, iOldAccumulatedValue1);
-	if (gPlayerLogLevel > 0) logBBAI("Value difference of Civic Changes2: %d (new: %d, old: %d)", iAccumulatedValue2 - iOldAccumulatedValue2, iAccumulatedValue2, iOldAccumulatedValue2);
-	
-	// Switch back to old civics to prepare for the real revolution
-	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
-	{
-		if (aeBestCivic2[iI] != aeOldCivic[iI])
-		{
-			processCivics(aeBestCivic2[iI], -1);
-			if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Remove %S", GC.getCivicInfo(aeBestCivic2[iI]).getDescription(0));
-			processCivics(aeOldCivic[iI], 1);
-			if (gPlayerLogLevel > 0) logBBAI("    ProcessCivics: Add %S", GC.getCivicInfo(aeOldCivic[iI]).getDescription(0));
-		}
-	}
-	
-	iThreshold = (iAnarchyLength > 0) ? 1 : 0;
-	
-	if (iAccumulatedValue1 - iOldAccumulatedValue1 >= iAccumulatedValue2 - iOldAccumulatedValue2)
-	{
-		if (isFrenchRevolution() && AI_bestIdeology(&aeBestCivic[0]) == IDEOLOGY_LIBERALISM)
-		{
-			iThreshold = 0;
-		}
 
-		if (iAccumulatedValue1 * 10 <= iOldAccumulatedValue1 * (10 + iThreshold))
-		{
-			if (gPlayerLogLevel > 0) logBBAI("Values not big enough to switch...");
-			return;
-		}
-	}
-	else
-	{
-		if (isFrenchRevolution() && AI_bestIdeology(&aeBestCivic2[0]) == IDEOLOGY_LIBERALISM)
-		{
-			iThreshold = 0;
-		}
+	// Keep enough gold to survive two turns with a deficit. Until then, the AI can adjust its commerce.
+	const int iReserve = std::max(0, -2 * calculateGoldRate());
+	std::vector<CivicTypes> aeAffordableCivic = aeBestCivic;
+	const int iAffordableValue = AI_selectCivicChanges(aeAffordableCivic, aiGain, std::max(0, getGold() - iReserve));
+	const int iBestValue = AI_selectCivicChanges(aeBestCivic, aiGain, MAX_INT);
 
-		if (iAccumulatedValue2 * 10 <= iOldAccumulatedValue2 * (10 + iThreshold))
-		{
-			if (gPlayerLogLevel > 0) logBBAI("Values not big enough to switch...");
-			return;
-		}
-		aeBestCivic = aeBestCivic2;
+	if (iBestValue <= 0)
+	{
+		AI_setCivicTimer(CIVIC_SAVING_DELAY);
+		return;
 	}
-	
-	revolution(&aeBestCivic[0], false, false);
+
+	if (2 * iAffordableValue < iBestValue)
+	{
+		// Save gold instead of spending it on something much less useful.
+		AI_setExtraGoldTarget(getCivicChangeGoldCost(&aeBestCivic[0]) + iReserve);
+		AI_setCivicTimer(CIVIC_SAVING_DELAY);
+		if (gPlayerLogLevel > 0) logBBAI("    %S saves %d gold for new civics", getCivilizationDescription(0), AI_getExtraGoldTarget());
+		return;
+	}
+
+	revolution(&aeAffordableCivic[0], false, false);
 	
 	if (gPlayerLogLevel > 0) logBBAI("*** %S final Civics: ***", getCivilizationDescription(0));
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
-		if (gPlayerLogLevel > 0) logBBAI("- %S", GC.getCivicInfo(aeBestCivic[iI]).getDescription(0));
+		if (gPlayerLogLevel > 0) logBBAI("- %S", GC.getCivicInfo(aeAffordableCivic[iI]).getDescription(0));
 	}
-	AI_setCivicTimer((getMaxAnarchyTurns() == 0) ? (GC.getDefineINT("MIN_REVOLUTION_TURNS") * 2) : CIVIC_CHANGE_DELAY);
+	AI_setCivicTimer(CIVIC_CHANGE_DELAY);
 }
 
 
