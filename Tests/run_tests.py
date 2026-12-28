@@ -3,7 +3,8 @@
 
 Usage: python3 Tests/run_tests.py [--sanitize | --coverage] [only run tests whose name contains this]
 
---sanitize also stops at memory errors such as reading past the end of an array.
+--sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
+undefined results, such as a number that gets too big.
 --coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
@@ -19,7 +20,7 @@ TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
 MODES = {
     "normal": [],
-    "sanitize": ["-fsanitize=address"],
+    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return"],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
@@ -116,7 +117,8 @@ def main():
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "LLVM_PROFILE_FILE": str(BUILD / "tests.profraw")}
+    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+           "LLVM_PROFILE_FILE": str(BUILD / "tests.profraw")}
     result = subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
     if MODE == "coverage":
         write_coverage_report(program)

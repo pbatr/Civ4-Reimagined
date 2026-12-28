@@ -37,15 +37,22 @@ public:
 #define STREAM_READ(T) \
 	void Read(T* value) override { get(value, 1); } \
 	void Read(int count, T values[]) override { get(values, count); }
+// 4 bytes as in the game. On Linux and Mac, long and the sizes of lists have 8.
+#define STREAM_LONG(T, Stored) \
+	void Read(T* value) override { Stored stored; get(&stored, 1); *value = stored; } \
+	void Read(int count, T values[]) override { for (int i = 0; i < count; i++) Read(&values[i]); } \
+	void Write(T value) override { const Stored stored = (Stored)value; put(&stored, 1); } \
+	void Write(int count, const T values[]) override { for (int i = 0; i < count; i++) Write(values[i]); }
 #define STREAM_TYPE(T) STREAM_READ(T) \
 	void Write(T value) override { put(&value, 1); } \
 	void Write(int count, const T values[]) override { put(values, count); }
 	STREAM_TYPE(char) STREAM_TYPE(byte) STREAM_TYPE(bool)
 	STREAM_TYPE(short) STREAM_TYPE(unsigned short)
 	STREAM_TYPE(int) STREAM_TYPE(unsigned int)
-	STREAM_TYPE(long) STREAM_TYPE(unsigned long)
+	STREAM_LONG(long, int) STREAM_LONG(unsigned long, unsigned int)
 	STREAM_TYPE(float) STREAM_TYPE(double)
 #undef STREAM_TYPE
+#undef STREAM_LONG
 #undef STREAM_READ
 
 private:
@@ -53,7 +60,10 @@ private:
 	{
 		const char* bytes = (const char*)values;
 		data.resize(position);
-		data.insert(data.end(), bytes, bytes + count * sizeof(T));
+		if (bytes)
+			data.insert(data.end(), bytes, bytes + count * sizeof(T));
+		else // the DLL does this with a list that no XML file fills
+			data.insert(data.end(), count * sizeof(T), 0);
 		position = (unsigned int)data.size();
 	}
 	template <class T> void get(T* values, size_t count)
