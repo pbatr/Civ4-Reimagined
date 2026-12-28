@@ -6053,7 +6053,7 @@ CvString CvPlot::pickFeatureDummyTag(int mouseX, int mouseY)
 		return gDLL->getFeatureIFace()->pickDummyTag(m_pFeatureSymbol, mouseX, mouseY);
 	}
 
-	return NULL;
+	return CvString();
 }
 
 void CvPlot::resetFeatureModel()
