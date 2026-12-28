@@ -18,7 +18,7 @@ The ["Varietas Delectat v9.2 Cheetah edition.FPK"](https://forums.civfanatics.co
 
 ### Unit tests ###
 
-`python3 Tests/run_tests.py` compiles the DLL's sources together with the tests in `Tests` and runs them, without starting the game. It needs a Mac with clang (`xcode-select --install`). GitHub runs the tests on every push that changes the sources, the XML files or the tests.
+`python3 Tests/run_tests.py` compiles the DLL's sources together with the tests in `Tests` and runs them, without starting the game. It needs clang and Python 3 on Linux or a Mac (`xcode-select --install`). GitHub runs the tests on every push that changes the sources, the XML files or the tests.
 
 To add a test, write a `TEST` in one of the `Tests/test_*.cpp` files or in a new one. Graphics, sound, Python and the map scripts do nothing in the tests. Files that belong to the base game are replaced by short stand-ins in `Tests/fixtures`.
 

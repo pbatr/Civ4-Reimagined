@@ -5,11 +5,12 @@ Usage: python3 Tests/run_tests.py [--sanitize] [only run tests whose name contai
 
 --sanitize also stops at memory errors such as reading past the end of an array.
 
-Needs clang++ (on a Mac: xcode-select --install), but neither the game nor Windows.
+Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
 import concurrent.futures
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -23,7 +24,7 @@ SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
 
 FLAGS = [
     # Accept what Visual C++ accepts
-    "-std=c++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
+    "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
     "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
     "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
@@ -32,16 +33,23 @@ FLAGS = [
 
 
 def convert_sources():
-    """clang only reads UTF-8, but the DLL's sources are Windows-1252."""
+    """Copies the DLL's sources to where clang can read them.
+
+    clang needs UTF-8 instead of Windows-1252, and on Linux the exact upper and lower case of included files.
+    """
     folder = BUILD / "source"
     folder.mkdir(parents=True, exist_ok=True)
-    names = set()
-    for path in sorted((MOD / "Source").iterdir()):
-        if path.suffix not in (".cpp", ".h", ".inl"):
-            continue
-        names.add(path.name)
-        text = path.read_bytes().decode("cp1252", errors="replace").encode("utf-8")
-        target = folder / path.name
+    names = {p.name for p in (MOD / "Source").iterdir() if p.suffix in (".cpp", ".h", ".inl")}
+    real_names = {name.lower(): name for name in names}
+
+    def fix_include(match):
+        name = match[2].removeprefix(".\\")
+        return match[1] + real_names.get(name.lower(), name)
+
+    for name in names:
+        text = (MOD / "Source" / name).read_bytes().decode("cp1252", errors="replace")
+        text = re.sub(r'(#\s*include\s*")([^"]+)', fix_include, text).encode("utf-8")
+        target = folder / name
         if not target.exists() or target.read_bytes() != text:
             target.write_bytes(text)
     for old in folder.iterdir():
@@ -92,7 +100,9 @@ def main():
         if link.returncode != 0:
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if arg != "--sanitize"]
-    return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/XML", *only]).returncode
+    # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
+    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
+    return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/XML", *only], env=env).returncode
 
 
 if __name__ == "__main__":
