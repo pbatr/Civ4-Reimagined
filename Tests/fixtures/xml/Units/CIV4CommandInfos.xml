@@ -1,0 +1,47 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4CommandInfos>
+	<CommandInfos>
+		<CommandInfo>
+			<Type>COMMAND_PROMOTION</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_UPGRADE</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_AUTOMATE</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_WAKE</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_CANCEL</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_CANCEL_ALL</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_STOP_AUTOMATION</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_DELETE</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_GIFT</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_LOAD</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_LOAD_UNIT</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_UNLOAD</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_UNLOAD_ALL</Type>
+		</CommandInfo>
+		<CommandInfo>
+			<Type>COMMAND_HOTKEY</Type>
+		</CommandInfo>
+	</CommandInfos>
+</Civ4CommandInfos>

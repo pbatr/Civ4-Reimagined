@@ -1,0 +1,44 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4GraphicOptionInfos>
+	<GraphicOptionInfos>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_SINGLE_UNIT_GRAPHICS</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_HEALTH_BARS</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_CITY_DETAIL</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_NO_COMBAT_ZOOM</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_NO_ENEMY_GLOW</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_FROZEN_ANIMATIONS</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_EFFECTS_DISABLED</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_GLOBE_VIEW_BUILDINGS_DISABLED</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_FULLSCREEN</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_LOWRES_TEXTURES</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_HIRES_TERRAIN</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_NO_MOVIES</Type>
+		</GraphicOptionInfo>
+		<GraphicOptionInfo>
+			<Type>GRAPHICOPTION_CITY_RADIUS</Type>
+		</GraphicOptionInfo>
+	</GraphicOptionInfos>
+</Civ4GraphicOptionInfos>

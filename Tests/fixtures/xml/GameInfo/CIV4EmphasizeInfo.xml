@@ -1,0 +1,23 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4EmphasizeInfo>
+	<EmphasizeInfos>
+		<EmphasizeInfo>
+			<Type>EMPHASIZE_FOOD</Type>
+		</EmphasizeInfo>
+		<EmphasizeInfo>
+			<Type>EMPHASIZE_PRODUCTION</Type>
+		</EmphasizeInfo>
+		<EmphasizeInfo>
+			<Type>EMPHASIZE_COMMERCE</Type>
+		</EmphasizeInfo>
+		<EmphasizeInfo>
+			<Type>EMPHASIZE_RESEARCH</Type>
+		</EmphasizeInfo>
+		<EmphasizeInfo>
+			<Type>EMPHASIZE_GREAT_PEOPLE</Type>
+		</EmphasizeInfo>
+		<EmphasizeInfo>
+			<Type>EMPHASIZE_AVOID_GROWTH</Type>
+		</EmphasizeInfo>
+	</EmphasizeInfos>
+</Civ4EmphasizeInfo>

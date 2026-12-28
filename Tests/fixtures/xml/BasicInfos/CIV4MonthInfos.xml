@@ -1,0 +1,41 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4MonthInfos>
+	<MonthInfos>
+		<MonthInfo>
+			<Type>MONTH_JANUARY</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_FEBRUARY</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_MARCH</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_APRIL</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_MAY</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_JUNE</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_JULY</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_AUGUST</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_SEPTEMBER</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_OCTOBER</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_NOVEMBER</Type>
+		</MonthInfo>
+		<MonthInfo>
+			<Type>MONTH_DECEMBER</Type>
+		</MonthInfo>
+	</MonthInfos>
+</Civ4MonthInfos>
