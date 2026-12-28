@@ -6159,7 +6159,6 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 		// Civ4 Reimagined
 		if (GC.getGameINLINE().isFinalInitialized())
 		{
-			CvCity* pCity;
 			CvPlot* pLoopPlot;
 			
 			for (int iI = -2; iI <= 2; iI++)
@@ -6169,10 +6168,7 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 					if (std::abs(iI) + std::abs(iJ) < 4)
 					{
 						pLoopPlot = GC.getMapINLINE().plot(getX_INLINE() + iI, getY_INLINE() + iJ);
-						if (pLoopPlot != NULL)
-						{
-							pCity = pLoopPlot->getPlotCity();
-						}
+						CvCity* pCity = pLoopPlot != NULL ? pLoopPlot->getPlotCity() : NULL; // NULL outside of the map
 						if (pCity != NULL)
 						{
 							pCity->updateNumBonusesInFatCross();

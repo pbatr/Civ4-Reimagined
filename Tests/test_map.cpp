@@ -25,3 +25,16 @@ TEST(cities_notice_when_the_terrain_around_them_changes)
 	CHECK_EQUAL(1, city->getNumPlotTypesInFatCross(PLOT_OCEAN));
 	CHECK_EQUAL(land - 1, city->getNumPlotTypesInFatCross(PLOT_LAND));
 }
+
+TEST(a_bonus_appears_at_the_edge_of_the_map)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE"}, "ERA_ANCIENT", 20);
+	CvCity* city = GET_PLAYER((PlayerTypes)0).initCity(2, 2, true, true);
+	const BonusTypes iron = type<BonusTypes>("BONUS_IRON");
+	for (int x = 0; x < 20; x++)
+	{
+		GC.getMap().plot(x, 0)->setBonusType(iron);
+		GC.getMap().plot(x, 19)->setBonusType(iron);
+	}
+	CHECK_EQUAL(3, city->getNumBonusesInFatCross(iron));
+}
