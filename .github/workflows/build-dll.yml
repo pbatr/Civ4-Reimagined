@@ -110,7 +110,12 @@ jobs:
           Add-Content "$sal\sal.h" "`n#ifndef __inner_checkReturn`n#define __inner_checkReturn`n#endif"
           "TOOLKIT_DIR=$toolkit", "PSDK_DIR=$psdk", "NMAKE_EXE=$nmake", "INCLUDE=$sal" |
             Tee-Object -FilePath $env:GITHUB_ENV -Append
-          "$toolkit\bin" >> $env:GITHUB_PATH
+          # The 2003 linker needs cvtres.exe, which the free toolkit omits; Windows has it.
+          $cvtres = "$env:windir\Microsoft.NET\Framework\v2.0.50727", "$env:windir\Microsoft.NET\Framework\v4.0.30319" |
+            Where-Object { Test-Path "$_\cvtres.exe" } | Select-Object -First 1
+          if (-not $cvtres) { throw 'cvtres.exe not found in the .NET Framework folders' }
+          Write-Host "Using cvtres.exe from $cvtres"
+          $cvtres, "$toolkit\bin" >> $env:GITHUB_PATH
 
       - name: Save toolchain to cache
         if: steps.toolchain.outputs.cache-hit != 'true'
