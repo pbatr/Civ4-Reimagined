@@ -37,3 +37,13 @@ inline int swprintf(wchar_t* buffer, const wchar_t* format, ...)
 	va_end(args);
 	return n;
 }
+
+#ifdef TEST_ASSERTS
+// Replaces the DLL's FAssert.h, which only works in 32-bit Windows programs
+#define FASSERT_H
+#define FASSERT_ENABLE
+void reportAssert(const char* file, int line, const char* condition);
+#define FAssert(expr) { if (!(expr)) reportAssert(__FILE__, __LINE__, #expr); }
+#define FAssertMsg(expr, msg) { if (!(expr)) reportAssert(__FILE__, __LINE__, #expr); }
+#define FASSERT_BOUNDS(lower, upper, index, fnString) { if ((index) < (lower) || (index) >= (upper)) reportAssert(__FILE__, __LINE__, #index " out of bounds"); }
+#endif

@@ -28,6 +28,7 @@ namespace
 	public:
 		TestXml xml;
 		std::vector<std::string> messages;
+		std::function<void(const char*)> logListener;
 
 		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
 		CvDLLInterfaceIFaceBase* getInterfaceIFace() override { return &interface_; }
@@ -68,6 +69,7 @@ namespace
 		bool cacheWrite(CvCacheObject*) override { return true; }
 		bool fileManagerEnabled() override { return true; }
 		void MessageBox(const TCHAR* text, const TCHAR*) override { messages.push_back(text); }
+		void logMsg(const TCHAR*, const TCHAR* text, bool, bool) override { if (logListener) logListener(text); }
 		CvWString getText(CvWString tag, ...) override { return tag; }
 		CvWString getObjectText(CvWString tag, uint, bool) override { return tag; }
 		uint getNumForms(CvWString) override { return 1; }
@@ -107,6 +109,17 @@ int findType(const char* name)
 
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
+void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
+
+static std::map<std::string, int>& asserts() { static std::map<std::string, int> all; return all; }
+const std::map<std::string, int>& TestEngine::failedAsserts() { return asserts(); }
+void reportAssert(const char* file, int line, const char* condition)
+{
+	const char* name = strrchr(file, '/');
+	if (name && !strcmp(name, "/CvDLLEntityIFaceBase.h"))
+		return; // There are no graphics in the tests.
+	asserts()[std::string(name ? name + 1 : file) + ":" + std::to_string(line) + ": " + condition]++;
+}
 
 // Same order as in the game
 void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)

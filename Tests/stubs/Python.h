@@ -14,3 +14,4 @@ inline int PyList_SetItem(PyObject*, int, PyObject*) { return 0; }
 inline int PySequence_Length(PyObject*) { return 0; }
 inline PyObject* PySequence_GetItem(PyObject*, int) { return 0; }
 inline long PyInt_AsLong(PyObject*) { return 0; }
+inline int PyInt_Check(PyObject*) { return 1; }

@@ -53,6 +53,8 @@ int main(int argc, char** argv)
 		failed += failures > before;
 		printf("%s %s\n", failures > before ? "FAIL" : "ok  ", test.name.c_str());
 	}
+	for (const auto& failed : TestEngine::failedAsserts())
+		printf("assert failed %dx: %s\n", failed.second, failed.first.c_str());
 	printf("\n%d tests, %d failed\n", run, failed);
 	return failed > 0 || run == 0;
 }

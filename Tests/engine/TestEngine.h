@@ -1,6 +1,8 @@
 #pragma once
 // Stands in for the game's .exe, so that the DLL's code can run in an ordinary program.
 #include "TestXml.h"
+#include <functional>
+#include <map>
 #include "CvGameAI.h"
 #include "CvInitCore.h"
 #include "CvMap.h"
@@ -19,6 +21,12 @@ namespace TestEngine
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();
 	const std::set<std::string>& missingXmlFiles();
+
+	// Calls the function with every line that the AI writes to its log. NULL to stop.
+	void onLog(std::function<void(const char*)> listener);
+
+	// The DLL's FAsserts that failed and how often. Always empty without --asserts.
+	const std::map<std::string, int>& failedAsserts();
 }
 
 // GC.getInfoTypeForString, but fails the test if the type doesn't exist.

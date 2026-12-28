@@ -1408,8 +1408,9 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 #ifdef LOG_COMBAT_OUTCOMES
 	if (!isBarbarian() && !pDefender->isBarbarian()) // don't log barb battles, because they have special rules.
 	{
-		TCHAR message[20];
-		_snprintf(message, 20, "%.2f\t%d\n", (float)iLoggedOdds/1000, isDead() ? 0 : 1);
+		TCHAR message[256];
+		_snprintf(message, 255, "Combat: %.3f\t%d\t%s\t%s\t%s\n", (float)iLoggedOdds/1000, isDead() ? 0 : 1, getUnitInfo().getType(), pDefender->getUnitInfo().getType(), pPlot->isCity() ? "city" : "field");
+		message[255] = 0;
 		gDLL->logMsg("combat.txt", message ,false, false);
 	}
 #endif
