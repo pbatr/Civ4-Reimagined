@@ -644,6 +644,12 @@ void CvPlayer::initInGame(PlayerTypes eID)
 	resetPlotAndCityData();
 
 	// Civ4 Reimagined
+	if (isAlive())
+	{
+		updateUniquePowers((EraTypes)0);
+	}
+
+	// Civ4 Reimagined
 	setupEurekas();
 
 	AI_init();
