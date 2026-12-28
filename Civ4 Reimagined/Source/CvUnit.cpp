@@ -698,6 +698,11 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 	UnitTypes eCapturingUnit = getCapturingUnit(); // Civ4 Reimagined
 	UnitTypes eCaptureUnitType = ((eCapturingPlayer != NO_PLAYER) ? getCaptureUnitType(GET_PLAYER(eCapturingPlayer).getCivilizationType()) : NO_UNIT);
 
+	// Civ4 Reimagined: The unit doesn't exist anymore after deleteUnit
+	const bool bCanBecomeSlave = !isAnimal() && getDomainType() == DOMAIN_LAND;
+	const bool bWasBarbarian = isBarbarian();
+	const bool bWasSlave = isSlave();
+
 	setXY(INVALID_PLOT_COORD, INVALID_PLOT_COORD, true);
 
 	joinGroup(NULL, false, false);
@@ -707,9 +712,9 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 	GET_PLAYER(getOwnerINLINE()).deleteUnit(getID());
 
 	// Civ4 Reimagined
-	if (eCapturingPlayer != NO_PLAYER && GET_PLAYER(eCapturingPlayer).hasSlavery() && !isAnimal() && getDomainType() == DOMAIN_LAND)
+	if (eCapturingPlayer != NO_PLAYER && GET_PLAYER(eCapturingPlayer).hasSlavery() && bCanBecomeSlave)
 	{
-		if (GET_PLAYER(eCapturingPlayer).isCaptureSlaves() || (eCapturingUnit != NO_UNIT && isBarbarian() && GC.getUnitInfo(eCapturingUnit).isCaptureBarbarianSlaves()))
+		if (GET_PLAYER(eCapturingPlayer).isCaptureSlaves() || (eCapturingUnit != NO_UNIT && bWasBarbarian && GC.getUnitInfo(eCapturingUnit).isCaptureBarbarianSlaves()))
 		{
 			eCaptureUnitType = (UnitTypes)GC.getCivilizationInfo(GET_PLAYER(eCapturingPlayer).getCivilizationType()).getCivilizationUnits((UnitClassTypes)GC.getInfoTypeForString("UNITCLASS_SLAVE"));
 		}
@@ -717,7 +722,7 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 
 	if ((eCapturingPlayer != NO_PLAYER) && (eCaptureUnitType != NO_UNIT) && !(GET_PLAYER(eCapturingPlayer).isBarbarian()))
 	{
-		if (!isSlave() || GET_PLAYER(eCapturingPlayer).hasSlavery())
+		if (!bWasSlave || GET_PLAYER(eCapturingPlayer).hasSlavery())
 		{
 			CvUnit* pkCapturedUnit = GET_PLAYER(eCapturingPlayer).initUnit(eCaptureUnitType, pPlot->getX_INLINE(), pPlot->getY_INLINE());
 
