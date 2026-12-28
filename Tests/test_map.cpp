@@ -18,10 +18,10 @@ TEST(terrain_can_change_at_the_edges_of_the_map)
 TEST(cities_notice_when_the_terrain_around_them_changes)
 {
 	TestEngine::newGame({"CIVILIZATION_ENGLAND"});
-	CvCity* city = GET_PLAYER((PlayerTypes)0).initCity(5, 1, true, true);
+	CvCity* city = GET_PLAYER((PlayerTypes)0).initCity(5, 3, true, true);
 	const int land = city->getNumPlotTypesInFatCross(PLOT_LAND);
 	CHECK_EQUAL(0, city->getNumPlotTypesInFatCross(PLOT_OCEAN));
-	GC.getMap().plot(5, 0)->setPlotType(PLOT_OCEAN);
+	GC.getMap().plot(5, 2)->setPlotType(PLOT_OCEAN);
 	CHECK_EQUAL(1, city->getNumPlotTypesInFatCross(PLOT_OCEAN));
 	CHECK_EQUAL(land - 1, city->getNumPlotTypesInFatCross(PLOT_LAND));
 }

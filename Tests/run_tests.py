@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage] [only run tests whose name contains this]
 
 --sanitize also stops at memory errors such as reading past the end of an array.
+--coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
@@ -16,8 +17,13 @@ import sys
 
 TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
-SANITIZE = ["-fsanitize=address"] if "--sanitize" in sys.argv else []
-BUILD = TESTS / "build" / ("sanitize" if SANITIZE else "normal")
+MODES = {
+    "normal": [],
+    "sanitize": ["-fsanitize=address"],
+    "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
+}
+MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
+BUILD = TESTS / "build" / MODE
 
 # Not built: the glue code that publishes the DLL's classes to Python
 SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
@@ -28,7 +34,7 @@ FLAGS = [
     "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
     "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
-    f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *SANITIZE,
+    f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],
 ]
 
 
@@ -82,6 +88,15 @@ def compile_file(source):
     return obj, ""
 
 
+def write_coverage_report(program):
+    tool = ["xcrun"] if sys.platform == "darwin" else []
+    data = BUILD / "tests.profdata"
+    subprocess.run([*tool, "llvm-profdata", "merge", "-sparse", BUILD / "tests.profraw", "-o", data], check=True)
+    options = [program, f"-instr-profile={data}", BUILD / "source"]
+    subprocess.run([*tool, "llvm-cov", "show", *options, f"-output-dir={BUILD / 'report'}"], check=True)
+    subprocess.run([*tool, "llvm-cov", "report", *options], check=True)
+
+
 def main():
     sources = convert_sources()
     for folder in ("", "engine", "compat/posix", "compat/fastar"):
@@ -96,13 +111,16 @@ def main():
     program = BUILD / "tests"
     objects = [obj for obj, _ in results]
     if not program.exists() or any(obj.stat().st_mtime > program.stat().st_mtime for obj in objects):
-        link = subprocess.run(["clang++", *SANITIZE, *objects, "-o", program])
+        link = subprocess.run(["clang++", *MODES[MODE], *objects, "-o", program])
         if link.returncode != 0:
             return "Linking failed"
-    only = [arg for arg in sys.argv[1:] if arg != "--sanitize"]
+    only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
-    return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
+    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "LLVM_PROFILE_FILE": str(BUILD / "tests.profraw")}
+    result = subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
+    if MODE == "coverage":
+        write_coverage_report(program)
+    return result
 
 
 if __name__ == "__main__":
