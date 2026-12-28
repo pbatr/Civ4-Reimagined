@@ -1158,6 +1158,14 @@ void CvUnitAI::AI_setUnitAIType(UnitAITypes eNewValue)
 	}
 }
 
+// Civ4 Reimagined
+// False for siege and archers: they only damage their enemies when they attack, and need others to finish the job and to protect them.
+// Note: collateralDamage() > 0 is not the same, because it's also true for war elephants.
+bool CvUnitAI::AI_canKill() const
+{
+	return combatLimit() >= 100;
+}
+
 int CvUnitAI::AI_sacrificeValue(const CvPlot* pPlot) const
 {
     //int iValue;
@@ -2218,7 +2226,7 @@ void CvUnitAI::AI_attackMove()
 		if (bDanger && plot()->isCity())
 		{
 			// Civ4 Reimagined
-			if (collateralDamage() == 0 && AI_leaveAttack(2, 55, 105))
+			if (AI_canKill() && AI_leaveAttack(2, 55, 105))
 				return;
 			if (AI_leaveAttack(1, 55, 105))
 				return;
@@ -2367,7 +2375,7 @@ void CvUnitAI::AI_attackMove()
 
 		// K-Mod (moved from below, and replacing the disabled stuff above)
 		// Civ4 Reimagined
-		if (collateralDamage() == 0 && AI_anyAttack(1, 70))
+		if (AI_canKill() && AI_anyAttack(1, 70))
 		{
 			return;
 		}
@@ -2472,7 +2480,7 @@ void CvUnitAI::AI_attackMove()
 				}
 			}
 			// Civ4 Reimagined
-			else if (collateralDamage() == 0 && AI_anyAttack(1, 45))
+			else if (AI_canKill() && AI_anyAttack(1, 45))
 			{
 				return;
 			}
@@ -3879,8 +3887,10 @@ void CvUnitAI::AI_collateralMove()
 
 	// K-Mod
 	if (AI_handleStranded())
+	{
 		if (gPlayerLogLevel > 2) logBBAI("Plot %d,%d: AI_handleStranded",plot()->getX_INLINE(),plot()->getY_INLINE());
 		return;
+	}
 	// K-Mod end
 
 	if (AI_safety())
@@ -4472,7 +4482,7 @@ void CvUnitAI::AI_cityDefenseMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
-	if (collateralDamage() == 0 && bDanger)
+	if (AI_canKill() && bDanger)
 	{
 		if (AI_leaveAttack(1, 70, 140)) // was ,,175
 		{
@@ -4668,7 +4678,7 @@ void CvUnitAI::AI_cityDefenseExtraMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
-	if (collateralDamage() == 0 && AI_leaveAttack(2, 55, 150))
+	if (AI_canKill() && AI_leaveAttack(2, 55, 150))
 	{
 		return;
 	}
@@ -4680,7 +4690,7 @@ void CvUnitAI::AI_cityDefenseExtraMove()
 	}
 	
 	// Civ4 Reimagined
-	if (collateralDamage() == 0 && AI_chokeDefend())
+	if (AI_canKill() && AI_chokeDefend())
 	{
 		return;
 	}
@@ -15856,7 +15866,14 @@ bool CvUnitAI::AI_anyAttack(int iRange, int iOddsThreshold, int iFlags, int iMin
 	}
 	
 	// Civ4 Reimagined
-	if (collateralDamage() > 0 && (iRange > 1 || !plot()->isCity()))
+	// Units that can't kill only attack from where they stand, and only where others protect them.
+	bool bCanKill = AI_canKill();
+	for (CLLNode<IDInfo>* pUnitNode = getGroup()->headUnitNode(); pUnitNode != NULL && !bCanKill && !bFollow; pUnitNode = getGroup()->nextUnitNode(pUnitNode))
+	{
+		const CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+		bCanKill = pLoopUnit->canAttack() && pLoopUnit->combatLimit() >= 100;
+	}
+	if (!bCanKill && !plot()->isCity() && plot()->getNumDefenders(getOwnerINLINE()) <= std::max(3, getGroup()->getNumUnits()))
 		return false;
 
 	int iSearchRange = bFollow ? 1 : AI_searchRange(iRange);
@@ -15885,6 +15902,10 @@ bool CvUnitAI::AI_anyAttack(int iRange, int iOddsThreshold, int iFlags, int iMin
 
 			int iEnemyDefenders = bDeclareWar ? pLoopPlot->getNumVisiblePotentialEnemyDefenders(this) : pLoopPlot->getNumVisibleEnemyDefenders(this);
 			if (iEnemyDefenders < iMinStack)
+				continue;
+
+			// Civ4 Reimagined
+			if (!bCanKill && (stepDistance(getX_INLINE(), getY_INLINE(), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE()) > 1 || (iEnemyDefenders == 0 && !pLoopPlot->isCity())))
 				continue;
 
 			if (!atPlot(pLoopPlot) && (bFollow ? getGroup()->canMoveOrAttackInto(pLoopPlot, bDeclareWar, true) : generatePath(pLoopPlot, iFlags, true, 0, iRange)))
@@ -15995,7 +16016,7 @@ bool CvUnitAI::AI_leaveAttack(int iRange, int iOddsThreshold, int iStrengthThres
 	CvCity* pCity = plot()->getPlotCity();
 	
 	// Civ4 Reimagined
-	if (collateralDamage() > 0 && (iRange > 1 || pCity == NULL))
+	if (!AI_canKill() && (iRange > 1 || pCity == NULL))
 		return false;
 
 	if ((pCity != NULL) && (pCity->getOwnerINLINE() == getOwnerINLINE()))
@@ -17590,6 +17611,8 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 	int iAmphibiousAttackStrength = 0;
 	int iLandedAttackStrength = 0;
 	int iCollateralDamageScale = estimateCollateralWeight(0, getTeam());
+	int iSiegeDamage = 0; // Civ4 Reimagined
+	int iSiegeLimit = 0; // Civ4 Reimagined
 	std::map<CvCity*, int> city_defence_cache;
 
 	std::vector<CvUnit*> aGroupCargo;
@@ -17612,7 +17635,13 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 			// depending on whether there is another group on this plot and things like that,
 			// and we can't use AI_sumStrength because that currently only works for groups.
 			// What we have here is a list of cargo units rather than a group.
-			if (pLoopUnit->canAttack())
+			// Civ4 Reimagined: Siege only weakens the defenders. It can't win on its own.
+			if (pLoopUnit->canAttack() && pLoopUnit->combatLimit() < 100)
+			{
+				iSiegeDamage += estimateSiegeDamage(pLoopUnit, 4);
+				iSiegeLimit = std::max(iSiegeLimit, pLoopUnit->combatLimit());
+			}
+			else if (pLoopUnit->canAttack())
 			{
 				int iUnitStr = pLoopUnit->currEffectiveStr(NULL, NULL);
 
@@ -17635,6 +17664,7 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 			// K-Mod end
 		}
 	}
+	iLandedAttackStrength += iLandedAttackStrength * estimateSiegeBonus(iSiegeDamage, iSiegeLimit) / 100; // Civ4 Reimagined
 
 	int iFlags = MOVE_AVOID_ENEMY_WEIGHT_3 | MOVE_DECLARE_WAR; // K-Mod
 	int iCargo = getGroup()->getCargo();

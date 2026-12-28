@@ -9227,7 +9227,9 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 			if (bFaithConquest)
 			{
 				ReligionTypes eAttackerStateReligion = GET_PLAYER(pAttacker->getOwnerINLINE()).getStateReligion();
-				bool bDefenderIsInfidel = GET_PLAYER(getOwnerINLINE()).getStateReligion() != NO_RELIGION && GET_PLAYER(getOwnerINLINE()).getStateReligion() != eAttackerStateReligion;
+				// If the defender is unknown, then this unit is the attacker.
+				const PlayerTypes eDefender = bAttackingUnknownDefender && pAttackedPlot->isOwned() ? pAttackedPlot->getOwnerINLINE() : getOwnerINLINE();
+				bool bDefenderIsInfidel = GET_PLAYER(eDefender).getStateReligion() != NO_RELIGION && GET_PLAYER(eDefender).getStateReligion() != eAttackerStateReligion;
 				
 				if (bDefenderIsInfidel)
 				{
@@ -9263,7 +9265,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 		else
 		{
 			iExtraModifier = -pAttacker->terrainAttackModifier(pAttackedPlot->getTerrainType());
-			iModifier += iExtraModifier;
+			iTempModifier += iExtraModifier; // Civ4 Reimagined: was iModifier, which is wrong for bAttackingUnknownDefender
 			if (pCombatDetails != NULL)
 			{
 				pCombatDetails->iTerrainAttackModifier = iExtraModifier;
@@ -15248,13 +15250,17 @@ void CvUnit::bombardCity(CvCity* pCity, int bombardRate)
 	
 	if (buildingList.getLength() > 0)
 	{
-		for (CLLNode<int> *pNode = buildingList.head(); pNode; pNode = buildingList.next(pNode))
+		for (CLLNode<int> *pNode = buildingList.head(); pNode; )
 		{
 			const CvBuildingInfo& kBuildingInfo = GC.getBuildingInfo((BuildingTypes)pNode->m_data);
 
 			if (kBuildingInfo.getDefenseModifier() > 0 && kBuildingInfo.getDefenseModifier() > minDefense)
 			{
-				buildingList.deleteNode(pNode);
+				pNode = buildingList.deleteNode(pNode);
+			}
+			else
+			{
+				pNode = buildingList.next(pNode);
 			}
 		}
 		

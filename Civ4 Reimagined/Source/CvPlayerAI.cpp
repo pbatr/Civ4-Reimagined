@@ -14621,6 +14621,10 @@ int CvPlayerAI::AI_localAttackStrength(const CvPlot* pTargetPlot, TeamTypes eAtt
 
 	int	iTotal = 0;
 
+	// Civ4 Reimagined
+	int iSiegeDamage = 0;
+	int iSiegeLimit = 0;
+
 	for (int iDX = -iRange; iDX <= iRange; iDX++)
 	{
 		for (int iDY = -iRange; iDY <= iRange; iDY++)
@@ -14663,6 +14667,14 @@ int CvPlayerAI::AI_localAttackStrength(const CvPlot* pTargetPlot, TeamTypes eAtt
 							}
 						}
 
+						// Civ4 Reimagined: Siege only weakens the defenders. It can't win on its own.
+						if (pLoopUnit->getDomainType() != DOMAIN_AIR && pLoopUnit->combatLimit() < 100)
+						{
+							iSiegeDamage += estimateSiegeDamage(pLoopUnit, bUseTarget ? pTargetPlot->getNumVisibleEnemyDefenders(pLoopUnit) : 4);
+							iSiegeLimit = std::max(iSiegeLimit, pLoopUnit->combatLimit());
+							continue;
+						}
+
 						int iUnitStr = pLoopUnit->currEffectiveStr(bUseTarget ? pTargetPlot : NULL, bUseTarget ? pLoopUnit : NULL);
 						// first strikes. (see comments in AI_localDefenceStrength... although, maybe 5% would be better here?)
 						iUnitStr *= 100 + 4 * pLoopUnit->firstStrikes() + 2 * pLoopUnit->chanceFirstStrikes();
@@ -14686,7 +14698,7 @@ int CvPlayerAI::AI_localAttackStrength(const CvPlot* pTargetPlot, TeamTypes eAtt
 		}
 	}
 
-	return iTotal;
+	return iTotal + iTotal * estimateSiegeBonus(iSiegeDamage, iSiegeLimit) / 100; // Civ4 Reimagined
 }
 // K-Mod end
 

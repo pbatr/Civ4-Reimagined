@@ -583,6 +583,11 @@ int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes 
 		? estimateCollateralWeight(pAttackedPlot, getTeam())
 		: 0;
 
+	// Civ4 Reimagined
+	const int iDefenders = bCountCollateral && pAttackedPlot->isVisible(getTeam(), false) ? pAttackedPlot->getNumVisiblePotentialEnemyDefenders(getHeadUnit()) : 4;
+	int iSiegeDamage = 0;
+	int iSiegeLimit = 0;
+
 	while (pUnitNode != NULL)
 	{
 		pLoopUnit = ::getUnit(pUnitNode->m_data);
@@ -612,6 +617,14 @@ int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes 
 			{
 				// strSum += pLoopUnit->currEffectiveStr(pAttackedPlot, pLoopUnit);
 
+				// Civ4 Reimagined: Siege only weakens the defenders. It can't win on its own.
+				if (bCountCollateral && pLoopUnit->getDomainType() != DOMAIN_AIR && pLoopUnit->combatLimit() < 100)
+				{
+					iSiegeDamage += estimateSiegeDamage(pLoopUnit, iDefenders);
+					iSiegeLimit = std::max(iSiegeLimit, pLoopUnit->combatLimit());
+					continue;
+				}
+
 				// K-Mod estimate the value of first strike, and the attack power of collateral units.
 				// (cf with calculation in CvPlayerAI::AI_localAttackStrength)
 				int iUnitStr = pLoopUnit->currEffectiveStr(pAttackedPlot, pLoopUnit);
@@ -638,7 +651,7 @@ int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes 
 		}
 	}
 
-	return strSum;
+	return strSum + strSum * estimateSiegeBonus(iSiegeDamage, iSiegeLimit) / 100; // Civ4 Reimagined
 }
 
 void CvSelectionGroupAI::AI_queueGroupAttack(int iX, int iY)
