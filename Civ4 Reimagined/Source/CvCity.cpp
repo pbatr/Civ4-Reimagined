@@ -14278,7 +14278,7 @@ void CvCity::setHasCorporation(CorporationTypes eIndex, bool bNewValue, bool bAn
 			// Civ4 Reimagined
 			if (bNewValue)
 			{
-				const eCorporationOwner = pHeadquarters->getOwnerINLINE();
+				const PlayerTypes eCorporationOwner = pHeadquarters->getOwnerINLINE();
 
 				if (eCorporationOwner != getOwnerINLINE())
 				{

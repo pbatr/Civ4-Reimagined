@@ -25426,7 +25426,7 @@ void CvPlayer::doFamineCrisis()
 		changeUnhealthyPopulationModifier(150);
 	}
 
-	const iDisbandingUnits = getNumUnits() / 14;
+	const int iDisbandingUnits = getNumUnits() / 14;
 
 	if (iDisbandingUnits > 0)
 	{
