@@ -1,0 +1,141 @@
+name: Build CvGameCoreDLL
+
+on:
+  push:
+    paths:
+      - 'Civ4 Reimagined/Source/**'
+      - '.github/workflows/build-dll.yml'
+  pull_request:
+    paths:
+      - 'Civ4 Reimagined/Source/**'
+      - '.github/workflows/build-dll.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-dll-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDK_ROOT: C:\Civ4SDK
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out the DLL source
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            Civ4 Reimagined/Source
+
+      - name: Restore cached toolchain
+        id: toolchain
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.SDK_ROOT }}
+          key: civ4-toolchain-v1
+
+      # The game and the bundled Boost library require Visual C++ 2003 (7.1).
+      # Bump the cache key above when changing anything in this step.
+      - name: Install Visual C++ Toolkit 2003 and Windows SDK
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kael = 'http://kael.civfanatics.net/files'
+          $files = @(
+            @{ Name = 'Civ4SDK-setup.exe'; Hash = 'bf37b18eb095de7dad3b7e8508bbfbab23c0d5db21c8f0371502eb61914481a3'
+               Url = 'https://sourceforge.net/projects/beyond-the-sword-sdk/files/Install%20Civ4%20Microsoft%20Windows%20SDK%20Visual%20C%20Toolkit.exe/download' }
+            @{ Name = 'msvcrt.lib';  Hash = 'e888617fbd2e153645b92122deab1c6ec437905431243c43aa7310164c0e7779'; Url = "$kael/msvcrt.lib" }
+            @{ Name = 'msvcrtd.lib'; Hash = '13d61e8adb2892ad046499a19ce4ab6591b365c8bb22c8d4f9d1db7146d3b8e5'; Url = "$kael/msvcrtd.lib" }
+            @{ Name = 'msvcprt.lib'; Hash = 'b481ce2150f0a0dc747f2811a94de18ed5f2c4e3cf7a09e4d64141f07ffc502c'; Url = "$kael/msvcprt.lib" }
+          )
+          $dl = Join-Path $env:RUNNER_TEMP 'toolchain'
+          New-Item -ItemType Directory -Force $dl | Out-Null
+          foreach ($f in $files) {
+            $path = Join-Path $dl $f.Name
+            curl.exe -fsSL --retry 3 --max-time 120 -o $path $f.Url
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $($f.Url)" }
+            if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $f.Hash) { throw "Checksum mismatch: $($f.Name)" }
+          }
+
+          $log = Join-Path $dl 'install.log'
+          $setup = Start-Process (Join-Path $dl 'Civ4SDK-setup.exe') -PassThru -ArgumentList `
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$env:SDK_ROOT", "/LOG=$log"
+          if (-not $setup.WaitForExit(180000)) {
+            $setup.Kill($true)
+            Get-Content $log -Tail 40 -ErrorAction SilentlyContinue
+            throw 'SDK installer did not finish within 3 minutes'
+          }
+          if ($setup.ExitCode -ne 0) {
+            Get-Content $log -Tail 40
+            throw "SDK installer failed with exit code $($setup.ExitCode)"
+          }
+
+          Write-Host 'Installed layout:'
+          Get-ChildItem $env:SDK_ROOT -Recurse -Depth 2 -Directory | ForEach-Object FullName
+          $cl = Get-ChildItem $env:SDK_ROOT -Recurse -Filter cl.exe | Select-Object -First 1
+          if (-not $cl) { throw 'cl.exe was not installed' }
+          $lib = Join-Path $cl.Directory.Parent.FullName 'lib'
+          foreach ($name in 'msvcrt.lib', 'msvcrtd.lib', 'msvcprt.lib') {
+            if (-not (Test-Path (Join-Path $lib $name))) { Copy-Item (Join-Path $dl $name) $lib }
+          }
+
+      - name: Locate tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cl = Get-ChildItem $env:SDK_ROOT -Recurse -Filter cl.exe | Select-Object -First 1
+          $rc = Get-ChildItem $env:SDK_ROOT -Recurse -Filter rc.exe | Select-Object -First 1
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $nmake = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx86\x86\nmake.exe' | Select-Object -First 1
+          if (-not $cl -or -not $rc -or -not $nmake) { throw "Missing tool: cl='$cl' rc='$rc' nmake='$nmake'" }
+          $toolkit = $cl.Directory.Parent.FullName
+          $psdk = $rc.Directory.Parent.FullName
+          foreach ($p in "$toolkit\bin\link.exe", "$toolkit\lib\msvcrt.lib", "$toolkit\lib\msvcprt.lib",
+                         "$psdk\Include\windows.h", "$psdk\Lib\winmm.lib", "$psdk\Lib\user32.lib") {
+            if (-not (Test-Path $p)) { throw "Missing file: $p" }
+          }
+          # The SDK headers need sal.h, which only ships with newer Visual Studio
+          # versions. Copy just the SAL headers so no other modern header leaks in.
+          $vcInclude = Join-Path (Get-Item $nmake).Directory.Parent.Parent.Parent.FullName 'include'
+          $sal = Join-Path $env:RUNNER_TEMP 'sal'
+          New-Item -ItemType Directory -Force $sal | Out-Null
+          Copy-Item "$vcInclude\sal.h", "$vcInclude\concurrencysal.h" $sal
+          # Annotation used by this SDK but dropped from modern sal.h; it has no effect on code.
+          Add-Content "$sal\sal.h" "`n#ifndef __inner_checkReturn`n#define __inner_checkReturn`n#endif"
+          "TOOLKIT_DIR=$toolkit", "PSDK_DIR=$psdk", "NMAKE_EXE=$nmake", "INCLUDE=$sal" |
+            Tee-Object -FilePath $env:GITHUB_ENV -Append
+          # The 2003 linker needs cvtres.exe, which the free toolkit omits; Windows has it.
+          $cvtres = "$env:windir\Microsoft.NET\Framework\v2.0.50727", "$env:windir\Microsoft.NET\Framework\v4.0.30319" |
+            Where-Object { Test-Path "$_\cvtres.exe" } | Select-Object -First 1
+          if (-not $cvtres) { throw 'cvtres.exe not found in the .NET Framework folders' }
+          Write-Host "Using cvtres.exe from $cvtres"
+          $cvtres, "$toolkit\bin" >> $env:GITHUB_PATH
+
+      - name: Save toolchain to cache
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.SDK_ROOT }}
+          key: civ4-toolchain-v1
+
+      # Paths given here override the ones hardcoded in the Makefile.
+      - name: Build release DLL
+        shell: pwsh
+        working-directory: Civ4 Reimagined/Source
+        run: |
+          & $env:NMAKE_EXE /NOLOGO Release "TOOLKIT=$env:TOOLKIT_DIR" "PSDK=$env:PSDK_DIR" 'YOURMOD=..'
+          if ($LASTEXITCODE -ne 0) { throw "nmake failed with exit code $LASTEXITCODE" }
+          Get-Item Release\CvGameCoreDLL.dll | Format-List FullName, Length
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v7
+        with:
+          name: CvGameCoreDLL
+          path: Civ4 Reimagined/Source/Release/CvGameCoreDLL.dll
+          if-no-files-found: error
