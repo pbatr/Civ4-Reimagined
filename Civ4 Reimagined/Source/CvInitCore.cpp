@@ -29,6 +29,8 @@ CvInitCore::CvInitCore()
 	m_abWhiteFlag = new bool[MAX_PLAYERS];
 	m_aszFlagDecal = new CvWString[MAX_PLAYERS];
 
+	m_iNumHiddenCustomMapOptions = 0;
+
 	m_aeCiv = new CivilizationTypes[MAX_PLAYERS];
 	m_aeLeader = new LeaderHeadTypes[MAX_PLAYERS];
 	m_aeTeam = new TeamTypes[MAX_PLAYERS];

@@ -1249,6 +1249,14 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 
 	m_szScriptData = "";
 
+	m_mapScoreHistory.clear();
+	m_mapEconomyHistory.clear();
+	m_mapIndustryHistory.clear();
+	m_mapAgricultureHistory.clear();
+	m_mapPowerHistory.clear();
+	m_mapCultureHistory.clear();
+	m_mapEspionageHistory.clear();
+
 	if (!bConstructorCall)
 	{
 		FAssertMsg(0 < GC.getNumBonusInfos(), "GC.getNumBonusInfos() is not greater than zero but it is used to allocate memory in CvPlayer::reset");
@@ -6819,7 +6827,7 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 
 			iGreatPersonPoints = (iGreatPersonPoints*3)/4 + GC.getGameINLINE().getSorenRandNum((iGreatPersonPoints+1)/2, "Good hut randomization");
 			
-			CvCity* pBestCity;
+			CvCity* pBestCity = NULL;
 			int pBestValue = -1;
 			
 			CvCity* pLoopCity;
