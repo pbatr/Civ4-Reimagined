@@ -219,7 +219,9 @@ bool CvSelectionGroupAI::AI_update()
 		{			
 			AI_cancelGroupAttack();
 
-			groupAttack(m_iGroupAttackX, m_iGroupAttackY, MOVE_DIRECT_ATTACK, bFailedAlreadyFighting);
+			// Civ4 Reimagined
+			if (isHuman() || !AI_isAttackHopeless(GC.getMapINLINE().plotINLINE(m_iGroupAttackX, m_iGroupAttackY)))
+				groupAttack(m_iGroupAttackX, m_iGroupAttackY, MOVE_DIRECT_ATTACK, bFailedAlreadyFighting);
 		}
 		// else pick AI action
 		else
@@ -275,14 +277,22 @@ bool CvSelectionGroupAI::AI_update()
 			// if we not group attacking, then check for follow action
 			if (!AI_isGroupAttack())
 			{
-				CLLNode<IDInfo>* pEntityNode = headUnitNode();
+				// Civ4 Reimagined: AI_follow can remove any unit from this group, for example units that are left behind because they can't move.
+				// This deletes their nodes, so we can't use the nodes of the group to go through the units.
+				std::vector<IDInfo> aUnits;
+				for (CLLNode<IDInfo>* pEntityNode = headUnitNode(); pEntityNode != NULL; pEntityNode = nextUnitNode(pEntityNode))
+				{
+					aUnits.push_back(pEntityNode->m_data);
+				}
+
 				// K-Mod note: I've rearranged a few things below, and added 'bFirst'.
 				bool bFirst = true;
 
-				while ((pEntityNode != NULL) && readyToMove(true))
+				for (size_t iI = 0; iI < aUnits.size() && readyToMove(true); iI++)
 				{
-					CvUnit* pLoopUnit = ::getUnit(pEntityNode->m_data);
-					pEntityNode = nextUnitNode(pEntityNode);
+					CvUnit* pLoopUnit = ::getUnit(aUnits[iI]);
+					if (pLoopUnit == NULL || pLoopUnit->getGroup() != this)
+						continue;
 
 					if (bFirst)
 						path_finder.Reset();
@@ -524,9 +534,6 @@ int CvSelectionGroupAI::AI_compareStacks(const CvPlot* pPlot, bool bCheckCanAtta
 			eDomainType = DOMAIN_LAND;
 	}
 
-	compareRatio = AI_sumStrength(pPlot, eDomainType, bCheckCanAttack);
-	compareRatio *= 100;
-
 	PlayerTypes eOwner = getOwnerINLINE();
 	if (eOwner == NO_PLAYER)
 	{
@@ -549,6 +556,12 @@ int CvSelectionGroupAI::AI_compareStacks(const CvPlot* pPlot, bool bCheckCanAtta
 	}
 
 	// K-Mod end
+
+	// Civ4 Reimagined
+	const int iDefenders = pPlot->isVisible(getHeadTeam(), false) && getHeadUnit() ? pPlot->getNumVisiblePotentialEnemyDefenders(getHeadUnit()) : 0;
+	compareRatio = AI_sumStrength(pPlot, eDomainType, bCheckCanAttack, iDefenders > 0 ? defenderSum / iDefenders : 0);
+	compareRatio *= 100;
+
 	compareRatio /= std::max(1, defenderSum);
 
 	// K-Mod. If there are more defenders than we have attacks, but yet the ratio is still greater than 100,
@@ -569,7 +582,8 @@ int CvSelectionGroupAI::AI_compareStacks(const CvPlot* pPlot, bool bCheckCanAtta
 }
 
 // K-Mod. I've removed bCheckMove, and changed bCheckCanAttack to include checks for moves, and for hasAlreadyAttacked / blitz
-int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes eDomainType, bool bCheckCanAttack) const
+// Civ4 Reimagined: iTypicalDefence is the strength of one defender, or 0 if we don't know.
+int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes eDomainType, bool bCheckCanAttack, int iTypicalDefence) const
 {
 	CLLNode<IDInfo>* pUnitNode;
 	CvUnit* pLoopUnit;
@@ -631,6 +645,16 @@ int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes 
 				iUnitStr *= 100 + 4 * pLoopUnit->firstStrikes() + 2 * pLoopUnit->chanceFirstStrikes();
 				iUnitStr /= 100;
 
+				// Civ4 Reimagined: Units that are much weaker than the defenders die without doing much damage, no matter how many they are.
+				// Before a unit dies, it does about r * ((3r + 1) / (r + 3))^2 of the damage that is needed to kill a defender (r: ratio of their strengths).
+				// iUnitStr already contains the first r. The usual attack thresholds already expect attackers with about 3/5 of the strength of a fortified defender.
+				if (iUnitStr < iTypicalDefence)
+				{
+					const int iRatio = 100 * iUnitStr / iTypicalDefence;
+					const int iDamage = 100 * (3 * iRatio + 100) / (iRatio + 300);
+					iUnitStr = iUnitStr * std::min(6000, iDamage * iDamage) / 6000;
+				}
+
 				if (bCountCollateral && pLoopUnit->collateralDamage() > 0)
 				{
 					int iPossibleTargets = pLoopUnit->collateralDamageMaxUnits();
@@ -652,6 +676,13 @@ int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes 
 	}
 
 	return strSum + strSum * estimateSiegeBonus(iSiegeDamage, iSiegeLimit) / 100; // Civ4 Reimagined
+}
+
+// Civ4 Reimagined
+// Whether a group that has already started to attack should rather keep its remaining units.
+bool CvSelectionGroupAI::AI_isAttackHopeless(const CvPlot* pPlot) const
+{
+	return AI_attackOdds(pPlot, false) < 40 && AI_compareStacks(pPlot, true) < 80;
 }
 
 void CvSelectionGroupAI::AI_queueGroupAttack(int iX, int iY)

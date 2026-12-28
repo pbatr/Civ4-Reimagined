@@ -44,7 +44,7 @@ static CvCity* enemyCity(const Army& defenders, const std::vector<const char*>& 
 	return city;
 }
 
-// Everyone attacks once, in the order that the AI chooses. Returns whether no defender is left.
+// Everyone attacks once in the order that the AI chooses, unless it gives up. Returns whether no defender is left.
 static bool fight(CvSelectionGroupAI* group, CvPlot* target)
 {
 	bool busy = false;
@@ -52,6 +52,8 @@ static bool fight(CvSelectionGroupAI* group, CvPlot* target)
 	while (group->getNumUnits() > 0 && group->AI_isGroupAttack())
 	{
 		group->AI_cancelGroupAttack();
+		if (group->AI_isAttackHopeless(target) && !getenv("NEVER_STOP"))
+			break;
 		group->groupAttack(target->getX(), target->getY(), MOVE_DIRECT_ATTACK, busy);
 	}
 	return target->getNumDefenders((PlayerTypes)2) == 0;
@@ -174,6 +176,51 @@ static int living(int owner)
 	return count;
 }
 
+// Units that can't move any more are left behind when the others move into a city.
+TEST(tired_units_stay_behind_when_their_group_takes_a_city)
+{
+	startWar();
+	player(1).initCity(3, 3, true, true);
+	enemyCity({{"UNIT_WARRIOR", 1}});
+	player(2).initCity(16, 16, true, true);
+	CvSelectionGroupAI* group = place(1, 9, 10, {{"UNIT_KNIGHT", 6}}, UNITAI_ATTACK_CITY);
+	// The unit after the one that gives the order must be one of the tired ones.
+	for (CLLNode<IDInfo>* node = group->nextUnitNode(group->headUnitNode()); node; node = group->nextUnitNode(node))
+		if (group->nextUnitNode(node))
+			::getUnit(node->m_data)->finishMoves();
+	player(1).setTurnActive(true);
+	for (int i = 0; i < 3 && player(2).getNumCities() > 1; i++)
+		group->AI_update();
+	CHECK_EQUAL(1, (int)plot(10, 10)->getOwner());
+	CHECK_EQUAL(4, plot(9, 10)->getNumUnits());
+}
+
+TEST(many_weak_units_can_not_take_a_city)
+{
+	startWar();
+	enemyCity({{"UNIT_ARCHER", 2}});
+	CHECK(place(1, 11, 10, {{"UNIT_WARRIOR", 8}}, UNITAI_ATTACK_CITY)->AI_compareStacks(plot(10, 10), true) < GC.getBBAI_ATTACK_CITY_STACK_RATIO());
+	CHECK(place(1, 9, 10, {{"UNIT_SWORDSMAN", 8}}, UNITAI_ATTACK_CITY)->AI_compareStacks(plot(10, 10), true) > GC.getBBAI_ATTACK_CITY_STACK_RATIO());
+}
+
+TEST(hopeless_attacks_are_stopped)
+{
+	startWar();
+	enemyCity({{"UNIT_LONGBOWMAN", 3}});
+	CHECK(place(1, 11, 10, {{"UNIT_WARRIOR", 6}}, UNITAI_ATTACK_CITY)->AI_isAttackHopeless(plot(10, 10)));
+	CHECK(!place(1, 9, 10, {{"UNIT_MACEMAN", 8}}, UNITAI_ATTACK_CITY)->AI_isAttackHopeless(plot(10, 10)));
+}
+
+TEST(archers_in_a_city_attack_enemies_next_to_it)
+{
+	startWar();
+	player(1).initCity(5, 5, true, true);
+	place(1, 5, 5, {{"UNIT_LONGBOWMAN", 3}}, UNITAI_CITY_DEFENSE);
+	CvSelectionGroupAI* group = place(1, 5, 5, {{"UNIT_CROSSBOWMAN", 1}}, UNITAI_CITY_DEFENSE);
+	place(2, 6, 5, {{"UNIT_AXEMAN", 4}}, UNITAI_ATTACK_CITY);
+	CHECK(ordered(group, 6, 5));
+}
+
 TEST(lab)
 {
 	if (!getenv("LAB"))
@@ -201,6 +248,18 @@ TEST(lab)
 		{"10 infantry v 5 infantry", {{"UNIT_INFANTRY", 10}}, {{"UNIT_INFANTRY", 5}}},
 		{"8 tanks v 5 infantry", {{"UNIT_TANK", 8}}, {{"UNIT_INFANTRY", 5}}},
 		{"8 knights v 4 longbows", {{"UNIT_KNIGHT", 8}}, {{"UNIT_LONGBOWMAN", 4}}},
+		{"6 warriors v 1 archer", {{"UNIT_WARRIOR", 6}}, {{"UNIT_ARCHER", 1}}},
+		{"8 warriors v 2 archers", {{"UNIT_WARRIOR", 8}}, {{"UNIT_ARCHER", 2}}},
+		{"15 warriors v 3 archers", {{"UNIT_WARRIOR", 15}}, {{"UNIT_ARCHER", 3}}},
+		{"9 spears v 3 archers", {{"UNIT_SPEARMAN", 9}}, {{"UNIT_ARCHER", 3}}},
+		{"10 swords v 4 longbows", {{"UNIT_SWORDSMAN", 10}}, {{"UNIT_LONGBOWMAN", 4}}},
+		{"8 axes v 3 longbows", {{"UNIT_AXEMAN", 8}}, {{"UNIT_LONGBOWMAN", 3}}},
+		{"10 maces v 4 muskets", {{"UNIT_MACEMAN", 10}}, {{"UNIT_MUSKETMAN", 4}}},
+		{"12 maces v 4 riflemen", {{"UNIT_MACEMAN", 12}}, {{"UNIT_RIFLEMAN", 4}}},
+		{"10 muskets v 4 riflemen", {{"UNIT_MUSKETMAN", 10}}, {{"UNIT_RIFLEMAN", 4}}},
+		{"10 riflemen v 5 infantry", {{"UNIT_RIFLEMAN", 10}}, {{"UNIT_INFANTRY", 5}}},
+		{"4 infantry v 5 longbows", {{"UNIT_INFANTRY", 4}}, {{"UNIT_LONGBOWMAN", 5}}},
+		{"3 tanks v 6 muskets", {{"UNIT_TANK", 3}}, {{"UNIT_MUSKETMAN", 6}}},
 	};
 	printf("%-38s ratio  captured  lost  killed\n", "");
 	for (const auto& c : cases)
@@ -219,5 +278,75 @@ TEST(lab)
 			killed += defenders - plot(10, 10)->getNumDefenders((PlayerTypes)2);
 		}
 		printf("%-38s %5d  %6d%%  %5.1f %5.1f\n", c.name, ratio, 100 * won / trials, (double)lost / trials, (double)killed / trials);
+	}
+}
+
+// Lets the computer play for some turns. Returns the turn in which player 1 conquered its first city, or 0.
+static int campaign(const Army& army, const Army& defenders, int turns, bool show, const char* era = "ERA_MEDIEVAL", int seed = 1)
+{
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, era, 20, seed);
+	player(0).initCity(3, 17, true, true);
+	place(0, 3, 17, {{"UNIT_INFANTRY", 3}}, UNITAI_CITY_DEFENSE);
+	player(1).initCity(4, 9, true, true)->setPopulation(5);
+	place(1, 4, 9, defenders, UNITAI_CITY_DEFENSE);
+	for (int x : {10, 14})
+	{
+		player(2).initCity(x, 9, true, true)->setPopulation(5);
+		place(2, x, 9, defenders, UNITAI_CITY_DEFENSE);
+	}
+	CvSelectionGroupAI* stack = place(1, 4, 9, army, UNITAI_ATTACK_CITY);
+	const int id = stack->getHeadUnit()->getID();
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			if (i != j)
+				GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+	GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+	GET_TEAM((TeamTypes)1).setPermanentWarPeace((TeamTypes)2, true);
+	GET_TEAM((TeamTypes)2).setPermanentWarPeace((TeamTypes)1, true);
+
+	CvGame& game = GC.getGame();
+	game.setAIAutoPlay(turns + 1);
+	const int start = game.getGameTurn();
+	int last = start;
+	for (int updates = 0; game.getGameTurn() < start + turns && updates < turns * 200; updates++)
+	{
+		game.update();
+		if (game.getGameTurn() == last)
+			continue;
+		last = game.getGameTurn();
+		if (show)
+		{
+			printf("  turn %2d, %d v %d cities:", last - start, player(1).getNumCities(), player(2).getNumCities());
+			int loop;
+			for (CvSelectionGroup* group = player(1).firstSelectionGroup(&loop); group; group = player(1).nextSelectionGroup(&loop))
+				if (group->getHeadUnit() && group->getHeadUnit()->canFight() && group->getHeadUnitAI() != UNITAI_CITY_DEFENSE)
+				{
+					CvPlot* target = group->AI_getMissionAIPlot();
+					printf(" [%d %s ai%d at %d,%d mission %d%s%s ratio %d]", group->getNumUnits(), group->getHeadUnit()->getUnitInfo().getType() + 5, group->getHeadUnitAI(), group->getX(), group->getY(),
+						group->AI_getMissionAIType(), target ? " to " : "", target ? (std::to_string(target->getX()) + "," + std::to_string(target->getY())).c_str() : "", group->AI_compareStacks(plot(10, 9)));
+				}
+			printf("\n");
+		}
+		if (player(2).getNumCities() < 2)
+			return last - start;
+	}
+	return 0;
+}
+
+// Shows what the army does each turn with DRILL=1
+TEST(strong_armies_conquer_the_next_city)
+{
+	const bool show = getenv("DRILL") != NULL;
+	const struct { const char* name; Army army, defenders; const char* era; } drills[] = {
+		{"12 maces", {{"UNIT_MACEMAN", 12}}, {{"UNIT_LONGBOWMAN", 2}}, "ERA_MEDIEVAL"},
+		{"12 swords", {{"UNIT_SWORDSMAN", 12}}, {{"UNIT_ARCHER", 2}}, "ERA_CLASSICAL"},
+		{"4 cannons, 10 muskets", {{"UNIT_CANNON", 4}, {"UNIT_MUSKETMAN", 10}}, {{"UNIT_MUSKETMAN", 2}}, "ERA_RENAISSANCE"},
+		{"10 tanks", {{"UNIT_TANK", 10}}, {{"UNIT_INFANTRY", 3}}, "ERA_MODERN"},
+	};
+	for (const auto& d : drills)
+	{
+		if (show)
+			printf("%s\n", d.name);
+		CHECK(campaign(d.army, d.defenders, 15, show, d.era) > 0);
 	}
 }

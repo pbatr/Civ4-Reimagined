@@ -4482,6 +4482,14 @@ void CvUnitAI::AI_cityDefenseMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
+	// Archers can damage enemies next to the city without leaving it and with little risk.
+	if (!AI_canKill() && bDanger && plot()->isCity() && AI_anyAttack(1, 85))
+	{
+		if (gPlayerLogLevel > 2) logBBAI("Plot %d,%d: AI_anyAttack",plot()->getX_INLINE(),plot()->getY_INLINE());
+		return;
+	}
+
+	// Civ4 Reimagined
 	if (AI_canKill() && bDanger)
 	{
 		if (AI_leaveAttack(1, 70, 140)) // was ,,175
@@ -15354,7 +15362,7 @@ CvCity* CvUnitAI::AI_pickTargetCity(int iFlags, int iMaxPathTurns, bool bHuntBar
 									// ... except if lots of our units have a hills-attack promotion or something like that.
 									iOurOffence = getGroup()->AI_sumStrength(pLoopCity->plot());
 								}
-								FAssert(iOurOffence > 0);
+								FAssert(iOurOffence >= 0); // Civ4 Reimagined: 0 if we only have siege
 								int iTotalOffence = iOurOffence + iOffenceEnRoute;
 
 								int iValue = 0;
