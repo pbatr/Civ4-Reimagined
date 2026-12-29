@@ -1,0 +1,11 @@
+<!-- Stands in for a file of the base game, which the mod doesn't contain. Only has what the tests need. -->
+<Civ4GameText>
+	<TEXT>
+		<Tag>TXT_KEY_LANGUAGE_0</Tag>
+		<English>English</English>
+		<French>English</French>
+		<German>English</German>
+		<Italian>English</Italian>
+		<Spanish>English</Spanish>
+	</TEXT>
+</Civ4GameText>
