@@ -17133,7 +17133,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 				{
 					//if (gPlayerLogLevel > 0) logBBAI("Can construct Building %S in city %S", kBuildingInfo.getDescription(), pLoopCity->getName().GetCString());
-					iBuildingValue = pLoopCity->AI_buildingValue(eBuilding, 0, 0, false, false);
+					// The trade screen, which only one player sees, also asks for this value. So it must not change the cache.
+					iBuildingValue = pLoopCity->AI_buildingValue(eBuilding, 0, 0, true, false);
 					FAssert(iBuildingValue >= 0);
 					if (pLoopCity->canConstruct(eBuilding, false, false, false, true, true))
 					{

@@ -91,8 +91,10 @@ namespace
 			// These are the answers of BugGameUtils.py.
 			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
 				*result = 1;
-			if (function == "getOptionBOOL" || function == "getOptionINT")
-				*result = user.bugOptions ? 1 : 0;
+			if (function == "getOptionBOOL")
+				*result = user.bugOptions && !(user.bugOptions == 2 && ++user.bugQuestions % 5 == 0);
+			if (function == "getOptionINT")
+				*result = user.bugOptions;
 			return false;
 		}
 	};

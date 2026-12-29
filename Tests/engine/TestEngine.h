@@ -28,7 +28,9 @@ namespace TestEngine
 		CvUnit* unit = NULL;
 		CvCity* city = NULL;
 		bool shift = false, ctrl = false, alt = false;
-		bool bugOptions = false; // all options of the BUG mod are on
+		// The answer for number options of the BUG mod. Yes/no options are off for 0 and on for the others, but with 2, every fifth answer is no.
+		int bugOptions = 0;
+		int bugQuestions = 0;
 		bool cheats = false; // the debug mode, where texts also show what the AI thinks
 		PlayerTypes diplomacy = NO_PLAYER; // who the player talks to
 
