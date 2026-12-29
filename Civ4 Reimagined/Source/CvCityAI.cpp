@@ -7587,13 +7587,6 @@ void CvCityAI::AI_getYieldMultipliers(int &iFoodMultiplier, int &iProductionMult
 		iFoodMultiplier /= 100;
 	}
 
-	// Civ4 Reimagined: Khmer needs more value for Food
-	if (kPlayer.getFreshWaterHealthModifier() > 0)
-	{
-		iFoodMultiplier *= 100 + kPlayer.getFreshWaterHealthModifier() + (getFarmAdjacencyBonus(YIELD_FOOD) > 0 ? 100 : 0);
-		iFoodMultiplier /= 100;
-	}
-
 	// Note: this food multiplier calculation still doesn't account for possible food yield multipliers. Sorry.
 
 	if (isHuman() && AI_isEmphasizeYield(YIELD_FOOD))

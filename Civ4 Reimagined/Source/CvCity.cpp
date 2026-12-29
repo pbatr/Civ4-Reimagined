@@ -18209,8 +18209,8 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		if (pCapital == NULL)
 			continue;
 
-		// Civ4 Reimagined
-		int iCapitalDistance = getDistanceToCapital();
+		// Civ4 Reimagined: the distance to the capital of this player, not to the one of the owner
+		int iCapitalDistance = ::plotDistance(getX_INLINE(), getY_INLINE(), pCapital->getX_INLINE(), pCapital->getY_INLINE());
 		if (area() != pCapital->area())
 		{
 			iCapitalDistance *= 2;
