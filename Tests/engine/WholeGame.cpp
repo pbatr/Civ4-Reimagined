@@ -255,3 +255,22 @@ void checkTotals(const std::string& when)
 		}
 	}
 }
+
+void calculateCityRanks()
+{
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		int loop;
+		for (CvCity* c = GET_PLAYER((PlayerTypes)i).firstCity(&loop); c; c = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+		{
+			c->findPopulationRank();
+			for (int j = 0; j < NUM_YIELD_TYPES; j++)
+			{
+				c->findBaseYieldRateRank((YieldTypes)j);
+				c->findYieldRateRank((YieldTypes)j);
+			}
+			for (int j = 0; j < NUM_COMMERCE_TYPES; j++)
+				c->findCommerceRateRank((CommerceTypes)j);
+		}
+	}
+}

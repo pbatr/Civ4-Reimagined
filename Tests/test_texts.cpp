@@ -232,6 +232,7 @@ static void lookAtEverything(const char* era, int turns, int seed)
 	startGame(era, seed);
 	playTurns(turns);
 	seeEverythingAndStartWar();
+	calculateCityRanks(); // otherwise, the first text that needs them does it
 	saveGame(before);
 	int loop;
 	TestEngine::UserInterface& user = TestEngine::userInterface();
