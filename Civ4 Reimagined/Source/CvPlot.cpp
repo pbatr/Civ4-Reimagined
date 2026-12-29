@@ -9435,7 +9435,7 @@ void CvPlot::doCulture()
 						/* original bts code
 						if ((GC.getGameINLINE().getSorenRandNum(iCityStrength, "Revolt #2") > iGarrison) || pCity->isBarbarian())*/
 						// Note: Pr( [0, S+2G] > 3G) = (S-G)/(S+2*G).   c.f. (S-G)/S
-						if ((GC.getGameINLINE().getSorenRandNum(iCityStrength+2*iGarrison, "Revolt #2") > 3*iGarrison) || pCity->isBarbarian())
+						if ((GC.getGameINLINE().getSorenRandNum(std::min((int)MAX_UNSIGNED_SHORT, iCityStrength+2*iGarrison), "Revolt #2") > 3*iGarrison) || pCity->isBarbarian())
 /*
 ** K-Mod end (2 / 2)
 */

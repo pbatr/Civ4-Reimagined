@@ -17376,10 +17376,10 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			eCulturalOwner = pLoopCity->plot()->calculateCulturalOwner();
-			if (eCulturalOwner != NO_PLAYER)
+			if (eCulturalOwner != NO_PLAYER && GET_PLAYER(eCulturalOwner).getTeam() != getTeam()) // like in CvPlot::doCulture
 			{
 				iCityStrength = pLoopCity->cultureStrength(eCulturalOwner);
-				iGarrison = pLoopCity->cultureGarrison(eCulturalOwner);
+				iGarrison = pLoopCity->cultureGarrison(getID());
 				
 				fRevoltProb = (float)(iCityStrength-iGarrison)/(iCityStrength+2*iGarrison) * (float)pLoopCity->getRevoltTestProbability() / GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getVictoryDelayPercent();
 				if (fRevoltProb > 0)
