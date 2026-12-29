@@ -4,7 +4,9 @@
 static void playGame(const char* startEra, int turns, int seed)
 {
 	startGame(startEra, seed);
+	checkTotals("at the start");
 	playTurns(turns);
+	checkTotals("at the end");
 }
 
 TEST(the_ai_plays_from_the_ancient_era) { playGame("ERA_ANCIENT", 60, 1); }

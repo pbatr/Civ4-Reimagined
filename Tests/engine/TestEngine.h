@@ -4,8 +4,12 @@
 #include "CvGameAI.h"
 #include "CvInitCore.h"
 #include "CvMap.h"
+#include "CvMessageData.h"
+#include "CvPopupInfo.h"
 #include "CvPlayerAI.h"
 #include "CvTeamAI.h"
+#include <deque>
+#include <memory>
 
 namespace TestEngine
 {
@@ -23,6 +27,13 @@ namespace TestEngine
 		CvCity* city = NULL;
 		bool shift = false, ctrl = false, alt = false;
 		bool bugOptions = false; // all options of the BUG mod are on
+
+		// See HumanPlayer.h. Without it, orders and popups are ignored.
+		bool plays = false;
+		InterfaceModeTypes mode = INTERFACEMODE_SELECTION;
+		std::deque<std::unique_ptr<CvMessageData>> orders;
+		std::deque<std::unique_ptr<CvPopupInfo>> popups;
+		std::vector<int> buttons; // of the popup that is shown
 	};
 	UserInterface& userInterface();
 

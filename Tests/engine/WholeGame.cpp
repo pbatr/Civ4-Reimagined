@@ -2,11 +2,36 @@
 #include "CvEventReporter.h"
 #include "CvMapGenerator.h"
 
-static void createMap()
+static bool isIsland(int x, int y)
+{
+	const bool home = (x % 14 >= 2 && x % 14 <= 10) && (y % 14 >= 2 && y % 14 <= 10);
+	const bool small = (x % 14 == 13 || x % 14 == 12) && (y % 14 >= 12 || (y >= 4 && y <= 8));
+	return home || small;
+}
+
+static void createIslands()
+{
+	CvMap& map = GC.getMap();
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		CvPlot* plot = map.plotByIndex(i);
+		plot->setPlotType(isIsland(plot->getX(), plot->getY()) ? PLOT_LAND : PLOT_OCEAN, false, false);
+	}
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		CvPlot* plot = map.plotByIndex(i);
+		if (plot->isWater())
+			plot->setTerrainType(type<TerrainTypes>(plot->isAdjacentToLand() ? "TERRAIN_COAST" : "TERRAIN_OCEAN"), false, false);
+	}
+}
+
+static void createMap(MapKind mapKind)
 {
 	CvMap& map = GC.getMap();
 	CvRandom& random = GC.getGame().getMapRand();
 	GC.getGame().setFinalInitialized(false);
+	if (mapKind == ISLANDS)
+		createIslands();
 	for (int i = 0; i < map.numPlots(); i++)
 	{
 		CvPlot* plot = map.plotByIndex(i);
@@ -27,7 +52,7 @@ static void createMap()
 	GC.getGame().setFinalInitialized(true);
 }
 
-void startGame(const char* startEra, int seed)
+void startGame(const char* startEra, int seed, MapKind mapKind)
 {
 	std::vector<const char*> playable, civilizations;
 	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
@@ -37,7 +62,7 @@ void startGame(const char* startEra, int seed)
 		civilizations.push_back(playable[(seed * 4 + i) % playable.size()]);
 
 	TestEngine::newGame(civilizations, startEra, 28, seed);
-	createMap();
+	createMap(mapKind);
 	const int starts[][2] = {{6, 6}, {20, 6}, {6, 20}, {20, 20}};
 	for (int i = 0; i < 4; i++)
 		GET_PLAYER((PlayerTypes)i).setStartingPlot(GC.getMap().plot(starts[i][0], starts[i][1]), true);
@@ -111,20 +136,122 @@ void loadGame(SavedGame& saved)
 		load(GET_PLAYER((PlayerTypes)i), saved.players[i]);
 }
 
-static void checkEqual(const MemoryStream& expected, const MemoryStream& actual, const std::string& what)
+std::vector<std::string> findDifferences(const SavedGame& expected, const SavedGame& actual)
 {
-	for (const std::string& difference : expected.compare(actual))
-		failTest(__FILE__, __LINE__, what + ": " + difference);
+	std::vector<std::string> result;
+	const auto compare = [&](const MemoryStream& a, const MemoryStream& b, const std::string& what)
+	{
+		for (const std::string& difference : a.compare(b))
+			result.push_back(what + ": " + difference);
+	};
+	compare(expected.setup, actual.setup, "setup");
+	compare(expected.statistics, actual.statistics, "statistics");
+	compare(expected.game, actual.game, "game");
+	compare(expected.map, actual.map, "map");
+	for (int i = 0; i < MAX_TEAMS; i++)
+		compare(expected.teams[i], actual.teams[i], "team " + std::to_string(i));
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		compare(expected.players[i], actual.players[i], "player " + std::to_string(i));
+	return result;
 }
 
 void checkEqual(const SavedGame& expected, const SavedGame& actual, const std::string& when)
 {
-	checkEqual(expected.setup, actual.setup, when + ", setup");
-	checkEqual(expected.statistics, actual.statistics, when + ", statistics");
-	checkEqual(expected.game, actual.game, when + ", game");
-	checkEqual(expected.map, actual.map, when + ", map");
-	for (int i = 0; i < MAX_TEAMS; i++)
-		checkEqual(expected.teams[i], actual.teams[i], when + ", team " + std::to_string(i));
+	for (const std::string& difference : findDifferences(expected, actual))
+		failTest(__FILE__, __LINE__, when + ", " + difference);
+}
+
+void checkTotals(const std::string& when)
+{
+	CvMap& map = GC.getMap();
 	for (int i = 0; i < MAX_PLAYERS; i++)
-		checkEqual(expected.players[i], actual.players[i], when + ", player " + std::to_string(i));
+	{
+		CvPlayerAI& p = GET_PLAYER((PlayerTypes)i);
+		const CvTeam& team = GET_TEAM(p.getTeam());
+		if (!p.isEverAlive())
+			continue;
+		const auto check = [&](const std::string& what, int counted, int stored)
+		{
+			if (counted != stored)
+				failTest(__FILE__, __LINE__, when + ", player " + std::to_string(i) + ", " + what + ": " + std::to_string(stored) + " instead of " + std::to_string(counted));
+		};
+
+		int loop, population = 0, power = 0, assets = 0, military = 0, nukes = 0, outside = 0, land = 0;
+		std::vector<int> unitClasses(GC.getNumUnitClassInfos()), buildingClasses(GC.getNumBuildingClassInfos()), unitAIs(NUM_UNITAI_TYPES);
+		std::vector<int> religions(GC.getNumReligionInfos()), corporations(GC.getNumCorporationInfos());
+		std::map<const CvArea*, int> areaCities, areaPopulation, areaUnits, areaPower;
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		{
+			population += city->getPopulation();
+			areaCities[city->area()]++;
+			areaPopulation[city->area()] += city->getPopulation();
+			areaPower[city->area()] += getPopulationPower(city->getPopulation());
+			for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+			{
+				const CvBuildingInfo& info = GC.getBuildingInfo((BuildingTypes)j);
+				buildingClasses[info.getBuildingClassType()] += city->getNumBuilding((BuildingTypes)j);
+				const int active = city->getNumActiveBuilding((BuildingTypes)j);
+				power += active * info.getPowerValue();
+				areaPower[city->area()] += active * info.getPowerValue();
+				assets += active * info.getAssetValue();
+			}
+			for (size_t j = 0; j < religions.size(); j++)
+				religions[j] += city->isHasReligion((ReligionTypes)j);
+			for (size_t j = 0; j < corporations.size(); j++)
+				corporations[j] += city->isHasCorporation((CorporationTypes)j);
+		}
+		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
+		{
+			const CvUnitInfo& info = unit->getUnitInfo();
+			unitClasses[info.getUnitClassType()]++;
+			unitAIs[unit->AI_getUnitAIType()]++;
+			military += info.isMilitarySupport();
+			nukes += info.getNukeRange() != -1;
+			assets += info.getAssetValue();
+			power += info.isHiddenNationality() ? 0 : info.getPowerValue();
+			const CvPlot* plot = unit->plot();
+			areaUnits[plot->area()]++;
+			areaPower[plot->area()] += info.getPowerValue();
+			if (plot->getTeam() != unit->getTeam() && (plot->getTeam() == NO_TEAM || !GET_TEAM(plot->getTeam()).isVassal(unit->getTeam())) && !unit->isNoUpkeep())
+				outside++;
+		}
+		for (int j = 0; j < map.numPlots(); j++)
+			if (map.plotByIndex(j)->getOwner() == i)
+				land += !map.plotByIndex(j)->isWater();
+		for (int j = 0; j < GC.getNumTechInfos(); j++)
+		{
+			const CvTechInfo& info = GC.getTechInfo((TechTypes)j);
+			const int count = info.isRepeat() ? team.getTechCount((TechTypes)j) : team.isHasTech((TechTypes)j);
+			power += count * info.getPowerValue();
+			assets += count * info.getAssetValue();
+		}
+		power += getPopulationPower(population);
+		assets += getPopulationAsset(population) + getLandPlotsAsset(p.getTotalLandScored());
+
+		check("population", population, p.getTotalPopulation());
+		check("land", land, p.getTotalLand());
+		check("power", p.isHuman() ? power * 6 / 5 : power, p.getPower()); // a human's power counts more, so that the AI takes it seriously
+		check("assets", assets, p.getAssets());
+		check("military units", military, p.getNumMilitaryUnits());
+		check("nukes", nukes, p.getNumNukeUnits());
+		check("units outside", outside, p.getNumOutsideUnits());
+		for (size_t j = 0; j < unitClasses.size(); j++)
+			check(GC.getUnitClassInfo((UnitClassTypes)j).getType(), unitClasses[j], p.getUnitClassCount((UnitClassTypes)j));
+		for (size_t j = 0; j < buildingClasses.size(); j++)
+			check(GC.getBuildingClassInfo((BuildingClassTypes)j).getType(), buildingClasses[j], p.getBuildingClassCount((BuildingClassTypes)j));
+		for (size_t j = 0; j < religions.size(); j++)
+			check(GC.getReligionInfo((ReligionTypes)j).getType(), religions[j], p.getHasReligionCount((ReligionTypes)j));
+		for (size_t j = 0; j < corporations.size(); j++)
+			check(GC.getCorporationInfo((CorporationTypes)j).getType(), corporations[j], p.getHasCorporationCount((CorporationTypes)j));
+		for (size_t j = 0; j < unitAIs.size(); j++)
+			check("units with task " + std::to_string(j), unitAIs[j], p.AI_totalUnitAIs((UnitAITypes)j) - p.AI_getNumTrainAIUnits((UnitAITypes)j));
+		for (const CvArea* area = map.firstArea(&loop); area; area = map.nextArea(&loop))
+		{
+			const std::string where = " in area " + std::to_string(area->getID());
+			check("cities" + where, areaCities[area], area->getCitiesPerPlayer((PlayerTypes)i));
+			check("population" + where, areaPopulation[area], area->getPopulationPerPlayer((PlayerTypes)i));
+			check("units" + where, areaUnits[area], area->getUnitsPerPlayer((PlayerTypes)i));
+			check("power" + where, areaPower[area], area->getPower((PlayerTypes)i));
+		}
+	}
 }

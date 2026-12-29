@@ -19813,7 +19813,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				else
 				{
 					CultureLevelTypes eLevel = (CultureLevelTypes)std::max(0, pCity->getCultureLevel() - 1);
-					pCity->setCulture(getID(), CvCity::getCultureThreshold(eLevel), true, true);
+					pCity->setCulture(getID(), GC.getGameINLINE().getCultureThreshold(eLevel), true, true); // Civ4 Reimagined: CvCity's function returns the threshold of the next level
 					changeAdvancedStartPoints(iCost);
 				}
 			}
@@ -20411,11 +20411,11 @@ int CvPlayer::getAdvancedStartCultureCost(bool bAdd, CvCity* pCity) const
 		int iCulture;
 		if (bAdd)
 		{
-			iCulture = CvCity::getCultureThreshold((CultureLevelTypes)(pCity->getCultureLevel() + 1)) - pCity->getCulture(getID());
+			iCulture = pCity->getCultureThreshold() - pCity->getCulture(getID()); // Civ4 Reimagined: the culture that the city gets
 		}
 		else
 		{
-			iCulture = pCity->getCulture(getID()) - CvCity::getCultureThreshold((CultureLevelTypes)(pCity->getCultureLevel() - 1));
+			iCulture = pCity->getCulture(getID()) - GC.getGameINLINE().getCultureThreshold((CultureLevelTypes)(pCity->getCultureLevel() - 1)); // Civ4 Reimagined
 		}
 
 		iCost *= iCulture;
@@ -21237,30 +21237,6 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 				}
 			}
 
-			// Civ4 Reimagined
-			if (bIdeologyChange && !currentTeam.isObsoleteBuilding(eOurBuilding))
-			{
-				if (GC.getBuildingInfo(eOurBuilding).getPrereqIdeology() == eCurrentIdeology)
-				{
-					for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
-					{
-						if (pLoopCity->getNumBuilding(eOurBuilding) > 0)
-						{
-							pLoopCity->processBuilding(eOurBuilding, -pLoopCity->getNumBuilding(eOurBuilding), true);
-						}
-					}
-				} else if (GC.getBuildingInfo(eOurBuilding).getPrereqIdeology() == eNewIdeology)
-				{
-					for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
-					{
-						if (pLoopCity->getNumBuilding(eOurBuilding) > 0)
-						{
-							pLoopCity->processBuilding(eOurBuilding, pLoopCity->getNumBuilding(eOurBuilding), true);
-						}
-					}
-				}
-			}
-			
 			// Civ4 Reimagined
 			for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
 			{
@@ -28284,7 +28260,27 @@ void CvPlayer::updateIdeology()
 
 	if (getIdeology() != eBestIdeology)
 	{
+		const IdeologyTypes eOldIdeology = getIdeology();
 		m_eIdeology = eBestIdeology;
+
+		// Buildings that need an ideology start or stop to work. This can happen because of a civic or a tech.
+		for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+		{
+			const BuildingTypes eBuilding = (BuildingTypes)iI;
+			const int iPrereqIdeology = GC.getBuildingInfo(eBuilding).getPrereqIdeology();
+			if ((iPrereqIdeology == eOldIdeology || iPrereqIdeology == eBestIdeology) && !GET_TEAM(getTeam()).isObsoleteBuilding(eBuilding))
+			{
+				int iLoop;
+				for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+				{
+					if (pLoopCity->getNumBuilding(eBuilding) > 0)
+					{
+						pLoopCity->processBuilding(eBuilding, (iPrereqIdeology == eBestIdeology) ? pLoopCity->getNumBuilding(eBuilding) : -pLoopCity->getNumBuilding(eBuilding), true);
+					}
+				}
+			}
+		}
+
 		GC.getGameINLINE().updateIdeologyCount();
 		logBBAI("new ideology: %d", (int)eBestIdeology);
 
