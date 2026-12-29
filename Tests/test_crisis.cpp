@@ -766,6 +766,14 @@ static CvPlayerAI& newAIGame(int population = 10)
 	return player(1);
 }
 
+static void startInflation(CvPlayerAI& ai, int gold)
+{
+	ai.setIsInflationCrisis(true);
+	ai.changeCrisisTurns(1);
+	ai.updateInflationRate();
+	ai.setGold(gold);
+}
+
 TEST(the_ai_values_happiness_twice_during_a_civil_war)
 {
 	CvPlayerAI& ai = newAIGame(20);
@@ -777,6 +785,90 @@ TEST(the_ai_values_happiness_twice_during_a_civil_war)
 	ai.setIsCivilWarCrisis(true);
 	CHECK_EQUAL(2 * gain, ai.AI_getHappinessWeight(1, 0));
 	CHECK_EQUAL(2 * loss, ai.AI_getHappinessWeight(-1, 0));
+}
+
+TEST(the_ai_knows_when_inflation_will_cause_a_strike)
+{
+	CvPlayerAI& ai = newAIGame();
+	ai.changeGoldPerTurnByPlayer((PlayerTypes)0, -100);
+	ai.setGold(0);
+	CHECK(!ai.AI_isCrisisBankruptcy()); // only during a crisis
+	startInflation(ai, 0);
+	const int turns = GC.getGame().getCrisisLength();
+	const int rate = ai.AI_maxGoldRate();
+	CHECK(rate < 0);
+	CHECK(ai.AI_isCrisisBankruptcy());
+	CHECK(!ai.AI_isCrisisBankruptcy(-rate));
+	ai.setGold(-rate * turns);
+	CHECK(!ai.AI_isCrisisBankruptcy());
+	ai.changeGold(-1);
+	CHECK(ai.AI_isCrisisBankruptcy());
+	ai.changeCrisisTurns(1);
+	CHECK(!ai.AI_isCrisisBankruptcy());
+}
+
+TEST(the_ai_counts_the_gold_it_gets_without_research)
+{
+	CvPlayerAI& ai = newAIGame();
+	ai.getCapitalCity()->changeBaseYieldRate(YIELD_COMMERCE, 40);
+	ai.setCommercePercent(COMMERCE_GOLD, 0);
+	const int estimate = ai.AI_maxGoldRate();
+	CHECK(estimate > ai.calculateGoldRate());
+	ai.setCommercePercent(COMMERCE_GOLD, 100);
+	CHECK(abs(estimate - ai.calculateGoldRate()) <= 2);
+	CHECK_EQUAL(ai.calculateGoldRate(), ai.AI_maxGoldRate());
+}
+
+TEST(the_ai_produces_wealth_only_if_this_prevents_a_strike)
+{
+	const auto produces = [](int missingGold)
+	{
+		CvPlayerAI& ai = newAIGame();
+		CvCity* city = ai.getCapitalCity();
+		city->changeBaseYieldRate(YIELD_PRODUCTION, 40);
+		ai.changeGoldPerTurnByPlayer((PlayerTypes)0, -100);
+		startInflation(ai, 0);
+		CHECK(ai.AI_possibleWealth() >= 20);
+		ai.setGold(-ai.AI_maxGoldRate() * GC.getGame().getCrisisLength() - missingGold);
+		city->AI_chooseProduction();
+		CHECK(!city->isProductionUnit());
+		return city->getProductionProcess() == type<ProcessTypes>("PROCESS_WEALTH");
+	};
+	CHECK(produces(1));
+	CHECK(produces(200));
+	CHECK(!produces(1000)); // too late: a building is more useful
+}
+
+TEST(wealth_counts_only_once)
+{
+	CvPlayerAI& ai = newAIGame();
+	CvCity* city = ai.getCapitalCity();
+	city->changeBaseYieldRate(YIELD_PRODUCTION, 40);
+	const int wealth = ai.AI_possibleWealth();
+	CHECK_EQUAL(city->getYieldRate(YIELD_PRODUCTION) / 2, wealth);
+	const int rate = ai.calculateGoldRate();
+	city->pushOrder(ORDER_MAINTAIN, type<ProcessTypes>("PROCESS_WEALTH"));
+	CHECK_EQUAL(0, ai.AI_possibleWealth());
+	CHECK(ai.calculateGoldRate() >= rate + wealth);
+}
+
+TEST(the_ai_scraps_no_units_during_inflation_if_this_does_not_prevent_a_strike)
+{
+	for (const int deficit : {0, -1000})
+	{
+		CvPlayerAI& ai = newAIGame();
+		giveUnits(1, "UNIT_WARRIOR", 40, 6, 6);
+		ai.AI_updateAvailableIncome();
+		CHECK(deficit == 0 || ai.AI_isFinancialTrouble());
+		if (deficit != 0)
+			ai.changeGoldPerTurnByPlayer((PlayerTypes)0, deficit);
+		startInflation(ai, deficit == 0 ? 100000 : 0);
+		CHECK(ai.calculateUnitCost() > 0);
+		CHECK(ai.AI_isCrisisBankruptcy() == (deficit != 0));
+		const int units = ai.getNumUnits();
+		ai.AI_doTurnPre();
+		CHECK_EQUAL(units, ai.getNumUnits());
+	}
 }
 
 // -------- Saved games --------

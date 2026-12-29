@@ -392,6 +392,8 @@ void CvPlayerAI::AI_doTurnPre()
 
 	AI_doResearch();
 
+	AI_doCrisis(); // Civ4 Reimagined
+
 	AI_doCommerce();
 
 	AI_doMilitary();
@@ -4999,6 +5001,54 @@ bool CvPlayerAI::AI_isFinancialTrouble() const
 
 	return false;
 }
+
+// Civ4 Reimagined: Our income if we spend all commerce on gold (cf. AI_unitCostPerMil)
+int CvPlayerAI::AI_maxGoldRate() const
+{
+	const int iGoldFromCommerce = calculateTotalYield(YIELD_COMMERCE) * AI_averageCommerceMultiplier(COMMERCE_GOLD) / 100;
+	return calculateGoldRate() + iGoldFromCommerce * (100 - getCommercePercent(COMMERCE_GOLD)) / 100;
+}
+
+
+// Civ4 Reimagined: How much gold we could get in addition if all cities produced wealth
+int CvPlayerAI::AI_possibleWealth() const
+{
+	int iWealth = 0;
+	int iLoop;
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity->isProductionProcess())
+		{
+			continue;
+		}
+
+		int iBestModifier = 0;
+		for (int iI = 0; iI < GC.getNumProcessInfos(); iI++)
+		{
+			if (pLoopCity->canMaintain((ProcessTypes)iI))
+			{
+				iBestModifier = std::max(iBestModifier, GC.getProcessInfo((ProcessTypes)iI).getProductionToCommerceModifier(COMMERCE_GOLD));
+			}
+		}
+		iWealth += pLoopCity->getYieldRate(YIELD_PRODUCTION) * iBestModifier / 100;
+	}
+	return iWealth;
+}
+
+
+// Civ4 Reimagined: Whether an inflation crisis is going to cause a strike, even if we stop our research.
+// iExtraIncome is the gold per turn that we could get in addition.
+bool CvPlayerAI::AI_isCrisisBankruptcy(int iExtraIncome) const
+{
+	if (!isInflationCrisis())
+	{
+		return false;
+	}
+
+	const int iTurnsLeft = std::max(1, GC.getGameINLINE().getCrisisLength() - getCrisisTurns() + 1);
+	return getGold() + iTurnsLeft * (AI_maxGoldRate() + iExtraIncome) < 0;
+}
+
 
 // This function has been heavily edited for K-Mod
 int CvPlayerAI::AI_goldTarget(bool bUpgradeBudgetOnly) const
@@ -18586,6 +18636,16 @@ void CvPlayerAI::AI_doCounter()
 }
 
 
+// Civ4 Reimagined
+void CvPlayerAI::AI_doCrisis()
+{
+	if (AI_isCrisisBankruptcy())
+	{
+		AI_makeProductionDirty(); // Reconsider what to build
+	}
+}
+
+
 void CvPlayerAI::AI_doMilitary()
 {
 	/* original bts code
@@ -18602,7 +18662,11 @@ void CvPlayerAI::AI_doMilitary()
 	// K-Mod
 	PROFILE_FUNC();
 
-	if (!isAnarchy() && AI_isFinancialTrouble() && GET_TEAM(getTeam()).AI_getWarSuccessRating() > -30)
+	// Civ4 Reimagined: The high costs of an inflation crisis are temporary. Only scrap units if this prevents a strike.
+	const bool bKeepUnits = isInflationCrisis() &&
+		(!AI_isCrisisBankruptcy() || AI_isCrisisBankruptcy(calculateUnitCost() * (100 + getInflationRate()) / 100));
+
+	if (!isAnarchy() && !bKeepUnits && AI_isFinancialTrouble() && GET_TEAM(getTeam()).AI_getWarSuccessRating() > -30)
 	{
 		int iCost = AI_unitCostPerMil();
 		const int iMaxCost = AI_maxUnitCostPerMil();

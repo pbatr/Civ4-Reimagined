@@ -382,6 +382,9 @@ public:
 	// K-Mod
 	inline int AI_getGoldToUpgradeAllUnits() const { return m_iUpgradeUnitsCachedGold; }
 	void AI_updateGoldToUpgradeAllUnits();
+	int AI_maxGoldRate() const; // Civ4 Reimagined
+	int AI_possibleWealth() const; // Civ4 Reimagined
+	bool AI_isCrisisBankruptcy(int iExtraIncome = 0) const; // Civ4 Reimagined
 	inline int AI_getAvailableIncome() const { return m_iAvailableIncome; }
 	void AI_updateAvailableIncome();
 	int AI_estimateBreakEvenGoldPercent() const;
@@ -552,6 +555,7 @@ protected:
 	int m_iTurnLastProductionDirty;
 
 	void AI_doCounter();
+	void AI_doCrisis(); // Civ4 Reimagined
 	void AI_doMilitary();
 	void AI_doResearch();
 	void AI_doCivics();
