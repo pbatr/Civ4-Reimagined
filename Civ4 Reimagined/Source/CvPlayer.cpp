@@ -25377,7 +25377,7 @@ void CvPlayer::checkInstabilityProgressThreshold()
 }
 
 
-// TODO: Maybe replace async rands with SorenRands in the end for all civil war functions
+// The random numbers and the order of cities and units must be the same on every computer in a multiplayer game.
 void CvPlayer::doCivilWarCrisis()
 {
 	int iLoop;
@@ -25392,7 +25392,7 @@ void CvPlayer::doCivilWarCrisis()
 		{
 			int iNumRebellingCities = 0;
 
-			std::vector<std::pair<int, CvCity*> > cities;
+			std::vector<std::pair<int, int> > cities;
 			for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
 				if (pLoopCity->isCapital() && getNumCities() > 1)
@@ -25400,20 +25400,20 @@ void CvPlayer::doCivilWarCrisis()
 					continue;
 				}
 
-				const int iCityValue = pLoopCity->angryPopulation() + GC.getASyncRand().get(pLoopCity->isColony() ? 15 : 10, "pick civil war cities for army spawn");
+				const int iCityValue = pLoopCity->angryPopulation() + GC.getGameINLINE().getSorenRandNum(pLoopCity->isColony() ? 15 : 10, "pick civil war cities for army spawn");
 				logBBAI(" civil war cities: %S has value %d", pLoopCity->getName(0).GetCString(), iCityValue );
-				cities.push_back(std::pair<int, CvCity*>(iCityValue, pLoopCity));
+				cities.push_back(std::pair<int, int>(iCityValue, pLoopCity->getID()));
 			}
-			std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, CvCity*> >());
+			std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, int> >());
 
-			for (std::vector<std::pair<int, CvCity*> >::iterator it = cities.begin(); it != cities.end(); ++it)
+			for (std::vector<std::pair<int, int> >::iterator it = cities.begin(); it != cities.end(); ++it)
 			{
 				if (iNumRebellingCities >= iMaxNumRebellingCities)
 				{
 					break;
 				}
 
-				if (spawnInitialCivilWarUnits(it->second, iRebelArmySizePerCity, UNITAI_ATTACK_CITY))
+				if (spawnInitialCivilWarUnits(getCity(it->second), iRebelArmySizePerCity, UNITAI_ATTACK_CITY))
 				{
 					iNumRebellingCities++;
 				}
@@ -25428,7 +25428,7 @@ void CvPlayer::doCivilWarCrisis()
 		}
 	}
 
-	std::vector<std::pair<int, CvCity*> > cities;
+	std::vector<std::pair<int, int> > cities;
 	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 	{
 		if (pLoopCity->isCapital() && getNumCities() > 1)
@@ -25436,18 +25436,19 @@ void CvPlayer::doCivilWarCrisis()
 			continue;
 		}
 
-		const int iCityValue = pLoopCity->angryPopulation() * 2 + GC.getASyncRand().get(pLoopCity->isColony() ? 15 : 10, "pick civil war cities");
+		const int iCityValue = pLoopCity->angryPopulation() * 2 + GC.getGameINLINE().getSorenRandNum(pLoopCity->isColony() ? 15 : 10, "pick civil war cities");
 		logBBAI(" civil war cities: %S has value %d", pLoopCity->getName(0).GetCString(), iCityValue );
-		cities.push_back(std::pair<int, CvCity*>(iCityValue, pLoopCity));
+		cities.push_back(std::pair<int, int>(iCityValue, pLoopCity->getID()));
 	}
-	std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, CvCity*> >());
+	std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, int> >());
 
-	for (std::vector<std::pair<int, CvCity*> >::iterator it = cities.begin(); it != cities.end(); ++it)
+	for (std::vector<std::pair<int, int> >::iterator it = cities.begin(); it != cities.end(); ++it)
 	{
 		if (it->first > 6)
 		{
-			const int iNumUnits = std::max(1, (it->second->getPopulation() + 4*it->second->angryPopulation())/6);
-			spawnCivilWarUnits(it->second, iNumUnits, UNITAI_ATTACK);
+			CvCity* pCity = getCity(it->second);
+			const int iNumUnits = std::max(1, (pCity->getPopulation() + 4*pCity->angryPopulation())/6);
+			spawnCivilWarUnits(pCity, iNumUnits, UNITAI_ATTACK);
 		}
 	}
 }
@@ -25503,7 +25504,7 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 	CvPlot* pLandPlot = NULL;
 	CvPlot* pSeaPlot = NULL;
 
-	int iRandOffset = GC.getASyncRand().get(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
+	int iRandOffset = GC.getGameINLINE().getSorenRandNum(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
 	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
 	{
 		int iPlot = (iI + iRandOffset) % NUM_CITY_PLOTS;
@@ -25537,14 +25538,14 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 		return false;
 	}
 
-	std::vector<std::pair<int, CvUnit*> > units;
+	std::vector<std::pair<int, int> > units;
 	for(CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
 	{
 		if (pLoopUnit->hasCargo() || !pLoopUnit->canAttack() || pLoopUnit->getDomainType() == DOMAIN_AIR) {
 			continue;
 		}
 
-		int iUnitValue = GC.getASyncRand().get(40, "pick civil war units") - pLoopUnit->getExperience();
+		int iUnitValue = GC.getGameINLINE().getSorenRandNum(40, "pick civil war units") - pLoopUnit->getExperience();
 
 		if (pLoopUnit->getDomainType() == DOMAIN_SEA)
 		{
@@ -25558,22 +25559,23 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 			iUnitValue /= 5;
 		}
 
-		units.push_back(std::pair<int, CvUnit*>(iUnitValue, pLoopUnit));
+		units.push_back(std::pair<int, int>(iUnitValue, pLoopUnit->getID()));
 	}
 
-	std::sort(units.begin(), units.end(), std::greater<std::pair<int, CvUnit*> >());
+	std::sort(units.begin(), units.end(), std::greater<std::pair<int, int> >());
 
-	for (std::vector<std::pair<int, CvUnit*> >::iterator it = units.begin(); it != units.end(); ++it)
+	for (std::vector<std::pair<int, int> >::iterator it = units.begin(); it != units.end(); ++it)
 	{
 		if (iRebelArmySize >= iNumberOfUnits) {
 			break;
 		}
 
+		CvUnit* pOldUnit = getUnit(it->second);
 		int iX = pLandPlot->getX_INLINE();
 		int iY = pLandPlot->getY_INLINE();
 		UnitAITypes eBarbUnitAI = eUnitAI;
 
-		if (it->second->getDomainType() == DOMAIN_SEA)
+		if (pOldUnit->getDomainType() == DOMAIN_SEA)
 		{
 			if (pSeaPlot == NULL)
 			{
@@ -25585,19 +25587,19 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 			eBarbUnitAI = UNITAI_PIRATE_SEA;
 		}
 
-		CvUnit* pNewUnit = GET_PLAYER(BARBARIAN_PLAYER).initUnit(it->second->getUnitType(), iX, iY, eBarbUnitAI);
+		CvUnit* pNewUnit = GET_PLAYER(BARBARIAN_PLAYER).initUnit(pOldUnit->getUnitType(), iX, iY, eBarbUnitAI);
 
 		for (int iI = 0; iI < GC.getNumPromotionInfos(); iI++) {
-			pNewUnit->setHasPromotion(((PromotionTypes)iI), (it->second->isHasPromotion((PromotionTypes)iI)));
+			pNewUnit->setHasPromotion(((PromotionTypes)iI), (pOldUnit->isHasPromotion((PromotionTypes)iI)));
 		}
 
-		pNewUnit->setExperience(it->second->getExperience());
-		pNewUnit->setLevel(it->second->getLevel());
+		pNewUnit->setExperience(pOldUnit->getExperience());
+		pNewUnit->setLevel(pOldUnit->getLevel());
 		pNewUnit->setImmobileTimer(2);
-		pNewUnit->setName(it->second->getNameNoDesc());
-		pNewUnit->setLeaderUnitType(it->second->getLeaderUnitType());
+		pNewUnit->setName(pOldUnit->getNameNoDesc());
+		pNewUnit->setLeaderUnitType(pOldUnit->getLeaderUnitType());
 
-		it->second->kill(false);
+		pOldUnit->kill(false);
 		iRebelArmySize++;
 	}
 
@@ -25609,7 +25611,7 @@ bool CvPlayer::spawnCivilWarUnits(CvCity* pCity, int iNumberOfUnits, UnitAITypes
 {
 	CvPlot* pLandPlot = NULL;
 
-	int iRandOffset = GC.getASyncRand().get(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
+	int iRandOffset = GC.getGameINLINE().getSorenRandNum(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
 	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
 	{
 		int iPlot = (iI + iRandOffset) % NUM_CITY_PLOTS;

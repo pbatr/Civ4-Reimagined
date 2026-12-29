@@ -722,6 +722,63 @@ TEST(starving_cities_shrink_faster_during_a_famine)
 	CHECK_EQUAL(23, city->getPopulation());
 }
 
+// -------- Multiplayer --------
+
+// Where the rebels of a civil war appear, and which units they are
+static std::vector<std::vector<int>> rebelsOf(unsigned long localSeed)
+{
+	newGame();
+	for (int i = 0; i < 4; i++)
+		foundCity(1, 4 + 5 * i, 4 + 5 * i, 12);
+	giveUnits(1, "UNIT_AXEMAN", 15, 4, 4);
+	giveUnits(1, "UNIT_ARCHER", 15, 4, 4);
+	player(1).setGold(10000);
+	GC.getASyncRand().reseed(localSeed);
+	GC.getGame().getSorenRand().reseed(1);
+	player(1).changePoliticalInstabilityProgress(1000, "test");
+	player(1).doTurn();
+
+	std::vector<std::vector<int>> rebels;
+	int loop;
+	for (CvUnit* unit = GET_PLAYER(BARBARIANS).firstUnit(&loop); unit != NULL; unit = GET_PLAYER(BARBARIANS).nextUnit(&loop))
+		rebels.push_back({unit->getX(), unit->getY(), unit->getUnitType()});
+	return rebels;
+}
+
+TEST(rebels_are_the_same_on_every_computer)
+{
+	const auto rebels = rebelsOf(1);
+	CHECK(rebels.size() > 5);
+	for (unsigned long seed = 2; seed < 6; seed++)
+		CHECK(rebels == rebelsOf(seed));
+}
+
+// -------- The AI --------
+
+static CvPlayerAI& newAIGame(int population = 10)
+{
+	newGame();
+	CHECK(!player(1).isHuman());
+	foundCity(1, 5, 5, population);
+	giveTech(1, "TECH_CURRENCY");
+	giveUnits(1, "UNIT_ARCHER", 6, 5, 5);
+	GC.getGame().setGameTurn(200);
+	return player(1);
+}
+
+TEST(the_ai_values_happiness_twice_during_a_civil_war)
+{
+	CvPlayerAI& ai = newAIGame(20);
+	CHECK(ai.getCapitalCity()->happyLevel() + 3 < ai.getCapitalCity()->unhappyLevel());
+	const int gain = ai.AI_getHappinessWeight(1, 0);
+	const int loss = ai.AI_getHappinessWeight(-1, 0);
+	CHECK(gain > 0);
+	CHECK(loss < 0);
+	ai.setIsCivilWarCrisis(true);
+	CHECK_EQUAL(2 * gain, ai.AI_getHappinessWeight(1, 0));
+	CHECK_EQUAL(2 * loss, ai.AI_getHappinessWeight(-1, 0));
+}
+
 // -------- Saved games --------
 
 TEST(a_crisis_survives_saving_and_loading)
