@@ -962,6 +962,13 @@ public:
 	void changeTownAdjacencyBonus(YieldTypes eIndex, int iChange); // Civ4 Reimagined
 	
 	// Civ4 Reimagined
+	// Civ4 Reimagined: Food sharing
+	int getFoodTransportRange() const;
+	int getFoodTransportPercent(int iDistance) const;
+	bool canTransportFood(const CvCity* pFrom, const CvCity* pTo) const;
+	bool isFoodCenterInRange(const CvCity* pCity) const;
+	int calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const;
+
 	int getCapitalExtraYieldFromCityPercent(YieldTypes eIndex) const;
 	void changeCapitalExtraYieldFromCityPercent(YieldTypes eIndex, int iChange);
 
@@ -2133,6 +2140,7 @@ protected:
 	CvTurnScoreMap m_mapCultureHistory;
 	CvTurnScoreMap m_mapEspionageHistory;
 
+	void doFoodSharing(); // Civ4 Reimagined
 	void doGold();
 	void doResearch();
 	void doEspionagePoints();

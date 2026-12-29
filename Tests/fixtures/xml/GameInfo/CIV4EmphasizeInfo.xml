@@ -18,6 +18,7 @@
 		</EmphasizeInfo>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_AVOID_GROWTH</Type>
+			<bAvoidGrowth>1</bAvoidGrowth>
 		</EmphasizeInfo>
 	</EmphasizeInfos>
 </Civ4EmphasizeInfo>

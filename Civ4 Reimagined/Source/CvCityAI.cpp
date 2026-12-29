@@ -8866,6 +8866,12 @@ void CvCityAI::AI_doEmphasize()
 
 	for (iI = 0; iI < GC.getNumEmphasizeInfos(); iI++)
 	{
+		// Civ4 Reimagined: Being a breadbasket is a long-term role, see CvPlayer::doFoodSharing
+		if (GC.getEmphasizeInfo((EmphasizeTypes)iI).isAvoidGrowth())
+		{
+			continue;
+		}
+
 		bEmphasize = false;
 
 		if (GC.getEmphasizeInfo((EmphasizeTypes)iI).getYieldChange(YIELD_FOOD) > 0)
@@ -9631,7 +9637,7 @@ void CvCityAI::AI_juggleCitizens()
 		int iFoodToGrow = growthThreshold();
 		int iHappinessLevel = happyLevel() - unhappyLevel(0);
 
-		if (AI_isEmphasizeAvoidGrowth() || iHappinessLevel < (isHuman() ? 0 : 1))
+		if (getBreadbasketFoodValue() == 0 && (AI_isEmphasizeAvoidGrowth() || iHappinessLevel < (isHuman() ? 0 : 1))) // Civ4 Reimagined: breadbaskets
 		{
 			iStarvingAllowance = std::max(0, (iFoodLevel - std::max(1, ((7 * iFoodToGrow) / 10))));
 			iStarvingAllowance /= (iHappinessLevel+getEspionageHappinessCounter()/2 >= 0 ? 2 : 1);
@@ -10147,7 +10153,8 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 	const int iBaseCommerceValue = 5; // Civ4 Reimagined
 
 	bool bEmphasizeFood = AI_isEmphasizeYield(YIELD_FOOD);
-	bool bFoodIsProduction = isFoodProduction();
+	const int iBreadbasketFoodValue = getBreadbasketFoodValue(); // Civ4 Reimagined
+	bool bFoodIsProduction = isFoodProduction() && iBreadbasketFoodValue == 0;
 	//bool bCanPopRush = GET_PLAYER(getOwnerINLINE()).canPopRush();
 
 	// a kludge to handle the NULL yields easily.
@@ -10306,7 +10313,7 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 		if (!bIgnoreStarvation)
 		{
 			int iStarvingAllowance = 0;
-			if (AI_isEmphasizeAvoidGrowth() || iHappinessLevel < (isHuman() ? 0 : 1))
+			if (iBreadbasketFoodValue == 0 && (AI_isEmphasizeAvoidGrowth() || iHappinessLevel < (isHuman() ? 0 : 1)))
 			{
 				iStarvingAllowance = std::max(0, (iFoodLevel - std::max(1, ((7 * iFoodToGrow) / 10))));
 				iStarvingAllowance /= 1
@@ -10332,7 +10339,12 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 		}
 
 		// if food isn't production, then adjust for growth
-		if (bWorkerOptimization || !bFoodIsProduction)
+		if (iBreadbasketFoodValue > 0)
+		{
+			// Civ4 Reimagined: The city doesn't grow, but other cities need its food.
+			iFoodGrowthValue = iFoodYield * iBreadbasketFoodValue;
+		}
+		else if (bWorkerOptimization || !bFoodIsProduction)
 		{
 			int iPopToGrow = 0;
 			if (!AI_isEmphasizeAvoidGrowth())

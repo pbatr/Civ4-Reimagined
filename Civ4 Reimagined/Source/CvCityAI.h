@@ -75,6 +75,7 @@ public:
 
 	int AI_getEmphasizeAvoidGrowthCount() const;
 	bool AI_isEmphasizeAvoidGrowth() const;
+	int AI_growthValuePerFood() const;
 
 	int AI_getEmphasizeGreatPeopleCount() const;
 	bool AI_isEmphasizeGreatPeople() const;
@@ -221,7 +222,6 @@ protected:
 	bool AI_finalImprovementYieldDifference(CvPlot* pPlot, short* piYields) const; // difference between current yields and yields after plot improvement reaches final upgrade.
 	bool AI_timeWeightedImprovementYields(CvPlot const* pPlot, ImprovementTypes eImprovement, int time_scale, std::vector<float>& weighted_yields) const; // time-weighted yields for improvements which have upgrades
 	int AI_specialPlotImprovementValue(CvPlot* pPlot) const; // value for working a plot in addition to its yields
-	int AI_growthValuePerFood() const;
 	// K-mod end
 
 	int AI_experienceWeight();

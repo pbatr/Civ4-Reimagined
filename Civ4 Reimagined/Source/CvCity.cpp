@@ -513,6 +513,9 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iBuildingOnlyHealthyCount = 0;
 	m_iFood = 0;
 	m_iFoodKept = 0;
+	m_iSharedFood = 0; // Civ4 Reimagined
+	m_iBreadbasketTurn = -1; // Civ4 Reimagined
+	m_iBreadbasketFoodValue = 0; // Civ4 Reimagined
 	m_iMaxFoodKeptPercent = 0;
 	m_iOverflowProduction = 0;
 	m_iFeatureProduction = 0;
@@ -1378,7 +1381,15 @@ void CvCity::doTask(TaskTypes eTask, int iData1, int iData2, bool bOption, bool 
 		break;
 
 	case TASK_SET_EMPHASIZE:
-		AI_setEmphasize(((EmphasizeTypes)iData1), bOption);
+		// Civ4 Reimagined
+		if (GC.getEmphasizeInfo((EmphasizeTypes)iData1).isAvoidGrowth())
+		{
+			setBreadbasket((EmphasizeTypes)iData1, bOption);
+		}
+		else
+		{
+			AI_setEmphasize(((EmphasizeTypes)iData1), bOption);
+		}
 		break;
 
 	case TASK_CHANGE_SPECIALIST:
@@ -3599,7 +3610,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	
 	// Civ4 Reimagined: Unit specific feature production bonus
 	int iBonusProduction = 0;
-	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) : 0;
+	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption() - std::max(0, getSharedFood())) : 0; // Imported food can't be used for production
 
 	const UnitTypes eUnit = getProductionUnit();
 	if (eUnit != NO_UNIT)
@@ -5494,7 +5505,7 @@ int CvCity::healthRate(bool bNoAngry, int iExtra) const
 
 int CvCity::foodConsumption(bool bNoAngry, int iExtra) const
 {
-	return ((((getPopulation() + iExtra) - ((bNoAngry) ? angryPopulation(iExtra) : 0)) * GC.getFOOD_CONSUMPTION_PER_POPULATION()) - healthRate(bNoAngry, iExtra));
+	return ((((getPopulation() + iExtra) - ((bNoAngry) ? angryPopulation(iExtra) : 0)) * GC.getFOOD_CONSUMPTION_PER_POPULATION()) - healthRate(bNoAngry, iExtra) - getSharedFood()); // Civ4 Reimagined: imported food feeds the citizens, sent food is gone
 }
 
 
@@ -5510,7 +5521,8 @@ int CvCity::foodDifference(bool bBottom, bool bIgnoreProduction) const
 	//if (isFoodProduction())
 	if (!bIgnoreProduction && isFoodProduction()) // K-Mod
 	{
-		iDifference = std::min(0, (getYieldRate(YIELD_FOOD) - foodConsumption()));
+		// Civ4 Reimagined: The city still grows with imported food
+		iDifference = std::min(std::max(0, getSharedFood()), (getYieldRate(YIELD_FOOD) - foodConsumption()));
 	}
 	else
 	{
@@ -8738,6 +8750,112 @@ void CvCity::changeMaxFoodKeptPercent(int iChange)
 {
 	m_iMaxFoodKeptPercent = (m_iMaxFoodKeptPercent + iChange);
 	FAssert(getMaxFoodKeptPercent() >= 0);
+}
+
+
+// Civ4 Reimagined
+bool CvCity::isBreadbasket() const
+{
+	return AI_isEmphasizeAvoidGrowth();
+}
+
+
+// Civ4 Reimagined: The role is meant to be a long-term decision. A change can only be taken back in the same turn.
+void CvCity::setBreadbasket(EmphasizeTypes eEmphasize, bool bNewValue)
+{
+	if (AI_isEmphasize(eEmphasize) == bNewValue || getBreadbasketLockTurns() > 0)
+	{
+		return;
+	}
+
+	const int iTurn = GC.getGameINLINE().getGameTurn();
+	const bool bTakenBack = (m_iBreadbasketTurn == iTurn);
+
+	// The governor should know at once whether another city needs the food.
+	setBreadbasketFoodValue(bNewValue ? GET_PLAYER(getOwnerINLINE()).calculateBreadbasketFoodValue(this) : 0);
+
+	AI_setEmphasize(eEmphasize, bNewValue);
+
+	// Without a center in range, the city only stops growing and the player may change that at any time.
+	m_iBreadbasketTurn = (!bTakenBack && GET_PLAYER(getOwnerINLINE()).isFoodCenterInRange(this)) ? iTurn : -1;
+}
+
+
+// Civ4 Reimagined: Turns until the role can be changed again
+int CvCity::getBreadbasketLockTurns() const
+{
+	const int iTurn = GC.getGameINLINE().getGameTurn();
+
+	if (m_iBreadbasketTurn < 0 || m_iBreadbasketTurn == iTurn)
+	{
+		return 0;
+	}
+
+	const int iLength = ROUND_DIVIDE(GC.getDefineINT("BREADBASKET_LOCK_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent(), 100);
+	return std::max(0, m_iBreadbasketTurn + iLength - iTurn);
+}
+
+
+// Civ4 Reimagined: How much food the city can import each turn
+int CvCity::getFoodImportLimit() const
+{
+	if (isBreadbasket() || isDisorder() || getCultureLevel() == NO_CULTURELEVEL)
+	{
+		return 0;
+	}
+
+	return GC.getCultureLevelInfo(getCultureLevel()).getFoodImport();
+}
+
+
+// Civ4 Reimagined: A city that can't grow without angry citizens only imports what it needs to feed its people.
+int CvCity::getFoodImportNeed() const
+{
+	const int iLimit = getFoodImportLimit();
+
+	if (iLimit > 0 && angryPopulation(1) > 0)
+	{
+		const int iImport = std::max(0, getSharedFood());
+		return range(iImport - (getYieldRate(YIELD_FOOD) - foodConsumption()), 0, iLimit);
+	}
+
+	return iLimit;
+}
+
+
+// Civ4 Reimagined
+int CvCity::getSharedFood() const
+{
+	return m_iSharedFood;
+}
+
+
+// Civ4 Reimagined
+void CvCity::setSharedFood(int iNewValue)
+{
+	if (getSharedFood() != iNewValue)
+	{
+		m_iSharedFood = iNewValue;
+
+		if (getTeam() == GC.getGameINLINE().getActiveTeam())
+		{
+			setInfoDirty(true);
+		}
+	}
+}
+
+
+// Civ4 Reimagined
+int CvCity::getBreadbasketFoodValue() const
+{
+	return m_iBreadbasketFoodValue;
+}
+
+
+// Civ4 Reimagined
+void CvCity::setBreadbasketFoodValue(int iNewValue)
+{
+	m_iBreadbasketFoodValue = iNewValue;
 }
 
 
@@ -16670,13 +16788,21 @@ void CvCity::read(FDataStreamBase* pStream)
 		pStream->Read(&iChange);
 		m_aBuildingHealthChange.push_back(std::make_pair((BuildingClassTypes)iBuildingClass, iChange));
 	}
+
+	// Civ4 Reimagined
+	if (uiFlag >= 2)
+	{
+		pStream->Read(&m_iSharedFood);
+		pStream->Read(&m_iBreadbasketTurn);
+		pStream->Read(&m_iBreadbasketFoodValue);
+	}
 }
 
 void CvCity::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag=1;
+	uint uiFlag=2; // Civ4 Reimagined: 2 for food sharing
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iID);
@@ -16919,6 +17045,11 @@ void CvCity::write(FDataStreamBase* pStream)
 		pStream->Write((*it).first);
 		pStream->Write((*it).second);
 	}
+
+	// Civ4 Reimagined, uiFlag >= 2
+	pStream->Write(m_iSharedFood);
+	pStream->Write(m_iBreadbasketTurn);
+	pStream->Write(m_iBreadbasketFoodValue);
 }
 
 

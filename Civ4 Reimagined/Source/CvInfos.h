@@ -317,6 +317,9 @@ public:
 	int getEra() const;										// Exposed to Python
 	int getTradeRoutes() const;						// Exposed to Python
 	int getFeatureProductionModifier() const;	// Exposed to Python
+	int getFoodTransportRangeChange() const;		// Civ4 Reimagined
+	int getFoodTransportLossChange() const;		// Civ4 Reimagined
+	int getFoodTransportLossPerPlotChange() const;		// Civ4 Reimagined
 	int getWorkerSpeedModifier() const;		// Exposed to Python
 	int getFirstFreeUnitClass() const;		// Exposed to Python
 	int getHealth() const;								// Exposed to Python
@@ -386,6 +389,9 @@ protected:
 	int m_iEra;
 	int m_iTradeRoutes;
 	int m_iFeatureProductionModifier;
+	int m_iFoodTransportRangeChange; // Civ4 Reimagined
+	int m_iFoodTransportLossChange; // Civ4 Reimagined
+	int m_iFoodTransportLossPerPlotChange; // Civ4 Reimagined
 	int m_iWorkerSpeedModifier;
 	int m_iFirstFreeUnitClass;
 	int m_iHealth;
@@ -5625,6 +5631,7 @@ public:
 
 	int getCityDefenseModifier() const;		//	Exposed to Python
 	int getCommerceModifier() const; 	// Civ4 Reimagined
+	int getFoodImport() const; 	// Civ4 Reimagined
 
 	int getSpeedThreshold(int i) const;		//	Exposed to Python
 
@@ -5635,6 +5642,7 @@ protected:
 
 	int m_iCityDefenseModifier;
 	int m_iCommerceModifier; // Civ4 Reimagined
+	int m_iFoodImport; // Civ4 Reimagined
 
 	int* m_paiSpeedThreshold;
 

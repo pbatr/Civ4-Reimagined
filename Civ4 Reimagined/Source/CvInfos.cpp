@@ -987,6 +987,9 @@ m_iAdvancedStartCostIncrease(0),
 m_iEra(NO_ERA),
 m_iTradeRoutes(0),
 m_iFeatureProductionModifier(0),
+m_iFoodTransportRangeChange(0), // Civ4 Reimagined
+m_iFoodTransportLossChange(0), // Civ4 Reimagined
+m_iFoodTransportLossPerPlotChange(0), // Civ4 Reimagined
 m_iWorkerSpeedModifier(0),
 m_iFirstFreeUnitClass(NO_UNITCLASS),
 m_iHealth(0),
@@ -1086,6 +1089,24 @@ int CvTechInfo::getTradeRoutes() const
 int CvTechInfo::getFeatureProductionModifier() const	
 {
 	return m_iFeatureProductionModifier;
+}
+
+// Civ4 Reimagined
+int CvTechInfo::getFoodTransportRangeChange() const
+{
+	return m_iFoodTransportRangeChange;
+}
+
+// Civ4 Reimagined
+int CvTechInfo::getFoodTransportLossChange() const
+{
+	return m_iFoodTransportLossChange;
+}
+
+// Civ4 Reimagined
+int CvTechInfo::getFoodTransportLossPerPlotChange() const
+{
+	return m_iFoodTransportLossPerPlotChange;
 }
 
 int CvTechInfo::getWorkerSpeedModifier() const	
@@ -1319,6 +1340,9 @@ void CvTechInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_iEra);
 	stream->Read(&m_iFirstFreeUnitClass);
 	stream->Read(&m_iFeatureProductionModifier);
+	stream->Read(&m_iFoodTransportRangeChange); // Civ4 Reimagined
+	stream->Read(&m_iFoodTransportLossChange); // Civ4 Reimagined
+	stream->Read(&m_iFoodTransportLossPerPlotChange); // Civ4 Reimagined
 	stream->Read(&m_iWorkerSpeedModifier);
 	stream->Read(&m_iTradeRoutes);
 	stream->Read(&m_iHealth);
@@ -1395,6 +1419,9 @@ void CvTechInfo::write(FDataStreamBase* stream)
 	stream->Write(m_iEra);
 	stream->Write(m_iFirstFreeUnitClass);
 	stream->Write(m_iFeatureProductionModifier);
+	stream->Write(m_iFoodTransportRangeChange); // Civ4 Reimagined
+	stream->Write(m_iFoodTransportLossChange); // Civ4 Reimagined
+	stream->Write(m_iFoodTransportLossPerPlotChange); // Civ4 Reimagined
 	stream->Write(m_iWorkerSpeedModifier);
 	stream->Write(m_iTradeRoutes);
 	stream->Write(m_iHealth);
@@ -1462,6 +1489,9 @@ bool CvTechInfo::read(CvXMLLoadUtility* pXML)
 	m_iFirstFreeUnitClass = pXML->FindInInfoClass(szTextVal);
 
 	pXML->GetChildXmlValByName(&m_iFeatureProductionModifier, "iFeatureProductionModifier");
+	pXML->GetChildXmlValByName(&m_iFoodTransportRangeChange, "iFoodTransportRangeChange"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iFoodTransportLossChange, "iFoodTransportLossChange"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iFoodTransportLossPerPlotChange, "iFoodTransportLossPerPlotChange"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iWorkerSpeedModifier, "iWorkerSpeedModifier");
 	pXML->GetChildXmlValByName(&m_iTradeRoutes, "iTradeRoutes");
 	pXML->GetChildXmlValByName(&m_iHealth, "iHealth");
@@ -21378,6 +21408,7 @@ bool CvUpkeepInfo::read(CvXMLLoadUtility* pXml)
 CvCultureLevelInfo::CvCultureLevelInfo() :
 m_iCityDefenseModifier(0),
 m_iCommerceModifier(0),
+m_iFoodImport(0),
 m_paiSpeedThreshold(NULL)
 {
 }
@@ -21397,6 +21428,12 @@ int CvCultureLevelInfo::getCommerceModifier() const
 	return m_iCommerceModifier; 
 }
 
+// Civ4 Reimagined: Food that a city can import each turn
+int CvCultureLevelInfo::getFoodImport() const
+{
+	return m_iFoodImport;
+}
+
 int CvCultureLevelInfo::getSpeedThreshold(int i) const
 {
 	FAssert(i < GC.getNumGameSpeedInfos());
@@ -21413,6 +21450,7 @@ bool CvCultureLevelInfo::read(CvXMLLoadUtility* pXml)
 
 	pXml->GetChildXmlValByName(&m_iCityDefenseModifier, "iCityDefenseModifier");
 	pXml->GetChildXmlValByName(&m_iCommerceModifier, "iCommerceModifier");
+	pXml->GetChildXmlValByName(&m_iFoodImport, "iFoodImport");
 
 	pXml->SetVariableListTagPair(&m_paiSpeedThreshold, "SpeedThresholds", sizeof(GC.getGameSpeedInfo((GameSpeedTypes)0)), GC.getNumGameSpeedInfos());
 

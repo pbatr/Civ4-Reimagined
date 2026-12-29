@@ -4202,6 +4202,8 @@ void CvPlayer::doTurn()
 
 	setConscriptCount(0);
 
+	doFoodSharing(); // Civ4 Reimagined
+
 	AI_assignWorkingPlots();
 
 	//if (0 == GET_TEAM(getTeam()).getHasMetCivCount(true) || GC.getGameINLINE().isOption(GAMEOPTION_NO_ESPIONAGE))
@@ -18340,6 +18342,182 @@ void CvPlayer::setSmtpHost(const char* szHost)
 }
 
 // Protected Functions...
+
+// Civ4 Reimagined: How far breadbaskets can send food
+int CvPlayer::getFoodTransportRange() const
+{
+	int iRange = GC.getDefineINT("FOOD_TRANSPORT_RANGE");
+
+	for (int iI = 0; iI < GC.getNumTechInfos(); iI++)
+	{
+		if (GET_TEAM(getTeam()).isHasTech((TechTypes)iI))
+		{
+			iRange += GC.getTechInfo((TechTypes)iI).getFoodTransportRangeChange();
+		}
+	}
+
+	return iRange;
+}
+
+
+// Civ4 Reimagined: How much of the sent food arrives
+int CvPlayer::getFoodTransportPercent(int iDistance) const
+{
+	int iLoss = GC.getDefineINT("FOOD_TRANSPORT_LOSS");
+	int iLossPerPlot = GC.getDefineINT("FOOD_TRANSPORT_LOSS_PER_PLOT");
+
+	for (int iI = 0; iI < GC.getNumTechInfos(); iI++)
+	{
+		if (GET_TEAM(getTeam()).isHasTech((TechTypes)iI))
+		{
+			iLoss += GC.getTechInfo((TechTypes)iI).getFoodTransportLossChange();
+			iLossPerPlot += GC.getTechInfo((TechTypes)iI).getFoodTransportLossPerPlotChange();
+		}
+	}
+
+	return range(100 - std::max(0, iLoss) - std::max(0, iLossPerPlot) * iDistance, 0, 100);
+}
+
+
+// Civ4 Reimagined
+bool CvPlayer::canTransportFood(const CvCity* pFrom, const CvCity* pTo) const
+{
+	return pFrom != pTo
+		&& pFrom->plotGroup(getID()) != NULL
+		&& pFrom->plotGroup(getID()) == pTo->plotGroup(getID())
+		&& plotDistance(pFrom->getX_INLINE(), pFrom->getY_INLINE(), pTo->getX_INLINE(), pTo->getY_INLINE()) <= getFoodTransportRange();
+}
+
+
+// Civ4 Reimagined
+bool CvPlayer::isFoodCenterInRange(const CvCity* pCity) const
+{
+	int iLoop;
+	for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity->getFoodImportLimit() > 0 && canTransportFood(pCity, pLoopCity))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+// Civ4 Reimagined: What the governor of a breadbasket should think food is worth: as much as it is worth for the
+// center that needs it most. 0 if no center in range needs food.
+int CvPlayer::calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const
+{
+	int iValue = 0;
+	int iLoop;
+
+	for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity->getFoodImportNeed() > 0 && canTransportFood(pBreadbasket, pLoopCity))
+		{
+			const int iPercent = getFoodTransportPercent(plotDistance(pBreadbasket->getX_INLINE(), pBreadbasket->getY_INLINE(), pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE()));
+
+			if (iPercent > 0)
+			{
+				iValue = std::max(iValue, GC.getDefineINT("BREADBASKET_MIN_FOOD_VALUE"));
+				iValue = std::max(iValue, static_cast<const CvCityAI*>(pLoopCity)->AI_growthValuePerFood() * iPercent / 100);
+			}
+		}
+	}
+
+	return iValue;
+}
+
+
+// Civ4 Reimagined: Breadbaskets send their surplus food to the cultural centers in range, the center with the most culture first.
+void CvPlayer::doFoodSharing()
+{
+	PROFILE_FUNC();
+
+	std::vector<std::pair<int, CvCity*> > centers; // by culture
+	std::vector<CvCity*> breadbaskets;
+	int iLoop;
+
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity->isBreadbasket())
+		{
+			breadbaskets.push_back(pLoopCity);
+		}
+		else
+		{
+			pLoopCity->setBreadbasketFoodValue(0);
+			centers.push_back(std::make_pair(-pLoopCity->getCultureTimes100(getID()), pLoopCity));
+		}
+	}
+
+	// (The order must not depend on the addresses of the cities, otherwise multiplayer games get out of sync.)
+	for (size_t i = 1; i < centers.size(); i++)
+	{
+		for (size_t j = i; j > 0 && centers[j].first < centers[j - 1].first; j--)
+		{
+			std::swap(centers[j], centers[j - 1]);
+		}
+	}
+
+	// How much food may arrive, in hundredths. Imports only change slowly, so that a new or lost breadbasket isn't a shock.
+	const int iMaxChange = GC.getDefineINT("FOOD_IMPORT_MAX_CHANGE");
+	std::vector<int> room(centers.size());
+	std::vector<int> arrived(centers.size(), 0);
+
+	for (size_t i = 0; i < centers.size(); i++)
+	{
+		const CvCity* pCenter = centers[i].second;
+		room[i] = 100 * std::min(pCenter->getFoodImportNeed(), std::max(0, pCenter->getSharedFood()) + iMaxChange);
+	}
+
+	for (size_t i = 0; i < breadbaskets.size(); i++)
+	{
+		CvCity* pBreadbasket = breadbaskets[i];
+		pBreadbasket->setSharedFood(0);
+		pBreadbasket->setBreadbasketFoodValue(calculateBreadbasketFoodValue(pBreadbasket));
+
+		// Sending food comes first, even while the city builds settlers or workers. Foreign culture keeps its share.
+		const int iSurplus = std::max(0, pBreadbasket->foodDifference(false, true));
+		int iFood = ROUND_DIVIDE(iSurplus * pBreadbasket->plot()->calculateCulturePercent(getID()), 100);
+		int iSent = 0;
+
+		for (size_t j = 0; j < centers.size() && iFood > 0; j++)
+		{
+			const CvCity* pCenter = centers[j].second;
+
+			if (room[j] <= 0 || !canTransportFood(pBreadbasket, pCenter))
+			{
+				continue;
+			}
+
+			const int iPercent = getFoodTransportPercent(plotDistance(pBreadbasket->getX_INLINE(), pBreadbasket->getY_INLINE(), pCenter->getX_INLINE(), pCenter->getY_INLINE()));
+
+			if (iPercent <= 0)
+			{
+				continue;
+			}
+
+			const int iToCenter = std::min(iFood, (room[j] + iPercent - 1) / iPercent);
+			const int iArrived = std::min(room[j], iToCenter * iPercent);
+			room[j] -= iArrived;
+			arrived[j] += iArrived;
+			iFood -= iToCenter;
+			iSent += iToCenter;
+		}
+
+		pBreadbasket->setSharedFood(-iSent);
+	}
+
+	for (size_t i = 0; i < centers.size(); i++)
+	{
+		CvCity* pCenter = centers[i].second;
+		const int iOldImport = std::max(0, pCenter->getSharedFood());
+		pCenter->setSharedFood(std::max(iOldImport - iMaxChange, ROUND_DIVIDE(arrived[i], 100)));
+	}
+}
+
 
 void CvPlayer::doGold()
 {

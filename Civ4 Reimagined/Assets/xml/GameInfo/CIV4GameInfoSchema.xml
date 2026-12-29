@@ -1200,6 +1200,7 @@
 	</ElementType>
 	<ElementType name="iCityDefenseModifier" content="textOnly" dt:type="int"/>
 	<ElementType name="iCommerceModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iFoodImport" content="textOnly" dt:type="int"/>
 	<ElementType name="GameSpeedType" content="textOnly"/>
 	<ElementType name="SpeedThreshold" content="eltOnly">
 		<element type="GameSpeedType"/>
@@ -1213,6 +1214,7 @@
 		<element type="Description"/>
 		<element type="iCityDefenseModifier"/>
 		<element type="iCommerceModifier"/>
+		<element type="iFoodImport" minOccurs="0"/>
 	</ElementType>
 	<ElementType name="CultureLevelInfos" content="eltOnly">
 		<element type="CultureLevelInfo" maxOccurs="*"/>

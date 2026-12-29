@@ -555,6 +555,17 @@ public:
 	int getMaxFoodKeptPercent() const;																		// Exposed to Python
 	void changeMaxFoodKeptPercent(int iChange);
 
+	// Civ4 Reimagined: Breadbaskets send their surplus food to cultural centers, see CvPlayer::doFoodSharing
+	bool isBreadbasket() const;
+	void setBreadbasket(EmphasizeTypes eEmphasize, bool bNewValue);
+	int getBreadbasketLockTurns() const;
+	int getFoodImportLimit() const;
+	int getFoodImportNeed() const;
+	int getSharedFood() const;
+	void setSharedFood(int iNewValue);
+	int getBreadbasketFoodValue() const;
+	void setBreadbasketFoodValue(int iNewValue);
+
 	int getOverflowProduction() const;																		// Exposed to Python
 	void setOverflowProduction(int iNewValue);											// Exposed to Python
 	void changeOverflowProduction(int iChange, int iProductionModifier);
@@ -1250,6 +1261,9 @@ protected:
 	int m_iBuildingOnlyHealthyCount;
 	int m_iFood;
 	int m_iFoodKept;
+	int m_iSharedFood; // Civ4 Reimagined: imported food each turn, negative if the city sends food
+	int m_iBreadbasketTurn; // Civ4 Reimagined: turn of the last change that locks the role, or -1
+	int m_iBreadbasketFoodValue; // Civ4 Reimagined: what the governor of a breadbasket thinks food is worth, 0 if nobody needs it
 	int m_iMaxFoodKeptPercent;
 	int m_iOverflowProduction;
 	int m_iFeatureProduction;
