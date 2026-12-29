@@ -30147,6 +30147,12 @@ bool CvPlayer::isAlwaysReceiveGreatPeopleLateTechs() const
 }
 
 //Civ4 Reimagined
+bool CvPlayer::isAlwaysReceiveTechFreeUnit(TechTypes eTech) const
+{
+	return isAlwaysReceiveGreatPeopleLateTechs() && GC.getTechInfo(eTech).getEra() >= ERA_RENAISSANCE;
+}
+
+//Civ4 Reimagined
 void CvPlayer::setIsCanGoldenAgeWithSamePeople(bool bNewValue)
 {
 	m_bCanGoldenAgeWithSamePeople = bNewValue;

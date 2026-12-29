@@ -1678,6 +1678,24 @@ void CvCityAI::AI_chooseProduction()
             }
         }
 
+		// Civ4 Reimagined: Viking and English UP. Cities rarely get to the pirates below because they find a good building first.
+		if ((kPlayer.canCoastalRaid() || kPlayer.isPirateGold()) && pWaterArea != NULL && bWaterAreaRelevant &&
+			!bLandWar && !bAssault && !bDanger && !bFinancialTrouble && !bUnitExempt)
+		{
+			const int iPirates = kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_PIRATE_SEA);
+			const int iWantedPirates = 1 + kPlayer.countNumCoastalCitiesByArea(pArea) / 2;
+
+			// One rival with weaker ships is enough.
+			if (iPirates < iWantedPirates && AI_pirateValue() > 0)
+			{
+				if (AI_chooseUnit(UNITAI_PIRATE_SEA, 50))
+				{
+					if( gCityLogLevel >= 2 ) logBBAI("      City %S uses choose pirate for unique power (%d of %d)", getName().GetCString(), iPirates, iWantedPirates);
+					return;
+				}
+			}
+		}
+
 		// K-Mod (the spies stuff used to be lower down)
 		int iNumSpies = kPlayer.AI_totalAreaUnitAIs(pArea, UNITAI_SPY) + kPlayer.AI_getNumTrainAIUnits(UNITAI_SPY);
 		int iNeededSpies = iNumCitiesInArea / 3;
@@ -3883,7 +3901,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				iValue += std::max(0, (getPopulation() - std::max(0, 2*iHappinessLevel)) * 2 + std::max(0, -iHappinessLevel) * 6 + std::max(0, -iHappinessLevel+iEstGrowth) * 4);
 				// K-Mod end
 			}
-			int iGood, iBad = 0;
+			int iGood = 0, iBad = 0;
 			int iBuildingActualHappiness = getAdditionalHappinessByBuilding(eBuilding,iGood,iBad);
 
 			// K-Mod
@@ -3978,7 +3996,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 		//if (((iFocusFlags & BUILDINGFOCUS_HEALTHY) || (iPass > 0)) && !isNoUnhealthyPopulation())
 		if ((iFocusFlags & BUILDINGFOCUS_HEALTHY) || iPass > 0) // K-Mod
 		{
-			int iGood, iBad = 0;
+			int iGood = 0, iBad = 0;
 			int iBuildingActualHealth = getAdditionalHealthByBuilding(eBuilding,iGood,iBad);
 
 			// K-Mod. I've essentially rewritten this evaluation of health; but there may still be some bbai code / original bts code.
@@ -5364,7 +5382,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				// Civ4 Reimagined
 				if (isCapital() && kOwner.getCapitalCommerceRateModifierPerHappinessSurplus((CommerceTypes)iI) > 0)
 				{
-					int iGood, iBad = 0;
+					int iGood = 0, iBad = 0;
 					iCommerceModifier += getAdditionalHappinessByBuilding(eBuilding,iGood,iBad) * kOwner.getCapitalCommerceRateModifierPerHappinessSurplus((CommerceTypes)iI);
 				}
 				
@@ -8690,7 +8708,8 @@ void CvCityAI::AI_doHurry(bool bForce)
 			// convert units from 4x commerce to 1x commerce
 			iPopCost /= 4;
 
-			iValue += kOwner.getSlavePointsPerPopulationSacrificed();
+			// Civ4 Reimagined: Egypt UP
+			iPopCost -= kOwner.AI_slavePointsValue(iHurryPopulation * kOwner.getSlavePointsPerPopulationSacrificed(), area());
 		}
 
 		int iTotalCost = iPopCost + iGoldCost;
@@ -9181,7 +9200,7 @@ bool CvCityAI::AI_bestSpreadUnit(bool bMissionary, bool bExecutive, int iBaseCha
 			{
 				int iHasCount = kPlayer.getHasCorporationCount(eCorporation);
 				FAssert(iHasCount > 0);
-				int iRoll = 10 + (iHasCount > 4) ? iBaseChance : (((100 - iBaseChance) / iHasCount) + iBaseChance);
+				int iRoll = 10 + ((iHasCount > 4) ? iBaseChance : (((100 - iBaseChance) / iHasCount) + iBaseChance));
 				/* original bts code
 				if (!kTeam.hasHeadquarters(eCorporation))
 				{
