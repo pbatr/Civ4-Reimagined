@@ -8377,7 +8377,7 @@ bool CvPlayerAI::AI_demandRebukedWar(PlayerTypes ePlayer) const
 	if (GC.getASyncRand().get(100, "AI Demand Rebuked ASYNC") < GC.getLeaderHeadInfo(getPersonalityType()).getDemandRebukedWarProb())
 	{
 		// Changed by Civ4 Reimagined
-		if (GET_TEAM(getTeam()).getPower(true) > GET_TEAM(GET_PLAYER(ePlayer).getTeam()).getDefensivePower(getTeam(), AI_isDoStrategy(AI_VICTORY_CONQUEST3) || AI_isDoStrategy(AI_VICTORY_CONQUEST4)))
+		if (GET_TEAM(getTeam()).getPower(true) > GET_TEAM(GET_PLAYER(ePlayer).getTeam()).getDefensivePower(getTeam(), AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST3 | AI_VICTORY_CONQUEST4)))
 		{
 			if (GET_TEAM(getTeam()).AI_isAllyLandTarget(GET_PLAYER(ePlayer).getTeam()))
 			{
@@ -8630,7 +8630,7 @@ void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer)
 	}
 
 	// bbai
-	if( AI_isDoStrategy(AI_VICTORY_CONQUEST3) )
+	if( AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST3) )
 	{
 		iPercent = std::min( 120, (3 * iPercent)/2 );
 	}
@@ -20384,7 +20384,7 @@ void CvPlayerAI::AI_doDiplo()
 									{
 										if (GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getAssets() < (GET_TEAM(getTeam()).getAssets() / 2))
 										{
-											if (AI_getAttitude((PlayerTypes)iI) > GC.getLeaderHeadInfo(GET_PLAYER((PlayerTypes)iI).getPersonalityType()).getNoGiveHelpAttitudeThreshold())
+											if (AI_getAttitude((PlayerTypes)iI) > GC.getLeaderHeadInfo(getPersonalityType()).getNoGiveHelpAttitudeThreshold())
 											{
 												if (AI_getContactTimer(((PlayerTypes)iI), CONTACT_GIVE_HELP) == 0)
 												{
@@ -20508,7 +20508,7 @@ void CvPlayerAI::AI_doDiplo()
 										{
 											if (GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getDefensivePower() < GET_TEAM(getTeam()).getPower(true))
 											{
-												if (AI_getAttitude((PlayerTypes)iI) <= GC.getLeaderHeadInfo(GET_PLAYER((PlayerTypes)iI).getPersonalityType()).getDemandTributeAttitudeThreshold())
+												if (AI_getAttitude((PlayerTypes)iI) <= GC.getLeaderHeadInfo(getPersonalityType()).getDemandTributeAttitudeThreshold())
 												{
 													if (AI_getContactTimer(((PlayerTypes)iI), CONTACT_DEMAND_TRIBUTE) == 0)
 													{
@@ -20720,7 +20720,11 @@ void CvPlayerAI::AI_doDiplo()
 													ourList.insertAtEnd(item);
 													theirList.insertAtEnd(item);
 
-													if (GET_PLAYER((PlayerTypes)iI).isHuman())
+													// Civ4 Reimagined: Don't offer a pact that one of us would cancel at the first opportunity, because the other one is too weak
+													const bool bLasting = AI_considerOffer((PlayerTypes)iI, &theirList, &ourList, -1)
+														&& (GET_PLAYER((PlayerTypes)iI).isHuman() || GET_PLAYER((PlayerTypes)iI).AI_considerOffer(getID(), &ourList, &theirList, -1));
+
+													if (bLasting && GET_PLAYER((PlayerTypes)iI).isHuman())
 													{
 														if (!(abContacted[GET_PLAYER((PlayerTypes)iI).getTeam()]))
 														{
@@ -20735,7 +20739,7 @@ void CvPlayerAI::AI_doDiplo()
 															abContacted[GET_PLAYER((PlayerTypes)iI).getTeam()] = true;
 														}
 													}
-													else
+													else if (bLasting)
 													{
 														GC.getGameINLINE().implementDeal(getID(), ((PlayerTypes)iI), &ourList, &theirList);
 													}
@@ -21254,7 +21258,7 @@ void CvPlayerAI::AI_doDiplo()
 																
 																iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
 
-																if (iValue > iBestValue)
+																if (iValue > iBestValue2)
 																{
 																	iBestValue2 = iValue;
 																	eBestGiveTech2 = ((TechTypes)iJ);

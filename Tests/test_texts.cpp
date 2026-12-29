@@ -1,5 +1,5 @@
 #include "engine/WholeGame.h"
-#include "CvDLLWidgetData.h"
+#include "engine/Buttons.h"
 #include "CvGameTextMgr.h"
 
 // The texts that players see when they hover over something or open the Civilopedia
@@ -137,80 +137,15 @@ static void createMapTexts()
 	checkNotEmpty(s, "the map");
 }
 
-// The help for the buttons. The first number of a button goes from 0 to count1 - 1, the second one from 0 to count2 - 1.
-static void createButtonTexts(WidgetTypes button, int count1 = 1, int count2 = 1)
-{
-	CvWStringBuffer s;
-	for (int i = 0; i < count1; i++)
-	{
-		for (int j = 0; j < count2; j++)
-		{
-			CvWidgetDataStruct data = { i, j, false, button };
-			CvDLLWidgetData::getInstance().parseHelp(s, data);
-			data.m_bOption = true;
-			CvDLLWidgetData::getInstance().parseHelp(s, data);
-			s.clear();
-		}
-	}
-}
-
 static void createAllButtonTexts()
 {
-	const int techs = GC.getNumTechInfos();
-	// Buttons that need no number, or the number of a tech
-	for (int i = WIDGET_HELP_TECH_ENTRY; i <= WIDGET_HELP_WATER_WORK; i++)
-		if (i != WIDGET_HELP_OBSOLETE_BONUS && i != WIDGET_HELP_OBSOLETE_SPECIAL && i != WIDGET_HELP_FREE_UNIT)
-			createButtonTexts((WidgetTypes)i, techs);
-	for (int i = WIDGET_HELP_FINANCE_NUM_UNITS; i <= WIDGET_HELP_FINANCE_GOLD_RESERVE; i++)
-		createButtonTexts((WidgetTypes)i, 4, 2);
-	for (int i : {WIDGET_LIBERATE_CITY, WIDGET_CITY_NAME, WIDGET_CONSCRIPT, WIDGET_AUTOMATE_CITIZENS, WIDGET_AUTOMATE_PRODUCTION, WIDGET_FLAG,
-			WIDGET_HELP_MAINTENANCE, WIDGET_HELP_BONUS_RATIO, WIDGET_HELP_BONUS_SUM, WIDGET_HELP_NATIONALITY, WIDGET_HELP_DEFENSE, WIDGET_HELP_HEALTH,
-			WIDGET_HELP_HAPPINESS, WIDGET_HELP_POPULATION, WIDGET_HELP_PRODUCTION, WIDGET_HELP_CULTURE, WIDGET_HELP_GREAT_PEOPLE,
-			WIDGET_HELP_GREAT_GENERAL, WIDGET_HELP_SLAVERY_BAR, WIDGET_HELP_SELECTED, WIDGET_PRODUCTION_MOD_HELP, WIDGET_ANGRY_CITIZEN,
-			WIDGET_HELP_POLLUTION_OFFSETS, WIDGET_HELP_SEA_PLOT_YIELD})
-		createButtonTexts((WidgetTypes)i);
-
-	createButtonTexts(WIDGET_TRAIN, GC.getNumUnitClassInfos());
-	createButtonTexts(WIDGET_CONSTRUCT, GC.getNumBuildingClassInfos());
-	createButtonTexts(WIDGET_CREATE, GC.getNumProjectInfos());
-	createButtonTexts(WIDGET_MAINTAIN, GC.getNumProcessInfos());
-	createButtonTexts(WIDGET_HURRY, GC.getNumHurryInfos());
-	createButtonTexts(WIDGET_CITIZEN, GC.getNumSpecialistInfos(), 2);
-	createButtonTexts(WIDGET_FREE_CITIZEN, GC.getNumSpecialistInfos(), 2);
-	createButtonTexts(WIDGET_DISABLED_CITIZEN, GC.getNumSpecialistInfos());
-	createButtonTexts(WIDGET_CHANGE_SPECIALIST, GC.getNumSpecialistInfos(), 2);
-	createButtonTexts(WIDGET_RESEARCH, techs);
-	createButtonTexts(WIDGET_TECH_TREE, techs);
-	createButtonTexts(WIDGET_CHANGE_PERCENT, NUM_COMMERCE_TYPES, 2);
-	createButtonTexts(WIDGET_CONTACT_CIV, 4);
-	createButtonTexts(WIDGET_SCORE_BREAKDOWN, 4);
-	createButtonTexts(WIDGET_CONVERT, GC.getNumReligionInfos(), 2);
-	createButtonTexts(WIDGET_EMPHASIZE, GC.getNumEmphasizeInfos());
-	createButtonTexts(WIDGET_HELP_RELIGION_CITY, GC.getNumReligionInfos());
-	createButtonTexts(WIDGET_HELP_CORPORATION_CITY, GC.getNumCorporationInfos());
-	createButtonTexts(WIDGET_HELP_OBSOLETE_BONUS, GC.getNumBonusInfos());
-	createButtonTexts(WIDGET_HELP_OBSOLETE_SPECIAL, GC.getNumSpecialBuildingInfos());
-	createButtonTexts(WIDGET_HELP_FREE_UNIT, 1, techs);
-	createButtonTexts(WIDGET_HELP_IMPROVEMENT, techs, GC.getNumBuildInfos());
-	createButtonTexts(WIDGET_HELP_DOMAIN_EXTRA_MOVES, techs, NUM_DOMAIN_TYPES);
-	createButtonTexts(WIDGET_HELP_ADJUST, techs, NUM_COMMERCE_TYPES);
-	createButtonTexts(WIDGET_HELP_TERRAIN_TRADE, techs, GC.getNumTerrainInfos());
-	createButtonTexts(WIDGET_HELP_SPECIAL_BUILDING, techs, GC.getNumSpecialBuildingInfos());
-	createButtonTexts(WIDGET_HELP_YIELD_CHANGE, techs, GC.getNumImprovementInfos());
-	createButtonTexts(WIDGET_HELP_BONUS_REVEAL, techs, GC.getNumBonusInfos());
-	createButtonTexts(WIDGET_HELP_CIVIC_REVEAL, techs, GC.getNumCivicInfos());
-	createButtonTexts(WIDGET_HELP_PROCESS_INFO, techs, GC.getNumProcessInfos());
-	createButtonTexts(WIDGET_HELP_FOUND_RELIGION, techs, GC.getNumReligionInfos());
-	createButtonTexts(WIDGET_HELP_FOUND_CORPORATION, techs, GC.getNumCorporationInfos());
-	createButtonTexts(WIDGET_PEDIA_JUMP_TO_UNIT, GC.getNumUnitInfos(), 2);
-	createButtonTexts(WIDGET_PEDIA_JUMP_TO_BUILDING, GC.getNumBuildingInfos(), 2);
-	createButtonTexts(WIDGET_PEDIA_JUMP_TO_BONUS, GC.getNumBonusInfos(), 2);
-	createButtonTexts(WIDGET_PEDIA_JUMP_TO_IMPROVEMENT, GC.getNumImprovementInfos(), 2);
-	createButtonTexts(WIDGET_PEDIA_JUMP_TO_CIVIC, GC.getNumCivicInfos(), 2);
-	createButtonTexts(WIDGET_PEDIA_JUMP_TO_CIV, GC.getNumCivilizationInfos(), 2);
-	createButtonTexts(WIDGET_LEADERHEAD, 4, 4);
-	createButtonTexts(WIDGET_LEADER_LINE, 4, 4);
-	createButtonTexts(WIDGET_COMMERCE_MOD_HELP, NUM_COMMERCE_TYPES);
+	CvWStringBuffer s;
+	for (CvWidgetDataStruct button : allButtons())
+	{
+		CvDLLWidgetData::getInstance().parseHelp(s, button);
+		CvDLLWidgetData::getInstance().isLink(button);
+		s.clear();
+	}
 }
 
 // Every kind of unit of the first player attacks every plot with units of somebody else, and every spy mission.
@@ -251,10 +186,24 @@ static void createTradeTexts()
 		TradeData item;
 		setTradeItem(&item, (TradeableItems)type, type == TRADE_CITIES ? GET_PLAYER((PlayerTypes)0).getCapitalCity()->getID() : 1);
 		GAMETEXT.getTradeString(s, item, (PlayerTypes)0, (PlayerTypes)1);
+
+		// The items on the table while talking to somebody
+		TestEngine::userInterface().diplomacy = (PlayerTypes)1;
+		for (bool theirs : {false, true})
+		{
+			const int city = type == TRADE_CITIES ? GET_PLAYER((PlayerTypes)(theirs ? 1 : 0)).getCapitalCity()->getID() : 1;
+			CvWidgetDataStruct data = { type, type == TRADE_WAR || type == TRADE_PEACE || type == TRADE_EMBARGO ? 2 : city, theirs, WIDGET_TRADE_ITEM };
+			CvDLLWidgetData::getInstance().parseHelp(s, data);
+		}
+		TestEngine::userInterface().diplomacy = NO_PLAYER;
 	}
 	int loop;
 	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+	{
 		GAMETEXT.getDealString(s, *deal, (PlayerTypes)0);
+		CvWidgetDataStruct data = { deal->getID(), 0, false, WIDGET_DEAL_KILL };
+		CvDLLWidgetData::getInstance().parseHelp(s, data);
+	}
 	checkNotEmpty(s, "trades");
 }
 
@@ -283,6 +232,7 @@ static void lookAtEverything(const char* era, int turns, int seed)
 	startGame(era, seed);
 	playTurns(turns);
 	seeEverythingAndStartWar();
+	calculateCityRanks(); // otherwise, the first text that needs them does it
 	saveGame(before);
 	int loop;
 	TestEngine::UserInterface& user = TestEngine::userInterface();
@@ -313,3 +263,46 @@ static void lookAtEverything(const char* era, int turns, int seed)
 TEST(texts_of_an_ancient_game) { lookAtEverything("ERA_ANCIENT", 40, 1); }
 TEST(texts_of_a_renaissance_game) { lookAtEverything("ERA_RENAISSANCE", 10, 4); }
 TEST(texts_of_a_modern_game) { lookAtEverything("ERA_MODERN", 6, 6); }
+
+// The debug mode also shows what the AI thinks about a plot, a unit or a player, depending on the keys that are held down.
+static void lookAtDebugTexts(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	seeEverythingAndStartWar();
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	user.cheats = true;
+	GC.getGame().toggleDebugMode();
+	CHECK(GC.getGame().isDebugMode());
+	CvWStringBuffer s;
+	for (int keys = 0; keys < 8; keys++)
+	{
+		user.shift = keys & 1;
+		user.ctrl = (keys & 2) != 0;
+		user.alt = (keys & 4) != 0;
+		int emptyPlots = 0;
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (!plot->isCity() && !plot->isUnit() && emptyPlots++ % 40 != keys)
+				continue;
+			GAMETEXT.setPlotHelp(s, plot);
+			GAMETEXT.setPlotListHelp(s, plot, false, false);
+			if (plot->isCity())
+				GAMETEXT.setCityBarHelp(s, plot->getPlotCity());
+			s.clear();
+		}
+		int loop;
+		user.city = GET_PLAYER((PlayerTypes)0).getCapitalCity();
+		user.unit = GET_PLAYER((PlayerTypes)0).firstUnit(&loop);
+		for (CvWidgetDataStruct button : allButtons())
+			CvDLLWidgetData::getInstance().parseHelp(s, button);
+		s.clear();
+		createInfoTexts(false, user.city);
+	}
+	GC.getGame().toggleDebugMode();
+	checkTexts();
+}
+
+TEST(debug_texts_of_a_renaissance_game) { lookAtDebugTexts("ERA_RENAISSANCE", 10, 4); }
+TEST(debug_texts_of_a_modern_game) { lookAtDebugTexts("ERA_MODERN", 6, 6); }

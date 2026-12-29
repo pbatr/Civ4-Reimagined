@@ -49,23 +49,32 @@ void HumanPlayer::executeOrders()
 	}
 }
 
-void HumanPlayer::answerPopup()
+int HumanPlayer::answerPopup(int answer)
 {
 	const std::unique_ptr<CvPopupInfo> info = std::move(user().popups.front());
 	user().popups.pop_front();
 	if (info->getButtonPopupType() == BUTTONPOPUP_CONFIRM_MENU || info->getButtonPopupType() == BUTTONPOPUP_MAIN_MENU)
-		return; // for example to end the game
+		return 0; // for example to end the game
 	int notUsed;
 	CvPopup* popup = (CvPopup*)&notUsed; // the DLL only passes it on
 	user().buttons.clear();
 	if (!CvDLLButtonPopup::getInstance().launchButtonPopup(popup, *info))
-		return;
+		return 0;
 	done["popup " + std::to_string(info->getButtonPopupType())]++;
-	PopupReturn answer;
-	const int button = user().buttons.empty() ? 0 : user().buttons[random((int)user().buttons.size())];
-	answer.setButtonClicked(button);
-	answer.setSelectedRadioButton(button);
-	CvDLLButtonPopup::getInstance().OnOkClicked(popup, &answer, *info);
+	const int count = std::max(1, (int)user().buttons.size());
+	if (answer == -1)
+		answer = random(count);
+	const int button = user().buttons.empty() ? 0 : user().buttons.at(answer);
+	PopupReturn result;
+	result.setButtonClicked(button);
+	result.setSelectedRadioButton(button);
+	for (int i = 0; i < 8; i++)
+	{
+		result.setEditBoxString(L"typed text", i);
+		result.setCheckboxBitfield(0, i);
+	}
+	CvDLLButtonPopup::getInstance().OnOkClicked(popup, &result, *info);
+	return count;
 }
 
 CvPlot* HumanPlayer::randomPlotNear(const CvPlot* plot)
@@ -100,6 +109,17 @@ void HumanPlayer::click(CvUnit* unit, int action)
 		}
 	executeOrders();
 	user().unit = NULL;
+}
+
+void HumanPlayer::clickButton(CvWidgetDataStruct button, bool rightClick)
+{
+	done["button " + std::to_string(button.m_eWidgetType)]++;
+	CvDLLWidgetData& buttons = CvDLLWidgetData::getInstance();
+	if (rightClick)
+		buttons.executeAltAction(button);
+	else
+		buttons.executeAction(button);
+	executeOrders();
 }
 
 void HumanPlayer::clickForUnit(CvUnit* unit)

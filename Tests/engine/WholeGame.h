@@ -22,3 +22,6 @@ void checkEqual(const SavedGame& expected, const SavedGame& actual, const std::s
 
 // Recounts every player's cities, units, buildings and so on, and fails if the DLL has kept a different total.
 void checkTotals(const std::string& when);
+
+// Ranks of cities (for example the third largest city) are only calculated when something asks for them.
+void calculateCityRanks();

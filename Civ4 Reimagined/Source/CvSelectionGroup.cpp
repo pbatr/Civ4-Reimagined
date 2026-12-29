@@ -4692,7 +4692,22 @@ CvSelectionGroup* CvSelectionGroup::splitGroup(int iSplitSize, CvUnit* pNewHeadU
 		aiNewGroupAIs[i] = x;
 		FAssert(iCarry >= -iGroupSize && iCarry <= iGroupSize);
 	}
-	FAssert(iCarry == 0);
+
+	// Civ4 Reimagined: The limits above can lose units to rounding. Fill the new group up to the size that was asked for,
+	// but still leave a unit of the old AI type to lead the remainder group.
+	int iMissing = iSplitSize;
+	for (int i = 0; i < NUM_UNITAI_TYPES; i++)
+		iMissing -= aiNewGroupAIs[i];
+	for (int i = 0; i < NUM_UNITAI_TYPES && iMissing > 0; i++)
+	{
+		const int iExtra = std::min(iMissing, aiTotalAIs[i] - aiNewGroupAIs[i] - (i == eOldHeadAI ? 1 : 0));
+		if (iExtra > 0)
+		{
+			aiNewGroupAIs[i] += iExtra;
+			iMissing -= iExtra;
+		}
+	}
+	FAssert(iMissing == 0);
 
 	// make the new group for the new head
 	pNewHeadUnit->joinGroup(0);

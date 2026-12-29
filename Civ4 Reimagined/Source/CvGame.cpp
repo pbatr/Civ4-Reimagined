@@ -3190,7 +3190,13 @@ void CvGame::implementDeal(PlayerTypes eWho, PlayerTypes eOtherWho, CLinkList<Tr
 
 	pDeal = addDeal();
 	pDeal->init(pDeal->getID(), eWho, eOtherWho);
+	const int iDeal = pDeal->getID();
 	pDeal->addTrades(pOurList, pTheirList, !bForce);
+	// Civ4 Reimagined: the trades can end the deal itself, for example when they lead to a war between the partners
+	if (getDeal(iDeal) != pDeal)
+	{
+		return;
+	}
 	if ((pDeal->getLengthFirstTrades() == 0) && (pDeal->getLengthSecondTrades() == 0))
 	{
 		pDeal->kill();

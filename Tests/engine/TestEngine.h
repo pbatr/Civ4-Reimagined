@@ -3,6 +3,7 @@
 #include "TestXml.h"
 #include "CvGameAI.h"
 #include "CvInitCore.h"
+#include "CvDiploParameters.h"
 #include "CvMap.h"
 #include "CvMessageData.h"
 #include "CvPopupInfo.h"
@@ -27,13 +28,18 @@ namespace TestEngine
 		CvCity* city = NULL;
 		bool shift = false, ctrl = false, alt = false;
 		bool bugOptions = false; // all options of the BUG mod are on
+		bool cheats = false; // the debug mode, where texts also show what the AI thinks
+		PlayerTypes diplomacy = NO_PLAYER; // who the player talks to
 
 		// See HumanPlayer.h. Without it, orders and popups are ignored.
 		bool plays = false;
 		InterfaceModeTypes mode = INTERFACEMODE_SELECTION;
 		std::deque<std::unique_ptr<CvMessageData>> orders;
 		std::deque<std::unique_ptr<CvPopupInfo>> popups;
+		std::deque<std::unique_ptr<CvDiploParameters>> contacts; // AI players who want to talk
 		std::vector<int> buttons; // of the popup that is shown
+		bool advancedStart = false;
+		int markedPlots = 0; // circles and colors on the map
 	};
 	UserInterface& userInterface();
 

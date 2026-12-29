@@ -237,6 +237,14 @@ void CvDeal::addTrades(CLinkList<TradeData>* pFirstList, CLinkList<TradeData>* p
 
 	bool bAlliance = false;
 
+	// Civ4 Reimagined: A trade can end this deal while it is still being carried out. For example, a declaration of war
+	// can also lead to a war between the two partners, and that war ends all their deals. The deal is deleted then.
+	// The remaining trades are still carried out, unless they would need the deal to go on.
+	const int iID = getID();
+	const PlayerTypes eFirstPlayer = getFirstPlayer();
+	const PlayerTypes eSecondPlayer = getSecondPlayer();
+	bool bDeleted = false;
+
 	if (pFirstList != NULL)
 	{
 		// K-Mod. Vassal deals need to be implemented last, so that master/vassal power is set correctly.
@@ -251,8 +259,18 @@ void CvDeal::addTrades(CLinkList<TradeData>* pFirstList, CLinkList<TradeData>* p
 		// K-Mod end
 		for (CLLNode<TradeData>* pNode = pFirstList->head(); pNode; pNode = pFirstList->next(pNode))
 		{
-			bool bSave = startTrade(pNode->m_data, getFirstPlayer(), getSecondPlayer());
+			if (bDeleted && (isAnnual(pNode->m_data.m_eItemType) || pNode->m_data.m_eItemType == TRADE_PEACE_TREATY))
+				continue; // Civ4 Reimagined
+
+			bool bSave = startTrade(pNode->m_data, eFirstPlayer, eSecondPlayer);
 			bBumpUnits = bBumpUnits || pNode->m_data.m_eItemType == TRADE_PEACE; // K-Mod
+
+			// Civ4 Reimagined
+			if (bDeleted || GC.getGameINLINE().getDeal(iID) != this)
+			{
+				bDeleted = true;
+				continue;
+			}
 
 			if (bSave)
 				insertAtEndFirstTrades(pNode->m_data);
@@ -264,19 +282,30 @@ void CvDeal::addTrades(CLinkList<TradeData>* pFirstList, CLinkList<TradeData>* p
 	if (pSecondList != NULL)
 	{
 		// K-Mod. Vassal deals need to be implemented last, so that master/vassal power is set correctly.
-		for (CLLNode<TradeData>* pNode = pFirstList->head(); pNode; pNode = pFirstList->next(pNode))
+		// Civ4 Reimagined: bugfix, this looked at the first list again
+		for (CLLNode<TradeData>* pNode = pSecondList->head(); pNode; pNode = pSecondList->next(pNode))
 		{
 			if (isVassal(pNode->m_data.m_eItemType))
 			{
-				pFirstList->moveToEnd(pNode);
+				pSecondList->moveToEnd(pNode);
 				break;
 			}
 		}
 		// K-Mod end
 		for (CLLNode<TradeData>* pNode = pSecondList->head(); pNode; pNode = pSecondList->next(pNode))
 		{
-			bool bSave = startTrade(pNode->m_data, getSecondPlayer(), getFirstPlayer());
+			if (bDeleted && (isAnnual(pNode->m_data.m_eItemType) || pNode->m_data.m_eItemType == TRADE_PEACE_TREATY))
+				continue; // Civ4 Reimagined
+
+			bool bSave = startTrade(pNode->m_data, eSecondPlayer, eFirstPlayer);
 			bBumpUnits = bBumpUnits || pNode->m_data.m_eItemType == TRADE_PEACE; // K-Mod
+
+			// Civ4 Reimagined
+			if (bDeleted || GC.getGameINLINE().getDeal(iID) != this)
+			{
+				bDeleted = true;
+				continue;
+			}
 
 			if (bSave)
 				insertAtEndSecondTrades(pNode->m_data);
@@ -286,7 +315,7 @@ void CvDeal::addTrades(CLinkList<TradeData>* pFirstList, CLinkList<TradeData>* p
 		}
 	}
 
-	if (bAlliance)
+	if (bAlliance && !bDeleted)
 	{
 		if (eFirstTeam < eSecondTeam)
 		{
