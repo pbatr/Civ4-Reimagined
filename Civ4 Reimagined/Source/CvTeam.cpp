@@ -7010,6 +7010,7 @@ void CvTeam::processTech(TechTypes eTech, int iChange)
 				break;
 			case 3:
 				iEraValue = 100 * GC.getDefineINT("TARGET_POPULATION_RENAISSANCE") / 12;
+				break;
 			case 4:
 				iEraValue = 100 * GC.getDefineINT("TARGET_POPULATION_INDUSTRIAL") / 14;
 				break;

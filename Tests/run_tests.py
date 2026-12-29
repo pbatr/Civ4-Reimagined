@@ -36,10 +36,17 @@ BUILD = TESTS / "build" / MODE
 # Not built: the glue code that publishes the DLL's classes to Python
 SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
 
+# Warnings that found real mistakes in the past, such as a + b > 0 ? 1 : 0 without parentheses, or x += x += 5
+MISTAKES = [f"-Werror={name}" for name in [
+    "non-pod-varargs", "parentheses", "constant-logical-operand", "unsequenced", "uninitialized", "sometimes-uninitialized",
+    "int-in-bool-context", "tautological-overlap-compare", "empty-body", "return-type", "infinite-recursion", "division-by-zero",
+    "array-bounds", "sizeof-pointer-memaccess", "mismatched-new-delete", "nonnull", "for-loop-analysis",
+]] + ["-Wno-logical-op-parentheses", "-Wno-bitwise-op-parentheses", "-Wno-parentheses-equality"]
+
 FLAGS = [
     # Accept what Visual C++ accepts
     "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
-    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
+    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-ferror-limit=0", *MISTAKES,
     "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DLOG_COMBAT_OUTCOMES", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
     f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],

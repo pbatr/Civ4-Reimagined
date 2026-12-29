@@ -4230,7 +4230,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				iTempValue += GC.getDefineINT("UNIQUE_POWER_AZTEC");
 			}
 
-			iTempValue += iTempValue += 5 * iOverseaTradeRoutes * kBuilding.getOverseaTradeRouteModifier() * getTradeYield(YIELD_COMMERCE) / std::max(1, iTotalTradeModifier) / iNumTradeRoutes;
+			iTempValue += 5 * iOverseaTradeRoutes * kBuilding.getOverseaTradeRouteModifier() * getTradeYield(YIELD_COMMERCE) / std::max(1, iTotalTradeModifier) / iNumTradeRoutes;
 
 			iTempValue *= AI_yieldMultiplier(YIELD_COMMERCE);
 			iTempValue /= 100;
@@ -7590,7 +7590,7 @@ void CvCityAI::AI_getYieldMultipliers(int &iFoodMultiplier, int &iProductionMult
 	// Civ4 Reimagined: Khmer needs more value for Food
 	if (kPlayer.getFreshWaterHealthModifier() > 0)
 	{
-		iFoodMultiplier *= 100 + kPlayer.getFreshWaterHealthModifier() + (getFarmAdjacencyBonus(YIELD_FOOD) > 0) ? 100 : 0;
+		iFoodMultiplier *= 100 + kPlayer.getFreshWaterHealthModifier() + (getFarmAdjacencyBonus(YIELD_FOOD) > 0 ? 100 : 0);
 		iFoodMultiplier /= 100;
 	}
 

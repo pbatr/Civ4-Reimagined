@@ -1,11 +1,69 @@
 #include "HumanPlayer.h"
+#include "Buttons.h"
 #include "CvDLLButtonPopup.h"
 #include "CvMessageControl.h"
 #include "CvPopupReturn.h"
 
 static TestEngine::UserInterface& user() { return TestEngine::userInterface(); }
 
-HumanPlayer::HumanPlayer(int seed) : player(GET_PLAYER(GC.getGame().getActivePlayer()))
+static std::vector<long long> describeState()
+{
+	CvGame& game = GC.getGame();
+	std::vector<long long> state = {(long long)game.getSorenRand().getSeed(), (long long)game.getMapRand().getSeed(), game.getNumDeals()};
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+		if (!player.isEverAlive())
+			continue;
+		for (int number : {player.getGold(), player.getNumUnits(), player.getNumSelectionGroups(), player.getTotalPopulation(), player.getPower(), (int)player.isEndTurn(), (int)player.isTurnActive(), player.getLengthResearchQueue(), (int)player.getCurrentResearch(), (int)player.getStateReligion(), (int)player.getCommercePercent(COMMERCE_RESEARCH), player.getAnarchyTurns()})
+			state.push_back(number);
+		int loop;
+		for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+			for (int number : {unit->getID(), unit->getX(), unit->getY(), unit->getMoves(), unit->getDamage(), unit->getExperience(), unit->getGroupID(), (int)unit->getGroup()->getActivityType(), unit->getGroup()->getLengthMissionQueue()})
+				state.push_back(number);
+		for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			for (int number : {city->getID(), city->getFood(), city->getProduction(), city->getOrderQueueLength(), city->getSpecialistPopulation(), city->getWorkingPopulation(), city->getNumBuildings()})
+				state.push_back(number);
+	}
+	return state;
+}
+
+static void execute(GameMessageTypes type, MemoryStream& data)
+{
+	data.Rewind();
+	const std::unique_ptr<CvMessageData> received(CvMessageData::createMessage(type));
+	received->SetFromBuffer(&data);
+	received->Execute();
+}
+
+std::string replayNetworkEvents(const std::vector<NetworkEvent>& events)
+{
+	for (size_t i = 0; i < events.size(); i++)
+	{
+		NetworkEvent event = events[i];
+		if (event.order == -1)
+			GC.getGame().update();
+		else
+		{
+			execute((GameMessageTypes)event.order, event.data);
+			for (int j = 0; j < MAX_CIV_PLAYERS && event.selectedUnit != -1; j++)
+				if (GET_PLAYER((PlayerTypes)j).isHuman())
+					if (CvUnit* unit = GET_PLAYER((PlayerTypes)j).getUnit(event.selectedUnit))
+						unit->getGroup()->doDelayedDeath();
+		}
+		const std::vector<long long> state = describeState();
+		if (state != event.state)
+		{
+			size_t j = 0;
+			while (j < state.size() && j < event.state.size() && state[j] == event.state[j])
+				j++;
+			return "event " + std::to_string(i) + ", order " + std::to_string(event.order) + ", turn " + std::to_string(GC.getGame().getGameTurn()) + ", difference " + std::to_string(j);
+		}
+	}
+	return "";
+}
+
+HumanPlayer::HumanPlayer(int seed, std::vector<NetworkEvent>* recording) : recording(recording), player(GET_PLAYER(GC.getGame().getActivePlayer()))
 {
 	numbers.init(seed);
 	GC.getGame().setAIAutoPlay(0);
@@ -22,8 +80,15 @@ HumanPlayer::~HumanPlayer()
 void HumanPlayer::waitForTurn()
 {
 	for (int i = 0; i < 300 && player.isAlive() && !player.isTurnActive() && GC.getGame().getGameState() == GAMESTATE_ON; i++)
-		GC.getGame().update();
+		updateGame();
 	CHECK(player.isTurnActive() || !player.isAlive() || GC.getGame().getGameState() != GAMESTATE_ON);
+}
+
+void HumanPlayer::updateGame()
+{
+	GC.getGame().update();
+	if (recording)
+		recording->push_back({-1, MemoryStream(), -1, describeState()});
 }
 
 void HumanPlayer::executeOrders()
@@ -39,13 +104,13 @@ void HumanPlayer::executeOrders()
 		user().orders.pop_front();
 		MemoryStream stream;
 		sent->PutInBuffer(&stream);
-		stream.Rewind();
-		const std::unique_ptr<CvMessageData> received(CvMessageData::createMessage(sent->getType()));
-		received->SetFromBuffer(&stream);
-		received->Execute();
+		execute(sent->getType(), stream);
 		done["order " + std::to_string(sent->getType())]++;
+		const int selected = user().unit ? user().unit->getID() : -1;
 		if (user().unit)
 			user().unit->getGroup()->doDelayedDeath();
+		if (recording)
+			recording->push_back({(int)sent->getType(), stream, selected, describeState()});
 	}
 }
 
@@ -188,6 +253,47 @@ void HumanPlayer::clickForPlayer()
 	executeOrders();
 }
 
+bool HumanPlayer::canClickButton(const CvWidgetDataStruct& button)
+{
+	// The shown buttons are for things that the city can do.
+	const CvCity* city = user().city;
+	switch (button.m_eWidgetType)
+	{
+	case WIDGET_END_TURN: return false; // see endTurn
+	case WIDGET_CONSCRIPT: return city && city->canConscript();
+	case WIDGET_HURRY: return city && city->canHurry((HurryTypes)button.m_iData1);
+	case WIDGET_LIBERATE_CITY: return city && city->getLiberationPlayer(false) != NO_PLAYER;
+	default: return true;
+	}
+}
+
+void HumanPlayer::clickSomeButton()
+{
+	static std::map<int, std::vector<CvWidgetDataStruct>> kinds;
+	if (kinds.empty())
+		for (const CvWidgetDataStruct& button : allButtons())
+			kinds[button.m_eWidgetType].push_back(button);
+	if (player.getNumCities() == 0)
+		return;
+
+	const std::vector<CvWidgetDataStruct>& kind = std::next(kinds.begin(), random((int)kinds.size()))->second;
+	const CvWidgetDataStruct button = kind[random((int)kind.size())];
+	int loop;
+	user().city = player.firstCity(&loop);
+	for (int i = random(player.getNumCities()); i > 0; i--)
+		user().city = player.nextCity(&loop);
+	user().unit = random(2) ? player.firstUnit(&loop) : NULL;
+	const int key = random(8);
+	user().shift = key == 1;
+	user().ctrl = key == 2;
+	user().alt = key == 3;
+	if (canClickButton(button))
+		clickButton(button, random(4) == 0);
+	user().shift = user().ctrl = user().alt = false;
+	user().city = NULL;
+	user().unit = NULL;
+}
+
 void HumanPlayer::endTurn()
 {
 	CvGame& game = GC.getGame();
@@ -197,13 +303,13 @@ void HumanPlayer::endTurn()
 		if (player.isAlive() && player.isTurnActive() && !player.isEndTurn())
 			CvMessageControl::getInstance().sendTurnComplete();
 		executeOrders();
-		game.update();
+		updateGame();
 	}
 	executeOrders();
 	CHECK(game.getGameTurn() == turn + 1 || game.getGameState() != GAMESTATE_ON); // the player can also lose
 }
 
-void HumanPlayer::playTurns(int turns, int clicksPerTurn)
+void HumanPlayer::playTurns(int turns, int clicksPerTurn, int buttonsPerTurn)
 {
 	for (int turn = 0; turn < turns && player.isAlive(); turn++)
 	{
@@ -229,6 +335,8 @@ void HumanPlayer::playTurns(int turns, int clicksPerTurn)
 				clickForUnit(unit);
 			}
 		}
+		for (int i = 0; i < buttonsPerTurn; i++)
+			clickSomeButton();
 		endTurn();
 		waitForTurn();
 		checkTotals("human player, turn " + std::to_string(GC.getGame().getGameTurn()));

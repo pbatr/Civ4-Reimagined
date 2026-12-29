@@ -280,6 +280,7 @@ void CvPlayerAI::AI_reset(bool bConstructor)
 	m_iAvailableIncome = 0; // K-Mod
 
 	m_aiAICitySites.clear();
+	m_GreatPersonWeights.clear(); // Civ4 Reimagined: otherwise, the weights of the last game would still be there
 	
 	FAssert(m_aiBonusValue == NULL);
 	m_aiBonusValue = new int[GC.getNumBonusInfos()];
@@ -11158,8 +11159,10 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 	int iValue = 0;
 
 	//recalculate if not defined
-	if((m_aiBonusValue[eBonus] == -1 && !bAdditional) || (m_aiAdditionalBonusValue[eBonus] == -1 && bAdditional))
+	// Civ4 Reimagined: always both values together, so that they don't depend on which one was asked for first
+	if (m_aiBonusValue[eBonus] == -1 || m_aiAdditionalBonusValue[eBonus] == -1)
 	{
+		int iAdditionalValue = 0;
 		PROFILE("CvPlayerAI::AI_baseBonusVal::recalculate");
 
 		if (!GET_TEAM(getTeam()).isBonusObsolete(eBonus))
@@ -11289,7 +11292,8 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						}
 						
 						// Civ4 Reimagined
-						iValue += iUnitValue * (!bAdditional ? 4 : 1);
+						iValue += iUnitValue * 4;
+						iAdditionalValue += iUnitValue;
 					}
 					// K-Mod end
 				}
@@ -11354,6 +11358,8 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						}
 					}
 					
+					// Civ4 Reimagined: most buildings have nothing to do with this bonus, and canConstruct is slow
+					if (iTempValue != 0)
 					{
 						// determine whether we have the tech for this building
 						bool bHasTechForBuilding = true;
@@ -11421,7 +11427,8 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						}
 						
 						// Civ4 Reimagined
-						iValue += iTempValue / (bAdditional ? 4 : 1);
+						iValue += iTempValue;
+						iAdditionalValue += iTempValue / 4;
 					}
 				}
 			}
@@ -11471,14 +11478,14 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 					}
 					
 					// Civ4 Reimagined
-					iValue += iTempValue / (bAdditional ? 4 : 1);
+					iValue += iTempValue;
+					iAdditionalValue += iTempValue / 4;
 				}
 			}
 			
-			m_aiAdditionalBonusValue[eBonus] = std::max(0, iValue / 10);
-			
-			// Civ4 Reimagined: Only calculate if this is first instance of bonus
-			if (!bAdditional)
+			m_aiAdditionalBonusValue[eBonus] = std::max(0, iAdditionalValue / 10);
+
+			// Civ4 Reimagined: Only for the first instance of the bonus
 			{
 				RouteTypes eBestRoute = getBestRoute();
 				for (int iI = 0; iI < GC.getNumBuildInfos(); iI++)
@@ -17875,10 +17882,10 @@ int CvPlayerAI::AI_espionageVal(PlayerTypes eTargetPlayer, EspionageMissionTypes
 		// K-Mod (I didn't comment that line out, btw.)
 		const TeamTypes eTeam = GET_PLAYER(eTargetPlayer).getTeam();
 		const int iEra = getCurrentEra();
-		int iCounterValue = 5 + 3*iEra + (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE3 || AI_VICTORY_SPACE3) ? 20 : 0);
+		int iCounterValue = 5 + 3*iEra + (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE3 | AI_VICTORY_SPACE3) ? 20 : 0);
 		// this is pretty bogus. I'll try to come up with something better some other time.
 		iCounterValue *= 50*iEra*(iEra+1)/2 + GET_TEAM(eTeam).getEspionagePointsAgainstTeam(getTeam());
-		iCounterValue /= std::max(1, 50*iEra*(iEra+1) + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTeam))/2;
+		iCounterValue /= std::max(1, (50*iEra*(iEra+1) + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTeam))/2);
 		iCounterValue *= AI_getMemoryCount(eTargetPlayer, MEMORY_SPY_CAUGHT) + (GET_TEAM(getTeam()).isAtWar(eTeam)?2 :0) + (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4 | AI_VICTORY_SPACE3)?2 : 0);
 		iValue += iCounterValue;
 	}
@@ -26777,6 +26784,13 @@ void CvPlayerAI::AI_updateBonusValue()
 	{
 		AI_updateBonusValue((BonusTypes)iI);		
 	}
+
+	// Civ4 Reimagined: Calculate all values now, at the same time on every computer. Otherwise, a text on the screen of
+	// one player could be the first one to ask for a value and store it there, which brings a multiplayer game out of sync.
+	for (int iI = 0; iI < GC.getNumBonusInfos(); iI++)
+	{
+		AI_baseBonusVal((BonusTypes)iI);
+	}
 }
 
 int CvPlayerAI::AI_getUnitClassWeight(UnitClassTypes eUnitClass) const
@@ -27170,7 +27184,7 @@ int CvPlayerAI::AI_disbandValue(const CvUnit* pUnit, bool bMilitaryOnly) const
 	
 	// Civ4 Reimagined
 	PromotionTypes pMerc = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_MERCENARY");
-	int iExtraCost = pUnit->getUnitInfo().getExtraCost() + pUnit->isHasPromotion(pMerc) ? GC.getPromotionInfo(pMerc).getExtraUpkeep() : 0;
+	int iExtraCost = pUnit->getUnitInfo().getExtraCost() + (pUnit->isHasPromotion(pMerc) ? GC.getPromotionInfo(pMerc).getExtraUpkeep() : 0);
 
 	// Civ4 Reimagined
 	if (iExtraCost > 0)

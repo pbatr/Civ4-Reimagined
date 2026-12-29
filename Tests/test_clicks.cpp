@@ -23,7 +23,7 @@ static void clickEveryButton(const char* era, int turns, int seed)
 	{
 		for (const CvWidgetDataStruct& button : allButtons())
 		{
-			if (button.m_eWidgetType == WIDGET_END_TURN || player.getNumCities() == 0)
+			if (player.getNumCities() == 0)
 				continue;
 			int loop;
 			user.city = player.firstCity(&loop);
@@ -31,12 +31,7 @@ static void clickEveryButton(const char* era, int turns, int seed)
 			user.ctrl = button.m_iData1 % 4 == 2;
 			user.alt = button.m_iData1 % 4 == 3;
 			user.unit = button.m_bOption ? player.firstUnit(&loop) : NULL;
-			// The shown buttons are for things that the city can do.
-			if (button.m_eWidgetType == WIDGET_CONSCRIPT && !user.city->canConscript())
-				continue;
-			if (button.m_eWidgetType == WIDGET_HURRY && !user.city->canHurry((HurryTypes)button.m_iData1))
-				continue;
-			if (button.m_eWidgetType == WIDGET_LIBERATE_CITY && user.city->getLiberationPlayer(false) == NO_PLAYER)
+			if (!human.canClickButton(button))
 				continue;
 			human.clickButton(button, rightClick);
 		}
