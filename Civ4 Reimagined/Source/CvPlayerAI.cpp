@@ -6972,11 +6972,6 @@ int CvPlayerAI::uniquePowerAITechValueMult(TechTypes eTech) const
 	{
 		return 300;
 	}
-	else if (getCivilizationType() == (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_PERSIA")
-		&& eTech == (TechTypes)GC.getInfoTypeForString("TECH_LITERATURE"))
-	{
-		return 150;
-	}
 	else if (getCivilizationType() == (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_OTTOMAN")
 		&& eTech == (TechTypes)GC.getInfoTypeForString("TECH_GUNPOWDER"))
 	{

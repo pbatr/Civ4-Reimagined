@@ -80,7 +80,7 @@ TEST(the_ai_first_learns_the_other_techs_of_the_era_with_its_power)
 
 TEST(the_ai_wants_the_tech_that_unlocks_its_power)
 {
-	const char* unlocks[][2] = {{"CIVILIZATION_ARABIA", "TECH_DIVINE_RIGHT"}, {"CIVILIZATION_PERSIA", "TECH_LITERATURE"},
+	const char* unlocks[][2] = {{"CIVILIZATION_ARABIA", "TECH_DIVINE_RIGHT"},
 		{"CIVILIZATION_OTTOMAN", "TECH_GUNPOWDER"}, {"CIVILIZATION_NETHERLANDS", "TECH_CORPORATION"}};
 	for (const auto& unlock : unlocks)
 	{
