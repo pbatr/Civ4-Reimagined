@@ -6208,6 +6208,18 @@ void CvGameTextMgr::parseTraits(CvWStringBuffer &szHelpString, TraitTypes eTrait
 			szHelpString.append(gDLL->getText("TXT_KEY_TRAIT_VASSAL_COMMERCE_GAIN", GC.getTraitInfo(eTrait).getVassalCommerceGain()));
 		}
 		
+		// iCivicChangeGoldModifier (Civ4 Reimagined)
+		if (GC.getTraitInfo(eTrait).getCivicChangeGoldModifier() != 0)
+		{
+			szHelpString.append(gDLL->getText("TXT_KEY_TRAIT_CIVIC_CHANGE_GOLD_MODIFIER", GC.getTraitInfo(eTrait).getCivicChangeGoldModifier()));
+		}
+
+		// iCivicChangeInstabilityModifier (Civ4 Reimagined)
+		if (GC.getTraitInfo(eTrait).getCivicChangeInstabilityModifier() != 0)
+		{
+			szHelpString.append(gDLL->getText("TXT_KEY_TRAIT_CIVIC_CHANGE_INSTABILITY_MODIFIER", GC.getTraitInfo(eTrait).getCivicChangeInstabilityModifier()));
+		}
+
 		// bNoPillage (Civ4 Reimagined)
 		if (GC.getTraitInfo(eTrait).isNoPillage())
 		{
@@ -8707,9 +8719,6 @@ void CvGameTextMgr::setTechHelp(CvWStringBuffer &szBuffer, TechTypes eTech, bool
 	
 	// Civ4 Reimagined: Sea plot yield...
 	buildSeaPlotYieldString(szBuffer, eTech, true, bPlayerContext);
-
-	// Civ4 Reimagined: Civc anger...
-	buildIdeologiesString(szBuffer, eTech, true, bPlayerContext);
 	
 	//	Enables permanent alliances...
 	buildVassalStateString(szBuffer, eTech, true, bPlayerContext);
@@ -10946,7 +10955,7 @@ void CvGameTextMgr::setBuildingHelpActual(CvWStringBuffer &szBuffer, BuildingTyp
 		if (-100 == kBuilding.getAnarchyModifier())
 		{
 			szBuffer.append(NEWLINE);
-			szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_NO_ANARCHY"));
+			szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_FREE_CIVIC_CHANGES"));
 		}
 		else
 		{
@@ -15105,20 +15114,6 @@ void CvGameTextMgr::buildSeaPlotYieldString(CvWStringBuffer &szBuffer, TechTypes
 	}
 }
 
-// Civ4 Reimagined
-void CvGameTextMgr::buildIdeologiesString(CvWStringBuffer &szBuffer, TechTypes eTech, bool bList, bool bPlayerContext)
-{
-	if (GC.getTechInfo(eTech).isEnableIdeologies())
-	{
-		if (bList)
-		{
-			szBuffer.append(NEWLINE);
-		}
-
-		szBuffer.append(gDLL->getText("TXT_KEY_MISC_ENABLES_IDEOLOGIES"));
-	}
-}
-
 
 void CvGameTextMgr::buildImprovementString(CvWStringBuffer &szBuffer, TechTypes eTech, int iImprovement, bool bList, bool bPlayerContext)
 {
@@ -17992,19 +17987,60 @@ void CvGameTextMgr::setConvertHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlaye
 	}
 }
 
-void CvGameTextMgr::setRevolutionHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlayer)
+void CvGameTextMgr::setRevolutionHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlayer, CivicTypes* paeNewCivics)
 {
-	szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
-
 	if (GET_PLAYER(ePlayer).isAnarchy())
 	{
+		szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_WHILE_IN_ANARCHY"));
 	}
 	else if (GET_PLAYER(ePlayer).getRevolutionTimer() > 0)
 	{
+		szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_ANOTHER_REVOLUTION_RECENTLY"));
 		szBuffer.append(L" : ");
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_WAIT_MORE_TURNS", GET_PLAYER(ePlayer).getRevolutionTimer()));
+	}
+	else
+	{
+		// Civ4 Reimagined: Check for specific conditions that prevent civic changes
+		CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+		
+		if (paeNewCivics != NULL)
+		{
+			// Check ideology change first (more fundamental restriction)
+			if (!kPlayer.canAdoptIdeology(kPlayer.computeIdeologyFromCivics(paeNewCivics)))
+			{
+				szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
+				szBuffer.append(L" ");
+				szBuffer.append(gDLL->getText("TXT_KEY_MISC_CIVIC_CHANGE_WOULD_CHANGE_IDEOLOGY"));
+				return;
+			}
+			
+			const int iGoldCost = kPlayer.getCivicChangeGoldCost(paeNewCivics);
+			
+			if (kPlayer.getGold() < iGoldCost)
+			{
+				szBuffer.append(gDLL->getText("TXT_KEY_MISC_REQUIRED_GOLD", iGoldCost));
+			}
+			
+		}
+		else
+		{
+			// No specific civics provided, give general guidance
+			if (kPlayer.getGold() <= 0)
+			{
+				szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
+				szBuffer.append(L" ");
+				szBuffer.append(gDLL->getText("TXT_KEY_MISC_INSUFFICIENT_GOLD_FOR_CIVIC_CHANGE"));
+			}
+			else
+			{
+				szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
+				szBuffer.append(L" ");
+				szBuffer.append(gDLL->getText("TXT_KEY_MISC_CIVIC_CHANGE_REQUIREMENTS"));
+			}
+		}
 	}
 }
 
@@ -20093,7 +20129,7 @@ void CvGameTextMgr::setEspionageCostHelp(CvWStringBuffer &szBuffer, EspionageMis
 		}
 
 		// Civ4 Reimagined
-		if (GC.getGameINLINE().areIdeologiesEnabled() && kPlayer.getIdeology() != GET_PLAYER(eTargetPlayer).getIdeology())
+		if (kPlayer.getIdeology() != GET_PLAYER(eTargetPlayer).getIdeology())
 		{
 			const int iIdeologyInfluence = GET_PLAYER(eTargetPlayer).getIdeologyInfluence(kPlayer.getIdeology());
 			if (iIdeologyInfluence > 0)

@@ -108,10 +108,11 @@ TEST(undo_bonuses_religions_corporations_and_specialists)
 	for (int i = 0; i < GC.getNumBonusInfos(); i++)
 		checkUndone(GC.getBonusInfo((BonusTypes)i).getType(),
 			[&] { city->changeFreeBonus((BonusTypes)i, 1); }, [&] { city->changeFreeBonus((BonusTypes)i, -1); });
+	player(0).resetInstabilityProgress(); // foreign religions leave some instability behind
 	for (int i = 0; i < GC.getNumReligionInfos(); i++)
 		if (!city->isHasReligion((ReligionTypes)i))
 			checkUndone(GC.getReligionInfo((ReligionTypes)i).getType(),
-				[&] { city->setHasReligion((ReligionTypes)i, true, false); }, [&] { city->setHasReligion((ReligionTypes)i, false, false); });
+				[&] { city->setHasReligion((ReligionTypes)i, true, false); }, [&] { city->setHasReligion((ReligionTypes)i, false, false); player(0).resetInstabilityProgress(); });
 	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
 		if (!city->isHasCorporation((CorporationTypes)i))
 			checkUndone(GC.getCorporationInfo((CorporationTypes)i).getType(),
