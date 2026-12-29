@@ -22,6 +22,8 @@ The ["Varietas Delectat v9.2 Cheetah edition.FPK"](https://forums.civfanatics.co
 
 To add a test, write a `TEST` in one of the `Tests/test_*.cpp` files or in a new one. Graphics, sound, Python and the map scripts do nothing in the tests. Files that belong to the base game are replaced by short stand-ins in `Tests/fixtures`.
 
+`python2.7 Tests/mapscripts/test_totestra.py` makes maps with the Totestra map script and checks them, also without the game. It needs Python 2, for example `docker run --rm -v "$PWD:/mod" -w /mod python:2.7 python Tests/mapscripts/test_totestra.py`.
+
 ### CvGameCoreDLL (Civ4 SDK) ###
 
 This directory contains code originating from the Civilization IV

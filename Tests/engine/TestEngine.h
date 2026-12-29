@@ -4,8 +4,12 @@
 #include "CvGameAI.h"
 #include "CvInitCore.h"
 #include "CvMap.h"
+#include "CvMessageData.h"
+#include "CvPopupInfo.h"
 #include "CvPlayerAI.h"
 #include "CvTeamAI.h"
+#include <deque>
+#include <memory>
 
 namespace TestEngine
 {
@@ -16,9 +20,28 @@ namespace TestEngine
 	// The first player is human. Discards the previous game.
 	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT", int mapSize = 20, int seed = 1);
 
+	// What the player has selected and which keys the player holds down
+	struct UserInterface
+	{
+		CvUnit* unit = NULL;
+		CvCity* city = NULL;
+		bool shift = false, ctrl = false, alt = false;
+		bool bugOptions = false; // all options of the BUG mod are on
+
+		// See HumanPlayer.h. Without it, orders and popups are ignored.
+		bool plays = false;
+		InterfaceModeTypes mode = INTERFACEMODE_SELECTION;
+		std::deque<std::unique_ptr<CvMessageData>> orders;
+		std::deque<std::unique_ptr<CvPopupInfo>> popups;
+		std::vector<int> buttons; // of the popup that is shown
+	};
+	UserInterface& userInterface();
+
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();
 	const std::set<std::string>& missingXmlFiles();
+	// Texts that expect a text but got a number
+	const std::set<std::string>& textProblems();
 }
 
 // GC.getInfoTypeForString, but fails the test if the type doesn't exist.

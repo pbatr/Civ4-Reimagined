@@ -8463,18 +8463,14 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 	}
 
 	// Civ4 Reimagined: Improvement in radius happiness
-	iLast = 0;
-
 	for (iI = 0; iI < GC.getNumImprovementInfos(); ++iI)
 	{
-		if (GC.getCivicInfo(eCivic).getRadiusImprovementHappinessChanges(iI) != 0)
+		const int iHappiness = GC.getCivicInfo(eCivic).getRadiusImprovementHappinessChanges(iI);
+		if (iHappiness != 0)
 		{
+			szHelpText.append(NEWLINE);
 			// Use absolute value with unhappy face
-			szFirstBuffer.Format(L"%s%s", NEWLINE, gDLL->getText("TXT_KEY_CIVIC_IMPROVEMENT_RADIUS_HAPPINESS", abs(GC.getCivicInfo(eCivic).getRadiusImprovementHappinessChanges(iI)), ((GC.getCivicInfo(eCivic).getRadiusImprovementHappinessChanges(iI) > 0) ? gDLL->getSymbolID(HAPPY_CHAR) : gDLL->getSymbolID(UNHAPPY_CHAR))).c_str(), GC.getImprovementInfo((ImprovementTypes)iI).getDescription());
-			
-			CvWString szFeature;
-			setListHelp(szHelpText, szFirstBuffer, szFeature, L", ", (GC.getCivicInfo(eCivic).getRadiusImprovementHappinessChanges(iI) != iLast));
-			iLast = GC.getCivicInfo(eCivic).getRadiusImprovementHappinessChanges(iI);
+			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_IMPROVEMENT_RADIUS_HAPPINESS", abs(iHappiness), ((iHappiness > 0) ? gDLL->getSymbolID(HAPPY_CHAR) : gDLL->getSymbolID(UNHAPPY_CHAR)), GC.getImprovementInfo((ImprovementTypes)iI).getDescription()));
 		}
 	}
 

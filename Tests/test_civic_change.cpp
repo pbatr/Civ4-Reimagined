@@ -391,8 +391,10 @@ TEST(the_civics_screen_explains_why_a_change_is_not_possible)
 		GAMETEXT.setRevolutionHelp(text, id, &civicsWith(player(0), changes)[0]);
 		return std::wstring(text.getCString());
 	};
-	CHECK(reason({"CIVIC_BUREAUCRACY"}).find(L"TXT_KEY_MISC_REQUIRED_GOLD") != std::wstring::npos);
-	CHECK(reason(LIBERAL_CIVICS).find(L"TXT_KEY_MISC_CIVIC_CHANGE_WOULD_CHANGE_IDEOLOGY") != std::wstring::npos);
+	const int cost = player(0).getCivicChangeGoldCost(&civicsWith(player(0), {"CIVIC_BUREAUCRACY"})[0]);
+	CHECK(cost > player(0).getGold());
+	CHECK(reason({"CIVIC_BUREAUCRACY"}).find(gDLL->getText("TXT_KEY_MISC_REQUIRED_GOLD", cost).GetCString()) != std::wstring::npos);
+	CHECK(reason(LIBERAL_CIVICS).find(gDLL->getText("TXT_KEY_MISC_CIVIC_CHANGE_WOULD_CHANGE_IDEOLOGY").GetCString()) != std::wstring::npos);
 	player(0).setGold(10000);
 	CHECK(reason({"CIVIC_BUREAUCRACY"}).empty());
 }

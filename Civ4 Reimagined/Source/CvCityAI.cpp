@@ -3343,8 +3343,11 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 		
 		
 		// Civ4 Reimagined: Added iProductionMultiplier
-		iValue *= iProductionModifier * iProductionMultiplier / 100;
-		iValue /= std::max(1, iProductionNeeded + getBaseYieldRate(YIELD_PRODUCTION) * iProductionModifier / 100); // a bit of dilution.
+		// 64 bits, because a strong unit in a productive city doesn't fit into an int
+		__int64 iTotalValue = iValue;
+		iTotalValue *= iProductionModifier * iProductionMultiplier / 100;
+		iTotalValue /= std::max(1, iProductionNeeded + getBaseYieldRate(YIELD_PRODUCTION) * iProductionModifier / 100); // a bit of dilution.
+		iValue = (int)std::min(iTotalValue, (__int64)MAX_INT);
 		// maybe we should have a special bonus for building it in 1 turn?  ... maybe not.
 		// K-Mod end
 
@@ -12420,7 +12423,8 @@ int CvCityAI::AI_countGoodSpecialists(bool bHealthy) const
 			if (eSpecialist == GC.getDefineINT("DEFAULT_SPECIALIST"))
 				return getPopulation(); // unlimited
 
-			iCount += getMaxSpecialistCount(eSpecialist) - getSpecialistCount(eSpecialist);
+			// Civ4 Reimagined: The maximum can be MAX_INT (unlimited).
+			iCount += std::min(getPopulation(), getMaxSpecialistCount(eSpecialist)) - getSpecialistCount(eSpecialist);
 
 			// Civ4 Reimagined: This assertion is not always true. This method is sometimes called during an AI turn when citizens have not been correctly assigned yet.
 			//FAssert(getMaxSpecialistCount(eSpecialist) - getSpecialistCount(eSpecialist) >= 0);

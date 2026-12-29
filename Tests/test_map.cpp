@@ -41,3 +41,4 @@ TEST(cities_notice_when_the_terrain_around_them_changes)
 	CHECK_EQUAL(1, city->getNumPlotTypesInFatCross(PLOT_OCEAN));
 	CHECK_EQUAL(land - 1, city->getNumPlotTypesInFatCross(PLOT_LAND));
 }
+

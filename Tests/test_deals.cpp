@@ -1,0 +1,99 @@
+#include "engine/HumanPlayer.h"
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+
+static void start(int seed)
+{
+	startGame("ERA_RENAISSANCE", seed);
+	playTurns(4);
+	for (int i = 0; i < 4; i++)
+	{
+		player(i).setGold(1000);
+		for (int j = 0; j < i; j++)
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+		// Something to trade
+		player(i).getCapitalCity()->changeFreeBonus(type<BonusTypes>(i % 2 ? "BONUS_IRON" : "BONUS_HORSE"), 2);
+		player(i).getCapitalCity()->changeFreeBonus(type<BonusTypes>(i % 2 ? "BONUS_WINE" : "BONUS_SPICES"), 2);
+		GET_TEAM((TeamTypes)i).setHasTech(type<TechTypes>(i % 2 ? "TECH_ECONOMICS" : "TECH_CHEMISTRY"), true, (PlayerTypes)i, false, false);
+	}
+}
+
+static std::vector<int> availableBonuses()
+{
+	std::vector<int> result;
+	for (int i = 0; i < 4; i++)
+		for (int bonus = 0; bonus < GC.getNumBonusInfos(); bonus++)
+			result.push_back(player(i).getNumAvailableBonuses((BonusTypes)bonus));
+	return result;
+}
+
+// Everything that a player can put on the table, given to every other player. Afterwards, the deals are cancelled.
+static int giveEverything(int from, int to)
+{
+	int given = 0;
+	CLinkList<TradeData> table, nothing;
+	player(from).buildTradeTable((PlayerTypes)to, table);
+	for (CLLNode<TradeData>* node = table.head(); node; node = table.next(node))
+	{
+		TradeData item = node->m_data;
+		if (item.m_eItemType == TRADE_GOLD || item.m_eItemType == TRADE_GOLD_PER_TURN)
+			item.m_iData = 5;
+		if (item.m_eItemType == TRADE_SURRENDER || item.m_eItemType == TRADE_VASSAL || item.m_eItemType == TRADE_PERMANENT_ALLIANCE)
+			continue; // see test_wars_and_diplomacy.cpp
+		if (!player(from).canTradeItem((PlayerTypes)to, item))
+			continue;
+		const std::string what = "deal " + std::to_string(from) + " to " + std::to_string(to) + ", item " + std::to_string(item.m_eItemType) + " " + std::to_string(item.m_iData);
+		const std::vector<int> bonuses = availableBonuses();
+		const int gold = player(from).getGold() + player(to).getGold();
+		CLinkList<TradeData> ours, theirs;
+		ours.insertAtEnd(item);
+		if (CvDeal::isDual((TradeableItems)item.m_eItemType))
+			theirs.insertAtEnd(item);
+		GC.getGame().implementDeal((PlayerTypes)from, (PlayerTypes)to, &ours, &theirs);
+		given++;
+		if (item.m_eItemType != TRADE_CIVIC) // changing a civic costs gold
+			CHECK_EQUAL(gold, player(from).getGold() + player(to).getGold());
+		checkTotals(what);
+		int loop;
+		for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+			deal->kill();
+		if (bonuses != availableBonuses() && item.m_eItemType != TRADE_CITIES && item.m_eItemType != TRADE_TECHNOLOGIES)
+			failTest(__FILE__, __LINE__, what + " changes the available resources after it has ended");
+		checkTotals(what + ", cancelled");
+	}
+	return given;
+}
+
+TEST(deals)
+{
+	int given = 0;
+	start(4);
+	HumanPlayer human(1);
+	for (int from = 0; from < 4; from++)
+		for (int to = 0; to < 4; to++)
+			if (from != to && !GET_TEAM((TeamTypes)from).isAtWar((TeamTypes)to))
+				given += giveEverything(from, to);
+	CHECK(given > 20);
+	human.playTurns(3, 0);
+}
+
+// What a human player can answer when an AI player asks for something
+TEST(answers_in_diplomacy)
+{
+	start(7);
+	HumanPlayer human(1);
+	for (int event = 0; event < NUM_DIPLOEVENT_TYPES; event++)
+	{
+		int data1 = -1, data2 = -1;
+		switch (event)
+		{
+		case DIPLOEVENT_JOIN_WAR: case DIPLOEVENT_STOP_TRADING: data1 = 2; break;
+		case DIPLOEVENT_RESEARCH_TECH: data1 = type<TechTypes>("TECH_PHYSICS"); break;
+		case DIPLOEVENT_TARGET_CITY: data1 = 2; data2 = player(2).getCapitalCity()->getID(); break;
+		case DIPLOEVENT_SET_WARPLAN: data1 = NO_TEAM; data2 = NO_WARPLAN; break;
+		}
+		player(1).handleDiploEvent((DiploEventTypes)event, (PlayerTypes)0, data1, data2);
+		checkTotals("diplomacy " + std::to_string(event));
+	}
+	human.playTurns(3, 10);
+}
