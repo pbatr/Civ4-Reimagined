@@ -21,7 +21,20 @@ namespace
 		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
 		CvPlot* getSelectionPlot() override { return user.unit ? user.unit->plot() : NULL; }
 		CvCity* getHeadSelectedCity() override { return user.city; }
-		bool isCityScreenUp() override { return user.city != NULL; }
+		CLLNode<IDInfo>* headSelectedCitiesNode() override
+		{
+			cities.clear();
+			if (user.city)
+				cities.insertAtEnd(user.city->getIDInfo());
+			return cities.head();
+		}
+		CLLNode<IDInfo>* nextSelectedCitiesNode(CLLNode<IDInfo>* node) override { return cities.next(node); }
+		void clearSelectedCities() override { user.city = NULL; }
+		CvUnit* getInterfacePlotUnit(const CvPlot* plot, int index) override { return plot ? plot->getUnitByIndex(index) : NULL; }
+		bool isCityScreenUp() override { return user.city != NULL && !user.shift; }
+		bool isInAdvancedStart() const override { return user.advancedStart; }
+		bool canSelectionListFound() override { return user.unit && user.unit->canFound(user.unit->plot(), true); }
+		void insertIntoSelectionList(CvUnit* unit, bool, bool, bool, bool, bool) override { user.unit = unit; }
 
 		void selectUnit(CvUnit* unit, bool, bool, bool) override { user.unit = unit; }
 		void selectCity(CvCity* city, bool) override { user.city = city; }
@@ -52,6 +65,16 @@ namespace
 		}
 		void popupAddGenericButton(CvPopup*, CvWString, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override { user.buttons.push_back(id); }
 		void popupCreateRadioButtons(CvPopup*, int count, int, WidgetTypes, PopupControlLayout) override { for (int i = 0; i < count; i++) user.buttons.push_back(i); }
+
+	private:
+		CLinkList<IDInfo> cities;
+	};
+
+	class TestMapView : public StubEngine
+	{
+	public:
+		void addColoredPlot(int, int, const NiColorA&, PlotStyles, PlotLandscapeLayers) override { user.markedPlots++; }
+		void fillAreaBorderPlot(int, int, const NiColorA&, AreaBorderLayers) override { user.markedPlots++; }
 	};
 
 	// The DLL doesn't set these results itself, it relies on the answer from Python.
@@ -96,6 +119,13 @@ namespace
 		CvDLLFlagEntityIFaceBase* getFlagEntityIFace() override { return &flagEntity; }
 		CvDLLPythonIFaceBase* getPythonIFace() override { return &python; }
 
+		void beginDiplomacy(CvDiploParameters* contact, PlayerTypes toPlayer) override
+		{
+			std::unique_ptr<CvDiploParameters> owned(contact);
+			if (user.plays && toPlayer == GC.getGame().getActivePlayer())
+				user.contacts.push_back(std::move(owned));
+		}
+
 		void* newMem(size_t size) override { return malloc(size); }
 		void* newMem(size_t size, const char*, int) override { return malloc(size); }
 		void* newMemArray(size_t size, const char*, int) override { return malloc(size); }
@@ -127,6 +157,10 @@ namespace
 			if (user.plays)
 				user.orders.push_back(std::move(order));
 		}
+		bool getGraphicOption(GraphicOptionTypes) override { return true; }
+		int getChtLvl() override { return user.cheats ? 1 : 0; }
+		bool isDiplomacy() override { return user.diplomacy != NO_PLAYER; }
+		int getDiplomacyPlayer() override { return user.diplomacy; }
 		int getTurnsPerMinute() override { return 240; }
 		bool shiftKey() override { return user.shift; }
 		bool ctrlKey() override { return user.ctrl; }
@@ -148,7 +182,7 @@ namespace
 	private:
 		CvDLLEntityIFaceBase entity;
 		TestInterface interface_;
-		StubEngine engine;
+		TestMapView engine;
 		StubIniParser iniParser;
 		StubSymbol symbol;
 		StubFeature feature;
