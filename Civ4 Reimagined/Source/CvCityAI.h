@@ -66,6 +66,7 @@ public:
 /* 	BETTER_BTS_AI_MOD						END								    */
 /********************************************************************************/
 	bool AI_isDanger();
+	int AI_potentialSurplusFood() const; // Civ4 Reimagined
 
 	int AI_neededDefenders();
 	int AI_neededAirDefenders();

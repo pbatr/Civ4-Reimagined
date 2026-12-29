@@ -536,4 +536,28 @@
 		<DefineName>LOST_FOOD_SUPPLY_MAX_INSTABILITY</DefineName>
 		<iDefineIntVal>3</iDefineIntVal> <!-- Civ4 Reimagined: Most health instability each turn for each city that lost food -->
 	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_START_PERCENT</DefineName>
+		<iDefineIntVal>90</iDefineIntVal> <!-- Civ4 Reimagined: The AI turns a city into a breadbasket if food is worth this much in a cultural center, compared to the city itself -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_STOP_PERCENT</DefineName>
+		<iDefineIntVal>90</iDefineIntVal> <!-- Civ4 Reimagined: The AI ends the role of a breadbasket below this value, but not before twice the BREADBASKET_LOCK_TURNS -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_MIN_POPULATION</DefineName>
+		<iDefineIntVal>4</iDefineIntVal> <!-- Civ4 Reimagined: Smaller cities of the AI don't become breadbaskets -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_MIN_FOOD</DefineName>
+		<iDefineIntVal>3</iDefineIntVal> <!-- Civ4 Reimagined: Cities of the AI only become breadbaskets if they can send this much food -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_FOOD_PERCENT</DefineName>
+		<iDefineIntVal>70</iDefineIntVal> <!-- Civ4 Reimagined: How much of a breadbasket's possible surplus the AI expects to arrive -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_WORKER_FOOD_PERCENT</DefineName>
+		<iDefineIntVal>150</iDefineIntVal> <!-- Civ4 Reimagined: How much more automated workers value food on the plots of a breadbasket -->
+	</Define>
 </Civ4Defines>

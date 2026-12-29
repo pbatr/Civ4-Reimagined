@@ -4218,7 +4218,12 @@ void CvPlayer::doTurn()
 
 	setConscriptCount(0);
 
-	doFoodSharing(); // Civ4 Reimagined
+	// Civ4 Reimagined
+	if (!isHuman() && !isBarbarian())
+	{
+		static_cast<CvPlayerAI*>(this)->AI_updateBreadbaskets();
+	}
+	doFoodSharing();
 
 	AI_assignWorkingPlots();
 

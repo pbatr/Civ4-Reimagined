@@ -533,3 +533,89 @@ TEST(lost_supplies_are_saved)
 	CHECK_EQUAL(9, s.center->getLostFoodSupplyTurns());
 	CHECK_EQUAL(0, (int)s.center->getFoodPartners().size());
 }
+
+// -------- The AI --------
+
+// England is played by the AI. It looks for breadbaskets every 10 turns.
+static void letAiChoose()
+{
+	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 20 - GC.getGame().getGameTurn() % 10);
+	player(0).AI_updateBreadbaskets();
+}
+
+// A cultural center that can still grow, and a full city with much food next to it
+static Supply startAiSupply()
+{
+	startGame();
+	GC.getGame().setAIAutoPlay(10000);
+	Supply s;
+	s.center = foundCity(5, 1, REFINED);
+	s.breadbasket = foundCity(10, 1);
+	s.breadbasket->setPopulation(5);
+	for (int i = 1; i < NUM_CITY_PLOTS; i++)
+		if (CvPlot* plot = s.breadbasket->getCityIndexPlot(i))
+			if (plot->getY() != 10)
+			{
+				plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FARM"));
+				plot->setIrrigated(true);
+			}
+	for (int i = 1; i < NUM_CITY_PLOTS; i++)
+		if (CvPlot* plot = s.center->getCityIndexPlot(i))
+			plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_TOWN"));
+	s.breadbasket->changeExtraHappiness(-s.breadbasket->happyLevel() + s.breadbasket->unhappyLevel());
+	buildRoad(5, 10);
+	CHECK(s.breadbasket->angryPopulation(1) > 0);
+	CHECK(!player(0).isHuman());
+	return s;
+}
+
+TEST(the_ai_uses_full_cities_as_breadbaskets)
+{
+	Supply s = startAiSupply();
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+	CHECK(!s.center->isBreadbasket());
+	shareFood(5);
+	CHECK_EQUAL(4, s.center->getSharedFood());
+}
+
+TEST(the_ai_needs_a_center_that_wants_food)
+{
+	Supply s = startAiSupply();
+	s.center->setCulture((PlayerTypes)0, 0, true, true);
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+}
+
+TEST(the_ai_does_not_rely_on_threatened_cities)
+{
+	Supply s = startAiSupply();
+	declareWar();
+	player(1).initUnit(type<UnitTypes>("UNIT_AXEMAN"), 11, 10, UNITAI_ATTACK);
+	CHECK(static_cast<CvCityAI*>(s.breadbasket)->AI_isDanger());
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+}
+
+TEST(the_ai_ends_the_role_when_no_center_needs_food)
+{
+	Supply s = startAiSupply();
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+	s.center->setCulture((PlayerTypes)0, 0, true, true);
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+}
+
+TEST(automated_workers_value_food_more_for_breadbaskets)
+{
+	Supply s = startAiSupply();
+	int food, breadbasketFood, production, commerce, desired;
+	CvCityAI* city = static_cast<CvCityAI*>(s.breadbasket);
+	city->AI_getYieldMultipliers(food, production, commerce, desired);
+	city->setBreadbasketFoodValue(20);
+	city->AI_getYieldMultipliers(breadbasketFood, production, commerce, desired);
+	CHECK(breadbasketFood > food);
+}

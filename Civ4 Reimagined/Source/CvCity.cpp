@@ -8794,8 +8794,21 @@ int CvCity::getBreadbasketLockTurns() const
 		return 0;
 	}
 
-	const int iLength = ROUND_DIVIDE(GC.getDefineINT("BREADBASKET_LOCK_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent(), 100);
-	return std::max(0, m_iBreadbasketTurn + iLength - iTurn);
+	return std::max(0, m_iBreadbasketTurn + getBreadbasketLockLength() - iTurn);
+}
+
+
+// Civ4 Reimagined
+int CvCity::getBreadbasketLockLength()
+{
+	return ROUND_DIVIDE(GC.getDefineINT("BREADBASKET_LOCK_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent(), 100);
+}
+
+
+// Civ4 Reimagined: Turn of the last change that locked the role, or -1
+int CvCity::getBreadbasketTurn() const
+{
+	return m_iBreadbasketTurn;
 }
 
 

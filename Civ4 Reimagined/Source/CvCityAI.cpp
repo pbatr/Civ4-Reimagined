@@ -6843,6 +6843,34 @@ int CvCityAI::AI_neededAirDefenders()
 	// the sum of AI_neededAirDefenders for each city won't necessarily equal our intended total.
 }
 
+// Civ4 Reimagined: Food that would be left if the citizens worked the plots with the most food
+int CvCityAI::AI_potentialSurplusFood() const
+{
+	std::vector<int> aiFood;
+
+	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	{
+		CvPlot* pLoopPlot = getCityIndexPlot(iI);
+
+		if (iI != CITY_HOME_PLOT && pLoopPlot != NULL && (isWorkingPlot(iI) || canWork(pLoopPlot)))
+		{
+			aiFood.push_back(pLoopPlot->getYield(YIELD_FOOD));
+		}
+	}
+
+	std::sort(aiFood.begin(), aiFood.end(), std::greater<int>());
+
+	const int iCitizens = getPopulation() - angryPopulation();
+	int iFood = getCityIndexPlot(CITY_HOME_PLOT)->getYield(YIELD_FOOD);
+
+	for (int iI = 0; iI < std::min(iCitizens, (int)aiFood.size()); iI++)
+	{
+		iFood += aiFood[iI];
+	}
+
+	return iFood - (foodConsumption() + getSharedFood());
+}
+
 bool CvCityAI::AI_isDanger()
 {
 /************************************************************************************************/
@@ -7589,6 +7617,12 @@ void CvCityAI::AI_getYieldMultipliers(int &iFoodMultiplier, int &iProductionMult
 	}
 
 	// Note: this food multiplier calculation still doesn't account for possible food yield multipliers. Sorry.
+
+	// Civ4 Reimagined: Workers should build farms for breadbaskets.
+	if (getBreadbasketFoodValue() > 0)
+	{
+		iFoodMultiplier = std::max(iFoodMultiplier, 100) * GC.getDefineINT("BREADBASKET_AI_WORKER_FOOD_PERCENT") / 100;
+	}
 
 	if (isHuman() && AI_isEmphasizeYield(YIELD_FOOD))
 	{

@@ -19377,6 +19377,97 @@ int CvPlayerAI::AI_freeCivicOptionValue(CivicOptionTypes eCivicOption) const
 // K-Mod. I've rewriten most of this function, based on edits from BBAI. I don't know what's original bts code and what's not.
 // (the BBAI implementation had some bugs)
 // Heavily edited by Civ4 Reimagined
+// Civ4 Reimagined: Chooses the cities that send their food to cultural centers. A city should do so if its food is worth more there.
+// The human player chooses with a button in the city screen, see CvCity::setBreadbasket
+void CvPlayerAI::AI_updateBreadbaskets()
+{
+	PROFILE_FUNC();
+
+	FAssert(!isHuman());
+
+	const int iInterval = std::max(1, CvCity::getBreadbasketLockLength());
+	const int iTurn = GC.getGameINLINE().getGameTurn();
+
+	if (iTurn % iInterval != getID() % iInterval)
+	{
+		return;
+	}
+
+	EmphasizeTypes eBreadbasket = NO_EMPHASIZE;
+	for (int iI = 0; iI < GC.getNumEmphasizeInfos(); iI++)
+	{
+		if (GC.getEmphasizeInfo((EmphasizeTypes)iI).isAvoidGrowth())
+		{
+			eBreadbasket = (EmphasizeTypes)iI;
+		}
+	}
+
+	if (eBreadbasket == NO_EMPHASIZE)
+	{
+		return;
+	}
+
+	// How much food the centers still need
+	int iDemand = 0;
+	int iLoop;
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		iDemand += pLoopCity->getFoodImportNeed();
+	}
+
+	const int iPercentToStart = GC.getDefineINT("BREADBASKET_AI_START_PERCENT");
+	const int iPercentToStop = GC.getDefineINT("BREADBASKET_AI_STOP_PERCENT");
+	std::vector<std::pair<int, int> > candidates; // by priority
+
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		CvCityAI* pCity = static_cast<CvCityAI*>(pLoopCity);
+		const bool bBreadbasket = pCity->isBreadbasket();
+		const int iFood = pCity->AI_potentialSurplusFood();
+		const int iArrivingFood = iFood * GC.getDefineINT("BREADBASKET_AI_FOOD_PERCENT") / 100;
+		const int iCenterValue = calculateBreadbasketFoodValue(pCity);
+		const int iOwnValue = pCity->angryPopulation(1) > 0 ? 0 : pCity->AI_growthValuePerFood();
+
+		const bool bPossible = iCenterValue > 0
+			&& !pCity->isCapital()
+			&& !pCity->isDisorder()
+			&& pCity->getPopulation() >= GC.getDefineINT("BREADBASKET_AI_MIN_POPULATION")
+			&& iFood >= GC.getDefineINT("BREADBASKET_AI_MIN_FOOD");
+
+		if (bBreadbasket)
+		{
+			const bool bNew = pCity->getBreadbasketTurn() >= 0 && iTurn < pCity->getBreadbasketTurn() + 2 * iInterval;
+
+			if (!bPossible || (!bNew && iCenterValue * 100 < iOwnValue * iPercentToStop))
+			{
+				pCity->setBreadbasket(eBreadbasket, false);
+			}
+			else
+			{
+				iDemand -= iArrivingFood;
+			}
+		}
+		else if (bPossible && pCity->getBreadbasketLockTurns() == 0 && iCenterValue * 100 > iOwnValue * iPercentToStart && !pCity->AI_isDanger())
+		{
+			candidates.push_back(std::make_pair((iCenterValue - iOwnValue) * iFood, pCity->getID()));
+		}
+	}
+
+	std::sort(candidates.begin(), candidates.end(), std::greater<std::pair<int, int> >());
+
+	for (size_t i = 0; i < candidates.size() && iDemand > 0; i++)
+	{
+		CvCityAI* pCity = static_cast<CvCityAI*>(getCity(candidates[i].second));
+		const int iOwnDemand = pCity->getFoodImportNeed();
+
+		pCity->setBreadbasket(eBreadbasket, true);
+
+		// The city no longer imports food itself.
+		iDemand -= iOwnDemand + pCity->AI_potentialSurplusFood() * GC.getDefineINT("BREADBASKET_AI_FOOD_PERCENT") / 100;
+	}
+}
+
+
 void CvPlayerAI::AI_doCivics()
 {
 	

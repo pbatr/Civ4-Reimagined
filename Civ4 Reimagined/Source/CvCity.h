@@ -559,6 +559,8 @@ public:
 	bool isBreadbasket() const;
 	void setBreadbasket(EmphasizeTypes eEmphasize, bool bNewValue);
 	int getBreadbasketLockTurns() const;
+	static int getBreadbasketLockLength();
+	int getBreadbasketTurn() const;
 	int getFoodImportLimit() const;
 	int getFoodImportNeed() const;
 	int getSharedFood() const;

@@ -42,6 +42,7 @@ public:
 	void updateCacheData(); // K-Mod
 
 	void AI_doTurnPre();
+	void AI_updateBreadbaskets(); // Civ4 Reimagined
 	void AI_doTurnPost();
 	void AI_doTurnUnitsPre();
 	void AI_doTurnUnitsPost();
