@@ -14625,6 +14625,7 @@ void CvCity::clearOrderQueue()
 void CvCity::pushOrder(OrderTypes eOrder, int iData1, int iData2, bool bSave, bool bPop, int iPosition, bool bForce)
 {
 	OrderData order;
+	memset(&order, 0, sizeof(order)); // also the unused bytes, because the whole struct is saved
 	bool bValid;
 	bool bBuildingUnit = false;
 	bool bBuildingBuilding = false;

@@ -6159,7 +6159,7 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 		// Civ4 Reimagined
 		if (GC.getGameINLINE().isFinalInitialized())
 		{
-			CvCity* pCity;
+			CvCity* pCity = NULL;
 			CvPlot* pLoopPlot;
 			
 			for (int iI = -2; iI <= 2; iI++)

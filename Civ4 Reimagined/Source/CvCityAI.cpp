@@ -12414,7 +12414,8 @@ int CvCityAI::AI_countGoodSpecialists(bool bHealthy) const
 			if (eSpecialist == GC.getDefineINT("DEFAULT_SPECIALIST"))
 				return getPopulation(); // unlimited
 
-			iCount += getMaxSpecialistCount(eSpecialist) - getSpecialistCount(eSpecialist);
+			// Civ4 Reimagined: The maximum can be MAX_INT (unlimited).
+			iCount += std::min(getPopulation(), getMaxSpecialistCount(eSpecialist)) - getSpecialistCount(eSpecialist);
 
 			// Civ4 Reimagined: This assertion is not always true. This method is sometimes called during an AI turn when citizens have not been correctly assigned yet.
 			//FAssert(getMaxSpecialistCount(eSpecialist) - getSpecialistCount(eSpecialist) >= 0);
