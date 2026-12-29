@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize | --coverage] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --fast] [only run tests whose name contains this]
 
 --sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
 undefined results, such as a number that gets too big.
 --coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
+--fast lets the compiler optimize, which helps with long simulations.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
@@ -24,6 +25,7 @@ MODES = {
     "normal": [],
     "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
                  f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
+    "fast": ["-O2"],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
@@ -36,7 +38,7 @@ FLAGS = [
     # Accept what Visual C++ accepts
     "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
     "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
-    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
+    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DLOG_COMBAT_OUTCOMES", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
     f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],
 ]
