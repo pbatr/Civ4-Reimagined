@@ -23888,7 +23888,7 @@ EspionageMissionTypes CvUnitAI::AI_bestPlotEspionage(PlayerTypes& eTargetPlayer,
 					iValue *= 80 + GC.getGameINLINE().getSorenRandNum(60, "AI best espionage mission");
 					iValue /= 100;
 					iValue -= iOverhead;
-					iValue -= iCost * (bBigEspionage ? 2 : 1) * iCost / std::max(1, iCost + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTargetTeam));
+					iValue -= (int)((__int64)iCost * (bBigEspionage ? 2 : 1) * iCost / std::max(1, iCost + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTargetTeam))); // the square of a high cost doesn't fit into an int
 
 					// If we can't do the mission yet, don't completely give up. It might be worth saving points for.
 					if (!kPlayer.canDoEspionageMission((EspionageMissionTypes)iMission, pSpyPlot->getOwner(), pSpyPlot, iTestData, this))

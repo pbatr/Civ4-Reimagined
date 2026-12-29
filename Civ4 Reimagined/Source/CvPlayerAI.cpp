@@ -10121,11 +10121,14 @@ bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData
 	// K-Mod
 	//if (iChange < 0)
 	// Removed by Civ4 Reimagined: AI should not only cancel these deals but also shouldn't make new deals
+	// In a war, only offers to end it get this far. Whether to accept those depends on the war, and the worst enemy is often the one we fight.
+	if (!atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 	{
 		// There are only a few cases where the AI will allow ongoing trade with its worst enemy...
 		if (kOurTeam.AI_getWorstEnemy() == GET_PLAYER(ePlayer).getTeam() && !kOurTeam.isVassal(GET_PLAYER(ePlayer).getTeam()))
 		{
-			if (pOurList->getLength() > 1 || pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN)
+			// Our list is empty if they want to become our vassal and ask for nothing in return.
+			if (pOurList->getLength() > 1 || (pOurList->getLength() == 1 && pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN))
 			{
 				// this trade isn't one of the special cases.
 				return false;
@@ -17376,10 +17379,10 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			eCulturalOwner = pLoopCity->plot()->calculateCulturalOwner();
-			if (eCulturalOwner != NO_PLAYER)
+			if (eCulturalOwner != NO_PLAYER && GET_PLAYER(eCulturalOwner).getTeam() != getTeam()) // like in CvPlot::doCulture
 			{
 				iCityStrength = pLoopCity->cultureStrength(eCulturalOwner);
-				iGarrison = pLoopCity->cultureGarrison(eCulturalOwner);
+				iGarrison = pLoopCity->cultureGarrison(getID());
 				
 				fRevoltProb = (float)(iCityStrength-iGarrison)/(iCityStrength+2*iGarrison) * (float)pLoopCity->getRevoltTestProbability() / GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getVictoryDelayPercent();
 				if (fRevoltProb > 0)
@@ -18986,8 +18989,7 @@ void CvPlayerAI::AI_doCommerce()
 					int iOurTotal = std::max(4, kTeam.getEspionagePointsEver());
 					int iTheirTotal = std::max(4, kLoopTeam.getEspionagePointsEver());
 
-					iTheirEspPoints *= (3*iOurTotal + iTheirTotal);
-					iTheirEspPoints /= (2*iOurTotal + 4*iTheirTotal);
+					iTheirEspPoints = (int)((__int64)iTheirEspPoints * (3*iOurTotal + iTheirTotal) / (2*iOurTotal + 4*iTheirTotal)); // the product can get too big for an int
 					// That's a factor between 3/2 and 1/4, centered at 4/6
 					iDesiredMissionPoints = std::max(iTheirEspPoints, iDesiredMissionPoints);
 				}

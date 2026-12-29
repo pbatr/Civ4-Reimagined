@@ -22,7 +22,8 @@ TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
 MODES = {
     "normal": [],
-    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return"],
+    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
+                 f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
@@ -108,7 +109,7 @@ def run_program(program, only):
 
     def run(part):
         # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0:alloc_dealloc_mismatch=1", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
                "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{part} of {parts}"}
         return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")

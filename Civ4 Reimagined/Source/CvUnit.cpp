@@ -15247,13 +15247,17 @@ void CvUnit::bombardCity(CvCity* pCity, int bombardRate)
 	
 	if (buildingList.getLength() > 0)
 	{
-		for (CLLNode<int> *pNode = buildingList.head(); pNode; pNode = buildingList.next(pNode))
+		for (CLLNode<int> *pNode = buildingList.head(); pNode; )
 		{
 			const CvBuildingInfo& kBuildingInfo = GC.getBuildingInfo((BuildingTypes)pNode->m_data);
 
 			if (kBuildingInfo.getDefenseModifier() > 0 && kBuildingInfo.getDefenseModifier() > minDefense)
 			{
-				buildingList.deleteNode(pNode);
+				pNode = buildingList.deleteNode(pNode);
+			}
+			else
+			{
+				pNode = buildingList.next(pNode);
 			}
 		}
 		
