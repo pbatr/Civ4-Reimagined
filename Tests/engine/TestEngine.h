@@ -10,6 +10,7 @@
 #include "CvPlayerAI.h"
 #include "CvTeamAI.h"
 #include <deque>
+#include <functional>
 #include <memory>
 
 namespace TestEngine
@@ -42,6 +43,9 @@ namespace TestEngine
 		int markedPlots = 0; // circles and colors on the map
 	};
 	UserInterface& userInterface();
+
+	// Calls the function with every line that the AI writes to its log. NULL to stop.
+	void onLog(std::function<void(const char*)> listener);
 
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();

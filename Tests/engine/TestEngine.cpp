@@ -104,6 +104,7 @@ namespace
 		TestXml xml;
 		TestTexts texts;
 		std::vector<std::string> messages;
+		std::function<void(const char*)> logListener;
 
 		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
 		CvDLLInterfaceIFaceBase* getInterfaceIFace() override { return &interface_; }
@@ -151,6 +152,7 @@ namespace
 		bool cacheWrite(CvCacheObject*) override { return true; }
 		bool fileManagerEnabled() override { return true; }
 		void MessageBox(const TCHAR* text, const TCHAR*) override { messages.push_back(text); }
+		void logMsg(const TCHAR*, const TCHAR* text, bool, bool) override { if (logListener) logListener(text); }
 		void sendMessageData(CvMessageData* message) override
 		{
 			std::unique_ptr<CvMessageData> order(message);
@@ -213,6 +215,7 @@ int findType(const char* name)
 }
 
 TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
