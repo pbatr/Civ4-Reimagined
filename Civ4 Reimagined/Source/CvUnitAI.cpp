@@ -15447,7 +15447,7 @@ CvCity* CvUnitAI::AI_pickTargetCity(int iFlags, int iMaxPathTurns, bool bHuntBar
 									if (100 * iEnemyDefence > iBase * iTotalOffence) // an uneven comparison, just in case we can get some air support or other help somehow.
 									{
 										iValue *= bCherryPick
-											? std::max(20, (3 * iBase * iTotalOffence - iEnemyDefence) / (2*iEnemyDefence))
+											? std::max(20, (3 * iBase * iTotalOffence - iBase * iEnemyDefence) / (2*iEnemyDefence)) // Civ4 Reimagined: iBase was missing
 											: std::max(33, iBase * iTotalOffence / iEnemyDefence);
 										iValue /= 100;
 									}
@@ -17581,8 +17581,7 @@ static int estimateAndCacheCityDefence(CvPlayerAI& kPlayer, CvCity* pCity, std::
 		else
 		{
 			// If we don't have vision of the city, we should try to estimate its strength based the expected number of defenders.
-			int iUnitStr = GET_PLAYER(pCity->getOwnerINLINE()).getTypicalUnitValue(UNITAI_CITY_DEFENSE, DOMAIN_LAND) * GC.getGameINLINE().getBestLandUnitCombat() / 100;
-			iDefenceStrength = std::max(GET_TEAM(kPlayer.getTeam()).AI_getStrengthMemory(pCity->plot()), pCity->AI_neededDefenders()*iUnitStr);
+			iDefenceStrength = std::max(GET_TEAM(kPlayer.getTeam()).AI_getStrengthMemory(pCity->plot()), kPlayer.AI_expectedCityDefence(pCity)); // Civ4 Reimagined
 		}
 		city_defence_cache[pCity] = iDefenceStrength;
 	}

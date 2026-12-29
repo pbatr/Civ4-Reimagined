@@ -26708,6 +26708,16 @@ int CvPlayerAI::AI_siegeDemand(UnitTypes eSiege) const
 	return range(400 - 300 * (100 * iSiegeCost / iTotalCost) / iBestShare, iMinDemand, 150);
 }
 
+// Civ4 Reimagined
+// Estimates the strength of the defenders of a city that we can't see. Comparable to AI_localDefenceStrength.
+int CvPlayerAI::AI_expectedCityDefence(CvCity* pCity) const
+{
+	// In percent of the best unit in the game
+	const int iTypicalUnit = GET_PLAYER(pCity->getOwnerINLINE()).getTypicalUnitValue(UNITAI_CITY_DEFENSE, DOMAIN_LAND);
+	// The strength of units is multiplied by 100 everywhere, so this isn't divided by 100. The old code did that and expected almost no resistance.
+	return pCity->AI_neededDefenders() * iTypicalUnit * GC.getGameINLINE().getBestLandUnitCombat() * (100 + pCity->getDefenseModifier(false)) / 100;
+}
+
 int CvPlayerAI::AI_calculateTotalBombard(DomainTypes eDomain) const
 {
 	int iI;

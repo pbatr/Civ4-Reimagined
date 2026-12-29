@@ -34,7 +34,7 @@ static CvSelectionGroupAI* place(int owner, int x, int y, const Army& army, Unit
 // Player 2's city at 10, 10
 static CvCity* enemyCity(const Army& defenders, const std::vector<const char*>& buildings = {})
 {
-	CvCity* city = player(2).initCity(10, 10, true, true);
+	CvCity* city = plot(10, 10)->getPlotCity() ? plot(10, 10)->getPlotCity() : player(2).initCity(10, 10, true, true);
 	city->setPopulation(5);
 	for (const char* building : buildings)
 		city->setNumRealBuilding(type<BuildingTypes>(building), 1);
@@ -241,6 +241,51 @@ TEST(the_ai_builds_some_siege_but_not_too_much)
 	CHECK(player(1).AI_unitValue(cannon, UNITAI_ATTACK_CITY, area) > musketman);
 	place(1, 5, 5, {{"UNIT_CANNON", 3}}, UNITAI_ATTACK_CITY);
 	CHECK(player(1).AI_unitValue(cannon, UNITAI_ATTACK_CITY, area) < musketman / 2);
+}
+
+// Makes the choice of a target public
+struct TargetPicker : CvUnitAI { static CvCity* pick(CvUnit* unit) { return (((CvUnitAI*)unit)->*(&TargetPicker::AI_pickTargetCity))(0, MAX_INT, false); } };
+
+TEST(limited_wars_target_cities_that_are_weak_enough)
+{
+	startWar();
+	GET_TEAM((TeamTypes)1).AI_setWarPlan((TeamTypes)2, WARPLAN_LIMITED);
+	CvCity* cities[] = {player(2).initCity(5, 10, true, true), player(2).initCity(15, 10, true, true)};
+	for (CvCity* city : cities)
+	{
+		city->setPopulation(5);
+		city->plot()->setRevealed((TeamTypes)1, true, false, NO_TEAM, false);
+	}
+	int strong = 0, weak = 0;
+	for (int i = 0; i < 100; i++)
+	{
+		CvSelectionGroupAI* stack = place(1, 10, 10, {{"UNIT_SWORDSMAN", 5}}, UNITAI_ATTACK_CITY);
+		const int strength = stack->AI_sumStrength(cities[0]->plot());
+		// One city is a bit too strong for this stack and the other one isn't.
+		for (int j = 0; j < 2; j++)
+			GET_TEAM((TeamTypes)1).AI_setStrengthMemory(cities[j]->plot(), strength * (j == i % 2 ? 12 : 8) / 10);
+		CvCity* target = TargetPicker::pick(stack->getHeadUnit());
+		strong += target == cities[i % 2];
+		weak += target == cities[1 - i % 2];
+		while (stack->getNumUnits() > 1)
+			stack->getHeadUnit()->kill(false);
+		stack->getHeadUnit()->kill(false);
+	}
+	CHECK_EQUAL(100, strong + weak);
+	CHECK(weak > 2 * strong);
+}
+
+TEST(the_ai_expects_realistic_defenders_in_cities_it_can_not_see)
+{
+	startWar();
+	CvCity* city = player(2).initCity(10, 10, true, true);
+	GET_TEAM((TeamTypes)2).setHasTech(type<TechTypes>("TECH_HUNTING"), true, (PlayerTypes)2, false, false);
+	const int defenders = ((CvCityAI*)city)->AI_neededDefenders();
+	const int expected = player(1).AI_expectedCityDefence(city);
+	enemyCity({{"UNIT_ARCHER", defenders}});
+	const int real = player(1).AI_localDefenceStrength(city->plot(), (TeamTypes)2, DOMAIN_LAND, 0);
+	CHECK(expected > real / 3);
+	CHECK(expected < real * 3);
 }
 
 TEST(lab)
