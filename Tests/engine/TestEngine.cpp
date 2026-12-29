@@ -22,6 +22,36 @@ namespace
 		CvPlot* getSelectionPlot() override { return user.unit ? user.unit->plot() : NULL; }
 		CvCity* getHeadSelectedCity() override { return user.city; }
 		bool isCityScreenUp() override { return user.city != NULL; }
+
+		void selectUnit(CvUnit* unit, bool, bool, bool) override { user.unit = unit; }
+		void selectCity(CvCity* city, bool) override { user.city = city; }
+		void clearSelectionList() override { user.unit = NULL; }
+		bool removeFromSelectionList(CvUnit* unit) override
+		{
+			const bool selected = user.unit == unit;
+			if (selected)
+				user.unit = NULL;
+			return selected;
+		}
+		bool mirrorsSelectionGroup() override { return true; }
+		CLLNode<IDInfo>* headSelectionListNode() override { return user.unit ? user.unit->getGroup()->headUnitNode() : NULL; }
+		CLLNode<IDInfo>* nextSelectionListNode(CLLNode<IDInfo>* node) override { return user.unit->getGroup()->nextUnitNode(node); }
+		bool canHandleAction(int action, CvPlot* plot, bool testVisible) override { return GC.getGame().canHandleAction(action, plot, testVisible); }
+		bool canDoInterfaceMode(InterfaceModeTypes mode, CvSelectionGroup* group) override { return mode != NO_INTERFACEMODE && group && group->canDoInterfaceMode(mode); }
+		void setInterfaceMode(InterfaceModeTypes mode) override { user.mode = mode; }
+		InterfaceModeTypes getInterfaceMode() override { return user.mode; }
+		void addPopup(CvPopupInfo* info, PlayerTypes player, bool, bool front) override
+		{
+			std::unique_ptr<CvPopupInfo> popup(info);
+			if (!user.plays || (player != NO_PLAYER && player != GC.getGame().getActivePlayer()))
+				return;
+			if (front)
+				user.popups.push_front(std::move(popup));
+			else
+				user.popups.push_back(std::move(popup));
+		}
+		void popupAddGenericButton(CvPopup*, CvWString, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override { user.buttons.push_back(id); }
+		void popupCreateRadioButtons(CvPopup*, int count, int, WidgetTypes, PopupControlLayout) override { for (int i = 0; i < count; i++) user.buttons.push_back(i); }
 	};
 
 	// The DLL doesn't set these results itself, it relies on the answer from Python.
@@ -88,6 +118,13 @@ namespace
 		bool cacheWrite(CvCacheObject*) override { return true; }
 		bool fileManagerEnabled() override { return true; }
 		void MessageBox(const TCHAR* text, const TCHAR*) override { messages.push_back(text); }
+		void sendMessageData(CvMessageData* message) override
+		{
+			std::unique_ptr<CvMessageData> order(message);
+			if (user.plays)
+				user.orders.push_back(std::move(order));
+		}
+		int getTurnsPerMinute() override { return 240; }
 		bool shiftKey() override { return user.shift; }
 		bool ctrlKey() override { return user.ctrl; }
 		bool altKey() override { return user.alt; }
@@ -203,6 +240,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setLeader(BARBARIAN_PLAYER, (LeaderHeadTypes)GC.getDefineINT("BARBARIAN_LEADER"));
 	initCore.setTeam(BARBARIAN_PLAYER, BARBARIAN_TEAM);
 	initCore.setHandicap(BARBARIAN_PLAYER, (HandicapTypes)GC.getDefineINT("BARBARIAN_HANDICAP"));
+	initCore.setColor(BARBARIAN_PLAYER, (PlayerColorTypes)GC.getCivilizationInfo(initCore.getCiv(BARBARIAN_PLAYER)).getDefaultPlayerColor());
 	initCore.setSlotStatus(BARBARIAN_PLAYER, SS_COMPUTER);
 	initCore.setActivePlayer((PlayerTypes)0);
 

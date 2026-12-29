@@ -63,17 +63,22 @@ public:
 	std::vector<std::string> compare(const MemoryStream& other) const;
 
 private:
-	void remember(void* caller) { writers.emplace(position, caller); }
+	void remember(void* caller)
+	{
+		if (writers.empty() || writers.back().first < position)
+			writers.emplace_back(position, caller);
+	}
 
 	template <class T> void put(const T* values, size_t count)
 	{
 		const char* bytes = (const char*)values;
-		data.resize(position);
-		if (bytes)
-			data.insert(data.end(), bytes, bytes + count * sizeof(T));
-		else // the DLL does this with a list that no XML file fills
-			data.insert(data.end(), count * sizeof(T), 0);
-		position = (unsigned int)data.size();
+		const size_t size = count * sizeof(T);
+		data.resize(position + size);
+		if (size > 0 && bytes)
+			memcpy(&data[position], bytes, size);
+		else if (size > 0) // the DLL does this with a list that no XML file fills
+			memset(&data[position], 0, size);
+		position += (unsigned int)size;
 	}
 	template <class T> void get(T* values, size_t count)
 	{
@@ -127,7 +132,7 @@ private:
 		return text;
 	}
 
-	std::map<unsigned int, void*> writers; // position -> code that wrote there
+	std::vector<std::pair<unsigned int, void*>> writers; // position and the code that wrote there
 	std::vector<char> data;
 	unsigned int position = 0;
 };
@@ -140,7 +145,7 @@ inline std::vector<std::string> MemoryStream::compare(const MemoryStream& other)
 
 	std::vector<std::string> result;
 	std::set<void*> seen;
-	std::map<unsigned int, void*>::const_iterator a = writers.begin(), b = other.writers.begin();
+	auto a = writers.begin(), b = other.writers.begin();
 	for (; a != writers.end() && b != other.writers.end(); ++a, ++b)
 	{
 		const auto nextA = std::next(a), nextB = std::next(b);
@@ -163,7 +168,7 @@ inline std::vector<std::string> MemoryStream::compare(const MemoryStream& other)
 					memcpy(&after, &other.data[b->first + i], sizeof(int));
 					if (before != after)
 					{
-						text += " [" + std::to_string(i / sizeof(int)) + "]: " + std::to_string(before) + " instead of " + std::to_string(after);
+						text += " [" + std::to_string(i / sizeof(int)) + "]: " + std::to_string(after) + " instead of " + std::to_string(before);
 						break;
 					}
 				}

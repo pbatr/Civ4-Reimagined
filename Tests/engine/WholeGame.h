@@ -2,8 +2,11 @@
 #include "Testing.h"
 #include "MemoryStream.h"
 
+enum MapKind { ONE_CONTINENT, ISLANDS };
+
 // Starts a game of four AI civilizations on a random map. The seed decides which ones.
-void startGame(const char* startEra, int seed);
+// ISLANDS: every civilization has an island of its own, and there are small free islands.
+void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT);
 void playTurns(int turns);
 
 // The parts of a saved game, so that a difference in one of them doesn't hide the others.
@@ -14,4 +17,8 @@ struct SavedGame
 
 void saveGame(SavedGame& saved);
 void loadGame(SavedGame& saved);
+std::vector<std::string> findDifferences(const SavedGame& expected, const SavedGame& actual);
 void checkEqual(const SavedGame& expected, const SavedGame& actual, const std::string& when);
+
+// Recounts every player's cities, units, buildings and so on, and fails if the DLL has kept a different total.
+void checkTotals(const std::string& when);

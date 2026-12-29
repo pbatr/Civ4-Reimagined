@@ -3,18 +3,33 @@
 	<AutomateInfos>
 		<AutomateInfo>
 			<Type>AUTOMATE_BUILD</Type>
+			<Command>COMMAND_AUTOMATE</Command>
+			<Automate>AUTOMATE_BUILD</Automate>
+			<bVisible>1</bVisible>
 		</AutomateInfo>
 		<AutomateInfo>
 			<Type>AUTOMATE_NETWORK</Type>
+			<Command>COMMAND_AUTOMATE</Command>
+			<Automate>AUTOMATE_NETWORK</Automate>
+			<bVisible>1</bVisible>
 		</AutomateInfo>
 		<AutomateInfo>
 			<Type>AUTOMATE_CITY</Type>
+			<Command>COMMAND_AUTOMATE</Command>
+			<Automate>AUTOMATE_CITY</Automate>
+			<bVisible>1</bVisible>
 		</AutomateInfo>
 		<AutomateInfo>
 			<Type>AUTOMATE_EXPLORE</Type>
+			<Command>COMMAND_AUTOMATE</Command>
+			<Automate>AUTOMATE_EXPLORE</Automate>
+			<bVisible>1</bVisible>
 		</AutomateInfo>
 		<AutomateInfo>
 			<Type>AUTOMATE_RELIGION</Type>
+			<Command>COMMAND_AUTOMATE</Command>
+			<Automate>AUTOMATE_RELIGION</Automate>
+			<bVisible>1</bVisible>
 		</AutomateInfo>
 	</AutomateInfos>
 </Civ4AutomateInfos>

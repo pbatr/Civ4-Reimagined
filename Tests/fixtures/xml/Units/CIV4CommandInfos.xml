@@ -12,33 +12,44 @@
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_WAKE</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_CANCEL</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_CANCEL_ALL</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_STOP_AUTOMATION</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_DELETE</Type>
+			<bConfirmCommand>1</bConfirmCommand>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_GIFT</Type>
+			<bConfirmCommand>1</bConfirmCommand>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_LOAD</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_LOAD_UNIT</Type>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_UNLOAD</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_UNLOAD_ALL</Type>
+			<bVisible>1</bVisible>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_HOTKEY</Type>
