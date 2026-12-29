@@ -4567,13 +4567,17 @@ class StartingPlotFinder :
                     del player_list[iChoosePlayer]
 
             #If there isn't enough room for everybody, take smaller islands too,
-            #and then also worse places that are closer to each other
+            #then also worse places that are closer to each other, and then the
+            #new world. With a spacing of 1 some players can't found their city
+            #where they start, as the game wants 2 plots between cities.
             self.plotValues = {}
-            for minTiles,spacing,cullPercent in ((45,3,66.7),(5,3,66.7),(5,2,50),(0,1,0)):
+            for minTiles,spacing,cullPercent,newWorld in (
+                    (45,3,66.7,False),(5,3,66.7,False),(5,2,50,False),
+                    (0,2,0,False),(0,2,0,True),(0,1,0,True)):
                 self.startingAreaList = list()
                 room = 0
                 for i in range(len(areas)):
-                    if areaOldWorld[i] == True and areas[i].getNumTiles() > minTiles and not areas[i].isWater(): #Civ4 Reimagined, was 5
+                    if (areaOldWorld[i] == True or newWorld) and areas[i].getNumTiles() > minTiles and not areas[i].isWater(): #Civ4 Reimagined, was 5
                         startArea = StartingArea(areas[i].getID(),spacing,cullPercent)
                         self.startingAreaList.append(startArea)
                         room += len(startArea.plotList)

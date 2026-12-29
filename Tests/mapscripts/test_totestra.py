@@ -148,6 +148,9 @@ class Crashes(unittest.TestCase):
         game.place_players()
         self.assertEqual(len([p for p in game.world.plots if p.starting]), 6)
 
+    def test_far_too_many_players(self):
+        Totestra(seed=11, players=32).make_map()
+
 
 class Land(unittest.TestCase):
     def test_flat_maps_are_not_rotated(self):
@@ -343,6 +346,17 @@ class StartingPlots(unittest.TestCase):
             for b in places[:i]:
                 dx = min(abs(a.x - b.x), 40 - abs(a.x - b.x))
                 self.assertTrue(max(dx, abs(a.y - b.y)) > 3, "%d,%d and %d,%d" % (a.x, a.y, b.x, b.y))
+
+    def test_crowded_players_can_all_found_a_city(self):
+        # The game doesn't allow cities within 2 plots of each other on the same land
+        game = Totestra(seed=1, players=18).make_map()
+        starts = [p for p in game.world.plots if p.starting]
+        self.assertEqual(len(starts), 18)
+        for i, a in enumerate(starts):
+            for b in starts[:i]:
+                dx = min(abs(a.x - b.x), game.world.width - abs(a.x - b.x))
+                if a.getArea() == b.getArea():
+                    self.assertTrue(max(dx, abs(a.y - b.y)) > 2, "%d,%d and %d,%d" % (a.x, a.y, b.x, b.y))
 
     def test_distance_to_all_other_places(self):
         # The first player starts at the place that is the farthest from the others
