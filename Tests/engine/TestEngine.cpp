@@ -1,12 +1,82 @@
 #include "TestEngine.h"
 #include "CvArtFileMgr.h"
+#include "CvEventReporter.h"
 #include "CvInfos.h"
+#include "CvGameTextMgr.h"
 #include "CvXMLLoadUtility.h"
+#include "TestTexts.h"
 #include "compat/fastar/FAStar.h"
 #include <stdexcept>
 
 namespace
 {
+	TestEngine::UserInterface user;
+
+	class TestInterface : public StubInterface
+	{
+	public:
+		int getLengthSelectionList() override { return user.unit ? 1 : 0; }
+		CvSelectionGroup* getSelectionList() override { return user.unit ? user.unit->getGroup() : NULL; }
+		CvUnit* getHeadSelectedUnit() override { return user.unit; }
+		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
+		CvPlot* getSelectionPlot() override { return user.unit ? user.unit->plot() : NULL; }
+		CvCity* getHeadSelectedCity() override { return user.city; }
+		CLLNode<IDInfo>* headSelectedCitiesNode() override
+		{
+			cities.clear();
+			if (user.city)
+				cities.insertAtEnd(user.city->getIDInfo());
+			return cities.head();
+		}
+		CLLNode<IDInfo>* nextSelectedCitiesNode(CLLNode<IDInfo>* node) override { return cities.next(node); }
+		void clearSelectedCities() override { user.city = NULL; }
+		CvUnit* getInterfacePlotUnit(const CvPlot* plot, int index) override { return plot ? plot->getUnitByIndex(index) : NULL; }
+		bool isCityScreenUp() override { return user.city != NULL && !user.shift; }
+		bool isInAdvancedStart() const override { return user.advancedStart; }
+		bool canSelectionListFound() override { return user.unit && user.unit->canFound(user.unit->plot(), true); }
+		void insertIntoSelectionList(CvUnit* unit, bool, bool, bool, bool, bool) override { user.unit = unit; }
+
+		void selectUnit(CvUnit* unit, bool, bool, bool) override { user.unit = unit; }
+		void selectCity(CvCity* city, bool) override { user.city = city; }
+		void clearSelectionList() override { user.unit = NULL; }
+		bool removeFromSelectionList(CvUnit* unit) override
+		{
+			const bool selected = user.unit == unit;
+			if (selected)
+				user.unit = NULL;
+			return selected;
+		}
+		bool mirrorsSelectionGroup() override { return true; }
+		CLLNode<IDInfo>* headSelectionListNode() override { return user.unit ? user.unit->getGroup()->headUnitNode() : NULL; }
+		CLLNode<IDInfo>* nextSelectionListNode(CLLNode<IDInfo>* node) override { return user.unit->getGroup()->nextUnitNode(node); }
+		bool canHandleAction(int action, CvPlot* plot, bool testVisible) override { return GC.getGame().canHandleAction(action, plot, testVisible); }
+		bool canDoInterfaceMode(InterfaceModeTypes mode, CvSelectionGroup* group) override { return mode != NO_INTERFACEMODE && group && group->canDoInterfaceMode(mode); }
+		void setInterfaceMode(InterfaceModeTypes mode) override { user.mode = mode; }
+		InterfaceModeTypes getInterfaceMode() override { return user.mode; }
+		void addPopup(CvPopupInfo* info, PlayerTypes player, bool, bool front) override
+		{
+			std::unique_ptr<CvPopupInfo> popup(info);
+			if (!user.plays || (player != NO_PLAYER && player != GC.getGame().getActivePlayer()))
+				return;
+			if (front)
+				user.popups.push_front(std::move(popup));
+			else
+				user.popups.push_back(std::move(popup));
+		}
+		void popupAddGenericButton(CvPopup*, CvWString, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override { user.buttons.push_back(id); }
+		void popupCreateRadioButtons(CvPopup*, int count, int, WidgetTypes, PopupControlLayout) override { for (int i = 0; i < count; i++) user.buttons.push_back(i); }
+
+	private:
+		CLinkList<IDInfo> cities;
+	};
+
+	class TestMapView : public StubEngine
+	{
+	public:
+		void addColoredPlot(int, int, const NiColorA&, PlotStyles, PlotLandscapeLayers) override { user.markedPlots++; }
+		void fillAreaBorderPlot(int, int, const NiColorA&, AreaBorderLayers) override { user.markedPlots++; }
+	};
+
 	// The DLL doesn't set these results itself, it relies on the answer from Python.
 	class TestPython : public StubPython
 	{
@@ -16,8 +86,13 @@ namespace
 		{
 			const std::string function = functionName ? functionName : "";
 			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
-				|| std::string(moduleName) == PYRandomEventModule)
+				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
 				*result = 0;
+			// These are the answers of BugGameUtils.py.
+			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
+				*result = 1;
+			if (function == "getOptionBOOL" || function == "getOptionINT")
+				*result = user.bugOptions ? 1 : 0;
 			return false;
 		}
 	};
@@ -27,7 +102,9 @@ namespace
 	{
 	public:
 		TestXml xml;
+		TestTexts texts;
 		std::vector<std::string> messages;
+		std::function<void(const char*)> logListener;
 
 		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
 		CvDLLInterfaceIFaceBase* getInterfaceIFace() override { return &interface_; }
@@ -42,6 +119,13 @@ namespace
 		CvDLLXmlIFaceBase* getXMLIFace() override { return &xml; }
 		CvDLLFlagEntityIFaceBase* getFlagEntityIFace() override { return &flagEntity; }
 		CvDLLPythonIFaceBase* getPythonIFace() override { return &python; }
+
+		void beginDiplomacy(CvDiploParameters* contact, PlayerTypes toPlayer) override
+		{
+			std::unique_ptr<CvDiploParameters> owned(contact);
+			if (user.plays && toPlayer == GC.getGame().getActivePlayer())
+				user.contacts.push_back(std::move(owned));
+		}
 
 		void* newMem(size_t size) override { return malloc(size); }
 		void* newMem(size_t size, const char*, int) override { return malloc(size); }
@@ -68,14 +152,39 @@ namespace
 		bool cacheWrite(CvCacheObject*) override { return true; }
 		bool fileManagerEnabled() override { return true; }
 		void MessageBox(const TCHAR* text, const TCHAR*) override { messages.push_back(text); }
-		CvWString getText(CvWString tag, ...) override { return tag; }
-		CvWString getObjectText(CvWString tag, uint, bool) override { return tag; }
+		void logMsg(const TCHAR*, const TCHAR* text, bool, bool) override { if (logListener) logListener(text); }
+		void sendMessageData(CvMessageData* message) override
+		{
+			std::unique_ptr<CvMessageData> order(message);
+			if (user.plays)
+				user.orders.push_back(std::move(order));
+		}
+		bool getGraphicOption(GraphicOptionTypes) override { return true; }
+		int getChtLvl() override { return user.cheats ? 1 : 0; }
+		bool isDiplomacy() override { return user.diplomacy != NO_PLAYER; }
+		int getDiplomacyPlayer() override { return user.diplomacy; }
+		int getTurnsPerMinute() override { return 240; }
+		bool shiftKey() override { return user.shift; }
+		bool ctrlKey() override { return user.ctrl; }
+		bool altKey() override { return user.alt; }
+		int getSymbolID(int symbol) override { return 0x2300 + symbol; }
+		void addText(const TCHAR* tag, const wchar* text, const wchar*, const wchar*) override { texts.add(tag, text); }
+		void enumerateFiles(std::vector<CvString>& files, const char* pattern) override { xml.enumerateFiles(files, pattern); }
+		CvWString getText(CvWString tag, ...) override
+		{
+			va_list args;
+			va_start(args, tag);
+			const std::wstring result = texts.format(tag.c_str(), args);
+			va_end(args);
+			return result.c_str();
+		}
+		CvWString getObjectText(CvWString tag, uint, bool) override { return getText(tag); }
 		uint getNumForms(CvWString) override { return 1; }
 
 	private:
 		CvDLLEntityIFaceBase entity;
-		StubInterface interface_;
-		StubEngine engine;
+		TestInterface interface_;
+		TestMapView engine;
 		StubIniParser iniParser;
 		StubSymbol symbol;
 		StubFeature feature;
@@ -105,7 +214,10 @@ int findType(const char* name)
 	return result;
 }
 
+TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
+const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
 
 // Same order as in the game
@@ -120,6 +232,7 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 
 	CvXMLLoadUtility loader;
 	require(loader.SetGlobalDefines(), "SetGlobalDefines");
+	require(loader.LoadGlobalText(), "LoadGlobalText");
 	require(loader.SetGlobalTypes(), "SetGlobalTypes");
 	require(loader.LoadBasicInfos(), "LoadBasicInfos");
 	require(loader.SetGlobalArtDefines(), "SetGlobalArtDefines");
@@ -127,11 +240,13 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 	require(loader.LoadPreMenuGlobals(), "LoadPreMenuGlobals");
 	require(loader.SetPostGlobalsGlobalDefines(), "SetPostGlobalsGlobalDefines");
 	require(loader.LoadPostMenuGlobals(), "LoadPostMenuGlobals");
+	GAMETEXT.assignFontIds(0x2100, 25);
 }
 
-void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra)
+void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed)
 {
 	CvInitCore& initCore = GC.getInitCore();
+	user = UserInterface();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
 	for (int i = 0; i < MAX_TEAMS; i++)
@@ -145,8 +260,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setEra(type<EraTypes>(startEra));
 	initCore.setGameSpeed(type<GameSpeedTypes>("GAMESPEED_NORMAL"));
 	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
-	initCore.setSyncRandSeed(1);
-	initCore.setMapRandSeed(1);
+	initCore.setSyncRandSeed(seed);
+	initCore.setMapRandSeed(seed);
 
 	for (size_t i = 0; i < civilizations.size(); i++)
 	{
@@ -165,12 +280,14 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setLeader(BARBARIAN_PLAYER, (LeaderHeadTypes)GC.getDefineINT("BARBARIAN_LEADER"));
 	initCore.setTeam(BARBARIAN_PLAYER, BARBARIAN_TEAM);
 	initCore.setHandicap(BARBARIAN_PLAYER, (HandicapTypes)GC.getDefineINT("BARBARIAN_HANDICAP"));
+	initCore.setColor(BARBARIAN_PLAYER, (PlayerColorTypes)GC.getCivilizationInfo(initCore.getCiv(BARBARIAN_PLAYER)).getDefaultPlayerColor());
 	initCore.setSlotStatus(BARBARIAN_PLAYER, SS_COMPUTER);
 	initCore.setActivePlayer((PlayerTypes)0);
 
+	CvEventReporter::getInstance().resetStatistics();
 	GC.getGame().init(type<HandicapTypes>("HANDICAP_NOBLE"));
-	CvMapInitData mapSize(20, 20);
-	GC.getMap().init(&mapSize);
+	CvMapInitData mapData(mapSize, mapSize);
+	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);
 	for (int i = 0; i < MAX_PLAYERS; i++)

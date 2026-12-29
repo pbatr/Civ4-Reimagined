@@ -2,8 +2,6 @@
 
 // Files of the base game that no test needs: neither the mod nor fixtures/xml contains them.
 static const std::set<std::string> NOT_NEEDED = {
-	"art/civ4artdefines_civilization.xml",
-	"art/civ4artdefines_feature.xml",
 	"art/civ4artdefines_misc.xml",
 	"art/civ4artdefines_terrain.xml",
 	"art/civ4rivermodelinfos.xml",

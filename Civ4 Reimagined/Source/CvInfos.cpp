@@ -6728,7 +6728,7 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	for(i=0;i<GC.getNumImprovementInfos();i++)
 	{
 		m_ppiRadiusImprovementCommerceChanges[i]  = new int[NUM_COMMERCE_TYPES];
-		stream->Read(NUM_YIELD_TYPES, m_ppiRadiusImprovementCommerceChanges[i]);
+		stream->Read(NUM_COMMERCE_TYPES, m_ppiRadiusImprovementCommerceChanges[i]);
 	}
 	
 	// Civ4 Reimagined
@@ -6873,6 +6873,10 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	for(i=0;i<GC.getNumSpecialistInfos();i++)
 	{
 		stream->Write(NUM_YIELD_TYPES, m_ppiSpecialistYieldChanges[i]);
+	}
+
+	for(i=0;i<GC.getNumSpecialistInfos();i++)
+	{
 		stream->Write(NUM_COMMERCE_TYPES, m_ppiSpecialistCommerceChanges[i]);
 	}
 	
@@ -7349,7 +7353,7 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 							if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"ImprovementCommerce"))
 							{
 								// call the function that sets the yield change variable
-								pXML->SetYields(&m_ppiRadiusImprovementCommerceChanges[iIndex]);
+								pXML->SetCommerce(&m_ppiRadiusImprovementCommerceChanges[iIndex]);
 								gDLL->getXMLIFace()->SetToParent(pXML->GetXML());
 							}
 							else
@@ -10097,6 +10101,8 @@ void CvBuildingInfo::write(FDataStreamBase* stream)
 	stream->Write(m_iGlobalReligionCommerce);
 	stream->Write(m_iGlobalCorporationCommerce);
 	stream->Write(m_iPrereqAndBonus);
+	stream->Write(m_iBonusFatCross); // Civ4 Reimagined
+	stream->Write(m_iPlotTypeFatCross); // Civ4 Reimagined
 	stream->Write(m_iGreatPeopleUnitClass);
 	stream->Write(m_iGreatPeopleRateChange);
 	stream->Write(m_iGreatPeopleRateChangePerWorldWonder); // Civ4 Reimagined
@@ -10239,6 +10245,10 @@ void CvBuildingInfo::write(FDataStreamBase* stream)
 	for(i=0;i<GC.getNumTechInfos();i++)
 	{
 		stream->Write(NUM_YIELD_TYPES, m_ppaiTechYieldModifier[i]);
+	}
+
+	for(i=0;i<GC.getNumTechInfos();i++)
+	{
 		stream->Write(NUM_COMMERCE_TYPES, m_ppaiTechCommerceModifier[i]);
 	}
 	
@@ -11102,7 +11112,7 @@ bool CvBuildingInfo::read(CvXMLLoadUtility* pXML)
 					if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"CommerceModifiers"))
 					{
 						// call the function that sets the yield change variable
-						pXML->SetYields(&m_ppaiTechCommerceModifier[k]);
+						pXML->SetCommerce(&m_ppaiTechCommerceModifier[k]);
 						gDLL->getXMLIFace()->SetToParent(pXML->GetXML());
 					}
 					else

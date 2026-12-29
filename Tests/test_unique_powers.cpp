@@ -85,3 +85,46 @@ TEST(greece_unlocks_government_civics_with_writing)
 	CHECK(player(0).isHasCivicOption(government));
 	CHECK(!player(1).isHasCivicOption(government));
 }
+
+// The game adds a player like this when an empire releases a colony.
+static CvPlayerAI& addPlayerMidGame(int slot, const char* civilization)
+{
+	const CivilizationTypes civ = type<CivilizationTypes>(civilization);
+	LeaderHeadTypes leader = NO_LEADER;
+	for (int i = 0; i < GC.getNumLeaderHeadInfos() && leader == NO_LEADER; i++)
+		if (GC.getCivilizationInfo(civ).isLeaders(i))
+			leader = (LeaderHeadTypes)i;
+	GC.getGame().addPlayer((PlayerTypes)slot, leader, civ);
+	return player(slot);
+}
+
+TEST(civs_added_mid_game_get_their_power_from_the_start)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE"});
+	CvPlayer& aztecs = addPlayerMidGame(1, "CIVILIZATION_AZTEC");
+	CHECK(aztecs.isAlive());
+	CHECK(aztecs.isCaptureSlaves());
+	CHECK_EQUAL(100, aztecs.getPillageGainModifier());
+}
+
+TEST(civs_added_mid_game_get_the_powers_of_all_eras_once)
+{
+	TestEngine::newGame({"CIVILIZATION_BYZANTIUM"});
+	CvPlayer& byzantium = addPlayerMidGame(1, "CIVILIZATION_BYZANTIUM");
+	player(0).setCurrentEra(ERA_MEDIEVAL);
+	byzantium.setCurrentEra(ERA_MEDIEVAL);
+	CHECK_EQUAL(2, player(0).getCapitalCultureAttitudeBonus());
+	CHECK_EQUAL(2, byzantium.getCapitalCultureAttitudeBonus());
+	CHECK_EQUAL(player(0).getStateReligionBuildingCommerce(COMMERCE_ESPIONAGE), byzantium.getStateReligionBuildingCommerce(COMMERCE_ESPIONAGE));
+}
+
+TEST(civs_added_mid_game_do_not_keep_the_power_of_the_civ_before_them)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_AZTEC"});
+	CHECK(player(1).isCaptureSlaves());
+	player(1).setAlive(false);
+	CvPlayer& inca = addPlayerMidGame(1, "CIVILIZATION_INCA");
+	CHECK(!inca.isCaptureSlaves());
+	CHECK_EQUAL(0, inca.getPillageGainModifier());
+	CHECK(inca.isCanFarmHills());
+}

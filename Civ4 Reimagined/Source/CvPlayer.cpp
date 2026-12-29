@@ -644,6 +644,12 @@ void CvPlayer::initInGame(PlayerTypes eID)
 	resetPlotAndCityData();
 
 	// Civ4 Reimagined
+	if (isAlive())
+	{
+		updateUniquePowers((EraTypes)0);
+	}
+
+	// Civ4 Reimagined
 	setupEurekas();
 
 	AI_init();
@@ -1253,6 +1259,14 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	}
 
 	m_szScriptData = "";
+
+	m_mapScoreHistory.clear();
+	m_mapEconomyHistory.clear();
+	m_mapIndustryHistory.clear();
+	m_mapAgricultureHistory.clear();
+	m_mapPowerHistory.clear();
+	m_mapCultureHistory.clear();
+	m_mapEspionageHistory.clear();
 
 	if (!bConstructorCall)
 	{
@@ -6888,7 +6902,7 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 
 			iGreatPersonPoints = (iGreatPersonPoints*3)/4 + GC.getGameINLINE().getSorenRandNum((iGreatPersonPoints+1)/2, "Good hut randomization");
 			
-			CvCity* pBestCity;
+			CvCity* pBestCity = NULL;
 			int pBestValue = -1;
 			
 			CvCity* pLoopCity;
@@ -11447,26 +11461,26 @@ int CvPlayer::getTypicalUnitValue(UnitAITypes eUnitAI, DomainTypes eDomain) cons
 				//eBestUnit = eLoopUnit;
 			}
 		}
-		
-		// Civ4 Reimagined: Quick and dirty adjustment for player traits.
-		for (int iK = 0; iK < GC.getNumTraitInfos(); iK++)
+	}
+
+	// Civ4 Reimagined: Quick and dirty adjustment for player traits.
+	for (int iK = 0; iK < GC.getNumTraitInfos(); iK++)
+	{
+		if (hasTrait((TraitTypes)iK))
 		{
-			if (hasTrait((TraitTypes)iK))
+			if (GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() != 0)
 			{
-				if (GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() != 0)
+				iHighestValue *= (100 - GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() / 3);
+				iHighestValue /= 100;
+			}
+
+			for (int iJ = 0; iJ < GC.getNumPromotionInfos(); iJ++)
+			{
+				if (GC.getTraitInfo((TraitTypes)iK).isFreePromotion(iJ))
 				{
-					iHighestValue *= (100 - GC.getTraitInfo((TraitTypes)iK).getLevelExperienceModifier() / 3);
-					iHighestValue /= 100;
-				}
-				
-				for (int iJ = 0; iJ < GC.getNumPromotionInfos(); iJ++)
-				{
-					if (GC.getTraitInfo((TraitTypes)iK).isFreePromotion(iJ))
-					{
-						iHighestValue *= 6;
-						iHighestValue /= 5;
-						break; // Protective shall have the same value as aggressive.
-					}
+					iHighestValue *= 6;
+					iHighestValue /= 5;
+					break; // Protective shall have the same value as aggressive.
 				}
 			}
 		}
@@ -20080,7 +20094,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				else
 				{
 					CultureLevelTypes eLevel = (CultureLevelTypes)std::max(0, pCity->getCultureLevel() - 1);
-					pCity->setCulture(getID(), CvCity::getCultureThreshold(eLevel), true, true);
+					pCity->setCulture(getID(), GC.getGameINLINE().getCultureThreshold(eLevel), true, true); // Civ4 Reimagined: CvCity's function returns the threshold of the next level
 					changeAdvancedStartPoints(iCost);
 				}
 			}
@@ -20678,11 +20692,11 @@ int CvPlayer::getAdvancedStartCultureCost(bool bAdd, CvCity* pCity) const
 		int iCulture;
 		if (bAdd)
 		{
-			iCulture = CvCity::getCultureThreshold((CultureLevelTypes)(pCity->getCultureLevel() + 1)) - pCity->getCulture(getID());
+			iCulture = pCity->getCultureThreshold() - pCity->getCulture(getID()); // Civ4 Reimagined: the culture that the city gets
 		}
 		else
 		{
-			iCulture = pCity->getCulture(getID()) - CvCity::getCultureThreshold((CultureLevelTypes)(pCity->getCultureLevel() - 1));
+			iCulture = pCity->getCulture(getID()) - GC.getGameINLINE().getCultureThreshold((CultureLevelTypes)(pCity->getCultureLevel() - 1)); // Civ4 Reimagined
 		}
 
 		iCost *= iCulture;
@@ -21504,30 +21518,6 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 				}
 			}
 
-			// Civ4 Reimagined
-			if (bIdeologyChange && !currentTeam.isObsoleteBuilding(eOurBuilding))
-			{
-				if (GC.getBuildingInfo(eOurBuilding).getPrereqIdeology() == eCurrentIdeology)
-				{
-					for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
-					{
-						if (pLoopCity->getNumBuilding(eOurBuilding) > 0)
-						{
-							pLoopCity->processBuilding(eOurBuilding, -pLoopCity->getNumBuilding(eOurBuilding), true);
-						}
-					}
-				} else if (GC.getBuildingInfo(eOurBuilding).getPrereqIdeology() == eNewIdeology)
-				{
-					for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
-					{
-						if (pLoopCity->getNumBuilding(eOurBuilding) > 0)
-						{
-							pLoopCity->processBuilding(eOurBuilding, pLoopCity->getNumBuilding(eOurBuilding), true);
-						}
-					}
-				}
-			}
-			
 			// Civ4 Reimagined
 			for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
 			{
@@ -28437,8 +28427,8 @@ void CvPlayer::getUnitLayerColors(GlobeLayerUnitOptionTypes eOption, std::vector
 							if (eOption == SHOW_ENEMIES_IN_TERRITORY)
 							{
 								kIndicator.m_kColor.r = 1;
-								kIndicator.m_kColor.r = 0;
-								kIndicator.m_kColor.r = 0;
+								kIndicator.m_kColor.g = 0;
+								kIndicator.m_kColor.b = 0;
 							}
 							else
 							{
@@ -29143,7 +29133,27 @@ void CvPlayer::updateIdeology()
 
 	if (getIdeology() != eBestIdeology)
 	{
+		const IdeologyTypes eOldIdeology = getIdeology();
 		m_eIdeology = eBestIdeology;
+
+		// Buildings that need an ideology start or stop to work. This can happen because of a civic or a tech.
+		for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+		{
+			const BuildingTypes eBuilding = (BuildingTypes)iI;
+			const int iPrereqIdeology = GC.getBuildingInfo(eBuilding).getPrereqIdeology();
+			if ((iPrereqIdeology == eOldIdeology || iPrereqIdeology == eBestIdeology) && !GET_TEAM(getTeam()).isObsoleteBuilding(eBuilding))
+			{
+				int iLoop;
+				for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+				{
+					if (pLoopCity->getNumBuilding(eBuilding) > 0)
+					{
+						pLoopCity->processBuilding(eBuilding, (iPrereqIdeology == eBestIdeology) ? pLoopCity->getNumBuilding(eBuilding) : -pLoopCity->getNumBuilding(eBuilding), true);
+					}
+				}
+			}
+		}
+
 		GC.getGameINLINE().updateIdeologyCount();
 		logBBAI("new ideology: %d", (int)eBestIdeology);
 
@@ -31170,6 +31180,12 @@ void CvPlayer::setIsAlwaysReceiveGreatPeopleLateTechs(bool bNewValue)
 bool CvPlayer::isAlwaysReceiveGreatPeopleLateTechs() const
 {
 	return m_bAlwaysReceiveGreatPeopleLateTechs;
+}
+
+//Civ4 Reimagined
+bool CvPlayer::isAlwaysReceiveTechFreeUnit(TechTypes eTech) const
+{
+	return isAlwaysReceiveGreatPeopleLateTechs() && GC.getTechInfo(eTech).getEra() >= ERA_RENAISSANCE;
 }
 
 //Civ4 Reimagined

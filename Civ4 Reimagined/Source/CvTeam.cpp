@@ -5922,7 +5922,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 			if (bFirst)
 			{
 				// Civ4 Reimagined: German UP
-				const bool bAlwaysReceiveGP = GET_PLAYER(ePlayer).isAlwaysReceiveGreatPeopleLateTechs() && GC.getTechInfo(eIndex).getEra() >= 3;
+				const bool bAlwaysReceiveGP = GET_PLAYER(ePlayer).isAlwaysReceiveTechFreeUnit(eIndex);
 
 				if (GC.getGameINLINE().countKnownTechNumTeams(eIndex) == 1 || bAlwaysReceiveGP)
 				{

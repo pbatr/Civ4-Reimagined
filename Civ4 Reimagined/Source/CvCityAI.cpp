@@ -1678,6 +1678,24 @@ void CvCityAI::AI_chooseProduction()
             }
         }
 
+		// Civ4 Reimagined: Viking and English UP. Cities rarely get to the pirates below because they find a good building first.
+		if ((kPlayer.canCoastalRaid() || kPlayer.isPirateGold()) && pWaterArea != NULL && bWaterAreaRelevant &&
+			!bLandWar && !bAssault && !bDanger && !bFinancialTrouble && !bUnitExempt)
+		{
+			const int iPirates = kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_PIRATE_SEA);
+			const int iWantedPirates = 1 + kPlayer.countNumCoastalCitiesByArea(pArea) / 2;
+
+			// One rival with weaker ships is enough.
+			if (iPirates < iWantedPirates && AI_pirateValue() > 0)
+			{
+				if (AI_chooseUnit(UNITAI_PIRATE_SEA, 50))
+				{
+					if( gCityLogLevel >= 2 ) logBBAI("      City %S uses choose pirate for unique power (%d of %d)", getName().GetCString(), iPirates, iWantedPirates);
+					return;
+				}
+			}
+		}
+
 		// K-Mod (the spies stuff used to be lower down)
 		int iNumSpies = kPlayer.AI_totalAreaUnitAIs(pArea, UNITAI_SPY) + kPlayer.AI_getNumTrainAIUnits(UNITAI_SPY);
 		int iNeededSpies = iNumCitiesInArea / 3;
@@ -3343,8 +3361,11 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 		
 		
 		// Civ4 Reimagined: Added iProductionMultiplier
-		iValue *= iProductionModifier * iProductionMultiplier / 100;
-		iValue /= std::max(1, iProductionNeeded + getBaseYieldRate(YIELD_PRODUCTION) * iProductionModifier / 100); // a bit of dilution.
+		// 64 bits, because a strong unit in a productive city doesn't fit into an int
+		__int64 iTotalValue = iValue;
+		iTotalValue *= iProductionModifier * iProductionMultiplier / 100;
+		iTotalValue /= std::max(1, iProductionNeeded + getBaseYieldRate(YIELD_PRODUCTION) * iProductionModifier / 100); // a bit of dilution.
+		iValue = (int)std::min(iTotalValue, (__int64)MAX_INT);
 		// maybe we should have a special bonus for building it in 1 turn?  ... maybe not.
 		// K-Mod end
 
@@ -3880,7 +3901,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				iValue += std::max(0, (getPopulation() - std::max(0, 2*iHappinessLevel)) * 2 + std::max(0, -iHappinessLevel) * 6 + std::max(0, -iHappinessLevel+iEstGrowth) * 4);
 				// K-Mod end
 			}
-			int iGood, iBad = 0;
+			int iGood = 0, iBad = 0;
 			int iBuildingActualHappiness = getAdditionalHappinessByBuilding(eBuilding,iGood,iBad);
 
 			// K-Mod
@@ -3975,7 +3996,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 		//if (((iFocusFlags & BUILDINGFOCUS_HEALTHY) || (iPass > 0)) && !isNoUnhealthyPopulation())
 		if ((iFocusFlags & BUILDINGFOCUS_HEALTHY) || iPass > 0) // K-Mod
 		{
-			int iGood, iBad = 0;
+			int iGood = 0, iBad = 0;
 			int iBuildingActualHealth = getAdditionalHealthByBuilding(eBuilding,iGood,iBad);
 
 			// K-Mod. I've essentially rewritten this evaluation of health; but there may still be some bbai code / original bts code.
@@ -5361,7 +5382,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				// Civ4 Reimagined
 				if (isCapital() && kOwner.getCapitalCommerceRateModifierPerHappinessSurplus((CommerceTypes)iI) > 0)
 				{
-					int iGood, iBad = 0;
+					int iGood = 0, iBad = 0;
 					iCommerceModifier += getAdditionalHappinessByBuilding(eBuilding,iGood,iBad) * kOwner.getCapitalCommerceRateModifierPerHappinessSurplus((CommerceTypes)iI);
 				}
 				
@@ -7750,7 +7771,7 @@ int CvCityAI::AI_getImprovementValue(CvPlot* pPlot, ImprovementTypes eImprovemen
 		{
 			iTimeScale += (100*GC.getGameINLINE().getElapsedGameTurns()/GC.getGameINLINE().getEstimateEndTurn() < 30 ? 10 : 0);
 			iTimeScale -= (kOwner.AI_isDoVictoryStrategyLevel4() ? 30 : (100*GC.getGameINLINE().getElapsedGameTurns()/GC.getGameINLINE().getEstimateEndTurn() > 70 ? 10 : 0));
-			iTimeScale += (kOwner.AI_isDoVictoryStrategy(AI_STRATEGY_ECONOMY_FOCUS) ? 50 : 0);
+			iTimeScale += (kOwner.AI_isDoStrategy(AI_STRATEGY_ECONOMY_FOCUS) ? 50 : 0);
 			iTimeScale -= (GET_TEAM(getTeam()).getWarPlanCount(WARPLAN_TOTAL, true) ? 20 : (kOwner.AI_getFlavorValue(FLAVOR_MILITARY) > 0) ? 10 : 0);
 			if (eNonObsoleteBonus != NO_BONUS && !kOwner.doesImprovementConnectBonus(eImprovement, eNonObsoleteBonus))
 				iTimeScale = std::min(30, iTimeScale);
@@ -8687,7 +8708,8 @@ void CvCityAI::AI_doHurry(bool bForce)
 			// convert units from 4x commerce to 1x commerce
 			iPopCost /= 4;
 
-			iValue += kOwner.getSlavePointsPerPopulationSacrificed();
+			// Civ4 Reimagined: Egypt UP
+			iPopCost -= kOwner.AI_slavePointsValue(iHurryPopulation * kOwner.getSlavePointsPerPopulationSacrificed(), area());
 		}
 
 		int iTotalCost = iPopCost + iGoldCost;
@@ -9178,7 +9200,7 @@ bool CvCityAI::AI_bestSpreadUnit(bool bMissionary, bool bExecutive, int iBaseCha
 			{
 				int iHasCount = kPlayer.getHasCorporationCount(eCorporation);
 				FAssert(iHasCount > 0);
-				int iRoll = 10 + (iHasCount > 4) ? iBaseChance : (((100 - iBaseChance) / iHasCount) + iBaseChance);
+				int iRoll = 10 + ((iHasCount > 4) ? iBaseChance : (((100 - iBaseChance) / iHasCount) + iBaseChance));
 				/* original bts code
 				if (!kTeam.hasHeadquarters(eCorporation))
 				{
@@ -12414,7 +12436,8 @@ int CvCityAI::AI_countGoodSpecialists(bool bHealthy) const
 			if (eSpecialist == GC.getDefineINT("DEFAULT_SPECIALIST"))
 				return getPopulation(); // unlimited
 
-			iCount += getMaxSpecialistCount(eSpecialist) - getSpecialistCount(eSpecialist);
+			// Civ4 Reimagined: The maximum can be MAX_INT (unlimited).
+			iCount += std::min(getPopulation(), getMaxSpecialistCount(eSpecialist)) - getSpecialistCount(eSpecialist);
 
 			// Civ4 Reimagined: This assertion is not always true. This method is sometimes called during an AI turn when citizens have not been correctly assigned yet.
 			//FAssert(getMaxSpecialistCount(eSpecialist) - getSpecialistCount(eSpecialist) >= 0);
@@ -12710,7 +12733,7 @@ void CvCityAI::AI_updateSpecialYieldMultiplier()
 			m_aiSpecialYieldMultiplier[YIELD_PRODUCTION] -= 10;
 			m_aiSpecialYieldMultiplier[YIELD_COMMERCE] += 20;
 		}
-		else if (kPlayer.AI_isDoVictoryStrategy(AI_STRATEGY_GET_BETTER_UNITS)) // doesn't stack with ec focus.
+		else if (kPlayer.AI_isDoStrategy(AI_STRATEGY_GET_BETTER_UNITS)) // doesn't stack with ec focus.
 		{
 			m_aiSpecialYieldMultiplier[YIELD_COMMERCE] += 20;
 		}

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --fast] [only run tests whose name contains this]
 
---sanitize also stops at memory errors such as reading past the end of an array.
+--sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
+undefined results, such as a number that gets too big.
+--coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
+--fast lets the compiler optimize, which helps with long simulations.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
@@ -14,10 +17,21 @@ import re
 import subprocess
 import sys
 
+import check_python
+import check_strategies
+import check_texts
+
 TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
-SANITIZE = ["-fsanitize=address"] if "--sanitize" in sys.argv else []
-BUILD = TESTS / "build" / ("sanitize" if SANITIZE else "normal")
+MODES = {
+    "normal": [],
+    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
+                 f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
+    "fast": ["-O2"],
+    "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
+}
+MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
+BUILD = TESTS / "build" / MODE
 
 # Not built: the glue code that publishes the DLL's classes to Python
 SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
@@ -26,9 +40,9 @@ FLAGS = [
     # Accept what Visual C++ accepts
     "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
     "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
-    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
+    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DLOG_COMBAT_OUTCOMES", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
-    f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *SANITIZE,
+    f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],
 ]
 
 
@@ -82,6 +96,38 @@ def compile_file(source):
     return obj, ""
 
 
+def write_coverage_report(program):
+    tool = ["xcrun"] if sys.platform == "darwin" else []
+    data = BUILD / "tests.profdata"
+    subprocess.run([*tool, "llvm-profdata", "merge", "-sparse", *BUILD.glob("*.profraw"), "-o", data], check=True)
+    options = [program, f"-instr-profile={data}", BUILD / "source"]
+    subprocess.run([*tool, "llvm-cov", "show", *options, f"-output-dir={BUILD / 'report'}"], check=True)
+    subprocess.run([*tool, "llvm-cov", "report", *options], check=True)
+
+
+def run_program(program, only):
+    """Runs the tests in several programs at the same time. Returns whether all of them passed."""
+    for old in BUILD.glob("*.profraw"):
+        old.unlink()
+    parts = 1 if only else min(4, os.cpu_count() or 1)
+
+    def run(part):
+        # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
+        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0:alloc_dealloc_mismatch=1", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+               "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{part} of {parts}"}
+        return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    passed = True
+    with concurrent.futures.ThreadPoolExecutor(parts) as pool:
+        for result in pool.map(run, range(1, parts + 1)):
+            print(result.stdout, flush=True)
+            if result.returncode != 0:
+                print(f"The tests above failed (exit code {result.returncode})")
+                passed = False
+    return passed
+
+
 def main():
     sources = convert_sources()
     for folder in ("", "engine", "compat/posix", "compat/fastar"):
@@ -96,13 +142,15 @@ def main():
     program = BUILD / "tests"
     objects = [obj for obj, _ in results]
     if not program.exists() or any(obj.stat().st_mtime > program.stat().st_mtime for obj in objects):
-        link = subprocess.run(["clang++", *SANITIZE, *objects, "-o", program])
+        link = subprocess.run(["clang++", *MODES[MODE], *objects, "-o", program])
         if link.returncode != 0:
             return "Linking failed"
-    only = [arg for arg in sys.argv[1:] if arg != "--sanitize"]
-    # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}
-    return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
+    only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_strategies.main()])
+    passed = run_program(program, only)
+    if MODE == "coverage":
+        write_coverage_report(program)
+    return not passed or wrong_checks
 
 
 if __name__ == "__main__":

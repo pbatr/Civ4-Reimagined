@@ -31,6 +31,9 @@ public:
 	// Files in later folders win, as with a mod on top of the base game.
 	void addFolder(const std::string& folder);
 
+	// Pattern: folder\*.xml
+	void enumerateFiles(std::vector<CvString>& result, const char* pattern) const;
+
 	std::set<std::string> missingFiles;
 
 	FXml* CreateFXml(FXmlSchemaCache*) override { return new FXml; }

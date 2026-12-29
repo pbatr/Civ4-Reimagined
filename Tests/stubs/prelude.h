@@ -37,3 +37,12 @@ inline int swprintf(wchar_t* buffer, const wchar_t* format, ...)
 	va_end(args);
 	return n;
 }
+
+// Turns an unfinished change of the AI on and off, so that Tests/arena.py can let both versions play against each other:
+//   if (EXPERIMENT(getOwnerINLINE(), 1)) { new code } else { old code }
+//   EXPERIMENT_VALUE("SHARE", 10) is 10 unless arena.py gets --set SHARE=20
+// Only the tests know these, so the DLL doesn't compile until they are removed.
+bool isExperiment(int player, int number);
+int experimentValue(const char* name, int normal);
+#define EXPERIMENT(player, number) isExperiment(player, number)
+#define EXPERIMENT_VALUE(name, normal) ([]{ static const int value = experimentValue(name, normal); return value; }())

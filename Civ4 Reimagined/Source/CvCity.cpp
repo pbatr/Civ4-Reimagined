@@ -4890,8 +4890,8 @@ int CvCity::getNoMilitaryPercentAnger() const
 int CvCity::getCulturePercentAnger() const
 {
 	int iTotalCulture;
-	int iAngryCulture;
-	int iCulture;
+	__int64 iAngryCulture;
+	__int64 iCulture;
 	int iI;
 
 	iTotalCulture = plot()->countTotalCulture();
@@ -5840,11 +5840,12 @@ int CvCity::cultureStrength(PlayerTypes ePlayer) const
 	/* original bts code
 	iStrength *= std::max(0, (((GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE()) + 1)) / (plot()->getCulture(ePlayer) + 1)) + 100));
 	*/
-	iStrength *= std::max(0, (GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE()))) / (plot()->getCulture(getOwnerINLINE()) + 1) + 100);
+	// Civ4 Reimagined: The result doesn't fit into an int if the owner has almost no culture here. Revolts are almost certain long before the limit.
+	const __int64 iCultureModifier = (__int64)GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE())) / (plot()->getCulture(getOwnerINLINE()) + 1) + 100;
+	iStrength = iCultureModifier > 0 ? (int)std::min((__int64)100000, iStrength * iCultureModifier / 100) : 0;
 /*
 ** K-Mod end
 */
-	iStrength /= 100;
 
 	if (GET_PLAYER(ePlayer).getStateReligion() != NO_RELIGION)
 	{
@@ -14705,6 +14706,7 @@ void CvCity::clearOrderQueue()
 void CvCity::pushOrder(OrderTypes eOrder, int iData1, int iData2, bool bSave, bool bPop, int iPosition, bool bForce)
 {
 	OrderData order;
+	memset(&order, 0, sizeof(order)); // also the unused bytes, because the whole struct is saved
 	bool bValid;
 	bool bBuildingUnit = false;
 	bool bBuildingBuilding = false;

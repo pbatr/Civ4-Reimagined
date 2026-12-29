@@ -6107,7 +6107,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 
 	/* ------------------ Building Value  ------------------ */
-	bool bEnablesWonder;
+	bool bEnablesWonder = false;
 	int iTechBuildingValue = AI_techBuildingValue(eTech, bAsync, bEnablesWonder); // changed by K-Mod
 	logBBAI("	AI_techBuildingValue: %d", iTechBuildingValue);
 	iValue += iTechBuildingValue;
@@ -6632,7 +6632,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 			// K-Mod note: I've moved corporation value outside of this block. (because you don't need to be first to the tech to get the corp!)
 
-			if (getTechFreeUnit(eTech) != NO_UNIT)
+			if (getTechFreeUnit(eTech) != NO_UNIT && !isAlwaysReceiveTechFreeUnit(eTech))
 			{
 				// K-Mod
 				int iRoll = 4 * (100 + AI_getGreatPersonWeight((UnitClassTypes)GC.getTechInfo(eTech).getFirstFreeUnitClass()));
@@ -6666,6 +6666,13 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 			if (gPlayerLogLevel > 2)
 				logBBAI("Race modifier: %d", iRaceModifier);
+		}
+
+		// Civ4 Reimagined: German UP. The great person is certain, no matter who else knows the tech.
+		// The value is the average of the roll above.
+		if (isAlwaysReceiveTechFreeUnit(eTech) && getTechFreeUnit(eTech) != NO_UNIT)
+		{
+			iValue += 2 * (100 + AI_getGreatPersonWeight((UnitClassTypes)kTechInfo.getFirstFreeUnitClass()));
 		}
 	}
 
@@ -7094,7 +7101,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 		// Populate the relevant_cities list if we haven't done so already.
 		if (relevant_cities.empty())
 		{
-			int iEarliestTurn = INT_MAX;
+			int iEarliestTurn = GC.getGameINLINE().getGameTurn();
 
 			int iLoop;
 			for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
@@ -7242,6 +7249,12 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 	PROFILE_FUNC();
 	FAssertMsg(!isAnarchy(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
 
+	// Civ4 Reimagined: Barbarians can't create projects, and rating The Internet for them overflows.
+	if (isBarbarian())
+	{
+		return 0;
+	}
+
 	long iTotalValue = 0;
 	std::vector<const CvCity*> relevant_cities; // (this will be populated when we find a building that needs to be evaluated)
 	const CvTeamAI& kTeam = GET_TEAM(getTeam()); // Civ4 Reimagined
@@ -7266,7 +7279,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 		// Populate the relevant_cities list if we haven't done so already.
 		if (relevant_cities.empty())
 		{
-			int iEarliestTurn = INT_MAX;
+			int iEarliestTurn = GC.getGameINLINE().getGameTurn();
 
 			int iLoop;
 			for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
@@ -8364,7 +8377,7 @@ bool CvPlayerAI::AI_demandRebukedWar(PlayerTypes ePlayer) const
 	if (GC.getASyncRand().get(100, "AI Demand Rebuked ASYNC") < GC.getLeaderHeadInfo(getPersonalityType()).getDemandRebukedWarProb())
 	{
 		// Changed by Civ4 Reimagined
-		if (GET_TEAM(getTeam()).getPower(true) > GET_TEAM(GET_PLAYER(ePlayer).getTeam()).getDefensivePower(getTeam(), AI_isDoStrategy(AI_VICTORY_CONQUEST3) || AI_isDoStrategy(AI_VICTORY_CONQUEST4)))
+		if (GET_TEAM(getTeam()).getPower(true) > GET_TEAM(GET_PLAYER(ePlayer).getTeam()).getDefensivePower(getTeam(), AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST3 | AI_VICTORY_CONQUEST4)))
 		{
 			if (GET_TEAM(getTeam()).AI_isAllyLandTarget(GET_PLAYER(ePlayer).getTeam()))
 			{
@@ -8617,7 +8630,7 @@ void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer)
 	}
 
 	// bbai
-	if( AI_isDoStrategy(AI_VICTORY_CONQUEST3) )
+	if( AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST3) )
 	{
 		iPercent = std::min( 120, (3 * iPercent)/2 );
 	}
@@ -10105,11 +10118,14 @@ bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData
 	// K-Mod
 	//if (iChange < 0)
 	// Removed by Civ4 Reimagined: AI should not only cancel these deals but also shouldn't make new deals
+	// In a war, only offers to end it get this far. Whether to accept those depends on the war, and the worst enemy is often the one we fight.
+	if (!atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 	{
 		// There are only a few cases where the AI will allow ongoing trade with its worst enemy...
 		if (kOurTeam.AI_getWorstEnemy() == GET_PLAYER(ePlayer).getTeam() && !kOurTeam.isVassal(GET_PLAYER(ePlayer).getTeam()))
 		{
-			if (pOurList->getLength() > 1 || pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN)
+			// Our list is empty if they want to become our vassal and ask for nothing in return.
+			if (pOurList->getLength() > 1 || (pOurList->getLength() == 1 && pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN))
 			{
 				// this trade isn't one of the special cases.
 				return false;
@@ -13684,6 +13700,29 @@ int CvPlayerAI::AI_neededWorkers(CvArea* pArea) const
 }
 
 
+// Civ4 Reimagined
+// What it is worth to get closer to the next free slave, in production. Slaves do the work of a worker.
+int CvPlayerAI::AI_slavePointsValue(int iSlavePoints, CvArea* pArea) const
+{
+	const UnitTypes eWorker = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits((UnitClassTypes)GC.getInfoTypeForString("UNITCLASS_WORKER"));
+
+	if (iSlavePoints <= 0 || eWorker == NO_UNIT)
+	{
+		return 0;
+	}
+
+	const int iThreshold = std::max(1, getNewSlaveThreshold());
+	int iValue = getProductionNeeded(eWorker) * std::min(iSlavePoints, iThreshold) / iThreshold;
+
+	if (AI_totalAreaUnitAIs(pArea, UNITAI_WORKER) >= AI_neededWorkers(pArea))
+	{
+		iValue /= 4;
+	}
+
+	return iValue;
+}
+
+
 int CvPlayerAI::AI_neededMissionaries(CvArea* pArea, ReligionTypes eReligion) const
 {
     PROFILE_FUNC();
@@ -17148,7 +17187,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			{
 				// Modified by Civ4 Reimagined
 				iTempValue = AI_averageCommerceMultiplier(COMMERCE_GOLD) * (AI_avoidScience() ? 400 : 200) * iCities / kHurryInfo.getGoldPerProduction();
-				int iHurryModifiers = getHurryModifier() + kHurryInfo.isUnits() ? getMercenaryCostModifier() : getBuyBuildingCostModifier();
+				int iHurryModifiers = getHurryModifier() + (kHurryInfo.isUnits() ? getMercenaryCostModifier() : getBuyBuildingCostModifier());
 				iTempValue /= std::max(1, (iHurryModifiers + 100) * AI_commerceWeight(COMMERCE_GOLD)) * (AI_isFinancialTrouble() ? 5 : 1);
 				
 				// Civ4 Reimagined
@@ -17283,18 +17322,18 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			iSlaveValue /= std::max(1, std::max(iCities/2, iCoastalCities));
 		}
 		
-		iSlaveValue += iCities * (getNumSlaveUnits() + bWarPlan ? 2 : 0);
+		iSlaveValue += iCities * (getNumSlaveUnits() + (bWarPlan ? 2 : 0));
 		iSlaveValue += getSlavePointsPerPopulationSacrificed();
 
-		// Civ4 Reimagined: Aztec UP
-		if (isCaptureSlaves())
+		// Civ4 Reimagined: Aztec UP. Only wars bring slaves.
+		if (isCaptureSlaves() && bWarPlan)
 		{
 			int iSlaveGold = GC.getDefineINT("UNIQUE_POWER_AZTEC");
 
 			iSlaveGold *= AI_commerceWeight(COMMERCE_GOLD);
 			iSlaveGold /= 100;
 
-			iTempValue += iSlaveGold / 2;
+			iSlaveValue += iSlaveGold / 2;
 		}
 		
 		if (iSlaveValue > 0 && gPlayerLogLevel > 2) logBBAI("	Civic Value of Slaves: %d (has %d)", iSlaveValue, getNumSlaveUnits());
@@ -17360,10 +17399,10 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			eCulturalOwner = pLoopCity->plot()->calculateCulturalOwner();
-			if (eCulturalOwner != NO_PLAYER)
+			if (eCulturalOwner != NO_PLAYER && GET_PLAYER(eCulturalOwner).getTeam() != getTeam()) // like in CvPlot::doCulture
 			{
 				iCityStrength = pLoopCity->cultureStrength(eCulturalOwner);
-				iGarrison = pLoopCity->cultureGarrison(eCulturalOwner);
+				iGarrison = pLoopCity->cultureGarrison(getID());
 				
 				fRevoltProb = (float)(iCityStrength-iGarrison)/(iCityStrength+2*iGarrison) * (float)pLoopCity->getRevoltTestProbability() / GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getVictoryDelayPercent();
 				if (fRevoltProb > 0)
@@ -19002,8 +19041,7 @@ void CvPlayerAI::AI_doCommerce()
 					int iOurTotal = std::max(4, kTeam.getEspionagePointsEver());
 					int iTheirTotal = std::max(4, kLoopTeam.getEspionagePointsEver());
 
-					iTheirEspPoints *= (3*iOurTotal + iTheirTotal);
-					iTheirEspPoints /= (2*iOurTotal + 4*iTheirTotal);
+					iTheirEspPoints = (int)((__int64)iTheirEspPoints * (3*iOurTotal + iTheirTotal) / (2*iOurTotal + 4*iTheirTotal)); // the product can get too big for an int
 					// That's a factor between 3/2 and 1/4, centered at 4/6
 					iDesiredMissionPoints = std::max(iTheirEspPoints, iDesiredMissionPoints);
 				}
@@ -20396,7 +20434,7 @@ void CvPlayerAI::AI_doDiplo()
 									{
 										if (GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getAssets() < (GET_TEAM(getTeam()).getAssets() / 2))
 										{
-											if (AI_getAttitude((PlayerTypes)iI) > GC.getLeaderHeadInfo(GET_PLAYER((PlayerTypes)iI).getPersonalityType()).getNoGiveHelpAttitudeThreshold())
+											if (AI_getAttitude((PlayerTypes)iI) > GC.getLeaderHeadInfo(getPersonalityType()).getNoGiveHelpAttitudeThreshold())
 											{
 												if (AI_getContactTimer(((PlayerTypes)iI), CONTACT_GIVE_HELP) == 0)
 												{
@@ -20520,7 +20558,7 @@ void CvPlayerAI::AI_doDiplo()
 										{
 											if (GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getDefensivePower() < GET_TEAM(getTeam()).getPower(true))
 											{
-												if (AI_getAttitude((PlayerTypes)iI) <= GC.getLeaderHeadInfo(GET_PLAYER((PlayerTypes)iI).getPersonalityType()).getDemandTributeAttitudeThreshold())
+												if (AI_getAttitude((PlayerTypes)iI) <= GC.getLeaderHeadInfo(getPersonalityType()).getDemandTributeAttitudeThreshold())
 												{
 													if (AI_getContactTimer(((PlayerTypes)iI), CONTACT_DEMAND_TRIBUTE) == 0)
 													{
@@ -20732,7 +20770,11 @@ void CvPlayerAI::AI_doDiplo()
 													ourList.insertAtEnd(item);
 													theirList.insertAtEnd(item);
 
-													if (GET_PLAYER((PlayerTypes)iI).isHuman())
+													// Civ4 Reimagined: Don't offer a pact that one of us would cancel at the first opportunity, because the other one is too weak
+													const bool bLasting = AI_considerOffer((PlayerTypes)iI, &theirList, &ourList, -1)
+														&& (GET_PLAYER((PlayerTypes)iI).isHuman() || GET_PLAYER((PlayerTypes)iI).AI_considerOffer(getID(), &ourList, &theirList, -1));
+
+													if (bLasting && GET_PLAYER((PlayerTypes)iI).isHuman())
 													{
 														if (!(abContacted[GET_PLAYER((PlayerTypes)iI).getTeam()]))
 														{
@@ -20747,7 +20789,7 @@ void CvPlayerAI::AI_doDiplo()
 															abContacted[GET_PLAYER((PlayerTypes)iI).getTeam()] = true;
 														}
 													}
-													else
+													else if (bLasting)
 													{
 														GC.getGameINLINE().implementDeal(getID(), ((PlayerTypes)iI), &ourList, &theirList);
 													}
@@ -21266,7 +21308,7 @@ void CvPlayerAI::AI_doDiplo()
 																
 																iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
 
-																if (iValue > iBestValue)
+																if (iValue > iBestValue2)
 																{
 																	iBestValue2 = iValue;
 																	eBestGiveTech2 = ((TechTypes)iJ);

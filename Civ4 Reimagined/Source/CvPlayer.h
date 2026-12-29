@@ -1587,6 +1587,7 @@ public:
 	bool isIgnoreForeignTradeBan() const; // Civ4 Reimagined
 	void setIsIgnoreForeignTradeBan(bool bNewValue); // Civ4 Reimagined
 	bool isAlwaysReceiveGreatPeopleLateTechs() const; // Civ4 Reimagined
+	bool isAlwaysReceiveTechFreeUnit(TechTypes eTech) const; // Civ4 Reimagined
 	void setIsAlwaysReceiveGreatPeopleLateTechs(bool bNewValue); // Civ4 Reimagined
 	bool isCanGoldenAgeWithSamePeople() const; // Civ4 Reimagined
 	void setIsCanGoldenAgeWithSamePeople(bool bNewValue); // Civ4 Reimagined
