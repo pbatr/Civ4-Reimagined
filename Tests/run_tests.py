@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --asserts] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --asserts | --fast] [only run tests whose name contains this]
 
 --sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
 undefined results, such as a number that gets too big.
 --coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
 --asserts also lists which of the DLL's FAsserts failed and how often. That doesn't make a test fail.
+--fast lets the compiler optimize, which helps with long simulations.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
@@ -23,6 +24,7 @@ MODES = {
     "normal": [],
     "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return"],
     "asserts": ["-O1", "-DTEST_ASSERTS"],
+    "fast": ["-O2"],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
