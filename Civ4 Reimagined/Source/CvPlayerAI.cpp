@@ -6632,7 +6632,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 			// K-Mod note: I've moved corporation value outside of this block. (because you don't need to be first to the tech to get the corp!)
 
-			if (getTechFreeUnit(eTech) != NO_UNIT)
+			if (getTechFreeUnit(eTech) != NO_UNIT && !isAlwaysReceiveTechFreeUnit(eTech))
 			{
 				// K-Mod
 				int iRoll = 4 * (100 + AI_getGreatPersonWeight((UnitClassTypes)GC.getTechInfo(eTech).getFirstFreeUnitClass()));
@@ -6666,6 +6666,13 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 			if (gPlayerLogLevel > 2)
 				logBBAI("Race modifier: %d", iRaceModifier);
+		}
+
+		// Civ4 Reimagined: German UP. The great person is certain, no matter who else knows the tech.
+		// The value is the average of the roll above.
+		if (isAlwaysReceiveTechFreeUnit(eTech) && getTechFreeUnit(eTech) != NO_UNIT)
+		{
+			iValue += 2 * (100 + AI_getGreatPersonWeight((UnitClassTypes)kTechInfo.getFirstFreeUnitClass()));
 		}
 	}
 
@@ -6964,6 +6971,11 @@ int CvPlayerAI::uniquePowerAITechValueMult(TechTypes eTech) const
 		&& eTech == (TechTypes)GC.getInfoTypeForString("TECH_DIVINE_RIGHT"))
 	{
 		return 300;
+	}
+	else if (getCivilizationType() == (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_PERSIA")
+		&& eTech == (TechTypes)GC.getInfoTypeForString("TECH_LITERATURE"))
+	{
+		return 150;
 	}
 	else if (getCivilizationType() == (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_OTTOMAN")
 		&& eTech == (TechTypes)GC.getInfoTypeForString("TECH_GUNPOWDER"))
@@ -13703,6 +13715,29 @@ int CvPlayerAI::AI_neededWorkers(CvArea* pArea) const
 }
 
 
+// Civ4 Reimagined
+// What it is worth to get closer to the next free slave, in production. Slaves do the work of a worker.
+int CvPlayerAI::AI_slavePointsValue(int iSlavePoints, CvArea* pArea) const
+{
+	const UnitTypes eWorker = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits((UnitClassTypes)GC.getInfoTypeForString("UNITCLASS_WORKER"));
+
+	if (iSlavePoints <= 0 || eWorker == NO_UNIT)
+	{
+		return 0;
+	}
+
+	const int iThreshold = std::max(1, getNewSlaveThreshold());
+	int iValue = getProductionNeeded(eWorker) * std::min(iSlavePoints, iThreshold) / iThreshold;
+
+	if (AI_totalAreaUnitAIs(pArea, UNITAI_WORKER) >= AI_neededWorkers(pArea))
+	{
+		iValue /= 4;
+	}
+
+	return iValue;
+}
+
+
 int CvPlayerAI::AI_neededMissionaries(CvArea* pArea, ReligionTypes eReligion) const
 {
     PROFILE_FUNC();
@@ -17167,7 +17202,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			{
 				// Modified by Civ4 Reimagined
 				iTempValue = AI_averageCommerceMultiplier(COMMERCE_GOLD) * (AI_avoidScience() ? 400 : 200) * iCities / kHurryInfo.getGoldPerProduction();
-				int iHurryModifiers = getHurryModifier() + kHurryInfo.isUnits() ? getMercenaryCostModifier() : getBuyBuildingCostModifier();
+				int iHurryModifiers = getHurryModifier() + (kHurryInfo.isUnits() ? getMercenaryCostModifier() : getBuyBuildingCostModifier());
 				iTempValue /= std::max(1, (iHurryModifiers + 100) * AI_commerceWeight(COMMERCE_GOLD)) * (AI_isFinancialTrouble() ? 5 : 1);
 				
 				// Civ4 Reimagined
@@ -17302,18 +17337,18 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			iSlaveValue /= std::max(1, std::max(iCities/2, iCoastalCities));
 		}
 		
-		iSlaveValue += iCities * (getNumSlaveUnits() + bWarPlan ? 2 : 0);
+		iSlaveValue += iCities * (getNumSlaveUnits() + (bWarPlan ? 2 : 0));
 		iSlaveValue += getSlavePointsPerPopulationSacrificed();
 
-		// Civ4 Reimagined: Aztec UP
-		if (isCaptureSlaves())
+		// Civ4 Reimagined: Aztec UP. Only wars bring slaves.
+		if (isCaptureSlaves() && bWarPlan)
 		{
 			int iSlaveGold = GC.getDefineINT("UNIQUE_POWER_AZTEC");
 
 			iSlaveGold *= AI_commerceWeight(COMMERCE_GOLD);
 			iSlaveGold /= 100;
 
-			iTempValue += iSlaveGold / 2;
+			iSlaveValue += iSlaveGold / 2;
 		}
 		
 		if (iSlaveValue > 0 && gPlayerLogLevel > 2) logBBAI("	Civic Value of Slaves: %d (has %d)", iSlaveValue, getNumSlaveUnits());
