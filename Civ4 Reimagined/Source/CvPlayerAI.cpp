@@ -12888,47 +12888,15 @@ int CvPlayerAI::AI_unitValue(UnitTypes eUnit, UnitAITypes eUnitAI, CvArea* pArea
 			}
 			iSiegeValue += iBombardValue;
 		}
+		iValue += iSiegeValue;
+
+		// Civ4 Reimagined: Aim for a fixed share of siege in the invasion army. The simulations in Tests/stack_lab.py show how much is best.
+		// The old code counted all units with a combat limit, so a few archers in cities were enough to stop the production of siege.
 		if (GC.getUnitInfo(eUnit).getCombatLimit() < 100)
 		{
-			PROFILE("AI_unitValue, UNITAI_ATTACK_CITY combat limit adjustment");
-			// count the number of existing combat-limited units.
-			int iLimitedUnits = 0;
-
-			// Unfortunately, when counting units like this we can't distiguish between attack unit and collateral defensive units.
-			// Most of the time, unitai_collateral units will be combat limited, and so we should subtract them from out limited unit tally.
-			// But in some situations there are collateral damage units without combat limits (eg. Cho-Ko-Nu). When such units are in use,
-			// we should not assume all unitai_collateral are limited. -- This whole business is an ugly kludge... I hope it works.
-			int iNoLimitCollateral = 0;
-
-			for (UnitClassTypes i = (UnitClassTypes)0; i < GC.getNumUnitClassInfos(); i=(UnitClassTypes)(i+1))
-			{
-				UnitTypes eLoopUnit = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(i);
-				if (eLoopUnit == NO_UNIT)
-					continue;
-				const CvUnitInfo& kLoopInfo = GC.getUnitInfo(eLoopUnit);
-
-				if (kLoopInfo.getDomainType() == DOMAIN_LAND && kLoopInfo.getCombat() > 0 && !kLoopInfo.isOnlyDefensive())
-				{
-					if (kLoopInfo.getCombatLimit() < 100)
-						iLimitedUnits += getUnitClassCount(i);
-					else if (kLoopInfo.getCollateralDamage() > 0)
-						iNoLimitCollateral += getUnitClassCount(i);
-				}
-			}
-
-			iLimitedUnits -= range(AI_totalUnitAIs(UNITAI_COLLATERAL) - iNoLimitCollateral / 2, 0, iLimitedUnits);
-			FAssert(iLimitedUnits >= 0);
-			int iAttackUnits = std::max(1, AI_totalUnitAIs(UNITAI_ATTACK) + AI_totalUnitAIs(UNITAI_ATTACK_CITY)); // floor value is just to avoid divide-by-zero
-			// Civ4 Reimagined: With the new role of archers this assertion is no longer true
-			//FAssert(iAttackUnits >= iLimitedUnits || iLimitedUnits <= 3); // this is not strictly guarenteed, but I expect it to always be true under normal playing conditions.
-
-			iValue *= std::max(1, iAttackUnits - 2*iLimitedUnits);
-			iValue /= iAttackUnits;
-
-			iSiegeValue *= std::max(1, iAttackUnits - iLimitedUnits);
-			iSiegeValue /= iAttackUnits + 2 * iLimitedUnits;
+			iValue *= AI_siegeDemand(eUnit);
+			iValue = std::max(1, iValue / 100);
 		}
-		iValue += iSiegeValue;
 
 		break;
 	}
@@ -26687,6 +26655,57 @@ int CvPlayerAI::AI_bestCityUnitAIValue(UnitAITypes eUnitAI, CvCity* pCity, UnitT
 	}
 
 	return iBestValue;
+}
+
+// Civ4 Reimagined
+static bool isInvader(UnitAITypes eUnitAI)
+{
+	// Units with UNITAI_COLLATERAL defend at first, but join the invasion later (see CvUnitAI::AI_collateralMove).
+	return eUnitAI == UNITAI_ATTACK_CITY || eUnitAI == UNITAI_ATTACK || eUnitAI == UNITAI_COUNTER || eUnitAI == UNITAI_COLLATERAL;
+}
+
+// Civ4 Reimagined
+// Returns how much we want another siege unit (or anyone else who can't kill when attacking) for our invasion army, in percent.
+// 100 means that this unit brings us exactly to the best share of siege. Shares are measured in production cost.
+int CvPlayerAI::AI_siegeDemand(UnitTypes eSiege) const
+{
+	// 10 to 20 is best for most attacks if siege is used well. The AI won more simulated wars with 10 than with 15.
+	const int iBestShare = 10;
+	const int iMinDemand = 10; // Not 0, so that different siege units can still be compared, for example for upgrades
+
+	const CvUnitInfo& kSiege = GC.getUnitInfo(eSiege);
+	// Collateral damage of weak units like archers is too low to help the others.
+	if (kSiege.getCombat() * kSiege.getCollateralDamage() < 200)
+		return iMinDemand;
+
+	int iSiegeCost = std::max(1, kSiege.getProductionCost());
+	int iTotalCost = iSiegeCost;
+
+	int iLoop;
+	for (const CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
+	{
+		if (pLoopUnit->getDomainType() == DOMAIN_LAND && isInvader(pLoopUnit->AI_getUnitAIType()))
+		{
+			const int iCost = std::max(0, pLoopUnit->getUnitInfo().getProductionCost());
+			iTotalCost += iCost;
+			if (pLoopUnit->combatLimit() < 100)
+				iSiegeCost += iCost;
+		}
+	}
+	for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		const UnitTypes eUnit = pLoopCity->getProductionUnit();
+		if (eUnit != NO_UNIT && GC.getUnitInfo(eUnit).getDomainType() == DOMAIN_LAND && isInvader(pLoopCity->getProductionUnitAI()))
+		{
+			const int iCost = std::max(0, GC.getUnitInfo(eUnit).getProductionCost());
+			iTotalCost += iCost;
+			if (GC.getUnitInfo(eUnit).getCombatLimit() < 100)
+				iSiegeCost += iCost;
+		}
+	}
+
+	// Falls quickly above the best share, because siege looks better than most other units otherwise
+	return range(400 - 300 * (100 * iSiegeCost / iTotalCost) / iBestShare, iMinDemand, 150);
 }
 
 int CvPlayerAI::AI_calculateTotalBombard(DomainTypes eDomain) const

@@ -221,6 +221,28 @@ TEST(archers_in_a_city_attack_enemies_next_to_it)
 	CHECK(ordered(group, 6, 5));
 }
 
+// Archers can't kill when they attack either, but they aren't siege for the invasion.
+TEST(archers_in_cities_do_not_stop_the_production_of_siege)
+{
+	startWar();
+	place(1, 5, 5, {{"UNIT_MUSKETMAN", 12}}, UNITAI_ATTACK_CITY);
+	const int before = player(1).AI_unitValue(type<UnitTypes>("UNIT_CANNON"), UNITAI_ATTACK_CITY, plot(5, 5)->area());
+	place(1, 3, 3, {{"UNIT_ARCHER", 8}}, UNITAI_CITY_DEFENSE);
+	CHECK_EQUAL(before, player(1).AI_unitValue(type<UnitTypes>("UNIT_CANNON"), UNITAI_ATTACK_CITY, plot(5, 5)->area()));
+}
+
+TEST(the_ai_builds_some_siege_but_not_too_much)
+{
+	startWar();
+	CvArea* area = plot(5, 5)->area();
+	const UnitTypes cannon = type<UnitTypes>("UNIT_CANNON");
+	place(1, 5, 5, {{"UNIT_MUSKETMAN", 15}}, UNITAI_ATTACK_CITY);
+	const int musketman = player(1).AI_unitValue(type<UnitTypes>("UNIT_MUSKETMAN"), UNITAI_ATTACK_CITY, area);
+	CHECK(player(1).AI_unitValue(cannon, UNITAI_ATTACK_CITY, area) > musketman);
+	place(1, 5, 5, {{"UNIT_CANNON", 3}}, UNITAI_ATTACK_CITY);
+	CHECK(player(1).AI_unitValue(cannon, UNITAI_ATTACK_CITY, area) < musketman / 2);
+}
+
 TEST(lab)
 {
 	if (!getenv("LAB"))

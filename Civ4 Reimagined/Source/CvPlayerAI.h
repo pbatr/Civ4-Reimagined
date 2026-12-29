@@ -434,6 +434,7 @@ public:
 	int AI_bestCityUnitAIValue(UnitAITypes eUnitAI, CvCity* pCity, UnitTypes* peBestUnitType = NULL) const;
 
 	int AI_calculateTotalBombard(DomainTypes eDomain) const;
+	int AI_siegeDemand(UnitTypes eSiege) const; // Civ4 Reimagined
 
 	void AI_updateBonusValue(BonusTypes eBonus);
 	void AI_updateBonusValue();
