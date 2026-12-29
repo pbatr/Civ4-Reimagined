@@ -4254,7 +4254,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 					// note, the value returned by AI_calculateGoldenAgeValue is roughly in units of commerce points;
 					// whereas, iValue in this function is roughly in units of 4 * commerce / turn.
 					// I'm just going to say 44 points of golden age commerce is roughly worth 1 commerce per turn. (so conversion is 4/44)
-					iValue += kOwner.AI_calculateGoldenAgeValue(false) * iGoldenPercent / (100 * 11);
+					iValue += kOwner.AI_calculateGoldenAgeValue() * iGoldenPercent / (100 * 11);
 				}
 			}
 			// K-Mod end

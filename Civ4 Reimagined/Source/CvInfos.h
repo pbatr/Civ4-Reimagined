@@ -6899,8 +6899,13 @@ public:
 
 	DllExport int getDuration() const;								// Exposed to Python
 	DllExport void setDuration(int i);			
-	DllExport int getFreeCivicChange() const;							// Exposed to Python
-	DllExport void setFreeCivicChange(int i);			
+	bool isGoldenAge() const;											// Exposed to Python
+	bool isFreeCivicChange() const;										// Exposed to Python
+	int getGoldPerPopulation() const;									// Exposed to Python
+	int getResearchPerPopulation() const;								// Exposed to Python
+	int getCitiesPerUnit() const;										// Exposed to Python
+	int getInstabilityPercent() const;									// Exposed to Python
+	bool isAvailableAfter(CrisisTypes eCrisis) const;
 
 	DllExport const TCHAR* getCrisisType() const;						// Exposed to Python
 	DllExport void setCrisisType(const TCHAR* szVal);	
@@ -6913,7 +6918,12 @@ public:
 protected:
 
 	int m_iDuration;					
-	int m_iFreeCivicChange;	
+	bool m_bGoldenAge;
+	bool m_bFreeCivicChange;
+	int m_iGoldPerPopulation;
+	int m_iResearchPerPopulation;
+	int m_iCitiesPerUnit;
+	int m_iInstabilityPercent;
 
 	CvString m_szCrisisType;
 	CvString m_szRewardType;

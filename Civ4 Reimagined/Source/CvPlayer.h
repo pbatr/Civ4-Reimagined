@@ -1614,6 +1614,16 @@ public:
 	int getCrisisTurns() const;
 	void changeCrisisTurns(int iChange);
 	void resetCrisisTurns();
+	void endCrisis(CrisisTypes eCrisis);
+	bool isChoosingCrisisReward() const;
+	bool canChooseCrisisReward(int iReward) const;
+	void chooseCrisisReward(int iReward, bool bDuringDoTurn = false);
+	int getCrisisRewardGold(int iReward) const;
+	int getCrisisRewardResearch(int iReward) const;
+	int getCrisisRewardUnits(int iReward) const;
+	int getCrisisRewardInstability(int iReward) const;
+	bool hasFreeCivicChange() const;
+	void setHasFreeCivicChange(bool bNewValue);
 	int getCrisisCount() const;
 	void changeCrisisCount(int iChange);
 	bool isCivilWarCrisis() const;
@@ -1929,6 +1939,8 @@ protected:
 	int m_iTechBulbModifier; // Civ4 Reimagined
 	int m_iCrisisTurns; // Civ4 Reimagined
 	int m_iCrisisCount; // Civ4 Reimagined
+	CrisisTypes m_eCrisisToReward; // Civ4 Reimagined: The player still has to choose a reward for this crisis
+	bool m_bFreeCivicChange; // Civ4 Reimagined
 	int m_iInstabilityProgress; // Civ4 Reimagined
 	int m_iPoliticalInstabilityProgress; // Civ4 Reimagined
 	int m_iEconomicInstabilityProgress; // Civ4 Reimagined

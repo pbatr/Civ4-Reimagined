@@ -120,6 +120,7 @@ class CvTechInfo;
 class CvReligionInfo;
 class CvIdeologyInfo; // Civ4 Reimagined
 class CvCorporationInfo;
+class CvCrisisRewardInfo; // Civ4 Reimagined
 class CvSpecialistInfo;
 class CvCivicOptionInfo;
 class CvCivicInfo;

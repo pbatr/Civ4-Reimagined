@@ -18391,7 +18391,7 @@ void CvPlayerAI::AI_setCityTargetTimer(int iTurns)
 }
 // K-Mod end
 
-int CvPlayerAI::AI_calculateGoldenAgeValue(bool bConsiderRevolution) const
+int CvPlayerAI::AI_calculateGoldenAgeValue() const
 {
     int iValue;
     int iTempValue;
@@ -18427,51 +18427,83 @@ int CvPlayerAI::AI_calculateGoldenAgeValue(bool bConsiderRevolution) const
     	}
     }
 
-	// K-Mod. Add some value if we would use the opportunity to switch civics
-	// Note: this first "if" isn't necessary. It just saves us checking civics when we don't need to.
-	if (bConsiderRevolution && getMaxAnarchyTurns() != 0 && !isGoldenAge() && getAnarchyModifier() + 100 > 0)
+    return iValue;
+}
+
+// Civ4 Reimagined: Compares the choices after a crisis, roughly in commerce
+int CvPlayerAI::AI_bestCrisisReward() const
+{
+	// Half more than the usual estimate, which leaves out great people, the instability that is avoided and tiles that are better than average
+	const int iGoldenAgeValue = std::max(1, AI_calculateGoldenAgeValue() * 3 / 2);
+	const bool bWar = GET_TEAM(getTeam()).getAnyWarPlanCount(true) > 0;
+	int iBestReward = -1;
+	int iBestValue = MIN_INT;
+
+	for (int iReward = 0; iReward < GC.getNumCrisisRewardInfos(); iReward++)
 	{
-		std::vector<CivicTypes> aeBestCivics(GC.getNumCivicOptionInfos());
-		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		if (!canChooseCrisisReward(iReward))
 		{
-			aeBestCivics[iI] = getCivics((CivicOptionTypes)iI);
+			continue;
 		}
 
-		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		const CvCrisisRewardInfo& kReward = GC.getCrisisRewardInfo(iReward);
+		int iValue = 0;
+
+		if (kReward.isGoldenAge())
 		{
-			int iCurrentValue = AI_civicValue(aeBestCivics[iI]);
-			int iBestValue;
-			CivicTypes eNewCivic = AI_bestCivic((CivicOptionTypes)iI, &iBestValue);
-			
-			// using a 10 percent thresold. (cf the higher threshold used in AI_doCivics)
-			if (aeBestCivics[iI] != NO_CIVIC && 100*iBestValue > 110*iCurrentValue)
+			iValue += iGoldenAgeValue;
+		}
+
+		if (kReward.isFreeCivicChange())
+		{
+			std::vector<CivicTypes> aeCivics(GC.getNumCivicOptionInfos());
+			for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 			{
-				aeBestCivics[iI] = eNewCivic;
-				if (gPlayerLogLevel > 0) logBBAI("      %S wants a golden age to switch to %S (value: %d vs %d)", getCivilizationDescription(0), GC.getCivicInfo(eNewCivic).getDescription(0), iBestValue, iCurrentValue);
+				const CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)iI);
+				int iCivicValue;
+				const CivicTypes eBestCivic = AI_bestCivic((CivicOptionTypes)iI, &iCivicValue);
+
+				aeCivics[iI] = eCurrentCivic;
+				if (eBestCivic != NO_CIVIC && eBestCivic != eCurrentCivic && 100 * iCivicValue > 110 * AI_civicValue(eCurrentCivic))
+				{
+					aeCivics[iI] = eBestCivic;
+				}
+			}
+
+			// Only a reform can change the ideology. Other changes just save some gold, and not all of them would be made if they had a price.
+			if (computeIdeologyFromCivics(&aeCivics[0]) != getIdeology())
+			{
+				iValue += 2 * iGoldenAgeValue;
+			}
+			iValue += getCivicChangeGoldCost(&aeCivics[0]) / 2;
+		}
+
+		iValue += getCrisisRewardGold(iReward) * (AI_isFinancialTrouble() ? 2 : 1);
+		iValue += getCrisisRewardResearch(iReward);
+
+		const int iUnits = getCrisisRewardUnits(iReward);
+		if (iUnits > 0)
+		{
+			const UnitTypes eUnit = getCapitalCity()->getConscriptUnit();
+			if (eUnit != NO_UNIT)
+			{
+				iValue += iUnits * getProductionNeeded(eUnit) * (bWar ? 6 : 3) / 2;
 			}
 		}
 
-		int iAnarchyLength = getCivicAnarchyLength(&aeBestCivics[0]);
-		const IdeologyTypes eIdeology = AI_bestIdeology(&aeBestCivics[0]);
+		// The next crisis comes sooner
+		iValue -= iGoldenAgeValue * kReward.getInstabilityPercent() / 100;
 
-		if (iAnarchyLength > 0 && !(isFrenchRevolution() && eIdeology == IDEOLOGY_LIBERALISM))
+		if (gPlayerLogLevel > 0) logBBAI("    %S values %s at %d", getCivilizationDescription(0), kReward.getType(), iValue);
+
+		if (iValue > iBestValue)
 		{
-			// we would switch; so what is the negation of anarchy worth?
-			for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
-			{
-				iTempValue = getCommerceRate((CommerceTypes)iI) * iAnarchyLength;
-				iTempValue *= AI_commerceWeight((CommerceTypes)iI);
-				iTempValue /= 100;
-				iValue += iTempValue;
-			}
-			// production and GGP matter too, but I don't really want to try to evaluate them properly. Sorry.
-			iValue += getTotalPopulation() * iAnarchyLength;
-			// On the other hand, I'm ignoring the negation of maintenance cost.
+			iBestValue = iValue;
+			iBestReward = iReward;
 		}
 	}
-	// K-Mod end
 
-    return iValue;
+	return iBestReward;
 }
 
 // Protected Functions...
@@ -19144,10 +19176,7 @@ void CvPlayerAI::AI_doCivics()
 	if (AI_getCivicTimer() > 0)
 	{
 		AI_changeCivicTimer(-1);
-		if (getGoldenAgeTurns() != 1) // K-Mod. If its the last turn of a golden age, consider switching civics anyway.
-		{
-			return;
-		}
+		return;
 	}
 
 	if (!canRevolution(NULL))
@@ -19416,6 +19445,7 @@ void CvPlayerAI::AI_doCivics()
 		}
 	}
 
+	AI_keepIdeology(aeNewCivic);
 	if (!canRevolution(&aeNewCivic[0]))
 	{
 		return;
@@ -19570,14 +19600,44 @@ void CvPlayerAI::AI_doCivics()
 		aeBestCivic = aeBestCivic2;
 	}
 	
+	AI_keepIdeology(aeBestCivic);
 	revolution(&aeBestCivic[0], false, false);
-	
+
 	if (gPlayerLogLevel > 0) logBBAI("*** %S final Civics: ***", getCivilizationDescription(0));
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
 		if (gPlayerLogLevel > 0) logBBAI("- %S", GC.getCivicInfo(aeBestCivic[iI]).getDescription(0));
 	}
 	AI_setCivicTimer((getMaxAnarchyTurns() == 0) ? (GC.getDefineINT("MIN_REVOLUTION_TURNS") * 2) : CIVIC_CHANGE_DELAY);
+}
+
+
+// Civ4 Reimagined: Without a reform, a civic change must not change the ideology.
+// Leaves out the changes that would do so, instead of changing nothing at all.
+void CvPlayerAI::AI_keepIdeology(std::vector<CivicTypes>& aeCivics) const
+{
+	if (hasFreeCivicChange() || computeIdeologyFromCivics(&aeCivics[0]) == getIdeology())
+	{
+		return;
+	}
+
+	std::vector<CivicTypes> aeAllowed(aeCivics.size());
+	for (int iI = 0; iI < (int)aeCivics.size(); iI++)
+	{
+		aeAllowed[iI] = getCivics((CivicOptionTypes)iI);
+	}
+
+	for (int iI = 0; iI < (int)aeCivics.size(); iI++)
+	{
+		const CivicTypes eOldCivic = aeAllowed[iI];
+		aeAllowed[iI] = aeCivics[iI];
+		if (computeIdeologyFromCivics(&aeAllowed[0]) != getIdeology())
+		{
+			aeAllowed[iI] = eOldCivic;
+		}
+	}
+
+	aeCivics = aeAllowed;
 }
 
 

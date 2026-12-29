@@ -3,18 +3,37 @@
 <!-- Sid Meier's Civilization 4 -->
 <!-- Copyright Firaxis Games 2005 -->
 <!-- -->
-<!-- Crisis Reward Infos -->
+<!-- Crisis Reward Infos: the choices that a player gets at the end of a crisis -->
+<!-- CrisisType: CRISIS_ALL, CRISIS_POLITICAL, CRISIS_ECONOMIC or CRISIS_HEALTH -->
+<!-- bFreeCivicChange: the next civic change costs nothing and can change the ideology -->
+<!-- iGoldPerPopulation, iResearchPerPopulation: scale with the game speed like the length of a golden age. The research goes to the current technology. -->
+<!-- iCitiesPerUnit: one free unit for this many cities, but at least one -->
+<!-- iInstabilityPercent: political instability at the start, in percent of what causes the next crisis -->
 <Civ4CrisisRewards xmlns="x-schema:CIV4GameInfoSchema.xml">
 	<CrisisRewards>
 		<CrisisRewardInfo>
-			<Type>CRISIS_REWARD_FREE_CIVIC_CHANGE</Type>
-			<Description>TXT_KEY_CRISIS_REWARD_FREE_CIVIC_CHANGE</Description>
-			<Civilopedia>TXT_KEY_CRISIS_REWARD_FREE_CIVIC_CHANGE_PEDIA</Civilopedia>
-			<Strategy>TXT_KEY_CRISIS_REWARD_FREE_CIVIC_CHANGE_STRATEGY</Strategy>
+			<Type>CRISIS_REWARD_NATIONAL_REVIVAL</Type>
+			<Description>TXT_KEY_CRISIS_REWARD_NATIONAL_REVIVAL</Description>
+			<Strategy>TXT_KEY_CRISIS_REWARD_NATIONAL_REVIVAL_STRATEGY</Strategy>
 			<CrisisType>CRISIS_ALL</CrisisType>
-			<RewardType>REWARD_TEMPORARY</RewardType>
-			<Duration>0</Duration>
-			<FreeCivicChange>1</FreeCivicChange>
+			<bGoldenAge>1</bGoldenAge>
+		</CrisisRewardInfo>
+		<CrisisRewardInfo>
+			<Type>CRISIS_REWARD_REFORM</Type>
+			<Description>TXT_KEY_CRISIS_REWARD_REFORM</Description>
+			<Strategy>TXT_KEY_CRISIS_REWARD_REFORM_STRATEGY</Strategy>
+			<CrisisType>CRISIS_ALL</CrisisType>
+			<bFreeCivicChange>1</bFreeCivicChange>
+			<iResearchPerPopulation>15</iResearchPerPopulation>
+		</CrisisRewardInfo>
+		<CrisisRewardInfo>
+			<Type>CRISIS_REWARD_IRON_FIST</Type>
+			<Description>TXT_KEY_CRISIS_REWARD_IRON_FIST</Description>
+			<Strategy>TXT_KEY_CRISIS_REWARD_IRON_FIST_STRATEGY</Strategy>
+			<CrisisType>CRISIS_ALL</CrisisType>
+			<iGoldPerPopulation>12</iGoldPerPopulation>
+			<iCitiesPerUnit>3</iCitiesPerUnit>
+			<iInstabilityPercent>25</iInstabilityPercent>
 		</CrisisRewardInfo>
 	</CrisisRewards>
 </Civ4CrisisRewards>

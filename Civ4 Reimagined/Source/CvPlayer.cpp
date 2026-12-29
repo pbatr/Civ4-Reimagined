@@ -1122,6 +1122,8 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_bFrenchRevolution = false; // Civ4 Reimagined
 	m_iCrisisTurns = 0; // Civ4 Reimagined
 	m_iCrisisCount = 0; // Civ4 Reimagined
+	m_eCrisisToReward = NO_CRISIS; // Civ4 Reimagined
+	m_bFreeCivicChange = false; // Civ4 Reimagined
 	m_bCivilWarCrisis = false; // Civ4 Reimagined
 	m_bFamineCrisis = false; // Civ4 Reimagined
 	m_bInflationCrisis = false; // Civ4 Reimagined
@@ -4149,8 +4151,7 @@ void CvPlayer::doTurn()
 		if (getCrisisTurns() >= GC.getGameINLINE().getCrisisLength())
 		{
 			setIsCivilWarCrisis(false);
-			resetCrisisTurns();
-			changeGoldenAgeTurns(getGoldenAgeLength() + 1);
+			endCrisis(CRISIS_POLITICAL);
 		} else {
 			changeCrisisTurns(1);
 			doCivilWarCrisis();
@@ -4164,8 +4165,7 @@ void CvPlayer::doTurn()
 		{
 			changeUnhealthyPopulationModifier(-150);
 			setIsFamineCrisis(false);
-			resetCrisisTurns();
-			changeGoldenAgeTurns(getGoldenAgeLength() + 1);
+			endCrisis(CRISIS_HEALTH);
 		} else {
 			changeCrisisTurns(1);
 			doFamineCrisis();
@@ -4178,11 +4178,24 @@ void CvPlayer::doTurn()
 		if (getCrisisTurns() >= GC.getGameINLINE().getCrisisLength())
 		{
 			setIsInflationCrisis(false);
-			resetCrisisTurns();
-			changeGoldenAgeTurns(getGoldenAgeLength() + 1);
+			endCrisis(CRISIS_ECONOMIC);
 		} else {
 			changeCrisisTurns(1);
 			doInflationCrisis();
+		}
+	}
+
+	// Civ4 Reimagined
+	if (isChoosingCrisisReward())
+	{
+		if (isHuman())
+		{
+			// Asks again every turn until the player has chosen
+			gDLL->getInterfaceIFace()->addPopup(new CvPopupInfo(BUTTONPOPUP_CRISIS_REWARD), getID(), true);
+		}
+		else
+		{
+			chooseCrisisReward(GET_PLAYER(getID()).AI_bestCrisisReward(), true);
 		}
 	}
 
@@ -9532,7 +9545,7 @@ bool CvPlayer::canRevolution(CivicTypes* paeNewCivics) const
 		}
 		
 		// Check if the civic change would result in a complete ideology change
-		if (!isGoldenAge())
+		if (!hasFreeCivicChange())
 		{
 			const IdeologyTypes eCurrentIdeology = getIdeology();
 			const IdeologyTypes eNewIdeology = computeIdeologyFromCivics(paeNewCivics);
@@ -9576,6 +9589,8 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 		return;
 	}
 
+	const bool bUseFreeCivicChange = !bForce && hasFreeCivicChange();
+
 	// Civ4 Reimagined: Gold-based civic changes instead of anarchy
 	if (paeNewCivics != NULL)
 	{
@@ -9607,10 +9622,15 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 	const int iNewIdeologicalInfluence = getIdeologyInfluence(eIdeology);
 	
 	const int iIdeologicalInfluenceLoss = iOldIdeologicalInfluence - iNewIdeologicalInfluence;
-	if (iIdeologicalInfluenceLoss > 0)
+	if (iIdeologicalInfluenceLoss > 0 && !bUseFreeCivicChange)
 	{
 		const int iInstability = 2 * iIdeologicalInfluenceLoss;
 		changePoliticalInstabilityProgress(iInstability, "Ideological Influence loss");
+	}
+
+	if (bUseFreeCivicChange)
+	{
+		setHasFreeCivicChange(false);
 	}
 
 	setRevolutionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100) + iAnarchyLength);
@@ -10033,7 +10053,7 @@ int CvPlayer::getCivicAnarchyLength(CivicTypes* paeNewCivics) const
 		return 0;
 	}
 
-	if (isGoldenAge())
+	if (hasFreeCivicChange())
 	{
 		return 0;
 	}
@@ -10128,7 +10148,7 @@ int CvPlayer::getCivicChangeGoldCost(CivicTypes* paeNewCivics) const
 		return 0;
 	}
 
-	if (isGoldenAge())
+	if (hasFreeCivicChange())
 	{
 		return 0;
 	}
@@ -10699,12 +10719,6 @@ void CvPlayer::changeGoldenAgeTurns(int iChange)
 			if (isGoldenAge())
 			{
 				changeAnarchyTurns(-getAnarchyTurns());
-				// K-Mod. Allow the AI to reconsider their civics. (a golden age is a good time for reform!)
-				if (!isHuman() && getMaxAnarchyTurns() != 0 && getAnarchyModifier() + 100 > 0)
-				{
-					GET_PLAYER(getID()).AI_setCivicTimer(0); // silly, I know. But what else can I do?
-				}
-				// K-Mod end
 			}
 
 			updateYield();
@@ -21841,6 +21855,11 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	{
 		pStream->Read(&m_iCrisisCount); // Civ4 Reimagined
 	}
+	if (uiFlag >= 7)
+	{
+		pStream->Read((int*)&m_eCrisisToReward); // Civ4 Reimagined
+		pStream->Read(&m_bFreeCivicChange); // Civ4 Reimagined
+	}
 	pStream->Read(&m_bCivilWarCrisis); // Civ4 Reimagined
 	pStream->Read(&m_bFamineCrisis); // Civ4 Reimagined
 	pStream->Read(&m_bInflationCrisis); // Civ4 Reimagined
@@ -22315,7 +22334,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag = 6;
+	uint uiFlag = 7;
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iStartingX);
@@ -22539,6 +22558,8 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_bFrenchRevolution); // Civ4 Reimagined
 	pStream->Write(m_iCrisisTurns); // Civ4 Reimagined
 	pStream->Write(m_iCrisisCount); // Civ4 Reimagined, uiFlag >= 6
+	pStream->Write(m_eCrisisToReward); // Civ4 Reimagined, uiFlag >= 7
+	pStream->Write(m_bFreeCivicChange); // Civ4 Reimagined, uiFlag >= 7
 	pStream->Write(m_bCivilWarCrisis); // Civ4 Reimagined
 	pStream->Write(m_bFamineCrisis); // Civ4 Reimagined
 	pStream->Write(m_bInflationCrisis); // Civ4 Reimagined
@@ -25199,7 +25220,7 @@ void CvPlayer::changePoliticalInstabilityProgress(int iChange, std::string sLogM
 		return;
 	}
 
-	if (isCrisis())
+	if (isCrisis() || (isGoldenAge() && iChange > 0))
 	{
 		return;
 	}
@@ -25227,7 +25248,7 @@ void CvPlayer::changeEconomicInstabilityProgress(int iChange, std::string sLogMe
 		return;
 	}
 
-	if (isCrisis())
+	if (isCrisis() || (isGoldenAge() && iChange > 0))
 	{
 		return;
 	}
@@ -25255,7 +25276,7 @@ void CvPlayer::changeHealthInstabilityProgress(int iChange, std::string sLogMess
 		return;
 	}
 
-	if (isCrisis())
+	if (isCrisis() || (isGoldenAge() && iChange > 0))
 	{
 		return;
 	}
@@ -30796,6 +30817,139 @@ void CvPlayer::resetCrisisTurns()
 }
 
 //Civ4 Reimagined
+void CvPlayer::endCrisis(CrisisTypes eCrisis)
+{
+	resetCrisisTurns();
+	m_eCrisisToReward = eCrisis;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isChoosingCrisisReward() const
+{
+	return m_eCrisisToReward != NO_CRISIS;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::canChooseCrisisReward(int iReward) const
+{
+	return isChoosingCrisisReward() && iReward >= 0 && iReward < GC.getNumCrisisRewardInfos()
+		&& GC.getCrisisRewardInfo(iReward).isAvailableAfter(m_eCrisisToReward);
+}
+
+// Civ4 Reimagined
+void CvPlayer::chooseCrisisReward(int iReward, bool bDuringDoTurn)
+{
+	if (!canChooseCrisisReward(iReward))
+	{
+		return;
+	}
+
+	const CvCrisisRewardInfo& kReward = GC.getCrisisRewardInfo(iReward);
+	const int iGold = getCrisisRewardGold(iReward);
+	const int iResearch = getCrisisRewardResearch(iReward);
+	const int iUnits = getCrisisRewardUnits(iReward);
+	const int iInstability = getCrisisRewardInstability(iReward);
+
+	logBBAI("[Player %d] chooses %s after the crisis", getID(), kReward.getType());
+	m_eCrisisToReward = NO_CRISIS;
+
+	if (kReward.isGoldenAge())
+	{
+		// doTurn takes away one turn right after this
+		changeGoldenAgeTurns(getGoldenAgeLength() + (bDuringDoTurn ? 1 : 0));
+	}
+
+	if (kReward.isFreeCivicChange())
+	{
+		setHasFreeCivicChange(true);
+	}
+
+	changeGold(iGold);
+
+	if (iResearch > 0)
+	{
+		if (getCurrentResearch() != NO_TECH)
+		{
+			GET_TEAM(getTeam()).changeResearchProgress(getCurrentResearch(), iResearch, getID());
+		}
+		else
+		{
+			changeOverflowResearch(iResearch);
+		}
+	}
+
+	for (int iI = 0; iI < iUnits; iI++)
+	{
+		getCapitalCity()->initConscriptedUnit();
+	}
+
+	// Not with changePoliticalInstabilityProgress, because a golden age must not avoid the price of the reward
+	m_iPoliticalInstabilityProgress += iInstability;
+	changeInstabilityProgress(iInstability);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getCrisisRewardGold(int iReward) const
+{
+	return getTotalPopulation() * GC.getCrisisRewardInfo(iReward).getGoldPerPopulation()
+		* GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGoldenAgePercent() / 100;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getCrisisRewardResearch(int iReward) const
+{
+	return getTotalPopulation() * GC.getCrisisRewardInfo(iReward).getResearchPerPopulation()
+		* GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGoldenAgePercent() / 100;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getCrisisRewardUnits(int iReward) const
+{
+	const int iCitiesPerUnit = GC.getCrisisRewardInfo(iReward).getCitiesPerUnit();
+	if (iCitiesPerUnit <= 0 || getCapitalCity() == NULL)
+	{
+		return 0;
+	}
+	return std::max(1, getNumCities() / iCitiesPerUnit);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getCrisisRewardInstability(int iReward) const
+{
+	return getInstabilityThreshold() * GC.getCrisisRewardInfo(iReward).getInstabilityPercent() / 100;
+}
+
+// Civ4 Reimagined: The next civic change costs nothing and can change the ideology
+bool CvPlayer::hasFreeCivicChange() const
+{
+	return m_bFreeCivicChange;
+}
+
+// Civ4 Reimagined
+void CvPlayer::setHasFreeCivicChange(bool bNewValue)
+{
+	m_bFreeCivicChange = bNewValue;
+
+	if (bNewValue)
+	{
+		changeRevolutionTimer(-getRevolutionTimer());
+
+		if (isHuman())
+		{
+			gDLL->getInterfaceIFace()->addHumanMessage(getID(), true, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_FREE_CIVIC_CHANGE"), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_HIGHLIGHT_TEXT"));
+
+			CvPopupInfo* pInfo = new CvPopupInfo(BUTTONPOPUP_PYTHON_SCREEN);
+			pInfo->setText(L"showCivicsScreen");
+			gDLL->getInterfaceIFace()->addPopup(pInfo, getID());
+		}
+		else
+		{
+			GET_PLAYER(getID()).AI_setCivicTimer(0);
+		}
+	}
+}
+
+// Civ4 Reimagined
 void CvPlayer::changeCrisisCount(int iChange)
 {
 	m_iCrisisCount += iChange;

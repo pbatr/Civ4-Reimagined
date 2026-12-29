@@ -763,6 +763,10 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 		CvMessageControl::getInstance().sendFoundReligion(GC.getGameINLINE().getActivePlayer(), (ReligionTypes)pPopupReturn->getButtonClicked(), (ReligionTypes)info.getData1());
 		break;
 
+	case BUTTONPOPUP_CRISIS_REWARD:
+		CvMessageControl::getInstance().sendCrisisReward(GC.getGameINLINE().getActivePlayer(), pPopupReturn->getButtonClicked());
+		break;
+
 	default:
 		FAssert(false);
 		break;
@@ -1002,6 +1006,9 @@ bool CvDLLButtonPopup::launchButtonPopup(CvPopup* pPopup, CvPopupInfo &info)
 		break;
 	case BUTTONPOPUP_CRISIS:
 		bLaunched = launchCrisisPopup(pPopup, info);
+		break;
+	case BUTTONPOPUP_CRISIS_REWARD:
+		bLaunched = launchCrisisRewardPopup(pPopup, info);
 		break;
 	default:
 		FAssert(false);
@@ -2744,5 +2751,42 @@ bool CvDLLButtonPopup::launchCrisisPopup(CvPopup* pPopup, CvPopupInfo &info)
 	
 	gDLL->getInterfaceIFace()->popupLaunch(pPopup, true, POPUPSTATE_IMMEDIATE);
 	
+	return true;
+}
+
+// Civ4 Reimagined: The player chooses how the empire recovers from a crisis
+bool CvDLLButtonPopup::launchCrisisRewardPopup(CvPopup* pPopup, CvPopupInfo &info)
+{
+	const PlayerTypes ePlayer = GC.getGameINLINE().getActivePlayer();
+	if (ePlayer == NO_PLAYER)
+	{
+		return false;
+	}
+
+	const CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+	CvWStringBuffer szBody;
+	bool bFound = false;
+
+	szBody.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_BODY"));
+	for (int iReward = 0; iReward < GC.getNumCrisisRewardInfos(); ++iReward)
+	{
+		if (kPlayer.canChooseCrisisReward(iReward))
+		{
+			szBody.append(L"\n\n");
+			GAMETEXT.setCrisisRewardHelp(szBody, ePlayer, iReward);
+			gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, GC.getCrisisRewardInfo(iReward).getDescription(), NULL, iReward, WIDGET_GENERAL);
+			bFound = true;
+		}
+	}
+
+	if (!bFound)
+	{
+		return false; // Already chosen
+	}
+
+	gDLL->getInterfaceIFace()->popupSetHeaderString(pPopup, gDLL->getText("TXT_KEY_CRISIS_REWARD_HEADER"));
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szBody.getCString());
+	gDLL->getInterfaceIFace()->popupLaunch(pPopup, false, POPUPSTATE_IMMEDIATE);
+
 	return true;
 }

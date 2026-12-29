@@ -3566,6 +3566,7 @@ void CvGlobals::deleteInfoArrays()
 	deleteInfoArray(m_paReligionInfo);
 	deleteInfoArray(m_paIdeologyInfo); // Civ4 Reimagined
 	deleteInfoArray(m_paCorporationInfo);
+	deleteInfoArray(m_paCrisisRewardInfo); // Civ4 Reimagined
 	deleteInfoArray(m_paCommerceInfo);
 	deleteInfoArray(m_paEmphasizeInfo);
 	deleteInfoArray(m_paUpkeepInfo);

@@ -1,4 +1,4 @@
-// Changing civics costs gold instead of anarchy, and only a golden age allows a new ideology.
+// Changing civics costs gold instead of anarchy, and only a reform after a crisis allows a new ideology.
 #include "Testing.h"
 #include "CvGameTextMgr.h"
 
@@ -93,13 +93,40 @@ TEST(difficulty_changes_the_cost_differently_for_humans_and_the_ai)
 	CHECK(cost(player(1), {"CIVIC_ORGANIZED_RELIGION"}) < cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
 }
 
-TEST(civic_changes_are_free_in_a_golden_age)
+TEST(civic_changes_cost_the_same_in_a_golden_age)
 {
 	newGame();
+	const int before = cost(player(0), {"CIVIC_BUREAUCRACY", "CIVIC_STANDING_ARMY"});
 	player(0).changeGoldenAgeTurns(5);
-	CHECK_EQUAL(0, cost(player(0), {"CIVIC_BUREAUCRACY", "CIVIC_STANDING_ARMY"}));
+	CHECK_EQUAL(before, cost(player(0), {"CIVIC_BUREAUCRACY", "CIVIC_STANDING_ARMY"}));
 	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
+	CHECK(!player(0).canRevolution(&civics[0]));
+}
+
+TEST(a_reform_makes_one_civic_change_free)
+{
+	newGame();
+	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY", "CIVIC_STANDING_ARMY"});
+	player(0).changeRevolutionTimer(3);
+	player(0).setHasFreeCivicChange(true);
+	CHECK_EQUAL(0, player(0).getCivicChangeGoldCost(&civics[0]));
 	CHECK(player(0).canRevolution(&civics[0]));
+	player(0).revolution(&civics[0], false, false);
+	CHECK(civics == civicsWith(player(0), {}));
+	CHECK(!player(0).isAnarchy());
+	CHECK_EQUAL(0, player(0).getInstabilityProgress());
+	CHECK(!player(0).hasFreeCivicChange());
+	CHECK(cost(player(0), {"CIVIC_DIRECT_RULE"}) > 0);
+}
+
+TEST(a_forced_civic_change_does_not_use_up_the_reform)
+{
+	newGame();
+	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
+	player(0).setHasFreeCivicChange(true);
+	player(0).revolution(&civics[0], true, false);
+	CHECK(player(0).isCivic(type<CivicTypes>("CIVIC_BUREAUCRACY")));
+	CHECK(player(0).hasFreeCivicChange());
 }
 
 TEST(civics_cannot_be_changed_without_enough_gold)
@@ -170,7 +197,7 @@ TEST(gaining_ideological_influence_causes_no_instability)
 	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
-TEST(a_new_ideology_needs_a_golden_age)
+TEST(a_new_ideology_needs_a_reform)
 {
 	newGame();
 	unlockLiberalCivics(player(0));
@@ -181,9 +208,29 @@ TEST(a_new_ideology_needs_a_golden_age)
 	CHECK(!player(0).canRevolution(&civics[0]));
 
 	player(0).changeGoldenAgeTurns(5);
+	CHECK(!player(0).canRevolution(&civics[0]));
+
+	player(0).setHasFreeCivicChange(true);
 	CHECK(player(0).canRevolution(&civics[0]));
 	player(0).revolution(&civics[0], false, false);
 	CHECK_EQUAL(IDEOLOGY_LIBERALISM, player(0).getIdeology());
+}
+
+TEST(the_ai_leaves_out_civics_that_would_change_its_ideology)
+{
+	newGame();
+	unlockLiberalCivics(player(1));
+	const std::vector<CivicTypes> wanted = civicsWith(player(1), LIBERAL_CIVICS);
+	std::vector<CivicTypes> civics = wanted;
+	player(1).AI_keepIdeology(civics);
+	CHECK(civics != wanted);
+	CHECK(civics != civicsWith(player(1), {}));
+	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player(1).computeIdeologyFromCivics(&civics[0]));
+
+	civics = wanted;
+	player(1).setHasFreeCivicChange(true);
+	player(1).AI_keepIdeology(civics);
+	CHECK(civics == wanted);
 }
 
 TEST(the_predicted_ideology_does_not_change_the_player)

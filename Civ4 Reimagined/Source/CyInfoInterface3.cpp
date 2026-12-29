@@ -289,7 +289,12 @@ void CyInfoPythonInterface3()
 
 	python::class_<CvCrisisRewardInfo, python::bases<CvInfoBase> >("CvCrisisRewardInfo")
 		.def("getDuration", &CvCrisisRewardInfo::getDuration, "int ()")
-		.def("getFreeCivicChange", &CvCrisisRewardInfo::getFreeCivicChange, "int ()")
+		.def("isGoldenAge", &CvCrisisRewardInfo::isGoldenAge, "bool ()")
+		.def("isFreeCivicChange", &CvCrisisRewardInfo::isFreeCivicChange, "bool ()")
+		.def("getGoldPerPopulation", &CvCrisisRewardInfo::getGoldPerPopulation, "int ()")
+		.def("getResearchPerPopulation", &CvCrisisRewardInfo::getResearchPerPopulation, "int ()")
+		.def("getCitiesPerUnit", &CvCrisisRewardInfo::getCitiesPerUnit, "int ()")
+		.def("getInstabilityPercent", &CvCrisisRewardInfo::getInstabilityPercent, "int ()")
 		.def("getCrisisType", &CvCrisisRewardInfo::getCrisisType, "string ()")
 		.def("getRewardType", &CvCrisisRewardInfo::getRewardType, "string ()")
 		;

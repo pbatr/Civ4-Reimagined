@@ -17979,6 +17979,53 @@ void CvGameTextMgr::setConvertHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlaye
 	}
 }
 
+// Civ4 Reimagined
+void CvGameTextMgr::setCrisisRewardHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlayer, int iReward)
+{
+	const CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+	const CvCrisisRewardInfo& kReward = GC.getCrisisRewardInfo(iReward);
+	const CvWString szBullet = CvWString::format(L"\n%c", gDLL->getSymbolID(BULLET_CHAR));
+
+	szBuffer.append(CvWString::format(SETCOLR L"%s" ENDCOLR, TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"), kReward.getDescription()));
+	szBuffer.append(NEWLINE);
+	szBuffer.append(kReward.getStrategy());
+
+	if (kReward.isGoldenAge())
+	{
+		szBuffer.append(szBullet);
+		szBuffer.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_HELP_GOLDEN_AGE", kPlayer.getGoldenAgeLength()));
+	}
+	if (kReward.isFreeCivicChange())
+	{
+		szBuffer.append(szBullet);
+		szBuffer.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_HELP_FREE_CIVIC_CHANGE"));
+	}
+	if (kPlayer.getCrisisRewardGold(iReward) != 0)
+	{
+		szBuffer.append(szBullet);
+		szBuffer.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_HELP_GOLD", kPlayer.getCrisisRewardGold(iReward)));
+	}
+	if (kPlayer.getCrisisRewardResearch(iReward) != 0)
+	{
+		szBuffer.append(szBullet);
+		szBuffer.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_HELP_RESEARCH", kPlayer.getCrisisRewardResearch(iReward)));
+	}
+	if (kPlayer.getCrisisRewardUnits(iReward) > 0)
+	{
+		const UnitTypes eUnit = kPlayer.getCapitalCity()->getConscriptUnit();
+		if (eUnit != NO_UNIT)
+		{
+			szBuffer.append(szBullet);
+			szBuffer.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_HELP_UNITS", kPlayer.getCrisisRewardUnits(iReward), GC.getUnitInfo(eUnit).getTextKeyWide()));
+		}
+	}
+	if (kPlayer.getCrisisRewardInstability(iReward) != 0)
+	{
+		szBuffer.append(szBullet);
+		szBuffer.append(gDLL->getText("TXT_KEY_CRISIS_REWARD_HELP_INSTABILITY", kPlayer.getCrisisRewardInstability(iReward), kReward.getInstabilityPercent()));
+	}
+}
+
 void CvGameTextMgr::setRevolutionHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlayer, CivicTypes* paeNewCivics)
 {
 	if (GET_PLAYER(ePlayer).isAnarchy())
@@ -18001,7 +18048,7 @@ void CvGameTextMgr::setRevolutionHelp(CvWStringBuffer& szBuffer, PlayerTypes ePl
 		if (paeNewCivics != NULL)
 		{
 			// Check ideology change first (more fundamental restriction)
-			if (!kPlayer.isGoldenAge())
+			if (!kPlayer.hasFreeCivicChange())
 			{
 				const IdeologyTypes eCurrentIdeology = kPlayer.getIdeology();
 				const IdeologyTypes eNewIdeology = kPlayer.computeIdeologyFromCivics(paeNewCivics);

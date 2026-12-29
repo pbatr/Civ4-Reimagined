@@ -19039,7 +19039,12 @@ bool CvCorporationInfo::read(CvXMLLoadUtility* pXML)
 //------------------------------------------------------------------------------------------------------
 DllExport CvCrisisRewardInfo::CvCrisisRewardInfo() :
 m_iDuration(0),
-m_iFreeCivicChange(0)
+m_bGoldenAge(false),
+m_bFreeCivicChange(false),
+m_iGoldPerPopulation(0),
+m_iResearchPerPopulation(0),
+m_iCitiesPerUnit(0),
+m_iInstabilityPercent(0)
 {
 	reset();
 }
@@ -19059,7 +19064,12 @@ DllExport void CvCrisisRewardInfo::reset()
 {
 	CvHotkeyInfo::reset();
 	m_iDuration = 0;
-	m_iFreeCivicChange = 0;
+	m_bGoldenAge = false;
+	m_bFreeCivicChange = false;
+	m_iGoldPerPopulation = 0;
+	m_iResearchPerPopulation = 0;
+	m_iCitiesPerUnit = 0;
+	m_iInstabilityPercent = 0;
 	m_szCrisisType.clear();
 	m_szRewardType.clear();
 }
@@ -19074,14 +19084,45 @@ void CvCrisisRewardInfo::setDuration(int i)
 	m_iDuration = i; 
 }
 
-int CvCrisisRewardInfo::getFreeCivicChange() const
+bool CvCrisisRewardInfo::isGoldenAge() const
 {
-	return m_iFreeCivicChange; 
+	return m_bGoldenAge;
 }
 
-void CvCrisisRewardInfo::setFreeCivicChange(int i)
+bool CvCrisisRewardInfo::isFreeCivicChange() const
 {
-	m_iFreeCivicChange = i; 
+	return m_bFreeCivicChange;
+}
+
+int CvCrisisRewardInfo::getGoldPerPopulation() const
+{
+	return m_iGoldPerPopulation;
+}
+
+int CvCrisisRewardInfo::getResearchPerPopulation() const
+{
+	return m_iResearchPerPopulation;
+}
+
+int CvCrisisRewardInfo::getCitiesPerUnit() const
+{
+	return m_iCitiesPerUnit;
+}
+
+int CvCrisisRewardInfo::getInstabilityPercent() const
+{
+	return m_iInstabilityPercent;
+}
+
+bool CvCrisisRewardInfo::isAvailableAfter(CrisisTypes eCrisis) const
+{
+	static const TCHAR* const aszCrisisTypes[NUM_CRISIS_TYPES] = { "CRISIS_POLITICAL", "CRISIS_ECONOMIC", "CRISIS_HEALTH" };
+
+	if (eCrisis <= NO_CRISIS || eCrisis >= NUM_CRISIS_TYPES)
+	{
+		return false;
+	}
+	return strcmp(getCrisisType(), "CRISIS_ALL") == 0 || strcmp(getCrisisType(), aszCrisisTypes[eCrisis]) == 0;
 }
 
 const TCHAR* CvCrisisRewardInfo::getCrisisType() const
@@ -19119,7 +19160,12 @@ bool CvCrisisRewardInfo::read(CvXMLLoadUtility* pXML)
 	}
 
 	pXML->GetChildXmlValByName(&m_iDuration, "Duration");
-	pXML->GetChildXmlValByName(&m_iFreeCivicChange, "FreeCivicChange");
+	pXML->GetChildXmlValByName(&m_bGoldenAge, "bGoldenAge");
+	pXML->GetChildXmlValByName(&m_bFreeCivicChange, "bFreeCivicChange");
+	pXML->GetChildXmlValByName(&m_iGoldPerPopulation, "iGoldPerPopulation");
+	pXML->GetChildXmlValByName(&m_iResearchPerPopulation, "iResearchPerPopulation");
+	pXML->GetChildXmlValByName(&m_iCitiesPerUnit, "iCitiesPerUnit");
+	pXML->GetChildXmlValByName(&m_iInstabilityPercent, "iInstabilityPercent");
 	pXML->GetChildXmlValByName(m_szCrisisType, "CrisisType");
 	pXML->GetChildXmlValByName(m_szRewardType, "RewardType");
 

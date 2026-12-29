@@ -336,7 +336,9 @@ public:
 	void AI_setCityTargetTimer(int iTurns);
 	// K-Mod end
 
-	int AI_calculateGoldenAgeValue(bool bConsiderRevolution = true) const;
+	int AI_calculateGoldenAgeValue() const;
+	int AI_bestCrisisReward() const; // Civ4 Reimagined
+	void AI_keepIdeology(std::vector<CivicTypes>& aeCivics) const; // Civ4 Reimagined
 
 	void AI_doCommerce();
 

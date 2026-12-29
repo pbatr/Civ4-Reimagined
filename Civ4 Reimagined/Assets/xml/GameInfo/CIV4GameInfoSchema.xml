@@ -1645,17 +1645,27 @@
 	<ElementType name="CrisisType" content="textOnly"/>
 	<ElementType name="RewardType" content="textOnly"/>
 	<ElementType name="Duration" content="textOnly" dt:type="int"/>
-	<ElementType name="FreeCivicChange" content="textOnly" dt:type="int"/>
+	<ElementType name="bGoldenAge" content="textOnly" dt:type="boolean"/>
+	<ElementType name="bFreeCivicChange" content="textOnly" dt:type="boolean"/>
+	<ElementType name="iGoldPerPopulation" content="textOnly" dt:type="int"/>
+	<ElementType name="iResearchPerPopulation" content="textOnly" dt:type="int"/>
+	<ElementType name="iCitiesPerUnit" content="textOnly" dt:type="int"/>
+	<ElementType name="iInstabilityPercent" content="textOnly" dt:type="int"/>
 
 	<ElementType name="CrisisRewardInfo" content="eltOnly">
 		<element type="Type"/>
 		<element type="Description"/>
-		<element type="Civilopedia"/>
+		<element type="Civilopedia" minOccurs="0"/>
 		<element type="Strategy"/>
 		<element type="CrisisType"/>
-		<element type="RewardType"/>
-		<element type="Duration"/>
-		<element type="FreeCivicChange"/>
+		<element type="RewardType" minOccurs="0"/>
+		<element type="Duration" minOccurs="0"/>
+		<element type="bGoldenAge" minOccurs="0"/>
+		<element type="bFreeCivicChange" minOccurs="0"/>
+		<element type="iGoldPerPopulation" minOccurs="0"/>
+		<element type="iResearchPerPopulation" minOccurs="0"/>
+		<element type="iCitiesPerUnit" minOccurs="0"/>
+		<element type="iInstabilityPercent" minOccurs="0"/>
 	</ElementType>
 
 	<ElementType name="CrisisRewards" content="eltOnly">
