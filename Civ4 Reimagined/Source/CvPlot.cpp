@@ -6159,6 +6159,7 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 		// Civ4 Reimagined
 		if (GC.getGameINLINE().isFinalInitialized())
 		{
+			CvCity* pCity = NULL;
 			CvPlot* pLoopPlot;
 			
 			for (int iI = -2; iI <= 2; iI++)
@@ -6168,7 +6169,10 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 					if (std::abs(iI) + std::abs(iJ) < 4)
 					{
 						pLoopPlot = GC.getMapINLINE().plot(getX_INLINE() + iI, getY_INLINE() + iJ);
-						CvCity* pCity = pLoopPlot != NULL ? pLoopPlot->getPlotCity() : NULL; // NULL outside of the map
+						if (pLoopPlot != NULL)
+						{
+							pCity = pLoopPlot->getPlotCity();
+						}
 						if (pCity != NULL)
 						{
 							pCity->updateNumBonusesInFatCross();
@@ -9431,7 +9435,7 @@ void CvPlot::doCulture()
 						/* original bts code
 						if ((GC.getGameINLINE().getSorenRandNum(iCityStrength, "Revolt #2") > iGarrison) || pCity->isBarbarian())*/
 						// Note: Pr( [0, S+2G] > 3G) = (S-G)/(S+2*G).   c.f. (S-G)/S
-						if ((GC.getGameINLINE().getSorenRandNum(iCityStrength+2*iGarrison, "Revolt #2") > 3*iGarrison) || pCity->isBarbarian())
+						if ((GC.getGameINLINE().getSorenRandNum(std::min((int)MAX_UNSIGNED_SHORT, iCityStrength+2*iGarrison), "Revolt #2") > 3*iGarrison) || pCity->isBarbarian())
 /*
 ** K-Mod end (2 / 2)
 */

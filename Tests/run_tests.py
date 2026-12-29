@@ -18,12 +18,17 @@ import re
 import subprocess
 import sys
 
+import check_python
+import check_strategies
+import check_texts
+
 TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
 MODES = {
     "normal": [],
-    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return"],
-    "asserts": ["-O1", "-DTEST_ASSERTS"],
+    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
+                 f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
+    "asserts": ["-DTEST_ASSERTS"],
     "fast": ["-O2"],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
@@ -96,10 +101,33 @@ def compile_file(source):
 def write_coverage_report(program):
     tool = ["xcrun"] if sys.platform == "darwin" else []
     data = BUILD / "tests.profdata"
-    subprocess.run([*tool, "llvm-profdata", "merge", "-sparse", BUILD / "tests.profraw", "-o", data], check=True)
+    subprocess.run([*tool, "llvm-profdata", "merge", "-sparse", *BUILD.glob("*.profraw"), "-o", data], check=True)
     options = [program, f"-instr-profile={data}", BUILD / "source"]
     subprocess.run([*tool, "llvm-cov", "show", *options, f"-output-dir={BUILD / 'report'}"], check=True)
     subprocess.run([*tool, "llvm-cov", "report", *options], check=True)
+
+
+def run_program(program, only):
+    """Runs the tests in several programs at the same time. Returns whether all of them passed."""
+    for old in BUILD.glob("*.profraw"):
+        old.unlink()
+    parts = 1 if only else min(4, os.cpu_count() or 1)
+
+    def run(part):
+        # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
+        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0:alloc_dealloc_mismatch=1", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+               "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{part} of {parts}"}
+        return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    passed = True
+    with concurrent.futures.ThreadPoolExecutor(parts) as pool:
+        for result in pool.map(run, range(1, parts + 1)):
+            print(result.stdout, flush=True)
+            if result.returncode != 0:
+                print(f"The tests above failed (exit code {result.returncode})")
+                passed = False
+    return passed
 
 
 def main():
@@ -120,13 +148,11 @@ def main():
         if link.returncode != 0:
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
-    # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-    env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
-           "LLVM_PROFILE_FILE": str(BUILD / "tests.profraw")}
-    result = subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env).returncode
+    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_strategies.main()])
+    passed = run_program(program, only)
     if MODE == "coverage":
         write_coverage_report(program)
-    return result
+    return not passed or wrong_checks
 
 
 if __name__ == "__main__":

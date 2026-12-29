@@ -2103,8 +2103,8 @@ void CvGame::normalizeAddExtras()
 		shuffleArray(aiShuffle, NUM_CITY_PLOTS, getMapRand());
 		
 		// Civ4 Reimagined
-		UnitTypes eUniqueUnit;
-		BonusTypes eUniqueBonus;
+		UnitTypes eUniqueUnit = NO_UNIT;
+		BonusTypes eUniqueBonus = NO_BONUS;
 		bool bHasUniqueBonus = false;
 		
 		for (int iK = 0; iK < GC.getNumUnitClassInfos(); iK++)
@@ -3190,7 +3190,13 @@ void CvGame::implementDeal(PlayerTypes eWho, PlayerTypes eOtherWho, CLinkList<Tr
 
 	pDeal = addDeal();
 	pDeal->init(pDeal->getID(), eWho, eOtherWho);
+	const int iDeal = pDeal->getID();
 	pDeal->addTrades(pOurList, pTheirList, !bForce);
+	// Civ4 Reimagined: the trades can end the deal itself, for example when they lead to a war between the partners
+	if (getDeal(iDeal) != pDeal)
+	{
+		return;
+	}
 	if ((pDeal->getLengthFirstTrades() == 0) && (pDeal->getLengthSecondTrades() == 0))
 	{
 		pDeal->kill();

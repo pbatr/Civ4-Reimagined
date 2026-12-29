@@ -933,4 +933,32 @@
 		<DefineName>WW_UNIT_KILLED_DEFENDING</DefineName>
 		<iDefineIntVal>1</iDefineIntVal>
 	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_ALLOW_UNITS_OUTSIDE_CITIES</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_MAX_UNITS_PER_CITY</DefineName>
+		<iDefineIntVal>2</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_POPULATION_COST</DefineName>
+		<iDefineIntVal>150</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_POPULATION_COST_INCREASE</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_CULTURE_COST</DefineName>
+		<iDefineIntVal>110</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_VISIBILITY_COST</DefineName>
+		<iDefineIntVal>2</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_VISIBILITY_COST_INCREASE</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
 </Civ4Defines>

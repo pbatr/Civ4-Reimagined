@@ -6658,7 +6658,7 @@ bool CvUnit::canDiscover(const CvPlot* pPlot) const
 
 bool CvUnit::discover()
 {
-	TechTypes eDiscoveryTech;
+	TechTypes eDiscoveryTech = NO_TECH;
 
 	if (!canDiscover(plot()))
 	{
@@ -14019,7 +14019,8 @@ bool CvUnit::canCoastalRaidAt(const CvPlot* pPlot, int iX, int iY) const
 		return false;
 	}
 
-	if (!pPlot->canSeePlot(pTargetPlot, getTeam(), airRange(), getFacingDirection(true)))
+	// Ships have no air range. With a range of 0 they would only see higher land next to them.
+	if (!pPlot->canSeePlot(pTargetPlot, getTeam(), 1, getFacingDirection(true)))
 	{
 		return false;
 	}

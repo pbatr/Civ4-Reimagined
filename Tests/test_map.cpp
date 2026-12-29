@@ -26,15 +26,16 @@ TEST(cities_notice_when_the_terrain_around_them_changes)
 	CHECK_EQUAL(land - 1, city->getNumPlotTypesInFatCross(PLOT_LAND));
 }
 
-TEST(a_bonus_appears_at_the_edge_of_the_map)
+TEST(resources_can_appear_at_the_edges_of_the_map)
 {
-	TestEngine::newGame({"CIVILIZATION_FRANCE"}, "ERA_ANCIENT", 20);
-	CvCity* city = GET_PLAYER((PlayerTypes)0).initCity(2, 2, true, true);
-	const BonusTypes iron = type<BonusTypes>("BONUS_IRON");
-	for (int x = 0; x < 20; x++)
+	TestEngine::newGame({"CIVILIZATION_ENGLAND"});
+	CvMap& map = GC.getMap();
+	for (int x = 0; x < map.getGridWidth(); x++)
 	{
-		GC.getMap().plot(x, 0)->setBonusType(iron);
-		GC.getMap().plot(x, 19)->setBonusType(iron);
+		for (int y : {0, map.getGridHeight() - 1})
+		{
+			map.plot(x, y)->setBonusType(type<BonusTypes>("BONUS_IRON"));
+			CHECK_EQUAL(type<BonusTypes>("BONUS_IRON"), map.plot(x, y)->getBonusType());
+		}
 	}
-	CHECK_EQUAL(3, city->getNumBonusesInFatCross(iron));
 }

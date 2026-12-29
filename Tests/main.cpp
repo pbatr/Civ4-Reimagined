@@ -19,6 +19,7 @@ void failTest(const char* file, int line, const std::string& message)
 }
 
 // Usage: tests <fixture XML folder> <mod XML folder> [only run tests whose name contains this]
+// PART="1 of 4" only runs every fourth test, so that several programs can share the work.
 int main(int argc, char** argv)
 {
 	setvbuf(stdout, NULL, _IONBF, 0);
@@ -35,10 +36,16 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
+	int part = 1, parts = 1, number = 0;
+	if (getenv("PART"))
+		sscanf(getenv("PART"), "%d of %d", &part, &parts);
+
 	int run = 0, failed = 0;
 	for (const Test& test : tests())
 	{
 		if (argc > 3 && test.name.find(argv[3]) == std::string::npos)
+			continue;
+		if (number++ % parts != part - 1)
 			continue;
 		run++;
 		const int before = failures;
@@ -56,5 +63,5 @@ int main(int argc, char** argv)
 	for (const auto& failed : TestEngine::failedAsserts())
 		printf("assert failed %dx: %s\n", failed.second, failed.first.c_str());
 	printf("\n%d tests, %d failed\n", run, failed);
-	return failed > 0 || run == 0;
+	return failed > 0 || number == 0;
 }
