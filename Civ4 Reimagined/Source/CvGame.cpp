@@ -2103,8 +2103,8 @@ void CvGame::normalizeAddExtras()
 		shuffleArray(aiShuffle, NUM_CITY_PLOTS, getMapRand());
 		
 		// Civ4 Reimagined
-		UnitTypes eUniqueUnit;
-		BonusTypes eUniqueBonus;
+		UnitTypes eUniqueUnit = NO_UNIT;
+		BonusTypes eUniqueBonus = NO_BONUS;
 		bool bHasUniqueBonus = false;
 		
 		for (int iK = 0; iK < GC.getNumUnitClassInfos(); iK++)

@@ -6673,7 +6673,7 @@ bool CvUnit::canDiscover(const CvPlot* pPlot) const
 
 bool CvUnit::discover()
 {
-	TechTypes eDiscoveryTech;
+	TechTypes eDiscoveryTech = NO_TECH;
 
 	if (!canDiscover(plot()))
 	{

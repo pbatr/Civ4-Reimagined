@@ -6107,7 +6107,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 
 
 	/* ------------------ Building Value  ------------------ */
-	bool bEnablesWonder;
+	bool bEnablesWonder = false;
 	int iTechBuildingValue = AI_techBuildingValue(eTech, bAsync, bEnablesWonder); // changed by K-Mod
 	logBBAI("	AI_techBuildingValue: %d", iTechBuildingValue);
 	iValue += iTechBuildingValue;
@@ -7241,6 +7241,12 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 {
 	PROFILE_FUNC();
 	FAssertMsg(!isAnarchy(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
+
+	// Civ4 Reimagined: Barbarians can't create projects, and rating The Internet for them overflows.
+	if (isBarbarian())
+	{
+		return 0;
+	}
 
 	long iTotalValue = 0;
 	std::vector<const CvCity*> relevant_cities; // (this will be populated when we find a building that needs to be evaluated)
