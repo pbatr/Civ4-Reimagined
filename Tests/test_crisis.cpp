@@ -722,6 +722,65 @@ TEST(starving_cities_shrink_faster_during_a_famine)
 	CHECK_EQUAL(23, city->getPopulation());
 }
 
+// -------- Strikes --------
+
+static CvPlayer& newGameWithUnits()
+{
+	newGame();
+	foundCity(1, 5, 5, 5);
+	giveUnits(1, "UNIT_WARRIOR", 60, 5, 5);
+	return player(1);
+}
+
+struct PlayerAccess : CvPlayer
+{
+	using CvPlayer::doGold;
+};
+
+// How many units are lost in one turn with too little (or enough) gold
+static int unitsLost(CvPlayer& p, bool strike)
+{
+	const int units = p.getNumUnits();
+	p.setGold(0);
+	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? -1000 : 1000);
+	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 1);
+	(p.*&PlayerAccess::doGold)();
+	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? 1000 : -1000);
+	CHECK(p.isStrike() == strike);
+	return units - p.getNumUnits();
+}
+
+TEST(a_strike_takes_more_units_each_turn)
+{
+	CvPlayer& p = newGameWithUnits();
+	for (const int lost : {0, 1, 1, 2, 2, 3})
+		CHECK_EQUAL(lost, unitsLost(p, true));
+}
+
+TEST(old_strikes_are_forgotten)
+{
+	CvPlayer& p = newGameWithUnits();
+	for (int i = 0; i < 6; i++)
+		unitsLost(p, true);
+	for (int i = 0; i < 15; i++)
+		CHECK_EQUAL(0, unitsLost(p, false));
+	CHECK_EQUAL(3, p.getStrikeTurns());
+	for (int i = 0; i < 50; i++)
+		CHECK_EQUAL(0, unitsLost(p, false));
+	CHECK_EQUAL(0, p.getStrikeTurns());
+	for (const int lost : {0, 1, 1, 2})
+		CHECK_EQUAL(lost, unitsLost(p, true));
+}
+
+TEST(a_strike_every_other_turn_still_costs_units)
+{
+	CvPlayer& p = newGameWithUnits();
+	int lost = 0;
+	for (int i = 0; i < 10; i++)
+		lost += unitsLost(p, true) + unitsLost(p, false);
+	CHECK(lost >= 5);
+}
+
 // -------- Multiplayer --------
 
 // Where the rebels of a civil war appear, and which units they are

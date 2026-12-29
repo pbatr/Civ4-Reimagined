@@ -18399,6 +18399,12 @@ void CvPlayer::doGold()
 	else
 	{
 		setStrike(false);
+
+		// Civ4 Reimagined: Forget old strikes, but only gradually. Otherwise a strike every other turn would cost no units.
+		if (getStrikeTurns() > 0 && GC.getGameINLINE().getGameTurn() % 5 == 0)
+		{
+			changeStrikeTurns(-1);
+		}
 	}
 }
 
