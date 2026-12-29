@@ -18802,6 +18802,24 @@ void CvPlayerAI::AI_doCommerce()
 
 			// K-Mod
 			int iCap = 20;
+
+			// Civ4 Reimagined: Angry citizens attract rebels during a civil war. So look at the angriest city, not at the average.
+			// There are no rebels at the capital.
+			if (isCivilWarCrisis())
+			{
+				iCap = 40;
+
+				for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+				{
+					const int iHappinessPer = pLoopCity->getCommerceHappinessPer(COMMERCE_CULTURE);
+					if (iHappinessPer > 0 && pLoopCity->angryPopulation() > 0 && (!pLoopCity->isCapital() || getNumCities() == 1))
+					{
+						// This is rounded down below.
+						const int iNeededPercent = (pLoopCity->angryPopulation() * 100 + iHappinessPer - 1) / iHappinessPer;
+						iIdealPercent = std::max(iIdealPercent, iNeededPercent + iCommerceIncrement - 1);
+					}
+				}
+			}
 			if (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE2) && !bFirstTech)
 			{
 				iIdealPercent+=5;

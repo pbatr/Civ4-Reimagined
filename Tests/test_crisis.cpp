@@ -846,6 +846,45 @@ TEST(the_ai_values_happiness_twice_during_a_civil_war)
 	CHECK_EQUAL(2 * loss, ai.AI_getHappinessWeight(-1, 0));
 }
 
+// How much culture the AI chooses if the capital and another city have this many angry citizens
+static int culturePercent(int angryInCapital, int angryInOtherCity, bool civilWar)
+{
+	CvPlayerAI& ai = newAIGame(3);
+	giveTech(1, "TECH_DRAMA");
+	for (int i = 0; i < 3; i++)
+		foundCity(1, 9 + 4 * i, 9, 12);
+	ai.setGold(10000);
+	ai.setIsCivilWarCrisis(civilWar);
+	CvCity* capital = ai.getCapitalCity();
+	CvCity* other = NULL;
+	int loop;
+	for (CvCity* city = ai.firstCity(&loop); city != NULL; city = ai.nextCity(&loop))
+	{
+		city->setNumRealBuilding(type<BuildingTypes>("BUILDING_THEATRE"), 1);
+		if (city != capital)
+			other = city;
+		city->changeExtraHappiness(city->unhappyLevel() - city->happyLevel());
+	}
+	capital->changeExtraHappiness(-angryInCapital);
+	other->changeExtraHappiness(-angryInOtherCity);
+	CHECK_EQUAL(angryInCapital, capital->angryPopulation());
+	CHECK_EQUAL(angryInOtherCity, other->angryPopulation());
+	ai.AI_doCommerce();
+	CHECK(!civilWar || angryInOtherCity > 6 || other->angryPopulation() == 0);
+	return ai.getCommercePercent(COMMERCE_CULTURE);
+}
+
+TEST(the_ai_calms_every_city_with_culture_during_a_civil_war)
+{
+	CHECK_EQUAL(0, culturePercent(0, 1, false));
+	CHECK_EQUAL(10, culturePercent(0, 1, true)); // 17 happiness at 100%
+	CHECK_EQUAL(20, culturePercent(0, 2, true));
+	CHECK_EQUAL(30, culturePercent(0, 5, true));
+	CHECK_EQUAL(40, culturePercent(0, 9, true)); // the limit
+	CHECK_EQUAL(0, culturePercent(0, 0, true));
+	CHECK_EQUAL(0, culturePercent(1, 0, true)); // no rebels at the capital
+}
+
 TEST(the_ai_knows_when_inflation_will_cause_a_strike)
 {
 	CvPlayerAI& ai = newAIGame();
