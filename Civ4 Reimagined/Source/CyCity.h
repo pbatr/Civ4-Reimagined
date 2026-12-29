@@ -146,6 +146,9 @@ public:
 	int healthRate(bool bNoAngry, int iExtra);															 
 	int foodConsumption(bool bNoAngry, int iExtra);												 
 	int foodDifference(bool bBottom, bool bIgnoreFoodProduction = false);
+	int getSharedFood(); // Civ4 Reimagined
+	int getFoodImportLimit(); // Civ4 Reimagined
+	bool isBreadbasket(); // Civ4 Reimagined
 	int growthThreshold();
 	int productionLeft();
 	int hurryCost(bool bExtra);																						 

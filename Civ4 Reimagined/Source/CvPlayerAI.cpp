@@ -16778,15 +16778,17 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		// Civ4 Reimagined
 		int iCapitalExtraYieldFromCityPercent = kCivic.getCapitalExtraYieldFromCityPercent(iI);
 
-		// Civ4 Reimagined: What the capital could import in addition. About every sixth city is a breadbasket and sends 4 food.
+		// Civ4 Reimagined: What the capital could import in addition, if there is that much food.
+		// About every sixth city is a breadbasket and sends 4 food.
 		int iCapitalFoodImport = 0;
 		if (iI == YIELD_FOOD && pCapital != NULL && !isNoCapital() && pCapital->getCultureLevel() != NO_CULTURELEVEL)
 		{
 			const int iImportPercent = std::max(kCivic.getCapitalFoodImportPercent(), eLegacyCivic != NO_CIVIC ? GC.getCivicInfo(eLegacyCivic).getCapitalFoodImportPercent() : 0);
 			if (iImportPercent > 0)
 			{
-				const int iExtraImport = GC.getCultureLevelInfo(pCapital->getCultureLevel()).getFoodImport() * (iImportPercent - 100) / 100;
-				iCapitalFoodImport = std::min(iExtraImport, iCities * 2 / 3);
+				const int iLimit = GC.getCultureLevelInfo(pCapital->getCultureLevel()).getFoodImport();
+				const int iSupply = iCities * 2 / 3;
+				iCapitalFoodImport = std::min(iLimit * iImportPercent / 100, iSupply) - std::min(iLimit, iSupply);
 			}
 		}
 

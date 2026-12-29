@@ -1589,4 +1589,84 @@
 		<Tag>TXT_KEY_MISC_LOST_FOOD_SUPPLY</Tag>
 		<English>%s1_CityName no longer gets [ICON_FOOD] from %s2_CityName! The shortage causes health instability until other Breadbaskets replace it.</English>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET</Tag>
+		<English>Breadbasket</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET_HELP</Tag>
+		<English>The city stops growing, works the plots with the most [ICON_FOOD] and sends its surplus to cultural centers.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET_CENTERS</Tag>
+		<English>Centers in range and how much [ICON_FOOD] arrives: %s1</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET_NO_CENTER</Tag>
+		<English>No connected cultural center within %d1 plots: the city only stops growing.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET_NO_CENTER_CONNECTED</Tag>
+		<English>No connected cultural center: the city only stops growing.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET_LOCK</Tag>
+		<English>The decision is final for %d1 [NUM1:turn:turns].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BREADBASKET_LOCKED</Tag>
+		<English>[COLOR_WARNING_TEXT]Can be changed again in %d1 [NUM1:turn:turns].[COLOR_REVERT]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_SENDS</Tag>
+		<English>Sends %d1[ICON_FOOD] to %s2</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_SENDS_NOTHING</Tag>
+		<English>This Breadbasket sends no [ICON_FOOD]: it has no surplus, or no cultural center in range needs it.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_IMPORTS</Tag>
+		<English>Gets %d1[ICON_FOOD] from %s2</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_LIMIT</Tag>
+		<English>This cultural center can import up to %d1[ICON_FOOD] from Breadbaskets.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_ONLY_CAPITAL</Tag>
+		<English>Our government reserves the [ICON_FOOD] from Breadbaskets for the Capital.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_NEEDS_CULTURE</Tag>
+		<English>Cities can import [ICON_FOOD] from Breadbaskets when their culture is %s1_CultureLevel.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_FOOD_SHARING_LOST_SUPPLY</Tag>
+		<English>[COLOR_WARNING_TEXT]An enemy cut off [ICON_FOOD]. The shortage causes health instability for up to %d1 [NUM1:turn:turns].[COLOR_REVERT]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TECH_FOOD_TRANSPORT_UNLIMITED</Tag>
+		<English>[ICON_BULLET]Breadbaskets can send [ICON_FOOD] to every connected city</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TECH_FOOD_TRANSPORT_RANGE</Tag>
+		<English>[ICON_BULLET]%D1 Range of Breadbaskets</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TECH_FOOD_TRANSPORT_LOSS</Tag>
+		<English>[ICON_BULLET]%D1%% [ICON_FOOD] lost on the way from Breadbaskets</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TECH_FOOD_TRANSPORT_LOSS_PER_PLOT</Tag>
+		<English>[ICON_BULLET]%D1%% [ICON_FOOD] lost on the way from Breadbaskets for each plot</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CONCEPT_FOOD_SHARING</Tag>
+		<English>Breadbaskets</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CONCEPT_FOOD_SHARING_PEDIA</Tag>
+		<English>[H1]Breadbaskets[\H1][PARAGRAPH:2]A city can feed others. Turn it into a Breadbasket with the button in the city screen: it stops growing, its citizens work the plots with the most [ICON_FOOD], and the surplus goes to your cultural centers.[PARAGRAPH:1][H2]Cultural centers[\H2][NEWLINE]Culture decides how much [ICON_FOOD] a city can import each turn:[NEWLINE]. Refined: 4[NEWLINE]. Influential: 8[NEWLINE]. Legendary: 16[NEWLINE]The center with the most culture is served first. A center that has reached its happiness limit only takes what it needs to feed its people. Imported [ICON_FOOD] never speeds up Settlers, Workers or armies.[PARAGRAPH:1][H2]Range and losses[\H2][NEWLINE]Both cities must be connected. At first [ICON_FOOD] travels up to 6 plots, and 10% are lost, plus 2% for each plot. Engineering extends the range to 9 plots and reduces the losses. With the Railroad every connected city is in range, and with Refrigeration nothing is lost anymore. Foreign culture in a Breadbasket keeps its share of the [ICON_FOOD].[PARAGRAPH:1][H2]A lasting decision[\H2][NEWLINE]You can take a change back in the same turn. After that, the role is fixed for 10 turns at normal speed.[PARAGRAPH:1][H2]Government[\H2][NEWLINE]Under Dynasticism only the Capital imports [ICON_FOOD], but twice as much. Breadbaskets do not count as food shortages under Communism.[PARAGRAPH:1][H2]War[\H2][NEWLINE]Protect your Breadbaskets! If an enemy conquers one or cuts its connection, the missing [ICON_FOOD] causes health instability for some turns, until other Breadbaskets replace it. That can end in a famine.</English>
+	</TEXT>
 </Civ4GameText>

@@ -121,5 +121,10 @@
 			<Description>TXT_KEY_CONCEPT_INSTABILITY</Description>
 			<Civilopedia>TXT_KEY_CONCEPT_INSTABILITY_PEDIA</Civilopedia>
 		</NewConceptInfo>
+		<NewConceptInfo>
+			<Type>CONCEPT_FOOD_SHARING</Type>
+			<Description>TXT_KEY_CONCEPT_FOOD_SHARING</Description>
+			<Civilopedia>TXT_KEY_CONCEPT_FOOD_SHARING_PEDIA</Civilopedia>
+		</NewConceptInfo>
 	</NewConceptInfos>
 </Civ4NewConceptInfos>

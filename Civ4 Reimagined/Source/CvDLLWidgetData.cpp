@@ -257,6 +257,10 @@ void CvDLLWidgetData::parseHelp(CvWStringBuffer &szBuffer, CvWidgetDataStruct &w
 		parseInstabilityProgressBarHelp(widgetDataStruct, szBuffer);
 		break;
 
+	case WIDGET_HELP_FOOD_SHARING:
+		parseFoodSharingHelp(widgetDataStruct, szBuffer);
+		break;
+
 	case WIDGET_HELP_SELECTED:
 		parseSelectedHelp(widgetDataStruct, szBuffer);
 		break;
@@ -4608,6 +4612,13 @@ void CvDLLWidgetData::parseEmphasizeHelp(CvWidgetDataStruct &widgetDataStruct, C
 
 	pHeadSelectedCity = gDLL->getInterfaceIFace()->getHeadSelectedCity();
 
+	// Civ4 Reimagined
+	if (pHeadSelectedCity != NULL && GC.getEmphasizeInfo((EmphasizeTypes)widgetDataStruct.m_iData1).isAvoidGrowth())
+	{
+		GAMETEXT.setBreadbasketHelp(szBuffer, *pHeadSelectedCity);
+		return;
+	}
+
 	if (pHeadSelectedCity != NULL)
 	{
 		if (pHeadSelectedCity->AI_isEmphasize((EmphasizeTypes)widgetDataStruct.m_iData1))
@@ -5175,6 +5186,18 @@ void CvDLLWidgetData::parseSlaveryBarHelp(CvWidgetDataStruct &widgetDataStruct, 
 	if (NO_PLAYER != GC.getGame().getActivePlayer())
 	{
 		GAMETEXT.parseSlaveryBarHelp(szBuffer, GET_PLAYER(GC.getGame().getActivePlayer()));
+	}
+}
+
+
+// Civ4 Reimagined
+void CvDLLWidgetData::parseFoodSharingHelp(CvWidgetDataStruct &widgetDataStruct, CvWStringBuffer &szBuffer)
+{
+	const CvCity* pHeadSelectedCity = gDLL->getInterfaceIFace()->getHeadSelectedCity();
+
+	if (pHeadSelectedCity != NULL)
+	{
+		GAMETEXT.setFoodSharingHelp(szBuffer, *pHeadSelectedCity);
 	}
 }
 

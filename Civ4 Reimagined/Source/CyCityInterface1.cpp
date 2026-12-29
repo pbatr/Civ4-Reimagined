@@ -138,6 +138,9 @@ void CyCityPythonInterface1(python::class_<CyCity>& x)
 		.def("healthRate", &CyCity::healthRate, "int (bool bNoAngry, int iExtra)")
 		.def("foodConsumption", &CyCity::foodConsumption, "int (bool bNoAngry, int iExtra)")
 		.def("foodDifference", &CyCity::foodDifference, "int (bool bBottom, bool bIgnoreFoodProduction) - result of getYieldRate(Food) - foodConsumption()")
+		.def("getSharedFood", &CyCity::getSharedFood, "int () - imported food, negative if the city sends food") // Civ4 Reimagined
+		.def("getFoodImportLimit", &CyCity::getFoodImportLimit, "int ()") // Civ4 Reimagined
+		.def("isBreadbasket", &CyCity::isBreadbasket, "bool ()") // Civ4 Reimagined
 		.def("growthThreshold", &CyCity::growthThreshold, "int () - value needed for growth")
 		.def("productionLeft", &CyCity::productionLeft, "int () - result of (getProductionNeeded() - getProduction()")
 		.def("hurryCost", &CyCity::hurryCost, "int (bool bExtra)")

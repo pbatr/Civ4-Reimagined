@@ -2,6 +2,7 @@
 #include "Testing.h"
 #include "engine/MemoryStream.h"
 #include "CvCityAI.h"
+#include "CvGameTextMgr.h"
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 
@@ -618,4 +619,69 @@ TEST(automated_workers_value_food_more_for_breadbaskets)
 	city->setBreadbasketFoodValue(20);
 	city->AI_getYieldMultipliers(breadbasketFood, production, commerce, desired);
 	CHECK(breadbasketFood > food);
+}
+
+// -------- Texts --------
+
+static std::wstring foodText(CvCity* city)
+{
+	CvWStringBuffer text;
+	GAMETEXT.setFoodSharingHelp(text, *city);
+	return text.getCString();
+}
+static std::wstring buttonText(CvCity* city)
+{
+	CvWStringBuffer text;
+	GAMETEXT.setBreadbasketHelp(text, *city);
+	return text.getCString();
+}
+static bool has(const std::wstring& text, const std::wstring& part) { return text.find(part) != std::wstring::npos; }
+
+TEST(the_city_screen_explains_shared_food)
+{
+	Supply s = startSupply();
+	s.center->setName(L"Thebes", false);
+	s.breadbasket->setName(L"Memphis", false);
+	CHECK(has(foodText(s.center), L"4") && has(foodText(s.center), L"from Memphis"));
+	CHECK(has(foodText(s.breadbasket), L"to Thebes"));
+	CHECK(!has(foodText(s.center), L"enemy"));
+	declareWar();
+	cutTheRoad(7);
+	shareFood();
+	CHECK(has(foodText(s.center), L"enemy"));
+	CHECK(has(foodText(s.breadbasket), L"sends no"));
+	s.center->setCulture((PlayerTypes)0, 0, true, true);
+	CHECK(has(foodText(s.center), L"culture"));
+	for (const std::string& problem : TestEngine::textProblems())
+		failTest(__FILE__, __LINE__, problem);
+}
+
+TEST(the_breadbasket_button_explains_the_role)
+{
+	Supply s = startSupply();
+	s.center->setName(L"Thebes", false);
+	CHECK(has(buttonText(s.breadbasket), L"Thebes (80%)"));
+	CHECK(has(buttonText(s.breadbasket), L"final"));
+	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 3);
+	CHECK(has(buttonText(s.breadbasket), L"changed again in 7"));
+	CHECK(has(buttonText(s.center), L"No connected"));
+	giveTech("TECH_RAILROAD");
+	CHECK(!has(buttonText(s.center), L"1006"));
+	for (const std::string& problem : TestEngine::textProblems())
+		failTest(__FILE__, __LINE__, problem);
+}
+
+TEST(techs_and_civics_explain_their_effect_on_breadbaskets)
+{
+	startGame();
+	const auto tech = [](const char* name) { CvWStringBuffer text; GAMETEXT.setTechHelp(text, type<TechTypes>(name)); return std::wstring(text.getCString()); };
+	CHECK(has(tech("TECH_ENGINEERING"), L"+3 Range"));
+	CHECK(has(tech("TECH_RAILROAD"), L"every connected city"));
+	CHECK(has(tech("TECH_REFRIGERATION"), L"-5%"));
+	CHECK(!has(tech("TECH_MYSTICISM"), L"Breadbasket"));
+	CvWStringBuffer civic;
+	GAMETEXT.parseCivicInfo(civic, type<CivicTypes>("CIVIC_DYNASTICISM"));
+	CHECK(has(civic.getCString(), L"100% more"));
+	for (const std::string& problem : TestEngine::textProblems())
+		failTest(__FILE__, __LINE__, problem);
 }

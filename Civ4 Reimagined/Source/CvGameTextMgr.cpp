@@ -8673,6 +8673,9 @@ void CvGameTextMgr::setTechHelp(CvWStringBuffer &szBuffer, TechTypes eTech, bool
 	//	Increases worker build rate...
 	buildWorkerRateString(szBuffer, eTech, true, bPlayerContext);
 
+	// Civ4 Reimagined: Range and losses of breadbaskets
+	buildFoodTransportString(szBuffer, eTech);
+
 	//	Trade Routed per city change...
 	buildTradeRouteString(szBuffer, eTech, true, bPlayerContext);
 
@@ -14877,6 +14880,145 @@ void CvGameTextMgr::buildWorkerRateString(CvWStringBuffer &szBuffer, TechTypes e
 			szBuffer.append(NEWLINE);
 		}
 		szBuffer.append(gDLL->getText("TXT_KEY_UNIT_WORKERS_FASTER", GC.getTechInfo(eTech).getWorkerSpeedModifier()));
+	}
+}
+
+// Civ4 Reimagined
+void CvGameTextMgr::buildFoodTransportString(CvWStringBuffer &szBuffer, TechTypes eTech)
+{
+	const CvTechInfo& kTech = GC.getTechInfo(eTech);
+
+	if (kTech.getFoodTransportRangeChange() >= MAX_FOOD_TRANSPORT_RANGE)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_TECH_FOOD_TRANSPORT_UNLIMITED"));
+	}
+	else if (kTech.getFoodTransportRangeChange() != 0)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_TECH_FOOD_TRANSPORT_RANGE", kTech.getFoodTransportRangeChange()));
+	}
+
+	if (kTech.getFoodTransportLossChange() != 0)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_TECH_FOOD_TRANSPORT_LOSS", kTech.getFoodTransportLossChange()));
+	}
+
+	if (kTech.getFoodTransportLossPerPlotChange() != 0)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_TECH_FOOD_TRANSPORT_LOSS_PER_PLOT", kTech.getFoodTransportLossPerPlotChange()));
+	}
+}
+
+// Civ4 Reimagined: Where the city's food comes from or goes to
+void CvGameTextMgr::setFoodSharingHelp(CvWStringBuffer &szBuffer, const CvCity& city)
+{
+	const CvPlayer& kOwner = GET_PLAYER(city.getOwnerINLINE());
+	CvWString szPartners;
+	bool bFirst = true;
+
+	for (size_t i = 0; i < city.getFoodPartners().size(); i++)
+	{
+		const CvCity* pPartner = kOwner.getCity(city.getFoodPartners()[i]);
+
+		if (pPartner != NULL)
+		{
+			setListHelp(szPartners, L"", pPartner->getName().GetCString(), L", ", bFirst);
+			bFirst = false;
+		}
+	}
+
+	if (city.getSharedFood() < 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_SENDS", -city.getSharedFood(), szPartners.GetCString()));
+	}
+	else if (city.isBreadbasket())
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_SENDS_NOTHING"));
+	}
+	else if (city.getFoodImportLimit() > 0)
+	{
+		if (city.getSharedFood() > 0 && !szPartners.empty())
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_IMPORTS", city.getSharedFood(), szPartners.GetCString()));
+			szBuffer.append(NEWLINE);
+		}
+
+		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_LIMIT", city.getFoodImportLimit()));
+	}
+	else if (kOwner.getFoodImportPercent(&city) == 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_ONLY_CAPITAL"));
+	}
+	else
+	{
+		for (int iI = 0; iI < GC.getNumCultureLevelInfos(); iI++)
+		{
+			if (GC.getCultureLevelInfo((CultureLevelTypes)iI).getFoodImport() > 0)
+			{
+				szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_NEEDS_CULTURE", GC.getCultureLevelInfo((CultureLevelTypes)iI).getTextKeyWide()));
+				break;
+			}
+		}
+	}
+
+	if (city.getLostFoodSupplyTurns() > 0)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_LOST_SUPPLY", city.getLostFoodSupplyTurns()));
+	}
+}
+
+// Civ4 Reimagined: The button that turns a city into a breadbasket
+void CvGameTextMgr::setBreadbasketHelp(CvWStringBuffer &szBuffer, const CvCity& city)
+{
+	const CvPlayer& kOwner = GET_PLAYER(city.getOwnerINLINE());
+
+	szBuffer.append(gDLL->getText(city.isBreadbasket() ? "TXT_KEY_MISC_TURN_OFF" : "TXT_KEY_MISC_TURN_ON"));
+	szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET"));
+	szBuffer.append(NEWLINE);
+	szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET_HELP"));
+
+	// How much food would arrive in which center
+	CvWString szCenters;
+	bool bFirst = true;
+	int iLoop;
+
+	for (const CvCity* pLoopCity = kOwner.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kOwner.nextCity(&iLoop))
+	{
+		if (pLoopCity->getFoodImportLimit() > 0 && kOwner.canTransportFood(&city, pLoopCity))
+		{
+			const int iDistance = plotDistance(city.getX_INLINE(), city.getY_INLINE(), pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE());
+			setListHelp(szCenters, L"", CvWString::format(L"%s (%d%%)", pLoopCity->getName().GetCString(), kOwner.getFoodTransportPercent(iDistance)).GetCString(), L", ", bFirst);
+			bFirst = false;
+		}
+	}
+
+	szBuffer.append(NEWLINE);
+	if (!bFirst)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET_CENTERS", szCenters.GetCString()));
+	}
+	else if (kOwner.getFoodTransportRange() >= MAX_FOOD_TRANSPORT_RANGE)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET_NO_CENTER_CONNECTED"));
+	}
+	else
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET_NO_CENTER", kOwner.getFoodTransportRange()));
+	}
+
+	if (city.getBreadbasketLockTurns() > 0)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET_LOCKED", city.getBreadbasketLockTurns()));
+	}
+	else if (!bFirst)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_BREADBASKET_LOCK", CvCity::getBreadbasketLockLength()));
 	}
 }
 

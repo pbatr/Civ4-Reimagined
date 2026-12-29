@@ -8768,6 +8768,10 @@ void CvCity::setBreadbasket(EmphasizeTypes eEmphasize, bool bNewValue)
 {
 	if (AI_isEmphasize(eEmphasize) == bNewValue || getBreadbasketLockTurns() > 0)
 	{
+		if (getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
+		{
+			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true); // The clicked button must not stay switched.
+		}
 		return;
 	}
 

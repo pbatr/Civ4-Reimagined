@@ -282,6 +282,7 @@ class CvCustomizableDomesticAdvisor:
 				("PRODUCTION",				38,		"int",	None,					None,					0,									self.calculateProduction,				None,						"self.hammerIcon"),
 				("RELIGIONS",				90,		"text",	None,					None,					0,									self.calculateReligions,				None,						"localText.getText(\"TXT_KEY_ADVISOR_RELIGION\", ()).upper()"),
 				("RESEARCH",				38,		"int",	None,					CyCity.getCommerceRate, CommerceTypes.COMMERCE_RESEARCH,	None,									None,						"self.researchIcon"),
+				("SHARED_FOOD",				38,		"int",	None,					None,					0,									self.calculateSharedFood,				None,						"u\"+/-\" + self.foodIcon"), # Civ4 Reimagined
 				("SPECIALISTS",				209,	"text",	None,					None,					0,									self.calculateSpecialists,				None,						"localText.getText(\"TXT_KEY_CONCEPT_SPECIALISTS\", ()).upper()"),
 				("THREATS",					60,		"text",	None,					None,					0,									self.calculateThreats,					None,						"u\"Threats\""),
 				("TRADE",					30,		"int",	None,					None,					0,									self.calculateTrade,					None,						"self.tradeIcon"),
@@ -1283,6 +1284,10 @@ class CvCustomizableDomesticAdvisor:
 		else:
 			nFood = city.foodDifference (True, False)
 		return nFood
+
+	# Civ4 Reimagined: imported food, negative if the city sends food to cultural centers
+	def calculateSharedFood (self, city, szKey, arg):
+		return city.getSharedFood()
 
 	def calculateProduction (self, city, szKey, arg):
 		return unicode(city.getCurrentProductionDifference (True, False))

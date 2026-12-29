@@ -590,6 +590,24 @@ int CyCity::foodDifference(bool bBottom, bool bIgnoreFoodProduction)
 	return m_pCity ? m_pCity->foodDifference(bBottom, bIgnoreFoodProduction) : -1;
 }
 
+// Civ4 Reimagined
+int CyCity::getSharedFood()
+{
+	return m_pCity ? m_pCity->getSharedFood() : 0;
+}
+
+// Civ4 Reimagined
+int CyCity::getFoodImportLimit()
+{
+	return m_pCity ? m_pCity->getFoodImportLimit() : 0;
+}
+
+// Civ4 Reimagined
+bool CyCity::isBreadbasket()
+{
+	return m_pCity ? m_pCity->isBreadbasket() : false;
+}
+
 int CyCity::growthThreshold()
 {
 	return m_pCity ? m_pCity->growthThreshold() : -1;

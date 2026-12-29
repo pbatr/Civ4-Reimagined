@@ -963,7 +963,7 @@ public:
 	
 	// Civ4 Reimagined
 	// Civ4 Reimagined: Food sharing
-	int getFoodTransportRange() const;
+	int getFoodTransportRange() const; // MAX_FOOD_TRANSPORT_RANGE or more: every connected city
 	int getFoodTransportPercent(int iDistance) const;
 	bool canTransportFood(const CvCity* pFrom, const CvCity* pTo) const;
 	bool isFoodCenterInRange(const CvCity* pCity) const;
