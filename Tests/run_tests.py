@@ -16,6 +16,8 @@ import re
 import subprocess
 import sys
 
+import check_python
+import check_strategies
 import check_texts
 
 TESTS = pathlib.Path(__file__).resolve().parent
@@ -142,11 +144,11 @@ def main():
         if link.returncode != 0:
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
-    wrong_texts = not only and check_texts.main()
+    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_strategies.main()])
     passed = run_program(program, only)
     if MODE == "coverage":
         write_coverage_report(program)
-    return not passed or wrong_texts
+    return not passed or wrong_checks
 
 
 if __name__ == "__main__":
