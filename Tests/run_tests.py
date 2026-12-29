@@ -109,7 +109,7 @@ def run_program(program, only):
 
     def run(part):
         # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0:alloc_dealloc_mismatch=1", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
                "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{part} of {parts}"}
         return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
