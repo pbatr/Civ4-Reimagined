@@ -228,6 +228,8 @@ import CvUtil
 import CvMapGeneratorUtil 
 
 from array import array
+from bisect import bisect_left,bisect_right
+from collections import deque
 from random import random,randint,seed
 from CvMapGeneratorUtil import BonusBalancer #Civ4 Reimagined
 import math
@@ -1120,11 +1122,13 @@ def ShrinkMap(largeMap,lWidth,lHeight,sWidth,sHeight):
             yyStop = int((y + 1) * yScale)
             if yyStop < ((y + 1) * yScale):
                 yyStop += 1
+            yyStop = min(yyStop,lHeight) #rounding can go past the end
             for yy in range(yyStart,yyStop):
                 xxStart = int(x * xScale)
                 xxStop = int((x + 1) * xScale)
                 if xxStop < ((x + 1) * xScale):
                     xxStop += 1
+                xxStop = min(xxStop,lWidth)
                 for xx in range(xxStart,xxStop):
 ##                    print "  xx = %d, yy = %d" % (xx,yy)
                     weight = GetWeight(x,y,xx,yy,xScale,yScale)
@@ -1305,6 +1309,9 @@ def FindValueFromPercent(mmap,width,height,percent,tolerance,greaterThan):
 ##    print "desired percent = %f" % percent
 ##    print "minV = %f, maxV = %f" % (minV,maxV)
     
+    #sorted once, so that each guess only needs a quick search
+    values = [v for v in mmap[:height*width] if v != 0.0]
+    values.sort()
     threshold = mid
     thresholdChange = mid
     iterations = 0
@@ -1315,15 +1322,10 @@ def FindValueFromPercent(mmap,width,height,percent,tolerance,greaterThan):
             print "can't find value within tolerance, end value = "
             print "threshold = %f, thresholdChange = %f" % (threshold, thresholdChange)
             break #close enough
-        matchCount = 0
-        for i in range(height*width):
-            if mmap[i] != 0.0:
-                if greaterThan == True:
-                    if(mmap[i] > threshold):
-                        matchCount += 1
-                else:
-                    if(mmap[i] < threshold):  
-                        matchCount += 1
+        if greaterThan == True:
+            matchCount = len(values) - bisect_right(values,threshold)
+        else:
+            matchCount = bisect_left(values,threshold)
 ##        print "current threshold = %f" % threshold
 ##        print "current thresholdChange = %f" % thresholdChange
 ##        print "matchCount = %d" % matchCount
@@ -1580,7 +1582,7 @@ class HeightMap :
         borderMap = array('i')#this will help in later distance calculations
         self.plateHeightMap = array('d')
         preSmoothMap = array('d')
-        growthPlotList = list()
+        growthPlotList = deque()
         plateList = list()
         maxDistance = math.sqrt(pow(float(mc.distanceFilterSize/2),2) + pow(float(mc.distanceFilterSize/2),2))
         #initialize maps
@@ -1595,13 +1597,15 @@ class HeightMap :
         plateList.append(Plate(0,-1,-1))#zero placeholder (very silly I know)
         #seed plates
         for i in range(1,mc.hmNumberOfPlates + 1):
+            if len(plateList) < i:
+                break #there was no room for the previous plate
             #first find a random seed point that is not blocked by
             #previous points
             iterations = 0
             while(True):
                 iterations += 1
                 if iterations > 10000:
-                    raise ValueError, "endless loop in region seed placement"
+                    break #no room left, so make do with the plates placed so far
                 seedX = PRand.randint(0,mc.hmWidth + 1)
                 seedY = PRand.randint(0,mc.hmHeight + 1)
                 n = GetHmIndex(seedX,seedY)
@@ -1626,7 +1630,7 @@ class HeightMap :
         iterations = 0
         while(len(growthPlotList) > 0):
             iterations += 1
-            if iterations > 200000:
+            if iterations > 200000 + 20*mc.hmWidth*mc.hmHeight:
                 self.printPlateMap(self.plateMap)
                 print "length of growthPlotList = %d" % (len(growthPlotList))
                 raise ValueError, "endless loop in plate growth"
@@ -1659,7 +1663,7 @@ class HeightMap :
             #delete it if no room left
             if roomLeft:
                 growthPlotList.append(plot)
-            del growthPlotList[0]
+            growthPlotList.popleft()
                             
 ##        self.printPlateMap(self.plateMap)
 
@@ -1669,7 +1673,7 @@ class HeightMap :
         NEfound = False
         SEfound = False
         SWfound = False
-        for plate in plateList:
+        for plate in plateList[1:]: #without the placeholder
             if plate.GetQuadrant() == plate.NW and NWfound == False:
                 plate.raiseOnly = True
                 NWfound = True
@@ -1715,7 +1719,7 @@ class HeightMap :
                         avg += preSmoothMap[ii]
                         if isBorder and plateID != self.plateMap[ii].plateID:
                             distance = math.sqrt(pow(float(y - yy),2) + pow(float(x - xx),2))
-                            if distance < self.plateMap[ii].distanceList[plateID]:
+                            if distance < self.plateMap[ii].distanceList.get(plateID,maxDistance):
                                 self.plateMap[ii].distanceList[plateID] = distance
                 avg = avg/float(contributers)
                 self.plateHeightMap[i] = avg
@@ -1727,7 +1731,9 @@ class HeightMap :
         for i in range(mc.hmWidth*mc.hmHeight):
             avgRippleTop = 0.0
             avgRippleBottom = 0.0
-            for plateID in range(1,mc.hmNumberOfPlates + 1):
+            nearPlates = self.plateMap[i].distanceList.keys()
+            nearPlates.sort()
+            for plateID in nearPlates:
                 distanceWeight = maxDistance - self.plateMap[i].distanceList[plateID]
 #                print "a1 = %f, a2 = %f" % (plateList[self.plateMap[i].plateID].angle,plateList[plateID].angle)
                 if plateList[plateID].seedX < plateList[self.plateMap[i].plateID].seedX:
@@ -1791,7 +1797,7 @@ class HeightMap :
 
     def rotateMap(self):
 
-	if mc.noRotate != 0:
+	if mc.noRotate != 0 or not mc.WrapX:
 		return
 
         # This rotates a map east or west so that the map wraps around where
@@ -1849,15 +1855,13 @@ class HeightMap :
         self.heightMap = newHeightMap
         
     def calculateSeaLevel(self):
+        #don't change mc.landPercent, it is used again if the map is regenerated
+        landPercent = mc.landPercent
         if mc.patience == 0:
-            mc.landPercent *= 2
-            if mc.landPercent > 1:
-                mc.landPercent = 1
+            landPercent = min(1,landPercent * 2)
         if mc.patience == 1:
-            mc.landPercent *= 1.5
-            if mc.landPercent > 1:
-                mc.landPercent = 1
-        self.seaLevel = FindValueFromPercent(self.heightMap,mc.hmWidth,mc.hmHeight,mc.landPercent,0.02,True)
+            landPercent = min(1,landPercent * 1.5)
+        self.seaLevel = FindValueFromPercent(self.heightMap,mc.hmWidth,mc.hmHeight,landPercent,0.02,True)
         return
     
     def isBelowSeaLevel(self,x,y):
@@ -2069,9 +2073,7 @@ class Plate :
 class PlatePlot :
     def __init__(self,plateID,maxDistance):
         self.plateID = plateID
-        self.distanceList = list()
-        for i in range(mc.hmNumberOfPlates + 1):
-            self.distanceList.append(maxDistance)
+        self.distanceList = {} #distance to plates that are nearer than maxDistance
             
 class ClimateMap :
     def __init__(self):
@@ -2089,24 +2091,30 @@ class ClimateMap :
         self.initializeTempMap(winterSunMap,-mc.tropicsLatitude)
 
         #smooth both sun maps into the temp maps
-        for y in range(0,mc.hmHeight):
-            for x in range(0,mc.hmWidth):
-                contributers = 0
-                summerAvg = 0
-                winterAvg = 0
-                i = GetHmIndex(x,y)
-                for yy in range(y - mc.filterSize/2,y + mc.filterSize/2 + 1,1):
-                    for xx in range(x - mc.filterSize/2,x + mc.filterSize/2 + 1,1):
-                        ii = GetHmIndex(xx,yy)
-                        if ii == -1:
-                            continue
-                        contributers += 1
-                        summerAvg += summerSunMap[ii]
-                        winterAvg += winterSunMap[ii]
-                summerAvg = summerAvg/float(contributers)
-                winterAvg = winterAvg/float(contributers)
-                self.summerTempsMap.append(summerAvg)
-                self.winterTempsMap.append(winterAvg)
+        half = mc.filterSize/2
+        size = 2*half + 1
+        for sunMap,tempsMap in ((summerSunMap,self.summerTempsMap),(winterSunMap,self.winterTempsMap)):
+            #each row is widened by what is beyond the edges, so that it can be sliced
+            rows = list()
+            for y in range(mc.hmHeight):
+                row = sunMap[y*mc.hmWidth:(y + 1)*mc.hmWidth].tolist()
+                if mc.WrapX:
+                    row = row[-half:] + row + row[:half]
+                rows.append(row)
+            for y in range(mc.hmHeight):
+                if mc.WrapY:
+                    near = [rows[yy % mc.hmHeight] for yy in range(y - half,y + half + 1)]
+                else:
+                    near = rows[max(0,y - half):y + half + 1]
+                for x in range(mc.hmWidth):
+                    if mc.WrapX:
+                        start,stop = x,x + size
+                    else:
+                        start,stop = max(0,x - half),min(mc.hmWidth,x + half + 1)
+                    total = 0
+                    for row in near:
+                        total = sum(row[start:stop],total)
+                    tempsMap.append(total/float(len(near)*(stop - start)))
                 
         #create average temp map
         for y in range(mc.hmHeight):
@@ -2206,7 +2214,7 @@ class ClimateMap :
                 
     def dropRain(self,plotList, tempMap, bGeostrophic, windZones):
         countRemaining = len(plotList)
-        bDebug = True #Civ4 Reimagined
+        bDebug = False
         for plot in plotList:
             i = GetHmIndex(plot.x,plot.y)
             if bDebug:
@@ -2635,6 +2643,8 @@ class SmallMaps :
                     for direction in range(1,9,1):
                         xx,yy = GetXYFromDirection(x,y,direction)
                         ii = GetIndex(xx,yy)
+                        if ii == -1:
+                            continue
                         if self.plotMap[ii] != mc.HILLS:
                             allHills = False
                     if allHills == True:
@@ -2648,6 +2658,8 @@ class SmallMaps :
                     for direction in range(1,9,1):
                         xx,yy = GetXYFromDirection(x,y,direction)
                         ii = GetIndex(xx,yy)
+                        if ii == -1:
+                            continue
                         if self.plotMap[ii] != mc.PEAK:
                             allPeaks = False
 			else:
@@ -2772,6 +2784,8 @@ class SmallMaps :
                     for direction in range(1,9,1):
                         xx,yy = GetXYFromDirection(x,y,direction)
                         ii = GetIndex(xx,yy)
+                        if ii == -1:
+                            continue
                         if self.terrainMap[ii] == mc.SNOW or self.terrainMap[ii] == mc.TUNDRA:
                             higherFound = True
                     if higherFound and self.plotMap[i] != mc.LAND:
@@ -3129,6 +3143,8 @@ class PangaeaBreaker :
             return
         for x in range(x1,x2 + 1):
             i = GetHmIndex(x,y)
+            if i == -1:
+                continue
 ##            sm.terrainMap[i] = mc.OCEAN
             hm.heightMap[i] = 0.0
 ##            sm.plotMap[i] = mc.OCEAN
@@ -3175,7 +3191,7 @@ class PangaeaBreaker :
     
     def createDistanceMap(self):
         self.distanceMap = array('i')
-        processQueue = []
+        processQueue = deque()
         for y in range(mc.hmHeight):
             for x in range(mc.hmWidth):
                 if hm.isBelowSeaLevel(x,y):
@@ -3185,13 +3201,14 @@ class PangaeaBreaker :
                     processQueue.append((x,y))
                     
         while len(processQueue) > 0:
-            x,y = processQueue[0]
+            x,y = processQueue.popleft()
             i = GetHmIndex(x,y)
-            del processQueue[0]
             distanceToLand = self.distanceMap[i]
             for direction in range(1,9,1):
                 xx,yy = GetXYFromDirection(x,y,direction)
                 ii = GetHmIndex(xx,yy)
+                if ii == -1:
+                    continue
                 neighborDistanceToLand = self.distanceMap[ii]
                 if neighborDistanceToLand > distanceToLand + 1:
                     self.distanceMap[ii] = distanceToLand + 1
@@ -3239,35 +3256,21 @@ class PangaeaBreaker :
         n = 0
         for s in C:
 ##            print "s at %d,%d index %d is neighbors with" % (s.x,s.y,n)
-            #Check 4 nieghbors
-            xx = s.x - gap
-            if xx < 0:
-                xx = mc.hmWidth/gap * gap
-            i = GetHmIndex(xx,s.y)
-            if i != -1 and self.areaMap.areaMap[i] == ID:
-                s.neighborList.append(indexMap[i])
-##                print "%d,%d index %d" % (xx,s.y,indexMap[i])
-            xx = s.x + gap
-            if xx >= mc.hmWidth:
-                xx = 0
-            i = GetHmIndex(xx,s.y)
-            if i != -1 and self.areaMap.areaMap[i] == ID:
-                s.neighborList.append(indexMap[i])
-##                print "%d,%d index %d" % (xx,s.y,indexMap[i])
-            yy = s.y - gap
-            if yy < 0:
-                yy = mc.hmHeight/gap * gap
-            i = GetHmIndex(s.x,yy)
-            if i != -1 and self.areaMap.areaMap[i] == ID:
-                s.neighborList.append(indexMap[i])
-##                print "%d,%d index %d" % (s.x,yy,indexMap[i])
-            yy = s.y + gap
-            if yy > mc.hmHeight:
-                yy = 0
-            i = GetHmIndex(s.x,yy)
-            if i != -1 and self.areaMap.areaMap[i] == ID:
-                s.neighborList.append(indexMap[i])
-##                print "%d,%d index %d" % (s.x,yy,indexMap[i])
+            #Check 4 neighbors, only going around the map where it wraps
+            for dx,dy in ((-gap,0),(gap,0),(0,-gap),(0,gap)):
+                xx = s.x + dx
+                yy = s.y + dy
+                if mc.WrapX and xx < 0:
+                    xx = (mc.hmWidth - 1)/gap * gap
+                elif mc.WrapX and xx >= mc.hmWidth:
+                    xx = 0
+                if mc.WrapY and yy < 0:
+                    yy = (mc.hmHeight - 1)/gap * gap
+                elif mc.WrapY and yy >= mc.hmHeight:
+                    yy = 0
+                i = GetHmIndex(xx,yy)
+                if i != -1 and self.areaMap.areaMap[i] == ID:
+                    s.neighborList.append(indexMap[i])
 
             n += 1
 
@@ -3328,9 +3331,9 @@ class PangaeaBreaker :
             while len(S) > 0:
                 w = S.pop()
                 for v in P[w]:
-                    delta[v] = delta[v] + (sigma[v]/sigma[w]) * (1 + delta[w])
-                    if w != s:
-                        C[w].centrality = C[w].centrality + delta[w]
+                    delta[v] = delta[v] + (float(sigma[v])/sigma[w]) * (1 + delta[w])
+                if w != s:
+                    C[w].centrality = C[w].centrality + delta[w]
 ##            print s
         
         return C
@@ -3608,7 +3611,8 @@ class Areamap :
             xStop = 0 - (self.mapWidth*20)
         else:
             xStop = -1
-        for xLeftExtreme in range(seg.xLeft - landOffset,xStop,-1):
+        xLeftExtreme = seg.xLeft - landOffset
+        for xLeftExtreme in xrange(seg.xLeft - landOffset,xStop,-1):
             i = self.getIndex(xLeftExtreme,seg.y + seg.dy)
             if debugReport:
                 print "xLeftExtreme = %(xl)4d" % {'xl':xLeftExtreme}
@@ -3636,7 +3640,11 @@ class Areamap :
             xStop = self.mapWidth*20
         else:
             xStop = self.mapWidth
-        for xRightExtreme in range(seg.xLeft + lineFound - landOffset,xStop,1):
+        xStart = seg.xLeft + lineFound - landOffset
+        if mc.WrapX == False:
+            xStart = max(0,xStart)
+            xLeftExtreme = max(0,xLeftExtreme)
+        for xRightExtreme in xrange(xStart,xStop):
             if debugReport:            
                 print "xRightExtreme = %(xr)4d" % {'xr':xRightExtreme}
             i = self.getIndex(xRightExtreme,seg.y + seg.dy)
@@ -3679,6 +3687,7 @@ class Areamap :
             if debugReport:
                 print "still needing to stack some segs"
             lineFound = False
+            xRightExtreme += 1 #the line reaches the edge of the map
             #put same direction on stack
             newSeg = LineSegment(seg.y + seg.dy,xLeftExtreme,xRightExtreme - 1,seg.dy)
             self.segStack.append(newSeg)
@@ -3717,7 +3726,7 @@ class Areamap :
         return
     def PrintList(self,s):
         for a in s:
-            char = chr(a.ID + 34)
+            char = chr(min(a.ID + 34,255))
             lineString = str(a) + ' ' + char
             print lineString
             
@@ -3819,22 +3828,22 @@ class RiverMap :
                     self.flowMap[i] = self.L 
                     ii = GetIndex(x,y+1)
                     #in the y direction, avoid wrapping
-                    if(y > 0 and self.averageHeightMap[ii] < lowestAlt):
+                    if((mc.WrapY or y < mc.height - 1) and self.averageHeightMap[ii] < lowestAlt):
                         drainList.append(self.N)
                     else:
                         nonDrainList.append(self.N)
                     ii = GetIndex(x,y-1)
-                    if(y < mc.height - 1 and self.averageHeightMap[ii] < lowestAlt):
+                    if((mc.WrapY or y > 0) and self.averageHeightMap[ii] < lowestAlt):
                         drainList.append(self.S)
                     else:
                         nonDrainList.append(self.S)
                     ii = GetIndex(x-1,y)
-                    if(self.averageHeightMap[ii] < lowestAlt):
+                    if(ii != -1 and self.averageHeightMap[ii] < lowestAlt):
                         drainList.append(self.W)
                     else:
                         nonDrainList.append(self.W)
                     ii = GetIndex(x+1,y)
-                    if(self.averageHeightMap[ii] < lowestAlt):
+                    if(ii != -1 and self.averageHeightMap[ii] < lowestAlt):
                         drainList.append(self.E)
                     else:
                         nonDrainList.append(self.E)
@@ -4406,20 +4415,10 @@ class BonusPlacer :
         
         if (bIgnoreArea == False and bonusInfo.isOneArea() == True and
 		mc.spreadResources == False):
-            areaID = plot.getArea()
-            areaFound = False
-            for i in range(len(self.bonusList)):
-                if self.bonusList[i].eBonus == eBonus:
-                    areaList = self.bonusList[i].areaList
-                    for n in range(len(areaList)):
-                        if areaList[n] == areaID:
-                            areaFound = True
-                            break
-                    if areaFound == True:
-                        break
-            if areaFound == False:
+            #Same rule as CvPlot::canHaveBonus, as the DLL places the bonuses now
+            if CyMap().getNumBonuses(eBonus) > 0 and plot.area().getNumBonuses(eBonus) == 0:
                 return False
-                        
+
         return True
     def CalculateNumBonusesToAdd(self,eBonus):
         #This is like the function in CvMapGenerator except it uses
@@ -4540,6 +4539,7 @@ class AreaSuitability :
         
 class StartingPlotFinder :
     def __init__(self):
+        self.plotValues = None
         return
     def SetStartingPlots(self):
         try:
@@ -4566,11 +4566,24 @@ class StartingPlotFinder :
                     shuffledPlayers.append(player_list[iChoosePlayer])
                     del player_list[iChoosePlayer]
 
-            self.startingAreaList = list()
-            for i in range(len(areas)):
-                if areaOldWorld[i] == True and areas[i].getNumTiles() > 45: #Civ4 Reimagined, was 5
-                    startArea = StartingArea(areas[i].getID())
-                    self.startingAreaList.append(startArea)
+            #If there isn't enough room for everybody, take smaller islands too,
+            #then also worse places that are closer to each other, and then the
+            #new world. With a spacing of 1 some players can't found their city
+            #where they start, as the game wants 2 plots between cities.
+            self.plotValues = {}
+            for minTiles,spacing,cullPercent,newWorld in (
+                    (45,3,66.7,False),(5,3,66.7,False),(5,2,50,False),
+                    (0,2,0,False),(0,2,0,True),(0,1,0,True)):
+                self.startingAreaList = list()
+                room = 0
+                for i in range(len(areas)):
+                    if (areaOldWorld[i] == True or newWorld) and areas[i].getNumTiles() > minTiles and not areas[i].isWater(): #Civ4 Reimagined, was 5
+                        startArea = StartingArea(areas[i].getID(),spacing,cullPercent)
+                        self.startingAreaList.append(startArea)
+                        room += len(startArea.plotList)
+                if room >= len(shuffledPlayers):
+                    break
+            self.plotValues = None #bonuses can change from here on
 
             #Get the value of the whole old world
             oldWorldValue = 0
@@ -4589,7 +4602,9 @@ class StartingPlotFinder :
             #continents are *all* quite small. 
             numAreas = max(1,len(self.startingAreaList) - len(shuffledPlayers)/2)
             for i in range(numAreas):
-                if self.startingAreaList[0].rawValue < oldWorldValuePerPlayer:
+                smallest = self.startingAreaList[0]
+                if smallest.rawValue < oldWorldValuePerPlayer and room - len(smallest.plotList) >= len(shuffledPlayers):
+                    room -= len(smallest.plotList)
                     del self.startingAreaList[0]
                 else:
                     break #All remaining should be big enough
@@ -4611,6 +4626,16 @@ class StartingPlotFinder :
             self.startingAreaList.reverse()
             print "number of starting areas is %(s)3d" % {"s":len(self.startingAreaList)}
 
+            #Don't put more players on a continent than there are places to start
+            overflow = 0
+            for startingArea in self.startingAreaList:
+                overflow += max(0,startingArea.idealNumberOfPlayers - len(startingArea.plotList))
+                startingArea.idealNumberOfPlayers = min(startingArea.idealNumberOfPlayers,len(startingArea.plotList))
+            for startingArea in self.startingAreaList:
+                extra = min(overflow,len(startingArea.plotList) - startingArea.idealNumberOfPlayers)
+                startingArea.idealNumberOfPlayers += extra
+                overflow -= extra
+
             iterations = 0
             while True:
                 iterations += 1
@@ -4623,7 +4648,10 @@ class StartingPlotFinder :
                 for startingArea in self.startingAreaList:
                     idealNumbers += startingArea.idealNumberOfPlayers
                 if idealNumbers < len(shuffledPlayers):
-                    self.startingAreaList[0].idealNumberOfPlayers += 1
+                    for startingArea in self.startingAreaList:
+                        if startingArea.idealNumberOfPlayers < len(startingArea.plotList):
+                            startingArea.idealNumberOfPlayers += 1
+                            break
                 elif idealNumbers > len(shuffledPlayers):
                     self.startingAreaList[0].idealNumberOfPlayers -= 1
 
@@ -4727,12 +4755,19 @@ class StartingPlotFinder :
         #salt water vs. fresh
         start = plot
         sPlot = StartPlot(x,y,0)
+        isCoast = sPlot.isCoast()
         for i in range(gc.getNUM_CITY_PLOTS()):
             plot = plotCity(x,y,i)
             if not plot.isWater() and plot.getArea() != start.getArea():
                 food,value = 0,0
             else:
-                food,value = self.getPlotPotentialValue(plot.getX(),plot.getY(),sPlot.isCoast())
+                key = (plot.getX(),plot.getY(),isCoast)
+                if self.plotValues != None and key in self.plotValues:
+                    food,value = self.plotValues[key]
+                else:
+                    food,value = self.getPlotPotentialValue(plot.getX(),plot.getY(),isCoast)
+                    if self.plotValues != None:
+                        self.plotValues[key] = food,value
             totalFood += food
             cPlot = CityPlot(food,value)
             cityPlotList.append(cPlot)
@@ -4758,7 +4793,7 @@ class StartingPlotFinder :
         gc = CyGlobalContext()
         gameMap = CyMap()
         game = gc.getGame()
-        debugOut = True #Civ4 Reimagined
+        debugOut = False
         value = 0
         commerce = 0
         food = 0
@@ -4889,7 +4924,7 @@ class StartingPlotFinder :
     def boostCityPlotValue(self,x,y,bonuses,isCoastalCity):
         mapGen = CyMapGenerator()
         food,value = self.getCityPotentialValue(x,y)
-        debugOut = True #Civ4 Reimagined
+        debugOut = False
         if debugOut: print "Value before boost = %(v)d" % {"v":value}
         gc = CyGlobalContext()
         gameMap = CyMap()
@@ -5039,7 +5074,7 @@ class StartingPlotFinder :
             #loop for flat tiles, this way land is cleared on both hills and flats in FC
             for plot in plotList:
                 featureInfo = gc.getFeatureInfo(plot.getFeatureType())
-                if badFeaturesFound == mc.MaxBadFeaturesInFC:
+                if badFeaturesFound <= mc.MaxBadFeaturesInFC:
                     break
                 if featureInfo != None and plot.getPlotType() == PlotTypes.PLOT_LAND:
                     totalYield = 0
@@ -5131,8 +5166,10 @@ class Improvement :
         self.value = value
 
 class StartingArea :
-    def __init__(self,areaID):
+    def __init__(self,areaID,spacing=3,cullPercent=66.7):
         self.areaID = areaID
+        self.spacing = spacing
+        self.cullPercent = cullPercent
         self.playerList = list()
         self.plotList = list()
         self.distanceTable = array('i')
@@ -5163,7 +5200,7 @@ class StartingArea :
         self.plotList.sort(lambda x, y: cmp(x.localValue, y.localValue))
         
         #To save time and space let's get rid of some of the lesser plots
-        cull = (len(self.plotList) * 2) / 3
+        cull = int(len(self.plotList) * self.cullPercent / 100)
         for i in range(cull):
             del self.plotList[0]
             
@@ -5172,33 +5209,21 @@ class StartingArea :
         #etc.
         self.plotList.reverse()
 ##        print "number of initial plots in areaID = %(a)3d is %(p)5d" % {"a":self.areaID,"p":len(self.plotList)}
-        numPlots = len(self.plotList)
-        for n in range(numPlots):
-            #At some point the length of plot list will be much shorter than at
-            #the beginning of the loop, so it can never end normally
-            if n >= len(self.plotList) - 1:
-                break
-            y = self.plotList[n].y
-            x = self.plotList[n].x
-            for yy in range(y - 3,y + 4):
-                for xx in range(x - 3,x + 4):
-                    if yy < 0 or yy >= mc.height:
-                        continue
-                    xx = xx % mc.width#wrap xx
-                    if xx < 0:
-                        raise ValueError, "xx value not wrapping properly in StartingArea.CalculatePlotList"
-                    for m in range(n,len(self.plotList)):
-                        #At some point the length of plot list will be much shorter than at
-                        #the beginning of the loop, so it can never end normally
-                        if m >= len(self.plotList) - 1:
-                            break
-##                        print "m = %(m)3d, n = %(n)3d" % {"m":m,"n":n}
-                        if self.plotList[m] != self.plotList[n]:
-                            if self.plotList[m].x == xx and self.plotList[m].y == yy:
-##                                print "deleting m = %(m)3d" % {"m":m}
-                                del self.plotList[m]
-##                                print "length of plotList now %(len)4d" % {"len":len(self.plotList)}
-                                 
+        taken = {}
+        spreadList = list()
+        for startPlot in self.plotList:
+            if (startPlot.x,startPlot.y) in taken:
+                continue
+            spreadList.append(startPlot)
+            for yy in range(startPlot.y - self.spacing,startPlot.y + self.spacing + 1):
+                for xx in range(startPlot.x - self.spacing,startPlot.x + self.spacing + 1):
+                    if mc.WrapX:
+                        xx = xx % mc.width
+                    if mc.WrapY:
+                        yy = yy % mc.height
+                    taken[(xx,yy)] = True
+        self.plotList = spreadList
+
 ##        print "number of final plots in areaID = %(a)3d is %(p)5d" % {"a":self.areaID,"p":len(self.plotList)}
                                 
         #At this point we should have a list of the very best places
@@ -5212,7 +5237,6 @@ class StartingArea :
         for n in range(len(self.plotList)):
             #While were already looping lets calculate the raw value
             self.rawValue += self.plotList[n].localValue
-            avgDistance = 0
             for m in range(n,len(self.plotList)):
                 nPlot = gameMap.plot(self.plotList[n].x,self.plotList[n].y)
                 mPlot = gameMap.plot(self.plotList[m].x,self.plotList[m].y)
@@ -5227,8 +5251,9 @@ class StartingArea :
 ##                    {"n":n,"nx":nPlot.getX(),"ny":nPlot.getY(),"m":m,"mx":mPlot.getX(),"my":mPlot.getY(),"d":distance,"nd":newDistance}
                 self.distanceTable[n*len(self.plotList) + m] = distance
                 self.distanceTable[m*len(self.plotList) + n] = distance
-                avgDistance += distance
-            self.plotList[n].avgDistance = avgDistance
+                self.plotList[n].avgDistance += distance
+                if m != n:
+                    self.plotList[m].avgDistance += distance
  
         return
     def FindStartingPlots(self):
@@ -5849,7 +5874,7 @@ def addRivers():
                         ii = GetIndex(xx,yy)
                         if newPlot.isPeak():
                             plot.setPlotType(PlotTypes.PLOT_HILLS,True,True)
-                            sm.plotMap[ii] = mc.HILLS
+                            sm.plotMap[GetIndex(x,y)] = mc.HILLS
                             break
             #possibly changed so checked again
             if plot.isPeak() == True:
@@ -5867,7 +5892,7 @@ def addRivers():
                         ii = GetIndex(xx,yy)
                         if newPlot.isPeak():
                             plot.setPlotType(PlotTypes.PLOT_HILLS,True,True)
-                            sm.plotMap[ii] = mc.HILLS
+                            sm.plotMap[GetIndex(x,y)] = mc.HILLS
                             break
     
 def placeRiversInPlot(x,y):
@@ -6020,6 +6045,8 @@ This function tries to minimize that occurance by replacing it with a
 natural harbor, which looks much better.
 '''
 def makeHarbor(x,y,oceanMap):
+    if sm.plotMap[GetIndex(x,y)] != mc.OCEAN:
+        return
     oceanID = oceanMap.getOceanID()
     i = oceanMap.getIndex(x,y)
     if oceanMap.areaMap[i] != oceanID:
@@ -6118,6 +6145,7 @@ def makeChannel(x,y):
     replaceRivers(x,y)
     i = GetIndex(x,y)
     sm.plotMap[i] = mc.OCEAN
+    sm.heightMap[i] = min(sm.heightMap[i],hm.seaLevel - 0.000001) #so that the ocean map can see it
     return
 def expandLake(x,y,riversIntoLake,oceanMap):
     class LakePlot :
@@ -6341,7 +6369,7 @@ def createIce():
     if signadded == 0:
 	plot = mmap.plot(0,0)
 	CyEngine().addSign(plot, -1, mc.serviceString)    
-	print "Sign added at 0 0" % (x,y)
+	print "Sign added at 0 0"
 
 def addBonuses():
     bp.AddBonuses()
