@@ -741,6 +741,7 @@
 	<ElementType name="iDomesticTradeModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iColonyTradeModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iCapitalTradeModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
+	<ElementType name="iCapitalFoodImportPercent" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="bNoForeignTrade" content="textOnly" dt:type="boolean"/>
 	<ElementType name="bNoCorporations" content="textOnly" dt:type="boolean"/>
 	<ElementType name="bNoForeignCorporations" content="textOnly" dt:type="boolean"/>
@@ -1035,6 +1036,7 @@
 		<element type="iDomesticTradeModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iColonyTradeModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iCapitalTradeModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iCapitalFoodImportPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="bNoForeignTrade"/>
 		<element type="bNoCorporations"/>
 		<element type="bNoForeignCorporations"/>

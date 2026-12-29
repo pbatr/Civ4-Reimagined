@@ -516,6 +516,9 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iSharedFood = 0; // Civ4 Reimagined
 	m_iBreadbasketTurn = -1; // Civ4 Reimagined
 	m_iBreadbasketFoodValue = 0; // Civ4 Reimagined
+	m_iLostSupplyFood = 0; // Civ4 Reimagined
+	m_iLostSupplyTurns = 0; // Civ4 Reimagined
+	m_foodPartners.clear(); // Civ4 Reimagined
 	m_iMaxFoodKeptPercent = 0;
 	m_iOverflowProduction = 0;
 	m_iFeatureProduction = 0;
@@ -8804,7 +8807,7 @@ int CvCity::getFoodImportLimit() const
 		return 0;
 	}
 
-	return GC.getCultureLevelInfo(getCultureLevel()).getFoodImport();
+	return GC.getCultureLevelInfo(getCultureLevel()).getFoodImport() * GET_PLAYER(getOwnerINLINE()).getFoodImportPercent(this) / 100;
 }
 
 
@@ -8856,6 +8859,71 @@ int CvCity::getBreadbasketFoodValue() const
 void CvCity::setBreadbasketFoodValue(int iNewValue)
 {
 	m_iBreadbasketFoodValue = iNewValue;
+}
+
+
+// Civ4 Reimagined
+const std::vector<int>& CvCity::getFoodPartners() const
+{
+	return m_foodPartners;
+}
+
+
+// Civ4 Reimagined
+void CvCity::setFoodPartners(const std::vector<int>& cityIDs)
+{
+	m_foodPartners = cityIDs;
+}
+
+
+// Civ4 Reimagined: An enemy took a breadbasket that fed this city or cut the connection.
+void CvCity::loseFoodSupply(const CvCity* pBreadbasket)
+{
+	if (getSharedFood() <= 0)
+	{
+		return;
+	}
+
+	m_iLostSupplyFood = std::max(m_iLostSupplyFood, getSharedFood());
+	m_iLostSupplyTurns = ROUND_DIVIDE(GC.getDefineINT("LOST_FOOD_SUPPLY_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent(), 100);
+
+	const CvWString szBuffer = gDLL->getText("TXT_KEY_MISC_LOST_FOOD_SUPPLY", getNameKey(), pBreadbasket->getNameKey());
+	gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_DEAL_CANCELLED", MESSAGE_TYPE_MINOR_EVENT, GC.getYieldInfo(YIELD_FOOD).getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_RED"), getX_INLINE(), getY_INLINE(), true, true);
+}
+
+
+// Civ4 Reimagined: The food that is still missing causes health instability, until other breadbaskets replace it or the city gets used to it.
+void CvCity::doLostFoodSupply(int iArrivedFood)
+{
+	if (m_iLostSupplyTurns <= 0)
+	{
+		return;
+	}
+
+	const int iMissing = std::min(m_iLostSupplyFood, getFoodImportNeed()) - iArrivedFood;
+
+	if (iMissing > 0)
+	{
+		const int iInstability = range(iMissing * GC.getDefineINT("LOST_FOOD_SUPPLY_INSTABILITY_PERCENT") / 100, 1, GC.getDefineINT("LOST_FOOD_SUPPLY_MAX_INSTABILITY"));
+		GET_PLAYER(getOwnerINLINE()).changeHealthInstabilityProgress(iInstability, "Lost Food Supply");
+		m_iLostSupplyTurns--;
+	}
+	else
+	{
+		m_iLostSupplyTurns = 0;
+	}
+
+	if (m_iLostSupplyTurns == 0)
+	{
+		m_iLostSupplyFood = 0;
+	}
+}
+
+
+// Civ4 Reimagined
+int CvCity::getLostFoodSupplyTurns() const
+{
+	return m_iLostSupplyTurns;
 }
 
 
@@ -15596,8 +15664,8 @@ void CvCity::doGrowth()
 
 	iDiff = foodDifference();
 
-	// Civ4 Reimagined: Communist regimes suffer instability from food shortages
-	if (iDiff <= 0 && GET_PLAYER(getOwnerINLINE()).getIdeology() == IDEOLOGY_COMMUNISM)
+	// Civ4 Reimagined: Communist regimes suffer instability from food shortages. Breadbaskets don't grow on purpose.
+	if (iDiff <= 0 && (iDiff < 0 || !isBreadbasket()) && GET_PLAYER(getOwnerINLINE()).getIdeology() == IDEOLOGY_COMMUNISM)
 	{
 		GET_PLAYER(getOwnerINLINE()).changeHealthInstabilityProgress(3, "Food Shortage");
 	}
@@ -16795,6 +16863,16 @@ void CvCity::read(FDataStreamBase* pStream)
 		pStream->Read(&m_iSharedFood);
 		pStream->Read(&m_iBreadbasketTurn);
 		pStream->Read(&m_iBreadbasketFoodValue);
+		pStream->Read(&m_iLostSupplyFood);
+		pStream->Read(&m_iLostSupplyTurns);
+
+		int iNumPartners;
+		pStream->Read(&iNumPartners);
+		m_foodPartners.resize(iNumPartners);
+		for (int iI = 0; iI < iNumPartners; iI++)
+		{
+			pStream->Read(&m_foodPartners[iI]);
+		}
 	}
 }
 
@@ -17050,6 +17128,13 @@ void CvCity::write(FDataStreamBase* pStream)
 	pStream->Write(m_iSharedFood);
 	pStream->Write(m_iBreadbasketTurn);
 	pStream->Write(m_iBreadbasketFoodValue);
+	pStream->Write(m_iLostSupplyFood);
+	pStream->Write(m_iLostSupplyTurns);
+	pStream->Write((int)m_foodPartners.size());
+	for (size_t i = 0; i < m_foodPartners.size(); i++)
+	{
+		pStream->Write(m_foodPartners[i]);
+	}
 }
 
 

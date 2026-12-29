@@ -1585,4 +1585,8 @@
 		<English> (Check gold cost and ideology restrictions)</English>
 		<French> (Vérifiez le coût en or et les restrictions d'idéologie)</French>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_LOST_FOOD_SUPPLY</Tag>
+		<English>%s1_CityName no longer gets [ICON_FOOD] from %s2_CityName! The shortage causes health instability until other Breadbaskets replace it.</English>
+	</TEXT>
 </Civ4GameText>

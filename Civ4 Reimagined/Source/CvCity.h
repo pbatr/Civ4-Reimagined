@@ -565,6 +565,11 @@ public:
 	void setSharedFood(int iNewValue);
 	int getBreadbasketFoodValue() const;
 	void setBreadbasketFoodValue(int iNewValue);
+	const std::vector<int>& getFoodPartners() const;
+	void setFoodPartners(const std::vector<int>& cityIDs);
+	void loseFoodSupply(const CvCity* pBreadbasket);
+	void doLostFoodSupply(int iArrivedFood);
+	int getLostFoodSupplyTurns() const;
 
 	int getOverflowProduction() const;																		// Exposed to Python
 	void setOverflowProduction(int iNewValue);											// Exposed to Python
@@ -1263,6 +1268,9 @@ protected:
 	int m_iFoodKept;
 	int m_iSharedFood; // Civ4 Reimagined: imported food each turn, negative if the city sends food
 	int m_iBreadbasketTurn; // Civ4 Reimagined: turn of the last change that locks the role, or -1
+	int m_iLostSupplyFood; // Civ4 Reimagined: food that the city imported before an enemy cut it off
+	int m_iLostSupplyTurns; // Civ4 Reimagined: turns that the loss still causes instability
+	std::vector<int> m_foodPartners; // Civ4 Reimagined: IDs of the cities that this city sends food to or gets food from
 	int m_iBreadbasketFoodValue; // Civ4 Reimagined: what the governor of a breadbasket thinks food is worth, 0 if nobody needs it
 	int m_iMaxFoodKeptPercent;
 	int m_iOverflowProduction;

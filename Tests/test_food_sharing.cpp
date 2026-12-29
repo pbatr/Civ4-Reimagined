@@ -346,15 +346,190 @@ TEST(shared_food_is_saved_and_older_saves_still_load)
 	CHECK_EQUAL(food, city->getSharedFood());
 	CHECK_EQUAL(value, city->getBreadbasketFoodValue());
 
-	// An older save has another version number and ends before the three new numbers.
+	// An older save has another version number and ends before the numbers for food sharing.
 	std::vector<char> bytes(saved.GetEOF());
 	saved.CopyToMem(bytes.data());
 	bytes[0] = 1;
 	MemoryStream old;
-	old.Write((int)bytes.size() - 12, (const byte*)bytes.data());
+	old.Write((int)bytes.size() - 24 - 4 * (int)city->getFoodPartners().size(), (const byte*)bytes.data());
 	old.Rewind();
 	city->CvCity::read(&old);
 	CHECK(old.AtEnd());
 	CHECK_EQUAL(0, city->getSharedFood());
 	CHECK_EQUAL(0, city->getBreadbasketLockTurns());
+}
+
+// -------- Civics --------
+
+static void adopt(const char* civic)
+{
+	const CivicTypes type = ::type<CivicTypes>(civic);
+	player(0).setCivics((CivicOptionTypes)GC.getCivicInfo(type).getCivicOptionType(), type);
+}
+
+TEST(only_the_capital_imports_food_under_dynasticism)
+{
+	startGame();
+	CvCity* capital = foundCity(5, 1, REFINED);
+	CvCity* center = foundCity(9, 1, INFLUENTIAL);
+	CvCity* breadbasket = foundCity(13, 14);
+	buildRoad(5, 13);
+	CHECK(capital->isCapital());
+	CHECK_EQUAL(4, capital->getFoodImportLimit());
+	CHECK_EQUAL(8, center->getFoodImportLimit());
+	adopt("CIVIC_DYNASTICISM");
+	CHECK_EQUAL(8, capital->getFoodImportLimit());
+	CHECK_EQUAL(0, center->getFoodImportLimit());
+	giveTech("TECH_ENGINEERING");
+	makeBreadbasket(breadbasket);
+	shareFood(5);
+	CHECK_EQUAL(8, capital->getSharedFood());
+	CHECK_EQUAL(0, center->getSharedFood());
+}
+
+TEST(dynasticism_gives_no_free_food)
+{
+	startGame();
+	CvCity* capital = foundCity(5, 1);
+	foundCity(9, 1);
+	foundCity(13, 1);
+	const int food = capital->getYieldRate(YIELD_FOOD);
+	adopt("CIVIC_DYNASTICISM");
+	CHECK_EQUAL(food, capital->getYieldRate(YIELD_FOOD));
+}
+
+TEST(a_dynastic_legacy_helps_the_capital_without_starving_the_other_centers)
+{
+	startGame();
+	CvCity* capital = foundCity(5, 1, REFINED);
+	CvCity* center = foundCity(9, 1, INFLUENTIAL);
+	player(0).setLegacyCivic(type<CivicTypes>("CIVIC_DYNASTICISM"));
+	CHECK_EQUAL(8, capital->getFoodImportLimit());
+	CHECK_EQUAL(8, center->getFoodImportLimit());
+}
+
+struct Growth : CvCity
+{
+	using CvCity::doGrowth;
+};
+static void grow(CvCity* city) { (city->*&Growth::doGrowth)(); }
+
+TEST(breadbaskets_are_no_food_shortage_under_communism)
+{
+	startGame();
+	CvCity* city = foundCity(5, 0);
+	giveTech("TECH_UTOPIA");
+	player(0).changeIdeologyInfluence(IDEOLOGY_COMMUNISM, 1000);
+	player(0).updateIdeology();
+	CHECK_EQUAL(IDEOLOGY_COMMUNISM, player(0).getIdeology());
+	player(0).resetInstabilityProgress();
+	grow(city);
+	CHECK_EQUAL(3, player(0).getHealthInstabilityProgress());
+	makeBreadbasket(city);
+	grow(city);
+	CHECK_EQUAL(3, player(0).getHealthInstabilityProgress());
+	setSurplus(city, -2); // but its own people must not starve
+	grow(city);
+	CHECK_EQUAL(6, player(0).getHealthInstabilityProgress());
+}
+
+// -------- Lost supplies --------
+
+static void declareWar() { GET_TEAM(player(1).getTeam()).declareWar(player(0).getTeam(), false, WARPLAN_TOTAL); }
+static void cutTheRoad(int x)
+{
+	GC.getMap().plot(x, 10)->setRouteType(NO_ROUTE, true);
+	player(0).updatePlotGroups();
+}
+static int instabilityAfter(int turns)
+{
+	player(0).resetInstabilityProgress();
+	shareFood(turns);
+	return player(0).getHealthInstabilityProgress();
+}
+
+struct Supply { CvCity *center, *breadbasket; };
+static Supply startSupply()
+{
+	startGame();
+	Supply s;
+	s.center = foundCity(5, 1, REFINED);
+	s.breadbasket = foundCity(10, 9);
+	buildRoad(5, 10);
+	makeBreadbasket(s.breadbasket);
+	shareFood(5);
+	CHECK_EQUAL(4, s.center->getSharedFood());
+	CHECK_EQUAL(1, (int)s.center->getFoodPartners().size());
+	CHECK_EQUAL(s.breadbasket->getID(), s.center->getFoodPartners()[0]);
+	CHECK_EQUAL(s.center->getID(), s.breadbasket->getFoodPartners()[0]);
+	return s;
+}
+
+TEST(a_blocked_supply_causes_instability_for_some_turns)
+{
+	Supply s = startSupply();
+	declareWar();
+	CHECK_EQUAL(0, instabilityAfter(3));
+	cutTheRoad(7);
+	CHECK_EQUAL(2, instabilityAfter(1)); // 4 food are missing
+	CHECK_EQUAL(18, instabilityAfter(30)); // for 9 more turns
+	CHECK_EQUAL(0, instabilityAfter(5));
+	CHECK_EQUAL(0, s.center->getSharedFood());
+}
+
+TEST(a_supply_that_is_lost_in_peace_causes_no_instability)
+{
+	Supply s = startSupply();
+	cutTheRoad(7);
+	CHECK_EQUAL(0, instabilityAfter(10));
+	CHECK_EQUAL(0, s.center->getSharedFood());
+}
+
+TEST(the_instability_ends_when_the_supply_is_back)
+{
+	Supply s = startSupply();
+	declareWar();
+	cutTheRoad(7);
+	CHECK(instabilityAfter(2) > 0);
+	buildRoad(5, 10);
+	shareFood(3);
+	CHECK_EQUAL(4, s.center->getSharedFood());
+	CHECK_EQUAL(0, instabilityAfter(10));
+}
+
+TEST(a_conquered_breadbasket_causes_instability)
+{
+	Supply s = startSupply();
+	declareWar();
+	player(1).acquireCity(s.breadbasket, true, false, false);
+	CvCity* city = GC.getMap().plot(10, 10)->getPlotCity();
+	CHECK_EQUAL(0, city ? city->getSharedFood() : 0);
+	CHECK(s.center->getLostFoodSupplyTurns() > 0);
+	CHECK_EQUAL(20, instabilityAfter(30));
+	CHECK_EQUAL(0, s.center->getSharedFood());
+}
+
+TEST(a_breadbasket_that_is_given_away_causes_no_instability)
+{
+	Supply s = startSupply();
+	player(1).acquireCity(s.breadbasket, false, true, false);
+	CHECK_EQUAL(0, instabilityAfter(10));
+}
+
+TEST(lost_supplies_are_saved)
+{
+	Supply s = startSupply();
+	declareWar();
+	cutTheRoad(7);
+	shareFood();
+	CHECK_EQUAL(9, s.center->getLostFoodSupplyTurns());
+	MemoryStream stream;
+	s.center->CvCity::write(&stream);
+	shareFood(3);
+	CHECK_EQUAL(6, s.center->getLostFoodSupplyTurns());
+	stream.Rewind();
+	s.center->CvCity::read(&stream);
+	CHECK(stream.AtEnd());
+	CHECK_EQUAL(9, s.center->getLostFoodSupplyTurns());
+	CHECK_EQUAL(0, (int)s.center->getFoodPartners().size());
 }

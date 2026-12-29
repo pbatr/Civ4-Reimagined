@@ -968,6 +968,7 @@ public:
 	bool canTransportFood(const CvCity* pFrom, const CvCity* pTo) const;
 	bool isFoodCenterInRange(const CvCity* pCity) const;
 	int calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const;
+	int getFoodImportPercent(const CvCity* pCity) const;
 
 	int getCapitalExtraYieldFromCityPercent(YieldTypes eIndex) const;
 	void changeCapitalExtraYieldFromCityPercent(YieldTypes eIndex, int iChange);

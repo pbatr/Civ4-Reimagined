@@ -2799,6 +2799,22 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 		GET_PLAYER(pOldCity->getOriginalOwner()).changeCitiesLost(-1);
 	}
 
+	// Civ4 Reimagined: The cities that got food from here
+	if (bConquest && pOldCity->isBreadbasket())
+	{
+		const std::vector<int>& centers = pOldCity->getFoodPartners();
+
+		for (size_t i = 0; i < centers.size(); i++)
+		{
+			CvCity* pCenter = GET_PLAYER(pOldCity->getOwnerINLINE()).getCity(centers[i]);
+
+			if (pCenter != NULL)
+			{
+				pCenter->loseFoodSupply(pOldCity);
+			}
+		}
+	}
+
 	if (bConquest)
 	{
 		szBuffer = gDLL->getText("TXT_KEY_MISC_CAPTURED_CITY", pOldCity->getNameKey()).GetCString();
@@ -18405,6 +18421,35 @@ bool CvPlayer::isFoodCenterInRange(const CvCity* pCity) const
 }
 
 
+// Civ4 Reimagined: Some civics reserve the food for the capital, but it can import more. A legacy civic only has the advantage.
+int CvPlayer::getFoodImportPercent(const CvCity* pCity) const
+{
+	int iPercent = 100;
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+
+		if (eCivic != NO_CIVIC && GC.getCivicInfo(eCivic).getCapitalFoodImportPercent() > 0)
+		{
+			if (!pCity->isCapital())
+			{
+				return 0;
+			}
+
+			iPercent = std::max(iPercent, GC.getCivicInfo(eCivic).getCapitalFoodImportPercent());
+		}
+	}
+
+	if (pCity->isCapital() && !isNoCapital() && getLegacyCivic() != NO_CIVIC)
+	{
+		iPercent = std::max(iPercent, GC.getCivicInfo(getLegacyCivic()).getCapitalFoodImportPercent());
+	}
+
+	return iPercent;
+}
+
+
 // Civ4 Reimagined: What the governor of a breadbasket should think food is worth: as much as it is worth for the
 // center that needs it most. 0 if no center in range needs food.
 int CvPlayer::calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const
@@ -18461,10 +18506,31 @@ void CvPlayer::doFoodSharing()
 		}
 	}
 
+	// Enemies can cut off a center by pillaging or blocking the connection.
+	if (GET_TEAM(getTeam()).getAtWarCount(true) > 0)
+	{
+		for (size_t i = 0; i < centers.size(); i++)
+		{
+			CvCity* pCenter = centers[i].second;
+			const std::vector<int>& partners = pCenter->getFoodPartners();
+
+			for (size_t j = 0; j < partners.size(); j++)
+			{
+				const CvCity* pBreadbasket = getCity(partners[j]);
+
+				if (pBreadbasket != NULL && pBreadbasket->isBreadbasket() && pBreadbasket->plotGroup(getID()) != pCenter->plotGroup(getID()))
+				{
+					pCenter->loseFoodSupply(pBreadbasket);
+				}
+			}
+		}
+	}
+
 	// How much food may arrive, in hundredths. Imports only change slowly, so that a new or lost breadbasket isn't a shock.
 	const int iMaxChange = GC.getDefineINT("FOOD_IMPORT_MAX_CHANGE");
 	std::vector<int> room(centers.size());
 	std::vector<int> arrived(centers.size(), 0);
+	std::vector<std::vector<int> > partners(centers.size());
 
 	for (size_t i = 0; i < centers.size(); i++)
 	{
@@ -18482,6 +18548,7 @@ void CvPlayer::doFoodSharing()
 		const int iSurplus = std::max(0, pBreadbasket->foodDifference(false, true));
 		int iFood = ROUND_DIVIDE(iSurplus * pBreadbasket->plot()->calculateCulturePercent(getID()), 100);
 		int iSent = 0;
+		std::vector<int> fedCenters;
 
 		for (size_t j = 0; j < centers.size() && iFood > 0; j++)
 		{
@@ -18505,16 +18572,22 @@ void CvPlayer::doFoodSharing()
 			arrived[j] += iArrived;
 			iFood -= iToCenter;
 			iSent += iToCenter;
+			partners[j].push_back(pBreadbasket->getID());
+			fedCenters.push_back(pCenter->getID());
 		}
 
 		pBreadbasket->setSharedFood(-iSent);
+		pBreadbasket->setFoodPartners(fedCenters);
 	}
 
 	for (size_t i = 0; i < centers.size(); i++)
 	{
 		CvCity* pCenter = centers[i].second;
 		const int iOldImport = std::max(0, pCenter->getSharedFood());
-		pCenter->setSharedFood(std::max(iOldImport - iMaxChange, ROUND_DIVIDE(arrived[i], 100)));
+		const int iArrivedFood = ROUND_DIVIDE(arrived[i], 100);
+		pCenter->doLostFoodSupply(iArrivedFood);
+		pCenter->setSharedFood(std::max(iOldImport - iMaxChange, iArrivedFood));
+		pCenter->setFoodPartners(partners[i]);
 	}
 }
 
@@ -22103,6 +22176,10 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(NUM_YIELD_TYPES, m_aiCityOnHillsExtraYield); // Civ4 Reimagined
 	pStream->Read(NUM_YIELD_TYPES, m_aiTownAdjacencyBonus); // Civ4 Reimagined
 	pStream->Read(NUM_YIELD_TYPES, m_aiCapitalExtraYieldFromCityPercent); // Civ4 Reimagined
+	if (uiFlag < 7)
+	{
+		m_aiCapitalExtraYieldFromCityPercent[YIELD_FOOD] = 0; // Dynasticism used to give free food in the capital.
+	}
 	pStream->Read(NUM_YIELD_TYPES, m_aiExtraYieldPerReligion); // Civ4 Reimagined
 	pStream->Read(NUM_YIELD_TYPES, m_aiCapitalYieldRateModifier);
 	pStream->Read(NUM_YIELD_TYPES, m_aiExtraYieldThreshold);
@@ -22527,7 +22604,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag = 6;
+	uint uiFlag = 7; // Civ4 Reimagined: 7 for food sharing
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iStartingX);
@@ -31649,10 +31726,6 @@ void CvPlayer::processLegacyCivicBonus(int iChange)
 	else if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_CITY_STATES"))
 	{
 		changeSpecialistCommerceChange((SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_MERCHANT"), COMMERCE_GOLD, iChange);
-	} 
-	else if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_DYNASTICISM"))
-	{
-		changeCapitalExtraYieldFromCityPercent(YIELD_FOOD, 40 * iChange);
 	} 
 	else if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_THEOCRACY"))
 	{

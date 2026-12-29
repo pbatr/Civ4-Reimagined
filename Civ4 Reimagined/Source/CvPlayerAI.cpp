@@ -16777,12 +16777,20 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 		// Civ4 Reimagined
 		int iCapitalExtraYieldFromCityPercent = kCivic.getCapitalExtraYieldFromCityPercent(iI);
-		if (eLegacyCivic == (CivicTypes)GC.getInfoTypeForString("CIVIC_DYNASTICISM") && iI == YIELD_FOOD)
+
+		// Civ4 Reimagined: What the capital could import in addition. About every sixth city is a breadbasket and sends 4 food.
+		int iCapitalFoodImport = 0;
+		if (iI == YIELD_FOOD && pCapital != NULL && !isNoCapital() && pCapital->getCultureLevel() != NO_CULTURELEVEL)
 		{
-			iCapitalExtraYieldFromCityPercent += 40;
+			const int iImportPercent = std::max(kCivic.getCapitalFoodImportPercent(), eLegacyCivic != NO_CIVIC ? GC.getCivicInfo(eLegacyCivic).getCapitalFoodImportPercent() : 0);
+			if (iImportPercent > 0)
+			{
+				const int iExtraImport = GC.getCultureLevelInfo(pCapital->getCultureLevel()).getFoodImport() * (iImportPercent - 100) / 100;
+				iCapitalFoodImport = std::min(iExtraImport, iCities * 2 / 3);
+			}
 		}
 
-		if (kCivic.getYieldModifier(iI) != 0 || kCivic.getExtraYield(iI) != 0 || iCapitalExtraYieldFromCityPercent != 0 || bSpecialistYieldChanges || kCivic.getCapitalYieldModifier(iI) != 0)
+		if (iCapitalFoodImport != 0 || kCivic.getYieldModifier(iI) != 0 || kCivic.getExtraYield(iI) != 0 || iCapitalExtraYieldFromCityPercent != 0 || bSpecialistYieldChanges || kCivic.getCapitalYieldModifier(iI) != 0)
 		{
 			int iLoop;
 			int iCityValue;
@@ -16800,6 +16808,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				{
 					iCityValue += (kCivic.getCapitalYieldModifier(iI) * (pLoopCity->getBaseYieldRate((YieldTypes)iI) + kCivic.getExtraYield(iI))) / 100;
 					iCityValue += (iCities - 1) * iCapitalExtraYieldFromCityPercent / 100;
+					iCityValue += iCapitalFoodImport;
 				}
 				
 				iCityValue *= pLoopCity->AI_yieldMultiplier((YieldTypes)iI);

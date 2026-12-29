@@ -1410,6 +1410,7 @@ public:
 	int getDomesticTradeModifier() const; //Civ4 Reimagined
 	int getColonyTradeModifier() const; //Civ4 Reimagined
 	int getCapitalTradeModifier() const; //Civ4 Reimagined
+	int getCapitalFoodImportPercent() const; // Civ4 Reimagined: if not 0, only the capital imports food
 	int getUnitUpgradeCostModifier() const; //Civ4 Reimagined
 	int getForeignUnitSupply() const; //Civ4 Reimagined
 	int getPillageGainModifier() const; //Civ4 Reimagined
@@ -1562,6 +1563,7 @@ protected:
 	int m_iDomesticTradeModifier; //Civ4 Reimagined
 	int m_iColonyTradeModifier; //Civ4 Reimagined
 	int m_iCapitalTradeModifier; //Civ4 Reimagined
+	int m_iCapitalFoodImportPercent; // Civ4 Reimagined
 	int m_iUnitUpgradeCostModifier; //Civ4 Reimagined
 	int m_iForeignUnitSupply; //Civ4 Reimagined
 	int m_iPillageGainModifier; //Civ4 Reimagined

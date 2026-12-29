@@ -628,7 +628,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_DYNASTICISM_STRATEGY</Tag>
-		<English>First few military units in a city grant happiness.</English>
+		<English>The Capital can import twice as much food from Breadbaskets as usual, but no other city gets any. Raise the culture of the Capital and choose Breadbaskets within its reach.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_AGRARIANISM_STRATEGY</Tag>

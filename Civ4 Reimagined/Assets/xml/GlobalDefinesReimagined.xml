@@ -524,4 +524,16 @@
 		<DefineName>BREADBASKET_MIN_FOOD_VALUE</DefineName>
 		<iDefineIntVal>14</iDefineIntVal> <!-- Civ4 Reimagined: What food is worth to the governor of a breadbasket at least. Production is worth 7. -->
 	</Define>
+	<Define>
+		<DefineName>LOST_FOOD_SUPPLY_TURNS</DefineName>
+		<iDefineIntVal>10</iDefineIntVal> <!-- Civ4 Reimagined: Turns that food causes health instability after an enemy cut it off (scales with game speed) -->
+	</Define>
+	<Define>
+		<DefineName>LOST_FOOD_SUPPLY_INSTABILITY_PERCENT</DefineName>
+		<iDefineIntVal>50</iDefineIntVal> <!-- Civ4 Reimagined: Health instability each turn for each missing food, in percent -->
+	</Define>
+	<Define>
+		<DefineName>LOST_FOOD_SUPPLY_MAX_INSTABILITY</DefineName>
+		<iDefineIntVal>3</iDefineIntVal> <!-- Civ4 Reimagined: Most health instability each turn for each city that lost food -->
+	</Define>
 </Civ4Defines>

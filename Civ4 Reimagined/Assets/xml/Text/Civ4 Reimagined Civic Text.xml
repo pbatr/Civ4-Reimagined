@@ -333,6 +333,10 @@
 		<French>dans la capitale par ville suppl&#233;mentaire</French>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_CAPITAL_FOOD_IMPORT</Tag>
+		<English>[ICON_BULLET]Only the Capital imports [ICON_FOOD] from Breadbaskets, up to %d1%% more</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_NO_CAPITAL</Tag>
 		<English>[ICON_BULLET]No Effects from Capital</English>
 		<French>[ICON_BULLET]Aucun effet de la capitale</French>

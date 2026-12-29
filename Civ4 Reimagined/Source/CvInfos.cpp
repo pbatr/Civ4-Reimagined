@@ -5572,6 +5572,7 @@ m_bBuildingOnlyHealthy(false),
 m_iDomesticTradeModifier(0), // Civ4 Reimagined
 m_iColonyTradeModifier(0), // Civ4 Reimagined
 m_iCapitalTradeModifier(0), // Civ4 Reimagined
+m_iCapitalFoodImportPercent(0), // Civ4 Reimagined
 m_iUnitUpgradeCostModifier(0), // Civ4 Reimagined
 m_iForeignUnitSupply(0), //Civ4 Reimagined
 m_iPillageGainModifier(0), //Civ4 Reimagined
@@ -6023,6 +6024,12 @@ int CvCivicInfo::getColonyTradeModifier() const
 int CvCivicInfo::getCapitalTradeModifier() const
 {
 	return m_iCapitalTradeModifier;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getCapitalFoodImportPercent() const
+{
+	return m_iCapitalFoodImportPercent;
 }
 
 // Civ4 Reimagined
@@ -6554,6 +6561,7 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_iDomesticTradeModifier); //Civ4 Reimagined
 	stream->Read(&m_iColonyTradeModifier); //Civ4 Reimagined
 	stream->Read(&m_iCapitalTradeModifier); //Civ4 Reimagined
+	stream->Read(&m_iCapitalFoodImportPercent); // Civ4 Reimagined
 	stream->Read(&m_iUnitUpgradeCostModifier); //Civ4 Reimagined
 	stream->Read(&m_iForeignUnitSupply); //Civ4 Reimagined
 	stream->Read(&m_iPillageGainModifier); //Civ4 Reimagined
@@ -6843,6 +6851,7 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	stream->Write(m_iDomesticTradeModifier); //Civ4 Reimagined
 	stream->Write(m_iColonyTradeModifier); //Civ4 Reimagined
 	stream->Write(m_iCapitalTradeModifier); //Civ4 Reimagined
+	stream->Write(m_iCapitalFoodImportPercent); // Civ4 Reimagined
 	stream->Write(m_iUnitUpgradeCostModifier); //Civ4 Reimagined
 	stream->Write(m_iForeignUnitSupply); //Civ4 Reimagined
 	stream->Write(m_iPillageGainModifier); //Civ4 Reimagined
@@ -7002,6 +7011,7 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_iDomesticTradeModifier, "iDomesticTradeModifier"); //Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iColonyTradeModifier, "iColonyTradeModifier"); //Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iCapitalTradeModifier, "iCapitalTradeModifier"); //Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iCapitalFoodImportPercent, "iCapitalFoodImportPercent"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_bNoForeignTrade, "bNoForeignTrade");
 	pXML->GetChildXmlValByName(&m_bNoCorporations, "bNoCorporations");
 	pXML->GetChildXmlValByName(&m_bNoForeignCorporations, "bNoForeignCorporations");

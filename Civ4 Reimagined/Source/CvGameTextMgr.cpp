@@ -8146,6 +8146,13 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 	{
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_CAPITAL_EXTRA_YIELD_FROM_CITIES").GetCString());
 	}
+
+	// Civ4 Reimagined: Food sharing
+	if (GC.getCivicInfo(eCivic).getCapitalFoodImportPercent() > 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_CAPITAL_FOOD_IMPORT", GC.getCivicInfo(eCivic).getCapitalFoodImportPercent() - 100));
+	}
 	
 	
 	// Civ4 Reimagined: Specialist Yield Changes
