@@ -522,7 +522,7 @@
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_MIN_FOOD_VALUE</DefineName>
-		<iDefineIntVal>14</iDefineIntVal> <!-- Civ4 Reimagined: What food is worth to the governor of a breadbasket at least. Production is worth 7. -->
+		<iDefineIntVal>14</iDefineIntVal> <!-- Civ4 Reimagined: What food is worth to the governor of a human player's breadbasket at least. Production is worth 7. -->
 	</Define>
 	<Define>
 		<DefineName>LOST_FOOD_SUPPLY_TURNS</DefineName>

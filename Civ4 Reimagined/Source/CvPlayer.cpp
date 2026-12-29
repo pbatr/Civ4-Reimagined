@@ -18456,7 +18456,8 @@ int CvPlayer::getFoodImportPercent(const CvCity* pCity) const
 
 
 // Civ4 Reimagined: What the governor of a breadbasket should think food is worth: as much as it is worth for the
-// center that needs it most. 0 if no center in range needs food.
+// center that needs it most. 0 if no center in range needs food. The human player has decided that the city should send
+// food, so its governor works for that in any case.
 int CvPlayer::calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const
 {
 	int iValue = 0;
@@ -18470,7 +18471,7 @@ int CvPlayer::calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const
 
 			if (iPercent > 0)
 			{
-				iValue = std::max(iValue, GC.getDefineINT("BREADBASKET_MIN_FOOD_VALUE"));
+				iValue = std::max(iValue, isHuman() ? GC.getDefineINT("BREADBASKET_MIN_FOOD_VALUE") : 1);
 				iValue = std::max(iValue, static_cast<const CvCityAI*>(pLoopCity)->AI_growthValuePerFood() * iPercent / 100);
 			}
 		}
