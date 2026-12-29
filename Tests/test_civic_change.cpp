@@ -112,6 +112,21 @@ TEST(a_larger_population_makes_civic_changes_more_expensive)
 	CHECK_EQUAL(percent(baseCost() + 20 * perPopulation, difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
 }
 
+TEST(civic_changes_get_more_expensive_from_the_industrial_era_on)
+{
+	newGame();
+	foundCity(player(0), 5, 5, 20);
+	const int normal = baseCost() + 20 * GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_PER_POPULATION");
+	const int perEra = GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_LATE_ERA_PERCENT");
+	CHECK(perEra > 0);
+	for (int era = ERA_ANCIENT; era < GC.getNumEraInfos(); era++)
+	{
+		player(0).setCurrentEra((EraTypes)era);
+		const int lateEras = std::max(0, era - type<EraTypes>("ERA_RENAISSANCE"));
+		CHECK_EQUAL(percent(percent(normal, 100 + lateEras * perEra), difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_ORGANIZED_RELIGION"}));
+	}
+}
+
 TEST(slower_games_make_civic_changes_more_expensive)
 {
 	newGame();
