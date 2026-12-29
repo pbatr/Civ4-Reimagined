@@ -65,6 +65,9 @@ namespace
 			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
 				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
 				*result = 0;
+			// These are the answers of BugGameUtils.py.
+			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
+				*result = 1;
 			if (function == "getOptionBOOL" || function == "getOptionINT")
 				*result = user.bugOptions ? 1 : 0;
 			return false;

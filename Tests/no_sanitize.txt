@@ -1,0 +1,5 @@
+# Checksums are meant to get too big: only their last 32 bits matter.
+[signed-integer-overflow]
+fun:*calculateSyncChecksum*
+[shift-exponent]
+fun:*calculateSyncChecksum*

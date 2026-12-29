@@ -275,14 +275,22 @@ bool CvSelectionGroupAI::AI_update()
 			// if we not group attacking, then check for follow action
 			if (!AI_isGroupAttack())
 			{
-				CLLNode<IDInfo>* pEntityNode = headUnitNode();
+				// Civ4 Reimagined: AI_follow can remove any unit from this group, for example units that are left behind because they can't move.
+				// This deletes their nodes, so we can't use the nodes of the group to go through the units.
+				std::vector<IDInfo> aUnits;
+				for (CLLNode<IDInfo>* pEntityNode = headUnitNode(); pEntityNode != NULL; pEntityNode = nextUnitNode(pEntityNode))
+				{
+					aUnits.push_back(pEntityNode->m_data);
+				}
+
 				// K-Mod note: I've rearranged a few things below, and added 'bFirst'.
 				bool bFirst = true;
 
-				while ((pEntityNode != NULL) && readyToMove(true))
+				for (size_t iI = 0; iI < aUnits.size() && readyToMove(true); iI++)
 				{
-					CvUnit* pLoopUnit = ::getUnit(pEntityNode->m_data);
-					pEntityNode = nextUnitNode(pEntityNode);
+					CvUnit* pLoopUnit = ::getUnit(aUnits[iI]);
+					if (pLoopUnit == NULL || pLoopUnit->getGroup() != this)
+						continue;
 
 					if (bFirst)
 						path_finder.Reset();
