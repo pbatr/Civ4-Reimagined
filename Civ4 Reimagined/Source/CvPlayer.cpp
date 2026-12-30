@@ -8162,6 +8162,10 @@ void CvPlayer::processBuilding(BuildingTypes eBuilding, int iChange, CvArea* pAr
 	changeTradeRoutes(GC.getBuildingInfo(eBuilding).getGlobalTradeRoutes() * iChange);
 	pArea->changeDistanceMaintenanceModifier(getID(), GC.getBuildingInfo(eBuilding).getAreaDistanceMaintenanceModifier() * iChange); // Civ4 Reimagined
 	pArea->changeCorporationMaintenanceModifier(getID(), GC.getBuildingInfo(eBuilding).getAreaCorporationMaintenanceModifier() * iChange); // Civ4 Reimagined
+	if (GC.getBuildingInfo(eBuilding).getAreaDistanceMaintenanceModifier() != 0 || GC.getBuildingInfo(eBuilding).getAreaCorporationMaintenanceModifier() != 0)
+	{
+		updateMaintenance();
+	}
 	if (GC.getBuildingInfo(eBuilding).getAreaHealth() > 0)
 	{
 		pArea->changeBuildingGoodHealth(getID(), (GC.getBuildingInfo(eBuilding).getAreaHealth() * iChange));
@@ -13033,10 +13037,10 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			}
 		}
 
+		// Civ4 Reimagined: before updateMaintenance, because colonies pay more
+		updateColonialCities();
 		updateMaintenance();
 		updateTradeRoutes();
-		// Civ4 Reimagined
-		updateColonialCities();
 		
 		recalculateGoldPerHappinessBonusForNewCapital(); // Civ4 Reimagined
 
@@ -14247,6 +14251,7 @@ void CvPlayer::setLastStateReligion(ReligionTypes eNewValue)
 		updateReligionHappiness();
 		updateReligionCommerce();
 		updateBuildingCommerce();
+		updateStateReligionTempleCache(); // Civ4 Reimagined
 
 		GC.getGameINLINE().updateSecretaryGeneral();
 
@@ -15381,7 +15386,7 @@ void CvPlayer::changeStateReligionBuildingCommerce(CommerceTypes eIndex, int iCh
 		m_aiStateReligionBuildingCommerce[eIndex] = (m_aiStateReligionBuildingCommerce[eIndex] + iChange);
 		FAssert(getStateReligionBuildingCommerce(eIndex) >= 0);
 
-		updateCommerce(eIndex);
+		updateBuildingCommerce(); // Civ4 Reimagined: was updateCommerce, which doesn't count the buildings again
 	}
 }
 

@@ -6628,6 +6628,8 @@ void CvCity::changeNumWorldWonders(int iChange)
 	m_iNumWorldWonders = (m_iNumWorldWonders + iChange);
 	FAssert(getNumWorldWonders() >= 0);
 
+	updateBuildingCommerce(); // Civ4 Reimagined: some buildings give more for every wonder
+
 	// CIv4 Reimagined
 	if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_PHILOSOPHY")))
 	{
@@ -9712,6 +9714,7 @@ void CvCity::setCultureLevel(CultureLevelTypes eNewValue, bool bUpdatePlotGroups
 			}
 		}
 
+		updateBuildingCommerce(); // Civ4 Reimagined: some buildings give more for every culture level
 		updateCommerce();
 	}
 }
@@ -11053,7 +11056,7 @@ int CvCity::getBuildingCommerceByBuilding(CommerceTypes eIndex, BuildingTypes eB
 				iCommerce += GC.getBuildingInfo(eBuilding).getCommerceChange(eIndex) * getNumActiveBuilding(eBuilding) * iTimeFactor; // 2
 				iCommerce += getBuildingCommerceChange((BuildingClassTypes)GC.getBuildingInfo(eBuilding).getBuildingClassType(), eIndex) * getNumActiveBuilding(eBuilding);
 				// Civ4 Reimagined
-				iCommerce += GC.getBuildingInfo(eBuilding).getCommercePerCultureLevel(eIndex) * getNumActiveBuilding(eBuilding) * getCultureLevel();
+				iCommerce += GC.getBuildingInfo(eBuilding).getCommercePerCultureLevel(eIndex) * getNumActiveBuilding(eBuilding) * std::max(0, (int)getCultureLevel()); // a city that is removed has no level
 				iCommerce += GC.getBuildingInfo(eBuilding).getCommercePerWorldWonder(eIndex) * getNumActiveBuilding(eBuilding) * getNumWorldWonders();
 
 				// Civ4 Reimagined
@@ -11482,6 +11485,11 @@ void CvCity::updateReligionCommerce(CommerceTypes eIndex)
 		m_aiReligionCommerce[eIndex] = iNewReligionCommerce;
 		FAssert(getReligionCommerce(eIndex) >= 0);
 
+		updateCommerce(eIndex);
+	}
+	// Civ4 Reimagined: Khmer UP
+	else if (GET_PLAYER(getOwnerINLINE()).getStateReligionCommercePerPopulationOverThreshold(eIndex) != 0)
+	{
 		updateCommerce(eIndex);
 	}
 }
@@ -16126,7 +16134,7 @@ void CvCity::doReligion()
 					
 					if( gCityLogLevel >= 1 )
 					{
-						logBBAI(" %S dies out in %S", GC.getReligionInfo(eLoopReligion).getDescription(0), getName(0).GetCString());
+						logBBAI(" %S dies out in %S", GC.getReligionInfo(eWeakestReligion).getDescription(0), getName(0).GetCString());
 					}					
 					break; // end the loop
 				}
