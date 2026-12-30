@@ -4236,6 +4236,17 @@ int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) cons
 }
 
 
+// Civ4 Reimagined: 2 coal in the capital boost Railroad
+void CvCity::checkRailroadBoost()
+{
+	const TechTypes eRailroad = (TechTypes)GC.getInfoTypeForString("TECH_RAILROAD");
+	if (isCapital() && !GET_TEAM(getTeam()).isTechBoosted(eRailroad) && getNumBonuses((BonusTypes)GC.getInfoTypeForString("BONUS_COAL")) > 1)
+	{
+		GET_TEAM(getTeam()).setTechBoosted(eRailroad, getOwnerINLINE(), true);
+	}
+}
+
+
 // Civ4 Reimagined: Quantifiable Resource System
 void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, bool bYieldModifier)
 {
@@ -4254,12 +4265,9 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, boo
 	}
 
 	// Civ4 Reimagined
-	if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_RAILROAD")))
+	if (eBonus == GC.getInfoTypeForString("BONUS_COAL"))
 	{
-		if (eBonus == GC.getInfoTypeForString("BONUS_COAL") && iNewCount > 1)
-		{
-			GET_TEAM(getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_RAILROAD"), getOwnerINLINE(), true);
-		}
+		checkRailroadBoost();
 	}
 	
 	if (bChangeValue)
@@ -10869,7 +10877,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	// Civ4 Reimagined
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
-		iBaseCommerceRate += 100 * (getSpecialistCount((SpecialistTypes)iI) * GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange((SpecialistTypes)iI, eIndex));
+		iBaseCommerceRate += 100 * ((getSpecialistCount((SpecialistTypes)iI) + getFreeSpecialistCount((SpecialistTypes)iI)) * GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange((SpecialistTypes)iI, eIndex));
 	}
 	
 	// Civ4 Reimagined: Research per culture
@@ -11456,19 +11464,12 @@ int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, 
 
 	CvSpecialistInfo& kSpecialist = GC.getSpecialistInfo(eSpecialist);
 
-	int iCommerce = kSpecialist.getCommerceChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraCommerce(eIndex);
+	int iCommerce = kSpecialist.getCommerceChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraCommerce(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange(eSpecialist, eIndex);
 
-	// Civ4 Reimagined: great people and free specialists, or citizens who work as specialists
-	if (bFree || !kSpecialist.isVisible())
+	// Civ4 Reimagined: great people and free specialists
+	if ((bFree || !kSpecialist.isVisible()) && isCapital())
 	{
-		if (isCapital())
-		{
-			iCommerce += GET_PLAYER(getOwnerINLINE()).getGreatPeopleExtraCommerceInCapital(eIndex);
-		}
-	}
-	else
-	{
-		iCommerce += GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange(eSpecialist, eIndex);
+		iCommerce += GET_PLAYER(getOwnerINLINE()).getGreatPeopleExtraCommerceInCapital(eIndex);
 	}
 
 	return iChange * iCommerce;

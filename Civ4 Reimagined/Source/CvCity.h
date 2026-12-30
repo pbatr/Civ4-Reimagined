@@ -164,6 +164,7 @@ public:
 	int getFeatureCommerce(CommerceTypes eIndex) const; // Civ4 Reimagined
 	
 	//Civ4 Reimagined
+	void checkRailroadBoost(); // Civ4 Reimagined
 	void processBonus(BonusTypes eBonus, int iChange, bool bChangeValue = true, bool YieldModifier = true);
 	void processBuilding(BuildingTypes eBuilding, int iChange, bool bObsolete = false);
 	void processProcess(ProcessTypes eProcess, int iChange);

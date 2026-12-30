@@ -9421,6 +9421,16 @@ void CvPlot::doCulture()
 	int iGarrison;
 	int iCityStrength;
 
+	// Civ4 Reimagined: culture for the plots of some improvements (forts with Vassalage)
+	if (isOwned() && getImprovementType() != NO_IMPROVEMENT)
+	{
+		const int iImprovementCulture = GET_PLAYER(getOwnerINLINE()).getRadiusImprovementCommerceChange(getImprovementType(), COMMERCE_CULTURE);
+		if (iImprovementCulture != 0)
+		{
+			changeCulture(getOwnerINLINE(), iImprovementCulture, false); // updateCulture follows below
+		}
+	}
+
 	pCity = getPlotCity();
 
 	if (pCity != NULL)
