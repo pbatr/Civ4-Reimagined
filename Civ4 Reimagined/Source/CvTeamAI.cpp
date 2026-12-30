@@ -983,7 +983,6 @@ bool CvTeamAI::AI_isWarPossible() const
 	return false;
 }
 
-// This function has been completely rewritten for K-Mod. The original BtS code, and the BBAI code have been deleted.
 // Whether our land units could get to any of their cities if we were at war with them.
 // Unlike AI_isLandTarget, this takes closed borders of other teams into account.
 bool CvTeamAI::AI_canReachCities(TeamTypes eTeam) const
@@ -1055,6 +1054,7 @@ bool CvTeamAI::AI_canReachCities(TeamTypes eTeam) const
 	return false;
 }
 
+// This function has been completely rewritten for K-Mod. The original BtS code, and the BBAI code have been deleted.
 bool CvTeamAI::AI_isLandTarget(TeamTypes eTeam) const
 {
 	PROFILE_FUNC();
