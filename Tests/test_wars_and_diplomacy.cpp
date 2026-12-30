@@ -137,6 +137,43 @@ TEST(colony)
 	finish("the independence of a colony");
 }
 
+// With 32 civilizations, a colony gets the place of a dead one. Its first city has the same ID as the first city of the dead player.
+TEST(colony_in_the_place_of_a_dead_player)
+{
+	startCrowdedGame("ERA_RENAISSANCE", 1, MAX_CIV_PLAYERS, ISLANDS);
+	playTurns(3);
+	for (int i = 1; i < MAX_CIV_PLAYERS; i++)
+	{
+		if (i == 2) // someone has to be left, or the game is over
+			continue;
+		for (CvCity* city : cities(i))
+			player(i).disband(city);
+		player(i).killUnits(); // a settler could found a new city
+	}
+	playTurns(1);
+	CHECK_EQUAL(2, GC.getGame().countCivPlayersAlive());
+
+	const CvArea* colony = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && (colony == NULL || colony->getCitiesPerPlayer((PlayerTypes)0) < 2); i++)
+	{
+		const CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->area() == player(0).getCapitalCity()->area() || (colony != NULL && plot->area() != colony) || !player(0).canFound(plot->getX(), plot->getY()))
+			continue;
+		foundCity(0, plot->getX(), plot->getY());
+		colony = plot->area();
+	}
+	CHECK(colony != NULL);
+	CHECK(player(0).splitEmpire(colony->getID()));
+	CHECK(player(1).isAlive());
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		const CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->getWorkingCity() != NULL)
+			CHECK(plot->getWorkingCity()->getCityPlotIndex(plot) != -1);
+	}
+	finish("the independence of a colony in the place of a dead player");
+}
+
 TEST(nukes)
 {
 	start();
