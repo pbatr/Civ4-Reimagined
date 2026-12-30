@@ -99,6 +99,19 @@ static int addPercentages(const std::wstring& text)
 	return sum;
 }
 
+// What the combat log lists (combatDetailMessageBuilder in CvUtil.py)
+static int addLogged(const CombatDetails& d)
+{
+	return d.iExtraCombatPercent + d.iExtraCombatPercentAgainstWoodenShips
+		+ d.iAnimalCombatModifierTA + d.iAIAnimalCombatModifierTA + d.iAnimalCombatModifierAA + d.iAIAnimalCombatModifierAA
+		+ d.iBarbarianCombatModifierTB + d.iAIBarbarianCombatModifierTB + d.iBarbarianCombatModifierAB + d.iAIBarbarianCombatModifierAB
+		+ d.iPlotDefenseModifier + d.iFortifyModifier + d.iCityDefenseModifier + d.iFaithModifier + d.iHomeAreaOwnBordersModifier + d.iAgainstInjuredModifier + d.iRangedCombatModifier
+		+ d.iHillsAttackModifier + d.iHillsDefenseModifier + d.iFeatureAttackModifier + d.iFeatureDefenseModifier + d.iTerrainAttackModifier + d.iTerrainDefenseModifier
+		+ d.iCityAttackModifier + d.iDomainDefenseModifier + d.iCityBarbarianDefenseModifier + d.iClassDefenseModifier + d.iClassAttackModifier
+		+ d.iCombatModifierT + d.iCombatModifierA + d.iDomainModifierA + d.iDomainModifierT + d.iAnimalCombatModifierA + d.iAnimalCombatModifierT
+		+ d.iRiverAttackModifier + d.iAmphibAttackModifier + d.iKamikazeModifier;
+}
+
 // All percentages that the player sees below "Defense modifiers" have to add up to the modifier that the fight really uses.
 static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 {
@@ -182,6 +195,8 @@ static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 				}
 				CombatDetails details;
 				defender->maxCombatStr(to, attacker, &details);
+				if (addLogged(details) != details.iModifierTotal && seen.size() < 12 && seen.insert("log").second)
+					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the combat log adds up to " + std::to_string(addLogged(details)) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
 				compared++;
 				inCities += to->isCity();
 				if (shown != details.iModifierTotal && seen.size() < 12)

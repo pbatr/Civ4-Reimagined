@@ -27,6 +27,14 @@
 		<English>(Against injured unit: %D1%%)</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_COMBAT_MESSAGE_RANGED</Tag>
+		<English>(Smaller range: %D1%%)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_MESSAGE_WOODEN_SHIPS</Tag>
+		<English>(Against Renaissance or earlier ships: %D1%%)</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_COMBAT_PLOT_FAITH_MOD</Tag>
 		<English>[ICON_BULLET]%D1_Bonus%% against Infidels</English>
 	</TEXT>
