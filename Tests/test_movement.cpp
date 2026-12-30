@@ -207,3 +207,25 @@ TEST(units_that_cannot_fight_rest_in_safe_places)
 	checkSafePaths(ONE_CONTINENT, 1);
 	checkSafePaths(ISLANDS, 2);
 }
+
+// Next to an enemy, a worker may pass but not stop. The search tries the slow way over the fields first, on which the worker
+// would have to stop there. It must still find the road.
+TEST(workers_use_roads_past_enemies)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_CLASSICAL", 40);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	GC.getGame().setAIAutoPlay(10000);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
+	for (int x = 11; x <= 13; x++)
+		GC.getMap().plot(x, 10)->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+	CvUnit* worker = player(0).initUnit(type<UnitTypes>("UNIT_WORKER"), 10, 10);
+	player(1).initUnit(type<UnitTypes>("UNIT_HORSE_ARCHER"), 10, 12);
+	CvPlot* target = GC.getMap().plot(13, 10);
+	CHECK(player(0).AI_getAnyPlotDanger(GC.getMap().plot(12, 10)));
+	CHECK(!player(0).AI_getAnyPlotDanger(target));
+	KmodPathFinder path;
+	path.SetSettings(worker->getGroup());
+	CHECK(path.GeneratePath(target));
+	CHECK_EQUAL(1, path.GetPathTurns());
+}
