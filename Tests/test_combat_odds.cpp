@@ -223,3 +223,24 @@ static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 TEST(all_modifiers_of_a_fight_on_land_are_shown) { compareModifiers(DOMAIN_LAND, 6, true); }
 TEST(all_modifiers_of_a_fight_at_sea_are_shown) { compareModifiers(DOMAIN_SEA, 7, true); }
 TEST(all_modifiers_of_a_fight_are_shown_without_advanced_odds) { compareModifiers(DOMAIN_LAND, 8, false); }
+
+// A bonus for attacks on the ocean must also help when it isn't known yet who defends there.
+TEST(terrain_bonuses_help_against_unknown_defenders)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
+	CvPlot* plot = GC.getMap().plot(8, 8);
+	plot->setPlotType(PLOT_OCEAN, true, true);
+	CvUnit* submarine = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_SUBMARINE"), 8, 8);
+	int tested = 0;
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+	{
+		const TerrainTypes terrain = (TerrainTypes)i;
+		if (!GC.getTerrainInfo(terrain).isWater())
+			continue;
+		plot->setTerrainType(terrain, true, true);
+		const int bonus = submarine->terrainAttackModifier(terrain);
+		CHECK_EQUAL(submarine->maxCombatStr(plot, submarine), submarine->baseCombatStr() * (100 + submarine->getExtraCombatPercent() + bonus));
+		tested += bonus > 0;
+	}
+	CHECK(tested > 0);
+}
