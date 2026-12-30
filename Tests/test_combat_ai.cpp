@@ -221,6 +221,76 @@ TEST(archers_in_a_city_attack_enemies_next_to_it)
 	CHECK(ordered(group, 6, 5));
 }
 
+// Player 1 attacks with everyone in reach for as long as that is worth it.
+static int attackTogether()
+{
+	int battles = 0;
+	player(1).setTurnActive(true);
+	while (battles < 50 && player(1).AI_coordinatedAttack())
+		battles++;
+	return battles;
+}
+
+// A city of player 1 with enemies next to it
+static CvPlot* besiegedCity(const Army& enemies)
+{
+	player(1).initCity(5, 5, true, true);
+	place(1, 5, 5, {{"UNIT_LONGBOWMAN", 1}}, UNITAI_CITY_DEFENSE);
+	plot(6, 5)->setOwner((PlayerTypes)1, false, false);
+	place(2, 6, 5, enemies, UNITAI_ATTACK_CITY);
+	return plot(6, 5);
+}
+
+TEST(units_attack_a_stack_together_that_none_of_them_would_attack_alone)
+{
+	startWar();
+	CvPlot* stack = besiegedCity({{"UNIT_MACEMAN", 5}});
+	CvSelectionGroupAI* others = place(1, 5, 5, {{"UNIT_MACEMAN", 5}}, UNITAI_COUNTER);
+	CHECK(!ordered(others, 6, 5));
+	place(1, 5, 5, {{"UNIT_CANNON", 3}}, UNITAI_COLLATERAL);
+	CHECK(attackTogether() >= 6);
+	CHECK(stack->getNumDefenders((PlayerTypes)2) <= 1);
+}
+
+TEST(units_do_not_attack_a_stack_that_is_too_strong_for_all_of_them)
+{
+	startWar();
+	besiegedCity({{"UNIT_RIFLEMAN", 6}});
+	place(1, 5, 5, {{"UNIT_AXEMAN", 6}}, UNITAI_COUNTER);
+	CHECK_EQUAL(0, attackTogether());
+}
+
+TEST(someone_stays_in_the_city_when_the_others_attack_together)
+{
+	startWar();
+	CvPlot* stack = besiegedCity({{"UNIT_WARRIOR", 3}});
+	place(1, 5, 5, {{"UNIT_KNIGHT", 5}}, UNITAI_COUNTER);
+	CHECK_EQUAL(2, attackTogether()); // the last enemy is no stack any more
+	CHECK_EQUAL(1, stack->getNumDefenders((PlayerTypes)2));
+	CHECK(plot(5, 5)->getNumDefenders((PlayerTypes)1) >= 1);
+}
+
+TEST(groups_on_different_sides_take_a_city_together)
+{
+	startWar();
+	player(1).initCity(3, 3, true, true);
+	player(2).initCity(16, 16, true, true);
+	enemyCity({{"UNIT_LONGBOWMAN", 3}});
+	place(1, 9, 10, {{"UNIT_CANNON", 3}}, UNITAI_ATTACK_CITY);
+	place(1, 11, 10, {{"UNIT_CUIRASSIER", 4}}, UNITAI_ATTACK);
+	attackTogether();
+	CHECK_EQUAL(1, (int)plot(10, 10)->getOwner());
+}
+
+TEST(small_groups_do_not_start_a_coordinated_attack_on_a_strong_city)
+{
+	startWar();
+	enemyCity({{"UNIT_LONGBOWMAN", 4}}, {"BUILDING_WALLS"});
+	place(1, 9, 10, {{"UNIT_MACEMAN", 2}}, UNITAI_ATTACK_CITY);
+	place(1, 11, 10, {{"UNIT_MACEMAN", 1}}, UNITAI_ATTACK);
+	CHECK_EQUAL(0, attackTogether());
+}
+
 // Archers can't kill when they attack either, but they aren't siege for the invasion.
 TEST(archers_in_cities_do_not_stop_the_production_of_siege)
 {

@@ -53,6 +53,7 @@ public:
 
 	int AI_movementPriority(CvSelectionGroup* pGroup) const;
 	void AI_unitUpdate();
+	bool AI_coordinatedAttack(); // Civ4 Reimagined
 
 	void AI_makeAssignWorkDirty();
 	void AI_assignWorkingPlots();

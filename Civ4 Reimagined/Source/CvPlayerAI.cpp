@@ -1327,9 +1327,355 @@ int CvPlayerAI::AI_movementPriority(CvSelectionGroup* pGroup) const
 }
 
 
+// Civ4 Reimagined
+// Forecast of an attack by units that don't have to be in the same group. It plays the battles many times with its own random numbers,
+// because the game's random numbers have to stay the same for all players in multiplayer games.
+namespace
+{
+	const unsigned int MAX_FORECAST_UNITS = 40;
+
+	struct ForecastUnit
+	{
+		const CvUnit* pUnit;
+		int iCost;
+		int iHitPoints;
+		int iFirstStrikes;
+		int iChanceFirstStrikes;
+		int iCollateralStrength;
+		bool bUsed;
+	};
+
+	int forecastRandom(unsigned int& iSeed, int iNum)
+	{
+		iSeed = iSeed * 1103515245 + 12345;
+		return (int)(((iSeed >> 16) & 0x7fff) * iNum >> 15);
+	}
+
+	void addForecastUnit(std::vector<ForecastUnit>& units, const CvUnit* pUnit)
+	{
+		ForecastUnit kUnit;
+		kUnit.pUnit = pUnit;
+		kUnit.iCost = std::max(10, pUnit->getUnitInfo().getProductionCost());
+		kUnit.iHitPoints = pUnit->currHitPoints();
+		kUnit.iFirstStrikes = pUnit->firstStrikes();
+		kUnit.iChanceFirstStrikes = pUnit->chanceFirstStrikes();
+		kUnit.iCollateralStrength = pUnit->baseCombatStr() * pUnit->collateralDamage() / 100;
+		kUnit.bUsed = false;
+		units.push_back(kUnit);
+	}
+
+	// See CvUnit::collateralCombat
+	void forecastCollateralDamage(const ForecastUnit& kAttacker, std::vector<ForecastUnit>& defenders, int iDefender, unsigned int& iSeed)
+	{
+		static const int iBaseDamage = GC.getDefineINT("COLLATERAL_COMBAT_DAMAGE");
+		const CvUnit* pAttacker = kAttacker.pUnit;
+		std::vector<bool> hit(defenders.size(), false);
+		for (int iTarget = 0; iTarget < pAttacker->collateralDamageMaxUnits(); iTarget++)
+		{
+			int iBest = -1;
+			int iBestValue = -1;
+			for (int i = 0; i < (int)defenders.size(); i++)
+			{
+				if (i == iDefender || defenders[i].iHitPoints <= 0 || hit[i])
+					continue;
+				const int iValue = (1 + forecastRandom(iSeed, 1000)) * defenders[i].iHitPoints;
+				if (iValue > iBestValue)
+				{
+					iBestValue = iValue;
+					iBest = i;
+				}
+			}
+			if (iBest == -1)
+				return;
+			hit[iBest] = true;
+
+			const CvUnit* pTarget = defenders[iBest].pUnit;
+			if (pAttacker->getUnitCombatType() != NO_UNITCOMBAT && pTarget->getUnitInfo().getUnitCombatCollateralImmune(pAttacker->getUnitCombatType()))
+				continue;
+
+			const int iTheirStrength = pTarget->baseCombatStr();
+			const int iStrengthFactor = (kAttacker.iCollateralStrength + iTheirStrength + 1) / 2;
+			const int iOurs = kAttacker.iCollateralStrength + iStrengthFactor;
+			const int iTheirs = std::max(1, iTheirStrength + iStrengthFactor);
+			int iDamage = iBaseDamage * iOurs / iTheirs;
+			iDamage = iDamage * (100 + pAttacker->getExtraCollateralDamage()) / 100;
+			iDamage = iDamage * std::max(0, 100 - pTarget->getCollateralDamageProtection()) / 100;
+			const int iMaxDamage = std::min(pAttacker->collateralDamageLimit(), pAttacker->collateralDamageLimit() * iOurs / iTheirs);
+			const int iOldDamage = 100 - defenders[iBest].iHitPoints;
+			defenders[iBest].iHitPoints = 100 - std::max(iOldDamage, std::min(iOldDamage + iDamage, iMaxDamage));
+		}
+	}
+
+	// One battle. The strengths are those of healthy units. See CvUnit::resolveCombat
+	void forecastBattle(ForecastUnit& kAttacker, ForecastUnit& kDefender, int iAttackerStrength, int iDefenderStrength, unsigned int& iSeed)
+	{
+		const int iAttackerNow = iAttackerStrength * kAttacker.iHitPoints / 100;
+		const int iDefenderNow = iDefenderStrength * kDefender.iHitPoints / 100;
+		const int iAttackerFirepower = (iAttackerStrength + iAttackerNow + 1) / 2;
+		const int iDefenderFirepower = (iDefenderStrength + iDefenderNow + 1) / 2;
+		const int iStrengthFactor = (iAttackerFirepower + iDefenderFirepower + 1) / 2;
+		const int iDamageToAttacker = std::max(1, 20 * (iDefenderFirepower + iStrengthFactor) / (iAttackerFirepower + iStrengthFactor));
+		const int iDamageToDefender = std::max(1, 20 * (iAttackerFirepower + iStrengthFactor) / (iDefenderFirepower + iStrengthFactor));
+		const int iDefenderOdds = 1000 * iDefenderNow / std::max(1, iAttackerNow + iDefenderNow);
+		const int iMostDamage = kAttacker.pUnit->combatLimit();
+
+		int iAttackerFirstStrikes = 0;
+		int iDefenderFirstStrikes = 0;
+		if (!kDefender.pUnit->immuneToFirstStrikes())
+			iAttackerFirstStrikes = kAttacker.iFirstStrikes + forecastRandom(iSeed, kAttacker.iChanceFirstStrikes + 1);
+		if (!kAttacker.pUnit->immuneToFirstStrikes())
+			iDefenderFirstStrikes = kDefender.iFirstStrikes + forecastRandom(iSeed, kDefender.iChanceFirstStrikes + 1);
+
+		while (kAttacker.iHitPoints > 0 && kDefender.iHitPoints > 0)
+		{
+			if (forecastRandom(iSeed, 1000) < iDefenderOdds)
+			{
+				if (iAttackerFirstStrikes == 0)
+				{
+					if (kAttacker.iHitPoints <= iDamageToAttacker && forecastRandom(iSeed, 100) < kAttacker.pUnit->withdrawalProbability())
+						return;
+					kAttacker.iHitPoints -= iDamageToAttacker;
+				}
+			}
+			else if (iDefenderFirstStrikes == 0)
+			{
+				if (std::min(100, 100 - kDefender.iHitPoints + iDamageToDefender) > iMostDamage)
+				{
+					kDefender.iHitPoints = std::min(kDefender.iHitPoints, 100 - iMostDamage);
+					return;
+				}
+				kDefender.iHitPoints -= iDamageToDefender;
+			}
+			if (iAttackerFirstStrikes > 0) iAttackerFirstStrikes--;
+			if (iDefenderFirstStrikes > 0) iDefenderFirstStrikes--;
+		}
+	}
+
+	// Strength in battle also depends on how long a unit lasts.
+	int lastingStrength(int iStrength, int iHitPoints)
+	{
+		return iStrength * (100 + iHitPoints) / 200 * iHitPoints / 100;
+	}
+
+	// Returns what the attack is worth in production: enemies killed, minus our losses, plus the city if we take it.
+	// iLossPercent is the weight of our losses, iCapturePercent how often we take the city and pFirst who should attack first.
+	int forecastAttack(const std::vector<CvUnit*>& attackingUnits, const CvPlot* pPlot, TeamTypes eTeam, int iLossPercent, int& iCapturePercent, CvUnit*& pFirst)
+	{
+		iCapturePercent = 0;
+		pFirst = NULL;
+
+		std::vector<ForecastUnit> allAttackers, allDefenders;
+		for (size_t i = 0; i < attackingUnits.size(); i++)
+			addForecastUnit(allAttackers, attackingUnits[i]);
+		for (CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode(); pUnitNode != NULL && allDefenders.size() < MAX_FORECAST_UNITS; pUnitNode = pPlot->nextUnitNode(pUnitNode))
+		{
+			const CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+			if (!pLoopUnit->isDead() && pLoopUnit->canDefend() && pLoopUnit->getTeam() != eTeam && ::isPotentialEnemy(eTeam, pLoopUnit->getTeam()) && !pLoopUnit->isInvisible(eTeam, false))
+				addForecastUnit(allDefenders, pLoopUnit);
+		}
+
+		const int iAttackers = (int)allAttackers.size();
+		const int iDefenders = (int)allDefenders.size();
+		if (iAttackers == 0 || iDefenders == 0)
+			return 0;
+
+		std::vector<int> attackerStrength(iAttackers), defenderStrength(iAttackers * iDefenders);
+		for (int iA = 0; iA < iAttackers; iA++)
+		{
+			attackerStrength[iA] = std::max(1, allAttackers[iA].pUnit->maxCombatStr(NULL, NULL));
+			for (int iD = 0; iD < iDefenders; iD++)
+				defenderStrength[iA * iDefenders + iD] = std::max(1, allDefenders[iD].pUnit->maxCombatStr(pPlot, allAttackers[iA].pUnit));
+		}
+
+		const CvCity* pCity = pPlot->getPlotCity();
+		const int iCityValue = pCity == NULL ? 0 : 100 + 25 * pCity->getPopulation();
+		const int iRuns = 40;
+		unsigned int iSeed = 12345;
+		int iTotalValue = 0;
+		int iCaptures = 0;
+		for (int iRun = 0; iRun < iRuns; iRun++)
+		{
+			std::vector<ForecastUnit> attackers(allAttackers), defenders(allDefenders);
+			int iDefendersLeft = iDefenders;
+			for (int iTurn = 0; iTurn < iAttackers && iDefendersLeft > 0; iTurn++)
+			{
+				// The best attacker comes first, but if no one has good odds, units with collateral damage prepare the attack.
+				int iAttacker = -1, iDefender = -1, iBestRatio = -1;
+				int iCollateralAttacker = -1, iCollateralDefender = -1, iBestCollateralRatio = -1;
+				for (int iA = 0; iA < iAttackers; iA++)
+				{
+					if (attackers[iA].bUsed)
+						continue;
+					int iBestDefender = -1, iBestStrength = -1;
+					for (int iD = 0; iD < iDefenders; iD++)
+					{
+						if (defenders[iD].iHitPoints <= 0)
+							continue;
+						const int iStrength = lastingStrength(defenderStrength[iA * iDefenders + iD], defenders[iD].iHitPoints);
+						if (iStrength > iBestStrength)
+						{
+							iBestStrength = iStrength;
+							iBestDefender = iD;
+						}
+					}
+					const int iRatio = attackerStrength[iA] * (100 + attackers[iA].iHitPoints) / 200 * attackers[iA].iHitPoints / std::max(1, iBestStrength);
+					if (iRatio > iBestRatio)
+					{
+						iBestRatio = iRatio;
+						iAttacker = iA;
+						iDefender = iBestDefender;
+					}
+					if (attackers[iA].iCollateralStrength > 0 && iRatio > iBestCollateralRatio)
+					{
+						iBestCollateralRatio = iRatio;
+						iCollateralAttacker = iA;
+						iCollateralDefender = iBestDefender;
+					}
+				}
+				if (iCollateralAttacker != -1 && iBestRatio < 110 && iDefendersLeft > 1)
+				{
+					iAttacker = iCollateralAttacker;
+					iDefender = iCollateralDefender;
+				}
+				if (pFirst == NULL)
+					pFirst = attackingUnits[iAttacker];
+
+				ForecastUnit& kAttacker = attackers[iAttacker];
+				ForecastUnit& kDefender = defenders[iDefender];
+				kAttacker.bUsed = true;
+				if (kAttacker.iCollateralStrength > 0 && iDefendersLeft > 1)
+					forecastCollateralDamage(kAttacker, defenders, iDefender, iSeed);
+				forecastBattle(kAttacker, kDefender, attackerStrength[iAttacker], defenderStrength[iAttacker * iDefenders + iDefender], iSeed);
+				if (kAttacker.iHitPoints <= 0)
+					iTotalValue -= kAttacker.iCost * iLossPercent / 100;
+				if (kDefender.iHitPoints <= 0)
+				{
+					iTotalValue += kDefender.iCost;
+					iDefendersLeft--;
+				}
+			}
+
+			bool bCapture = false;
+			for (int iA = 0; iA < iAttackers && iDefendersLeft == 0 && !bCapture; iA++)
+				bCapture = attackers[iA].iHitPoints > 0 && !attackers[iA].pUnit->isNoCapture();
+			if (bCapture)
+			{
+				iCaptures++;
+				iTotalValue += iCityValue;
+			}
+		}
+		iCapturePercent = 100 * iCaptures / iRuns;
+		return iTotalValue / iRuns;
+	}
+}
+
+// Civ4 Reimagined
+// Units normally decide on their own whether to attack, so they leave a stack alone if none of them has good odds, even if they could easily
+// destroy it together. This looks for enemy stacks and cities that all units in reach can beat, no matter which groups they are in.
+// It starts only the first battle, because the next one depends on the result. Returns whether there was one.
+bool CvPlayerAI::AI_coordinatedAttack()
+{
+	PROFILE_FUNC();
+
+	std::vector<CvPlot*> targets;
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		const CvPlayer& kEnemy = GET_PLAYER((PlayerTypes)iI);
+		if (!kEnemy.isAlive() || !::atWar(getTeam(), kEnemy.getTeam()))
+			continue;
+
+		int iLoop;
+		for (CvSelectionGroup* pLoopGroup = kEnemy.firstSelectionGroup(&iLoop); pLoopGroup != NULL; pLoopGroup = kEnemy.nextSelectionGroup(&iLoop))
+		{
+			CvPlot* pPlot = pLoopGroup->plot();
+			if (pPlot == NULL || pLoopGroup->getDomainType() != DOMAIN_LAND || pPlot->isWater() || !pPlot->isVisible(getTeam(), false))
+				continue;
+			// In the open, only fight near our own cities. Invaders have to stay together.
+			if (!pPlot->isCity() && pPlot->getTeam() != getTeam() && pPlot->getTeam() != NO_TEAM)
+				continue;
+			if (std::find(targets.begin(), targets.end(), pPlot) == targets.end())
+				targets.push_back(pPlot);
+		}
+	}
+
+	int iBestValue = 0;
+	CvUnit* pBestUnit = NULL;
+	CvPlot* pBestPlot = NULL;
+	for (size_t i = 0; i < targets.size(); i++)
+	{
+		CvPlot* pTarget = targets[i];
+		const bool bCity = pTarget->isCity();
+		int iDefenders = 0;
+		for (CLLNode<IDInfo>* pUnitNode = pTarget->headUnitNode(); pUnitNode != NULL; pUnitNode = pTarget->nextUnitNode(pUnitNode))
+		{
+			const CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+			if (pLoopUnit->canDefend() && ::atWar(pLoopUnit->getTeam(), getTeam()))
+				iDefenders++;
+		}
+		if (iDefenders < (bCity ? 1 : 2))
+			continue;
+
+		std::vector<CvUnit*> attackers;
+		const int iRange = bCity ? 1 : 2;
+		for (int iDX = -iRange; iDX <= iRange; iDX++)
+		{
+			for (int iDY = -iRange; iDY <= iRange; iDY++)
+			{
+				CvPlot* pLoopPlot = plotXY(pTarget->getX_INLINE(), pTarget->getY_INLINE(), iDX, iDY);
+				if (pLoopPlot == NULL || pLoopPlot == pTarget || pLoopPlot->plotCount(PUF_canDefend, -1, -1, getID()) == 0)
+					continue;
+
+				const bool bAdjacent = std::max(abs(iDX), abs(iDY)) == 1;
+				const CvUnit* pGuard = pLoopPlot->isCity() ? pLoopPlot->getBestDefender(getID()) : NULL; // stays at home
+				for (CLLNode<IDInfo>* pUnitNode = pLoopPlot->headUnitNode(); pUnitNode != NULL && attackers.size() < MAX_FORECAST_UNITS; pUnitNode = pLoopPlot->nextUnitNode(pUnitNode))
+				{
+					CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+					if (pLoopUnit->getOwnerINLINE() != getID() || pLoopUnit == pGuard || pLoopUnit->getDomainType() != DOMAIN_LAND || pLoopUnit->isDead() || pLoopUnit->isCargo())
+						continue;
+					if (!pLoopUnit->canAttack() || !pLoopUnit->canMove() || (pLoopUnit->isMadeAttack() && !pLoopUnit->isBlitz()) || !pLoopUnit->canMoveInto(pTarget, true))
+						continue;
+					if (bAdjacent || pLoopUnit->getGroup()->generatePath(pLoopPlot, pTarget, 0, true, NULL, 1))
+						attackers.push_back(pLoopUnit);
+				}
+			}
+		}
+		if (attackers.empty())
+			continue;
+
+		// Units that attack from our cities are missing there afterwards, so in the open they have to win clearly.
+		int iCapturePercent;
+		CvUnit* pFirst;
+		const int iValue = forecastAttack(attackers, pTarget, getTeam(), bCity ? 120 : 200, iCapturePercent, pFirst);
+		if (iValue > iBestValue && (!bCity || iCapturePercent >= 70))
+		{
+			iBestValue = iValue;
+			pBestUnit = pFirst;
+			pBestPlot = pTarget;
+		}
+	}
+
+	if (pBestUnit == NULL)
+		return false;
+
+	if (pBestUnit->getGroup()->getNumUnits() > 1)
+		pBestUnit->joinGroup(NULL);
+	const int iUnit = pBestUnit->getID();
+	pBestUnit->getGroup()->pushMission(MISSION_MOVE_TO, pBestPlot->getX_INLINE(), pBestPlot->getY_INLINE(), 0, false, false, MISSIONAI_COUNTER_ATTACK);
+	pBestUnit = getUnit(iUnit); // it may have died
+	return pBestUnit == NULL || pBestUnit->isMadeAttack() || pBestUnit->isCombat();
+}
+
+
 void CvPlayerAI::AI_unitUpdate()
 {
 	PROFILE_FUNC();
+
+	// Civ4 Reimagined
+	if (!isHuman() && !isBarbarian())
+	{
+		// The number of battles is limited only as a safeguard against endless loops.
+		for (int iI = 0; iI < 60 && !hasBusyUnit() && AI_coordinatedAttack(); iI++);
+	}
 
 	CLLNode<int>* pCurrUnitNode;
 
