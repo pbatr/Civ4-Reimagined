@@ -80,7 +80,9 @@ static void showProduction(CvCity& city, OrderTypes order, int item, const char*
 	city.pushOrder(order, item, -1, false, false, 0, true);
 	CvWStringBuffer text;
 	GAMETEXT.setProductionHelp(text, city);
-	if (std::wstring(text.getCString()).find(L"Maximal Production") != std::wstring::npos && city.getFeatureProduction() == 0)
+	// Units that get more from chopped forests lose this part if they are finished early.
+	const bool finishedEarly = city.getFeatureProduction() > 0 && city.getProductionNeeded() < 3 * city.getCurrentProductionDifference(false, true);
+	if (std::wstring(text.getCString()).find(L"Maximal Production") != std::wstring::npos && !finishedEarly)
 		failTest(__FILE__, __LINE__, std::string("the parts don't explain the production of ") + name + ": " + CvString(CvWString(text.getCString())).c_str());
 	shown++;
 }
@@ -132,6 +134,53 @@ static void checkBreakdowns(const char* era, int turns, int seed)
 	if (getenv("SHOW_TURNS"))
 		printf("%d texts for the production\n", shown);
 	CHECK(shown > 100);
+}
+
+// Everything that exists, also what the city can't build at the moment, with every kind of bonus.
+TEST(breakdowns_of_the_production_of_everything)
+{
+	startAnyGame("ERA_FUTURE", 3);
+	playTurns(1);
+	shown = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayerAI& p = player(i);
+		for (int j = 0; j < GC.getNumTechInfos(); j++)
+			GET_TEAM(p.getTeam()).setHasTech((TechTypes)j, true, (PlayerTypes)i, false, false);
+		p.changeAnarchyTurns(-p.getAnarchyTurns());
+		p.changeSpaceProductionModifier(15);
+		p.changeMaxGlobalBuildingProductionModifier(20);
+		p.changeMaxTeamBuildingProductionModifier(10);
+		p.changeMaxPlayerBuildingProductionModifier(30);
+		CvCity& city = *p.getCapitalCity();
+		city.changeNuclearProductionModifier(25);
+		city.changeSpaceProductionModifier(35);
+		for (int bonus = 0; bonus < GC.getNumBonusInfos(); bonus++)
+			city.changeFreeBonus((BonusTypes)bonus, bonus % 3);
+		for (int forest : {0, 7, 40})
+			for (int overflow : {0, 9})
+			{
+				city.setFeatureProduction(forest);
+				city.setOverflowProduction(overflow);
+				const CvCivilizationInfo& own = GC.getCivilizationInfo(p.getCivilizationType());
+				for (int j = 0; j < GC.getNumUnitClassInfos(); j++)
+				{
+					const int unit = own.getCivilizationUnits(j);
+					if (unit != NO_UNIT && GC.getUnitInfo((UnitTypes)unit).getProductionCost() > 0)
+						showProduction(city, ORDER_TRAIN, unit, GC.getUnitInfo((UnitTypes)unit).getType());
+				}
+				for (int j = 0; j < GC.getNumBuildingClassInfos(); j++)
+				{
+					const int building = own.getCivilizationBuildings(j);
+					if (building != NO_BUILDING && GC.getBuildingInfo((BuildingTypes)building).getProductionCost() > 0)
+						showProduction(city, ORDER_CONSTRUCT, building, GC.getBuildingInfo((BuildingTypes)building).getType());
+				}
+				for (int j = 0; j < GC.getNumProjectInfos(); j++)
+					if (GC.getProjectInfo((ProjectTypes)j).getProductionCost() > 0)
+						showProduction(city, ORDER_CREATE, j, GC.getProjectInfo((ProjectTypes)j).getType());
+			}
+	}
+	CHECK(shown > 1000);
 }
 
 TEST(breakdowns_in_an_ancient_game) { checkBreakdowns("ERA_ANCIENT", 40, 2); }
