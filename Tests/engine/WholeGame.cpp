@@ -289,7 +289,8 @@ void checkTotals(const std::string& when)
 				religions[j] += city->isHasReligion((ReligionTypes)j);
 			for (size_t j = 0; j < corporations.size(); j++)
 				corporations[j] += city->isHasCorporation((CorporationTypes)j);
-			for (int j = 0; j < NUM_YIELD_TYPES; j++)
+			// Not while the citizens wait for new work, for example because the market of the merchants was destroyed.
+			for (int j = 0; j < NUM_YIELD_TYPES && !city->AI_isAssignWorkDirty(); j++)
 			{
 				int extra = city->getExtraSpecialistThresholdYield((YieldTypes)j);
 				for (int k = 0; k < GC.getNumSpecialistInfos(); k++)
