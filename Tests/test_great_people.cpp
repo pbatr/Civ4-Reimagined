@@ -118,3 +118,35 @@ TEST(great_people_do_what_their_buttons_promise)
 		checkTotals("after great people");
 	}
 }
+
+// Starts golden ages one after the other and counts the great people that are gone each time.
+static void payGoldenAges(bool samePeople)
+{
+	start("ERA_RENAISSANCE", 43);
+	CvPlayerAI& owner = player(0);
+	if (samePeople != owner.isCanGoldenAgeWithSamePeople())
+		owner.setIsCanGoldenAgeWithSamePeople(samePeople);
+	CvPlot* plot = owner.getCapitalCity()->plot();
+	const char* const people[] = {"UNIT_ARTIST", "UNIT_SCIENTIST", "UNIT_MERCHANT", "UNIT_ENGINEER"};
+	for (int age = 0; age < 3; age++)
+	{
+		const int required = owner.unitsRequiredForGoldenAge();
+		CHECK(required <= 4);
+		std::vector<int> ids;
+		for (int i = 0; i < 4; i++)
+			ids.push_back(greatPerson(samePeople ? people[0] : people[i], plot)->getID());
+		const int turns = owner.getGoldenAgeTurns();
+		CHECK(owner.getUnit(ids[0])->goldenAge());
+		CHECK_EQUAL(owner.getGoldenAgeLength(), owner.getGoldenAgeTurns() - turns);
+		int gone = 0;
+		for (int id : ids)
+			gone += owner.getUnit(id) == NULL || owner.getUnit(id)->isDelayedDeath();
+		CHECK_EQUAL(required, gone);
+		for (int id : ids)
+			if (owner.getUnit(id) && !owner.getUnit(id)->isDelayedDeath())
+				owner.getUnit(id)->kill(false);
+	}
+}
+
+TEST(golden_ages_cost_different_great_people) { payGoldenAges(false); }
+TEST(golden_ages_of_persia_cost_as_many_great_people) { payGoldenAges(true); }
