@@ -91,7 +91,11 @@ TEST(every_answer_to_every_popup)
 			switch (type)
 			{
 			case BUTTONPOPUP_DECLAREWARMOVE: popup->setData1(2); popup->setData2(unit->getX()); popup->setData3(unit->getY() + 1); break;
-			case BUTTONPOPUP_CONFIRMCOMMAND: popup->setData1(COMMAND_DELETE); break;
+			case BUTTONPOPUP_CONFIRMCOMMAND:
+				for (int i = 0; i < GC.getNumActionInfos(); i++)
+					if (GC.getActionInfo(i).getCommandType() == COMMAND_DELETE)
+						popup->setData1(i);
+				break;
 			case BUTTONPOPUP_RAZECITY: popup->setData1(city->getID()); popup->setData2(3); break;
 			case BUTTONPOPUP_DISBANDCITY: popup->setData1(city->getID()); break;
 			case BUTTONPOPUP_CHOOSEPRODUCTION: popup->setData1(city->getID()); break;
