@@ -11924,8 +11924,8 @@ void CvCityAI::AI_buildGovernorChooseProduction()
 								kBuilding.getDomainFreeExperience(kUnit.getDomainType()) > 0)
 							{
 								// This building helps the unit we want
-								// ...so do the building first.
-								pushOrder(ORDER_CONSTRUCT, eBestBuilding);
+								// ...so do the building first. (Civ4 Reimagined: this one, not the best building)
+								pushOrder(ORDER_CONSTRUCT, eExperienceBuilding);
 								return;
 							}
 						}
