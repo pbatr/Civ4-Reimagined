@@ -39,7 +39,7 @@ static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 
 static void startModernGame()
 {
-	startGame("ERA_MODERN", 6);
+	startGame("ERA_MODERN", 6 + (getenv("SEED") ? atoi(getenv("SEED")) : 0)); // another seed means other civilizations
 	playTurns(3);
 }
 

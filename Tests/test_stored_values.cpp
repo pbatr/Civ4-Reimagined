@@ -480,6 +480,20 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes,
 	}
 	checkSight("at the end");
 	checkTotals("at the end");
+	calculateCityRanks();
+	SavedGame saved, again;
+	saveGame(saved);
+	loadGame(saved);
+	calculateCityRanks();
+	saveGame(again);
+	checkEqual(saved, again, "after loading");
+	// The game goes on from this strange situation.
+	GC.getGame().setAIAutoPlay(10000); // isn't saved
+	for (int i = 0; i < GC.getNumVictoryInfos(); i++)
+		GC.getGame().setVictoryValid((VictoryTypes)i, false);
+	playTurns(5);
+	checkSight("some turns later");
+	checkTotals("some turns later");
 	for (const auto& entry : outdated)
 		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
 }
