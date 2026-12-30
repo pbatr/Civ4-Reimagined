@@ -16560,9 +16560,9 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 			if (eBestReligion != NO_RELIGION && pLoopCity->isHasReligion(eBestReligion))
 			{
-				iBonusUnitProduction += iCityProd * kCivic.getStateReligionUnitProductionModifier() / 100;
+				iBonusUnitProduction += iCityProd * kCivic.getStateReligionUnitProductionModifier(); // divided by 100 below
 				iBonusBuildingProduction += iCityProd * kCivic.getStateReligionBuildingProductionModifier() / 100;
-				iBonusExperience += iCityProd * kCivic.getStateReligionFreeExperience();
+				iBonusExperience += 100 * iCityProd * kCivic.getStateReligionFreeExperience(); // divided by 100 below
 			}
 
 			for (int iI = 0; iI < NUM_DOMAIN_TYPES; iI++)
@@ -16573,7 +16573,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 					continue;
 
 				iBonusUnitProduction += (iMilitaryProductionModifier + kCivic.getDomainProductionModifier(iI)) * iCityProd * iDomainPercentage / 100;
-				iBonusExperience += kCivic.getFreeExperience() * iCityProd * (100 + kCivic.getDomainExperienceModifier(iI)) * iDomainPercentage / 100;
+				iBonusExperience += (kCivic.getFreeExperience() + kCivic.getDomainExperienceModifier(iI)) * iCityProd * iDomainPercentage;
 			}
 		}
 
