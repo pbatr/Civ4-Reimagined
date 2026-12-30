@@ -21641,6 +21641,7 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read((int*)&m_eUniquePowerBuilding); // Civ4 Reimagined
 	pStream->Read((int*)&m_eUniquePowerPromotion); // Civ4 Reimagined
 	updateTeamType(); //m_eTeamType not saved
+	m_bDisableHuman = (getID() == GC.getGameINLINE().getActivePlayer() && GC.getGameINLINE().getAIAutoPlay() > 0); // Civ4 Reimagined: the AI goes on playing
 	updateHuman();
 
 	pStream->Read(NUM_YIELD_TYPES, m_aiSeaPlotYield);

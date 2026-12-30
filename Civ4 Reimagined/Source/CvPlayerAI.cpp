@@ -7043,7 +7043,8 @@ int CvPlayerAI::AI_obsoleteBuildingPenalty(TechTypes eTech, bool bConstCache) co
 int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bEnablesWonder) const
 {
 	PROFILE_FUNC();
-	FAssertMsg(!isAnarchy(), "AI_techBuildingValue should not be used while in anarchy. Results will be inaccurate.");
+	// Civ4 Reimagined: humans get their recommended technologies during anarchy too
+	FAssertMsg(!isAnarchy() || isHuman(), "AI_techBuildingValue should not be used while in anarchy. Results will be inaccurate.");
 
 	long iTotalValue = 0;
 	std::vector<const CvCity*> relevant_cities; // (this will be populated when we find a building that needs to be evaluated)
@@ -7121,7 +7122,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian(), "No revelent cities in AI_techBuildingValue");
+				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
 				return 0;
 			}
 		}
@@ -7248,7 +7249,8 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 {
 	PROFILE_FUNC();
-	FAssertMsg(!isAnarchy(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
+	// Civ4 Reimagined: humans get their recommended technologies during anarchy too
+	FAssertMsg(!isAnarchy() || isHuman(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
 
 	// Civ4 Reimagined: Barbarians can't create projects, and rating The Internet for them overflows.
 	if (isBarbarian())
@@ -7299,7 +7301,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian(), "No revelent cities in AI_techBuildingValue");
+				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
 				return 0;
 			}
 		}
@@ -21704,6 +21706,7 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 				}
 
 				iBuildingValue *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getConstructPercent();
+				iBuildingValue /= 100; // Civ4 Reimagined: like units above
 				iValue += kEvent.getBuildingChange() * iBuildingValue;
 			}
 		}
@@ -21794,7 +21797,7 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 				if (kEvent.getFreeSpecialistCount(iSpecialist) > 0)
 				{
 					//iCityTurnValue += (pCity->AI_specialistValue((SpecialistTypes)iSpecialist, false, false) / 300);
-					iCityTurnValue += pCity->AI_permanentSpecialistValue((SpecialistTypes)iSpecialist) / 100; // K-Mod
+					iCityTurnValue += kEvent.getFreeSpecialistCount(iSpecialist) * pCity->AI_permanentSpecialistValue((SpecialistTypes)iSpecialist) / 100; // K-Mod
 				}
 			}
 		}
@@ -21832,6 +21835,44 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 		int iPerTurnValue = 0;
 		iPerTurnValue += iNumCities * ((iHappy * 4) + (kEvent.getHappy() * 8));
 		iPerTurnValue += iNumCities * ((iHealth * 3) + (kEvent.getHealth() * 6));
+
+		// Civ4 Reimagined: extra yields and commerces of a building in all cities, with the same weights as for a single city
+		for (int iBuildingClass = 0; iBuildingClass < GC.getNumBuildingClassInfos(); ++iBuildingClass)
+		{
+			int iBuildingTurnValue = 0;
+			if (kEvent.getNumBuildingYieldChanges() > 0)
+			{
+				iBuildingTurnValue += kEvent.getBuildingYieldChange(iBuildingClass, YIELD_FOOD) * 5;
+				iBuildingTurnValue += kEvent.getBuildingYieldChange(iBuildingClass, YIELD_PRODUCTION) * 5;
+				iBuildingTurnValue += kEvent.getBuildingYieldChange(iBuildingClass, YIELD_COMMERCE) * 3;
+			}
+			if (kEvent.getNumBuildingCommerceChanges() > 0)
+			{
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_RESEARCH) * 3;
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_GOLD) * 3;
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_CULTURE) * 2;
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_ESPIONAGE) * 2;
+			}
+			if (iBuildingTurnValue != 0)
+			{
+				const int iBuildings = getBuildingClassCount((BuildingClassTypes)iBuildingClass);
+				// expect that half of the other cities will get the building as well
+				iPerTurnValue += iBuildingTurnValue * (isLimitedWonderClass((BuildingClassTypes)iBuildingClass) ? iBuildings : (iBuildings + iNumCities + 1) / 2);
+			}
+		}
+
+		// Civ4 Reimagined: free specialists come to the same city as in CvPlayer::applyEvent
+		const CvCity* pSpecialistCity = (NULL != pCity) ? pCity : getCapitalCity();
+		if (NULL != pSpecialistCity)
+		{
+			for (int iSpecialist = 0; iSpecialist < GC.getNumSpecialistInfos(); ++iSpecialist)
+			{
+				if (kEvent.getFreeSpecialistCount(iSpecialist) > 0)
+				{
+					iPerTurnValue += kEvent.getFreeSpecialistCount(iSpecialist) * pSpecialistCity->AI_permanentSpecialistValue((SpecialistTypes)iSpecialist) / 100;
+				}
+			}
+		}
 		
 		iValue += (iPerTurnValue * 20 * iGameSpeedPercent) / 100;
 		
@@ -21910,7 +21951,8 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 				if (pPlot->getWorkingCity() != NULL)
 				{
 					FAssertMsg(pPlot->getWorkingCity()->getOwner() == getID(), "Event creates a boni for another player?");
-					aiYields[i] += kEvent.getPlotExtraYield(i);
+					// Civ4 Reimagined: aiYields has already been evaluated above
+					iValue += (20 * (i == YIELD_COMMERCE ? 3 : 5) * kEvent.getPlotExtraYield(i) * iGameSpeedPercent) / 100;
 				}
 				else
 				{
@@ -21965,12 +22007,13 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 	
 	if (kEvent.getInflationModifier() != 0)
 	{
-		iValue -= (20 * kEvent.getInflationModifier() * calculatePreInflatedCosts() * iGameSpeedPercent) / 100;		
+		// Civ4 Reimagined: the modifier is a percentage of the inflation, not a multiple of the costs
+		iValue -= 20 * kEvent.getInflationModifier() * (calculateInflatedCosts() - calculatePreInflatedCosts()) / 100 * iGameSpeedPercent / 100;
 	}
 
 	if (kEvent.getSpaceProductionModifier() != 0)
 	{
-		iValue += ((20 + iNumCities) * getSpaceProductionModifier() * iGameSpeedPercent) / 100;
+		iValue += ((20 + iNumCities) * kEvent.getSpaceProductionModifier() * iGameSpeedPercent) / 100;
 	}
 
 	int iOtherPlayerAttitudeWeight = 0;

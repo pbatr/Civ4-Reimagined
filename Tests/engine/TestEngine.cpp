@@ -6,6 +6,7 @@
 #include "CvXMLLoadUtility.h"
 #include "TestTexts.h"
 #include "compat/fastar/FAStar.h"
+#include <random>
 #include <stdexcept>
 
 namespace
@@ -245,8 +246,37 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 	GAMETEXT.assignFontIds(0x2100, 25);
 }
 
-void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed)
+TestEngine::GameRules TestEngine::GameRules::random(int seed)
 {
+	std::mt19937 generator(seed); // the game's own generator would give similar rules for similar seeds
+	const auto random = [&](int limit) { return (int)(generator() % limit); };
+	GameRules rules;
+	rules.speed = GC.getGameSpeedInfo((GameSpeedTypes)random(GC.getNumGameSpeedInfos())).getType();
+	rules.handicap = GC.getHandicapInfo((HandicapTypes)random(GC.getNumHandicapInfos())).getType();
+	rules.worldSize = GC.getWorldInfo((WorldSizeTypes)random(GC.getNumWorldInfos())).getType();
+	rules.leader = random(3);
+	const int frequency = 2 + random(5);
+	for (int i = 0; i < NUM_GAMEOPTION_TYPES; i++)
+	{
+		if (i == GAMEOPTION_ADVANCED_START) // has its own tests
+			continue;
+		if (random(frequency) == 0)
+			rules.options.push_back((GameOptionTypes)i);
+	}
+	return rules;
+}
+
+std::string TestEngine::GameRules::describe() const
+{
+	std::string text = std::string(speed) + " " + handicap + " " + worldSize + " leader " + std::to_string(leader);
+	for (GameOptionTypes option : options)
+		text += std::string(" ") + GC.getGameOptionInfo(option).getType();
+	return text;
+}
+
+void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed, const GameRules& chosenRules)
+{
+	const GameRules rules = getenv("ALL_RULES") ? GameRules::random(atoi(getenv("ALL_RULES"))) : chosenRules;
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
 	for (int i = 0; i < MAX_PLAYERS; i++)
@@ -256,11 +286,13 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	initCore.init(GAMEMODE_NORMAL);
 	initCore.setType(GAME_SP_NEW);
-	initCore.setWorldSize(type<WorldSizeTypes>("WORLDSIZE_STANDARD"));
+	initCore.setWorldSize(type<WorldSizeTypes>(rules.worldSize));
 	initCore.setClimate((ClimateTypes)GC.getDefineINT("STANDARD_CLIMATE"));
 	initCore.setSeaLevel((SeaLevelTypes)GC.getDefineINT("STANDARD_SEALEVEL"));
 	initCore.setEra(type<EraTypes>(startEra));
-	initCore.setGameSpeed(type<GameSpeedTypes>("GAMESPEED_NORMAL"));
+	initCore.setGameSpeed(type<GameSpeedTypes>(rules.speed));
+	for (GameOptionTypes option : rules.options)
+		initCore.setOption(option, true);
 	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
 	initCore.setSyncRandSeed(seed);
 	initCore.setMapRandSeed(seed);
@@ -270,11 +302,13 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 		const PlayerTypes player = (PlayerTypes)i;
 		const CivilizationTypes civilization = type<CivilizationTypes>(civilizations[i]);
 		initCore.setCiv(player, civilization);
-		for (int leader = GC.getNumLeaderHeadInfos() - 1; leader >= 0; leader--)
+		std::vector<LeaderHeadTypes> leaders;
+		for (int leader = 0; leader < GC.getNumLeaderHeadInfos(); leader++)
 			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
-				initCore.setLeader(player, (LeaderHeadTypes)leader);
+				leaders.push_back((LeaderHeadTypes)leader);
+		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
 		initCore.setTeam(player, (TeamTypes)i);
-		initCore.setHandicap(player, type<HandicapTypes>("HANDICAP_NOBLE"));
+		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
 	}
@@ -287,7 +321,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setActivePlayer((PlayerTypes)0);
 
 	CvEventReporter::getInstance().resetStatistics();
-	GC.getGame().init(type<HandicapTypes>("HANDICAP_NOBLE"));
+	GC.getGame().init(type<HandicapTypes>(rules.handicap));
 	CvMapInitData mapData(mapSize, mapSize);
 	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)

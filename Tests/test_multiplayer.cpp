@@ -13,6 +13,8 @@ struct Computer
 	bool looksAround; // The player looks at texts and city screens, and uses all options of the BUG mod.
 };
 
+static TestEngine::GameRules rules;
+
 // Saves the game as it would look like for the first player.
 static void saveAsFirstPlayer(SavedGame& saved)
 {
@@ -64,7 +66,7 @@ static void lookAround(int turn)
 static std::vector<unsigned long> playOnComputer(const Computer& computer, const char* era, int turns, int seed, MapKind map, SavedGame& result)
 {
 	std::vector<unsigned long> randomNumbers;
-	startGame(era, seed, map);
+	startGame(era, seed, map, rules);
 	GC.getGame().setActivePlayer(computer.activePlayer);
 	GC.getASyncRand().reseed(computer.localRandomNumbers);
 	for (int turn = 0; turn < turns; turn++)
@@ -98,12 +100,13 @@ static void playTogether(const char* era, int turns, int seed, MapKind map = ONE
 }
 static void startNetworkGame(const char* era, int seed, MapKind map)
 {
-	startGame(era, seed, map);
+	startGame(era, seed, map, rules);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
 	for (int i = 1; i < 4; i++)
 		team.meet((TeamTypes)i, false);
-	team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	if (team.canDeclareWar((TeamTypes)1))
+		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	GET_PLAYER((PlayerTypes)0).setGold(5000);
 	GC.getInitCore().setType(GAME_MP_NEW);
 	GC.getGame().setAIAutoPlay(0);
@@ -142,13 +145,24 @@ TEST(multiplayer_from_the_ancient_era) { playTogether("ERA_ANCIENT", 24, 3); }
 TEST(multiplayer_from_the_renaissance) { playTogether("ERA_RENAISSANCE", 8, 5, ISLANDS); }
 TEST(multiplayer_from_the_modern_era) { playTogether("ERA_MODERN", 5, 7); }
 
-// For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands)
+TEST(multiplayer_with_other_rules)
+{
+	rules = TestEngine::GameRules::random(8);
+	playWithHuman("ERA_RENAISSANCE", 6, 60, 8);
+	playTogether("ERA_MEDIEVAL", 6, 8, ISLANDS);
+	rules = TestEngine::GameRules();
+}
+
+// For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands); RANDOM_RULES=1
 TEST(multiplayer_on_demand)
 {
 	char era[50];
 	int turns, clicks, seed, islands;
 	if (!getenv("MULTIPLAYER") || sscanf(getenv("MULTIPLAYER"), "%49s %d %d %d %d", era, &turns, &clicks, &seed, &islands) != 5)
 		return;
+	if (getenv("RANDOM_RULES"))
+		rules = TestEngine::GameRules::random(seed);
 	playWithHuman(era, turns, clicks, seed, islands ? ISLANDS : ONE_CONTINENT);
 	playTogether(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
+	rules = TestEngine::GameRules();
 }

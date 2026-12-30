@@ -11353,7 +11353,7 @@ bool CvUnitAI::AI_load(UnitAITypes eUnitAI, MissionAITypes eMissionAI, UnitAITyp
 									
 									for( int iI = 0; (iI < NUM_DIRECTION_TYPES && !bFoundEnemyPlotInRange); iI++ )
 									{
-										pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), (DirectionTypes)iI);
+										pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), (DirectionTypes)iI); // Civ4 Reimagined: the enemy's coast, not ours
 										if (pAdjacentPlot != NULL)
 										{
 											if( pAdjacentPlot->isWater() )
@@ -19761,8 +19761,24 @@ bool CvUnitAI::AI_searchGoldMines()
 			continue;
 		}
 
+		if (pLoopPlot->isVisibleEnemyUnit(this))
+		{
+			continue;
+		}
+
+		if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_BUILD, getGroup(), 1) > 0)
+		{
+			continue;
+		}
+
+		int iPathTurns;
+		if (!generatePath(pLoopPlot, 0, true, &iPathTurns))
+		{
+			continue;
+		}
+
 		int iValue = 10000;
-		iValue /= 1 + plotDistance(plot()->getX_INLINE(), plot()->getY_INLINE(), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE());
+		iValue /= 1 + iPathTurns;
 
 		if (iValue > iBestValue)
 		{
@@ -22722,7 +22738,7 @@ bool CvUnitAI::AI_exploreAir()
 int CvUnitAI::AI_exploreAirPlotValue( CvPlot* pPlot )
 {
 	int iValue = 0;
-	if (pPlot->isVisible(getTeam(), false))
+	if (!pPlot->isVisible(getTeam(), false)) // Civ4 Reimagined: was the other way around
 	{
 		iValue++;
 
@@ -22773,7 +22789,7 @@ bool CvUnitAI::AI_exploreAir2()
 						for (int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
 						{
 							DirectionTypes eDirection = (DirectionTypes) iI;
-							CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), eDirection);
+							CvPlot* pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), eDirection); // Civ4 Reimagined: not next to the airplane
 							if (pAdjacentPlot != NULL)
 							{
 								if( !pAdjacentPlot->isVisible(getTeam(),false) )

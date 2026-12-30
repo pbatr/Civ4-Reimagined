@@ -18,9 +18,25 @@ namespace TestEngine
 	// Loads the mod's XML through the DLL's own loader. xmlFolders: later folders win.
 	void loadMod(const std::vector<std::string>& xmlFolders);
 
+	// What players choose before a game starts
+	struct GameRules
+	{
+		const char* speed = "GAMESPEED_NORMAL";
+		const char* handicap = "HANDICAP_NOBLE";
+		const char* worldSize = "WORLDSIZE_STANDARD";
+		std::vector<GameOptionTypes> options;
+		int leader = 0; // the first or a later one of the civilization
+
+		static GameRules random(int seed);
+		std::string describe() const;
+	};
+
 	// Starts a single player game on a small grassland map with water along one edge, with one player for each civilization.
 	// The first player is human. Discards the previous game.
-	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT", int mapSize = 20, int seed = 1);
+	// With ALL_RULES=<number>, every test gets the same random rules. Many tests then fail because they expect the normal rules,
+	// but explanations and forecasts, for example, always have to be right.
+	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT", int mapSize = 20, int seed = 1,
+		const GameRules& rules = GameRules());
 
 	// What the player has selected and which keys the player holds down
 	struct UserInterface
