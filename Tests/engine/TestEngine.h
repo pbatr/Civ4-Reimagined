@@ -11,7 +11,6 @@
 #include "CvTeamAI.h"
 #include <deque>
 #include <functional>
-#include <map>
 #include <memory>
 
 namespace TestEngine
@@ -19,9 +18,25 @@ namespace TestEngine
 	// Loads the mod's XML through the DLL's own loader. xmlFolders: later folders win.
 	void loadMod(const std::vector<std::string>& xmlFolders);
 
+	// What players choose before a game starts
+	struct GameRules
+	{
+		const char* speed = "GAMESPEED_NORMAL";
+		const char* handicap = "HANDICAP_NOBLE";
+		const char* worldSize = "WORLDSIZE_STANDARD";
+		std::vector<GameOptionTypes> options;
+		int leader = 0; // the first or a later one of the civilization
+
+		static GameRules random(int seed);
+		std::string describe() const;
+	};
+
 	// Starts a single player game on a small grassland map with water along one edge, with one player for each civilization.
 	// The first player is human. Discards the previous game.
-	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT", int mapSize = 20, int seed = 1);
+	// With ALL_RULES=<number>, every test gets the same random rules. Many tests then fail because they expect the normal rules,
+	// but explanations and forecasts, for example, always have to be right.
+	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT", int mapSize = 20, int seed = 1,
+		const GameRules& rules = GameRules());
 
 	// What the player has selected and which keys the player holds down
 	struct UserInterface
@@ -29,7 +44,9 @@ namespace TestEngine
 		CvUnit* unit = NULL;
 		CvCity* city = NULL;
 		bool shift = false, ctrl = false, alt = false;
-		bool bugOptions = false; // all options of the BUG mod are on
+		// The answer for number options of the BUG mod. Yes/no options are off for 0 and on for the others, but with 2, every fifth answer is no.
+		int bugOptions = 0;
+		int bugQuestions = 0;
 		bool cheats = false; // the debug mode, where texts also show what the AI thinks
 		PlayerTypes diplomacy = NO_PLAYER; // who the player talks to
 
@@ -44,18 +61,17 @@ namespace TestEngine
 		int markedPlots = 0; // circles and colors on the map
 	};
 	UserInterface& userInterface();
+	// Selects a unit and a city of the active player, another one each turn. In a real game, something is always selected.
+	void selectSomething();
+
+	// Calls the function with every line that the AI writes to its log. NULL to stop.
+	void onLog(std::function<void(const char*)> listener);
 
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();
 	const std::set<std::string>& missingXmlFiles();
 	// Texts that expect a text but got a number
 	const std::set<std::string>& textProblems();
-
-	// Calls the function with every line that the AI writes to its log. NULL to stop.
-	void onLog(std::function<void(const char*)> listener);
-
-	// The DLL's FAsserts that failed and how often. Always empty without --asserts.
-	const std::map<std::string, int>& failedAsserts();
 }
 
 // GC.getInfoTypeForString, but fails the test if the type doesn't exist.

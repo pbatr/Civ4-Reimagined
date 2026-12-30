@@ -137,7 +137,7 @@ class RemoteRevisionThread(threading.Thread):
 		try:
 			self._rev = _getRemoteRevision(self._url)
 			BugUtil.debug("RemoteRevisionThread.run - found revision %d", self._rev)
-		except BugError, e:
+		except BugUtil.BugError, e:
 			self._error = e
 			BugUtil.debug("RemoteRevisionThread.run - %s", self._error.message)
 		self._done = True

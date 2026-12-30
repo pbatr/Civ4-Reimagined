@@ -1,5 +1,6 @@
 #include "engine/WholeGame.h"
 #include "engine/Buttons.h"
+#include "engine/HumanPlayer.h"
 #include "CvGameTextMgr.h"
 
 // The texts that players see when they hover over something or open the Civilopedia
@@ -164,7 +165,7 @@ static void createSelectedUnitTexts()
 		for (int action = 0; action < GC.getNumActionInfos(); action++)
 		{
 			CvWidgetDataStruct data = { action, 0, false, WIDGET_ACTION };
-			if (GC.getGame().canHandleAction(action, NULL, true)) // otherwise, there is no button
+			if (GC.getActionInfo(action).isVisible() && GC.getGame().canHandleAction(action, NULL, true)) // otherwise, there is no button
 				CvDLLWidgetData::getInstance().parseHelp(s, data);
 		}
 		for (int i = 0; i < GC.getMap().numPlots(); i++)
@@ -232,13 +233,16 @@ static void lookAtEverything(const char* era, int turns, int seed)
 	startGame(era, seed);
 	playTurns(turns);
 	seeEverythingAndStartWar();
+	const HumanPlayer human(seed); // Many buttons only exist during the player's turn.
 	calculateCityRanks(); // otherwise, the first text that needs them does it
 	saveGame(before);
 	int loop;
 	TestEngine::UserInterface& user = TestEngine::userInterface();
-	for (bool more : {false, true})
+	for (int more : {0, 1, 2, 3})
 	{
-		user.bugOptions = user.shift = user.alt = more;
+		user.bugOptions = more;
+		user.shift = user.alt = more == 1 || more == 2;
+		user.ctrl = more == 2;
 		user.city = NULL;
 		createInfoTexts(false, NULL);
 		createSelectedUnitTexts();
@@ -270,6 +274,7 @@ static void lookAtDebugTexts(const char* era, int turns, int seed)
 	startGame(era, seed);
 	playTurns(turns);
 	seeEverythingAndStartWar();
+	const HumanPlayer human(seed);
 	TestEngine::UserInterface& user = TestEngine::userInterface();
 	user.cheats = true;
 	GC.getGame().toggleDebugMode();

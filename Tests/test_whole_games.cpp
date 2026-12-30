@@ -1,4 +1,5 @@
 #include "engine/WholeGame.h"
+#include "CvGameTextMgr.h"
 
 // Gives every player three cities and an army, and puts everyone at war with everyone else until the end.
 static void startWar()
@@ -35,11 +36,11 @@ static void startWar()
 }
 
 // Lets the AI play four civilizations. Together with --sanitize, this finds crashes and memory errors.
-static void playGame(const char* startEra, int turns, int seed, bool war = false)
+static void playGame(const char* startEra, int turns, int seed, MapKind mapKind = ONE_CONTINENT, bool war = false)
 {
 	if (getenv("SHOW_LOG"))
 		TestEngine::onLog([](const char* line) { printf("%s", line); });
-	startGame(startEra, seed);
+	startGame(startEra, seed, mapKind);
 	if (war)
 		startWar();
 	checkTotals("at the start");
@@ -52,14 +53,21 @@ TEST(the_ai_plays_from_the_ancient_era) { playGame("ERA_ANCIENT", 60, 1); }
 TEST(the_ai_plays_from_the_classical_era) { playGame("ERA_CLASSICAL", 30, 2); }
 TEST(the_ai_plays_from_the_renaissance) { playGame("ERA_RENAISSANCE", 20, 4); }
 TEST(the_ai_plays_from_the_modern_era) { playGame("ERA_MODERN", 15, 6); }
-TEST(the_ai_fights_a_classical_war) { playGame("ERA_CLASSICAL", 25, 1, true); }
-TEST(the_ai_fights_an_industrial_war) { playGame("ERA_INDUSTRIAL", 20, 2, true); }
+TEST(the_ai_fights_a_classical_war) { playGame("ERA_CLASSICAL", 25, 1, ONE_CONTINENT, true); }
+TEST(the_ai_fights_an_industrial_war) { playGame("ERA_INDUSTRIAL", 20, 2, ONE_CONTINENT, true); }
+
+// Ships, transports, naval attacks and settlers for other islands
+TEST(the_ai_plays_on_islands_from_the_renaissance) { playGame("ERA_RENAISSANCE", 30, 3, ISLANDS); }
+TEST(the_ai_plays_on_islands_from_the_modern_era) { playGame("ERA_MODERN", 20, 8, ISLANDS); }
 
 // Everything that matters must be in the saved game: loading it must not change how the game goes on.
-static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed)
+static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed, MapKind mapKind = ONE_CONTINENT,
+	TestEngine::GameRules rules = TestEngine::GameRules())
 {
+	// This option is there to make a loaded game go on differently.
+	rules.options.erase(std::remove(rules.options.begin(), rules.options.end(), GAMEOPTION_NEW_RANDOM_SEED), rules.options.end());
 	SavedGame saved, savedAgain, continued, loaded;
-	startGame(startEra, seed);
+	startGame(startEra, seed, mapKind, rules);
 	playTurns(turnsBefore);
 	saveGame(saved);
 	playTurns(turnsAfter);
@@ -122,22 +130,114 @@ TEST(a_loaded_game_goes_on_like_before)
 	playSaveAndLoad("ERA_RENAISSANCE", 5, 4, 4);
 }
 
-// On demand, for example: SAVE="ERA_MODERN 6 4 9" (era, turns before and after saving, seed)
+TEST(a_loaded_game_with_other_rules_goes_on_like_before)
+{
+	playSaveAndLoad("ERA_CLASSICAL", 10, 5, 5, ONE_CONTINENT, TestEngine::GameRules::random(5));
+	playSaveAndLoad("ERA_INDUSTRIAL", 4, 3, 7, ISLANDS, TestEngine::GameRules::random(7));
+}
+
+// Otherwise, a multiplayer game goes out of sync when only one of the players has played another game before.
+TEST(a_new_game_does_not_depend_on_the_game_before)
+{
+	SavedGame saved[2];
+	for (SavedGame& game : saved)
+	{
+		startGame("ERA_RENAISSANCE", 4);
+		playTurns(4);
+		saveGame(game);
+		startGame("ERA_MODERN", 6, ISLANDS);
+		playTurns(6);
+	}
+	checkEqual(saved[0], saved[1], "after another game");
+}
+
+// The bonus against wooden ships was missing after loading.
+TEST(units_keep_the_effects_of_their_promotions_after_loading)
+{
+	startGame("ERA_RENAISSANCE", 4);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	int loop;
+	CvUnit* unit = player.firstUnit(&loop);
+	int againstWoodenShips = 0;
+	for (int i = 0; i < GC.getNumPromotionInfos(); i++)
+	{
+		unit->setHasPromotion((PromotionTypes)i, true);
+		againstWoodenShips += GC.getPromotionInfo((PromotionTypes)i).getCombatPercentAgainstWoodenShips();
+	}
+	CHECK(againstWoodenShips > 0);
+	CvWStringBuffer before, after;
+	GAMETEXT.setUnitHelp(before, unit);
+	const int id = unit->getID();
+
+	SavedGame saved;
+	saveGame(saved);
+	loadGame(saved);
+	unit = player.getUnit(id);
+	CHECK_EQUAL(againstWoodenShips, unit->getExtraCombatPercentAgainstWoodenShips());
+	GAMETEXT.setUnitHelp(after, unit);
+	CHECK(std::wstring(before.getCString()) == after.getCString());
+}
+
+// Random game options, speed, difficulty, world size and leaders
+static void playWithRandomRules(const char* startEra, int turns, int seed, MapKind mapKind = ONE_CONTINENT)
+{
+	const TestEngine::GameRules rules = TestEngine::GameRules::random(seed);
+	if (getenv("SHOW_TURNS"))
+		printf("%s\n", rules.describe().c_str());
+	startGame(startEra, seed, mapKind, rules);
+	checkTotals("at the start");
+	playTurns(turns);
+	checkTotals("at the end");
+	showExplanations();
+}
+
+// The human was human again until the next turn. With "always war", the AI then declared war on everybody.
+TEST(the_ai_still_plays_for_the_human_after_loading)
+{
+	startGame("ERA_ANCIENT", 1);
+	CHECK(!GET_PLAYER((PlayerTypes)0).isHuman());
+	SavedGame saved, played;
+	saveGame(saved);
+	loadGame(saved);
+	CHECK(!GET_PLAYER((PlayerTypes)0).isHuman());
+	GC.getGame().setAIAutoPlay(0);
+	saveGame(played);
+	loadGame(played);
+	CHECK(GET_PLAYER((PlayerTypes)0).isHuman());
+}
+
+TEST(the_ai_plays_with_other_rules)
+{
+	playWithRandomRules("ERA_CLASSICAL", 25, 1);
+	playWithRandomRules("ERA_INDUSTRIAL", 10, 2, ISLANDS);
+}
+
+// On demand, for example: SAVE="ERA_MODERN 6 4 9 1" (era, turns before and after saving, seed, islands); RANDOM_RULES=1
 TEST(save_on_demand)
 {
 	char era[50];
-	int before, after, seed;
-	if (getenv("SAVE") && sscanf(getenv("SAVE"), "%49s %d %d %d", era, &before, &after, &seed) == 4)
-		playSaveAndLoad(era, before, after, seed);
+	int before, after, seed, islands;
+	if (getenv("SAVE") && sscanf(getenv("SAVE"), "%49s %d %d %d %d", era, &before, &after, &seed, &islands) == 5)
+		playSaveAndLoad(era, before, after, seed, islands ? ISLANDS : ONE_CONTINENT,
+			getenv("RANDOM_RULES") ? TestEngine::GameRules::random(seed) : TestEngine::GameRules());
 }
 
-// Longer games on demand: PLAY="ERA_MEDIEVAL 200 7" python3 Tests/run_tests.py --sanitize game_on_demand
+// Longer games on demand: PLAY="ERA_MEDIEVAL 200 7 0" (era, turns, seed, islands) python3 Tests/run_tests.py --sanitize game_on_demand
 // WAR=1 puts everyone at war from the start.
 // SHOW_TURNS=1 prints the state of each player every turn, SHOW_LOG=1 what the AI writes to its log and the result of every battle.
 TEST(game_on_demand)
 {
 	char era[50];
-	int turns, seed;
-	if (getenv("PLAY") && sscanf(getenv("PLAY"), "%49s %d %d", era, &turns, &seed) == 3)
-		playGame(era, turns, seed, getenv("WAR") != NULL);
+	int turns, seed, islands;
+	if (getenv("PLAY") && sscanf(getenv("PLAY"), "%49s %d %d %d", era, &turns, &seed, &islands) == 4)
+		playGame(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT, getenv("WAR") != NULL);
+}
+
+// RULES="ERA_MEDIEVAL 60 7 0" (like PLAY): with random rules
+TEST(random_rules_on_demand)
+{
+	char era[50];
+	int turns, seed, islands;
+	if (getenv("RULES") && sscanf(getenv("RULES"), "%49s %d %d %d", era, &turns, &seed, &islands) == 4)
+		playWithRandomRules(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
 }

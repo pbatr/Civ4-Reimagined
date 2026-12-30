@@ -1,0 +1,33 @@
+# Checks of the DLL (FAssert) that may fail during the tests. Everything else makes the test fail.
+# Each line is a file and the code of the check, without the semicolon.
+
+# The tests press buttons and show texts that the game doesn't offer at that moment. The DLL ignores the orders.
+CvPlayer.cpp: FAssertMsg(false, "setCommercePercent called without permission.")
+CvDLLButtonPopup.cpp: FAssert(false)
+CvGameCoreUtils.cpp: FAssert(eOurTeam != eTargetTeam)
+CvUnit.cpp: FAssert(isSpy())
+CvUnit.cpp: FAssert(getTeam() != eTargetTeam)
+CvTeamAI.cpp: FAssertMsg(isAtWar(eTeam), "Current AI Team instance is expected to be at war with eTeam")
+CvTeamAI.cpp: FAssertMsg(isAtWar(ePeaceTeam), "should be at war with ePeaceTeam")
+CvGameTextMgr.cpp: FAssertMsg(false, "obsolete function. (getEspionageString)")
+CvMessageData.cpp: FAssertMsg(false, "Unknown message type")
+
+# The tests create units, buildings and situations that can't exist in the game.
+CvPlayer.cpp: FAssertMsg(getUnitClassCount(eIndex) <= iMaxInstances, "getUnitClassCount is expected to be less than maximum bound of MaxPlayerInstances (invalid index)")
+CvUnitAI.cpp: FAssert(false)
+CvPlayerAI.cpp: FAssert(isTurnActive())
+CvCity.cpp: FAssert(GET_PLAYER(getOwnerINLINE()).getStateReligion() != NO_RELIGION)
+CvPlayer.cpp: FAssert(kOurTeam.getAtWarCount(true) == 0)
+CvUnitAI.cpp: FAssert(canPillage(pPlot) || canAirBombAt(plot(), pPlot->getX_INLINE(), pPlot->getY_INLINE()) || (getGroup()->getCargo() > 0))
+
+# After a permanent alliance, the members of a team can still make deals with each other.
+CvTeamAI.cpp: FAssertMsg(eTeam != getID(), "shouldn't call this function on ourselves")
+
+# The finance advisor lists the costs of AI players without the bonuses of the difficulty level.
+CvGameTextMgr.cpp: FAssertMsg(false, "not all supply costs were accounted for")
+
+# The files of the base game with the graphics of the terrain are missing.
+CvArtFileMgr.cpp: ART_INFO_DEFN(Terrain)
+
+# Harmless: rounding, which the code below corrects.
+CvSelectionGroup.cpp: FAssert(iCarry >= -iGroupSize && iCarry <= iGroupSize)

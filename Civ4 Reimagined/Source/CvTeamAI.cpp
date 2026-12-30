@@ -6108,7 +6108,7 @@ void CvTeamAI::AI_doWar()
 									}
 
 									// Civ4 Reimagined
-									FAssert(GET_TEAM((TeamTypes)iI).getPower(true) == GET_TEAM((TeamTypes)iI).getDefensivePower(getID(), AI_isAnyMemberDoVictoryStrategy(AI_VICTORY_CONQUEST3 | AI_VICTORY_CONQUEST4)) || GET_TEAM((TeamTypes)iI).isAVassal());
+									FAssert(GET_TEAM((TeamTypes)iI).getPower(true) == GET_TEAM((TeamTypes)iI).getDefensivePower(getID(), AI_isAnyMemberDoVictoryStrategy(AI_VICTORY_CONQUEST3 | AI_VICTORY_CONQUEST4)) || GET_TEAM((TeamTypes)iI).isAVassal() || GET_TEAM((TeamTypes)iI).hasNukes()); // getDefensivePower counts nukes
 
 									// Civ4 Reimagined
 									if (((GET_TEAM((TeamTypes)iI).getDefensivePower(getID(), AI_isAnyMemberDoVictoryStrategy(AI_VICTORY_CONQUEST3 | AI_VICTORY_CONQUEST4)) * 3) / 2) < iDogpilePower)

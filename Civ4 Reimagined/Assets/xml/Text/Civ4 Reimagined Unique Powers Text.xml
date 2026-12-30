@@ -27,6 +27,14 @@
 		<English>(Against injured unit: %D1%%)</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_COMBAT_MESSAGE_RANGED</Tag>
+		<English>(Smaller range: %D1%%)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_MESSAGE_WOODEN_SHIPS</Tag>
+		<English>(Against Renaissance or earlier ships: %D1%%)</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_COMBAT_PLOT_FAITH_MOD</Tag>
 		<English>[ICON_BULLET]%D1_Bonus%% against Infidels</English>
 	</TEXT>
@@ -193,7 +201,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_UNIQUE_POWER_CARTHAGE</Tag>
-		<English>After entering the Classical Era: Can trade with every known capital as long as not being at war with that player. Those traderoutes give +200%[ICON_COMMERCE]. Costs for hiring mercenaries are at 50%. The first government adopted by Carthage leaves a permanent legacy effect when running other civics: Dynasticism -> +0.4[ICON_FOOD] in capital per additional city, City States -> merchants +1[ICON_GOLD], Autocracy -> 25 % military unit production, Theocracy -> Priests +1[ICON_PRODUCTION], Republic -> +50% growth for cottage, hamlet, village.</English>
+		<English>The first government adopted by Carthage leaves a permanent legacy effect when running other civics: Dynasticism -> +0.4[ICON_FOOD] in capital per additional city, City States -> merchants +1[ICON_GOLD], Autocracy -> 25 % military unit production, Theocracy -> Priests +1[ICON_PRODUCTION], Republic -> +50% growth for cottage, hamlet, village. After entering the Classical Era: Can trade with every known capital as long as not being at war with that player. Those traderoutes give +200%[ICON_COMMERCE]. Costs for hiring mercenaries are at 50%.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_UNIQUE_POWER_ROME</Tag>

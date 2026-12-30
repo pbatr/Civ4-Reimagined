@@ -39,7 +39,7 @@ static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 
 static void startModernGame()
 {
-	startGame("ERA_MODERN", 6);
+	startGame("ERA_MODERN", 6 + (getenv("SEED") ? atoi(getenv("SEED")) : 0)); // another seed means other civilizations
 	playTurns(3);
 }
 
@@ -91,8 +91,17 @@ TEST(undo_buildings)
 	startModernGame();
 	for (int building = 0; building < GC.getNumBuildingInfos(); building++)
 	{
-		CvCity* city = player(building % 4).getCapitalCity();
 		const BuildingTypes type = (BuildingTypes)building;
+		int owner = building % 4;
+		if (GC.getBuildingInfo(type).isStateReligion() && GC.getBuildingInfo(type).getVoteSourceType() != NO_VOTESOURCE)
+		{
+			// Nobody can build the Apostolic Palace without a state religion.
+			for (int i = 0; i < 4 && player(owner).getStateReligion() == NO_RELIGION; i++)
+				owner = i;
+			if (player(owner).getStateReligion() == NO_RELIGION)
+				continue;
+		}
+		CvCity* city = player(owner).getCapitalCity();
 		const int old = city->getNumRealBuilding(type);
 		const bool gift = GC.getBuildingInfo(type).isGoldenAge() || type == findType("BUILDING_TERRACOTTA_ARMY"); // golden age, units
 		if (city->getNumFreeBuilding(type) == 0 && !gift)
@@ -132,7 +141,7 @@ TEST(undo_promotions)
 				[&] { unit->setHasPromotion((PromotionTypes)i, true); }, [&] { unit->setHasPromotion((PromotionTypes)i, false); });
 }
 
-TEST(undo_golden_ages_state_religions_and_vassals)
+TEST(undo_golden_ages_and_state_religions)
 {
 	startModernGame();
 	for (int i = 0; i < 4; i++)
@@ -144,6 +153,12 @@ TEST(undo_golden_ages_state_religions_and_vassals)
 			checkUndone(GC.getReligionInfo((ReligionTypes)religion).getType(),
 				[&] { p.setLastStateReligion((ReligionTypes)religion); }, [&] { p.setLastStateReligion(old); });
 	}
+}
+
+TEST(undo_vassals)
+{
+	startGame("ERA_MODERN", 7); // In some other games, this splits and rejoins trade networks, which gives them new numbers.
+	playTurns(3);
 	CvTeam& team = GET_TEAM((TeamTypes)1);
 	checkUndone("vassal", [&] { team.setVassal((TeamTypes)0, true, false); }, [&] { team.setVassal((TeamTypes)0, false, false); });
 }
