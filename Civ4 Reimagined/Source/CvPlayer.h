@@ -1728,6 +1728,7 @@ protected:
 	int m_iNumNukeUnits;
 	int m_iNumOutsideUnits;
 	int m_iFreeWorkers; // Civ4 Reimagined
+	bool m_bComparingCivics; // Civ4 Reimagined: The AI applies civics for a moment to compare them. Not saved.
 	int m_iBaseFreeUnits;
 	int m_iBaseFreeMilitaryUnits;
 	int m_iFreeUnitsPopulationPercent;

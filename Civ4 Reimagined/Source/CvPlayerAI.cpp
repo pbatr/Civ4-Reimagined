@@ -19498,6 +19498,7 @@ void CvPlayerAI::AI_doCivics()
 	int iAccumulatedValue2 = 0;
 	int iNumCivicSwitches1 = 0;
 	int iNumCivicSwitches2 = 0;
+	m_bComparingCivics = true; // processCivics() has lasting effects otherwise, for example on slaves and free workers
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
 		processCivics(aeOldCivic[iI], -1);
@@ -19601,6 +19602,8 @@ void CvPlayerAI::AI_doCivics()
 		}
 	}
 	
+	m_bComparingCivics = false;
+
 	iThreshold = (iAnarchyLength > 0) ? 1 : 0;
 	
 	if (iAccumulatedValue1 - iOldAccumulatedValue1 >= iAccumulatedValue2 - iOldAccumulatedValue2)

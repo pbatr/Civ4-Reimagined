@@ -928,6 +928,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iNumNukeUnits = 0; 
 	m_iNumOutsideUnits = 0; 
 	m_iFreeWorkers = 0; // Civ4 Reimagined
+	m_bComparingCivics = false; // Civ4 Reimagined
 	m_iBaseFreeUnits = 0;
 	m_iBaseFreeMilitaryUnits = 0;
 	m_iFreeUnitsPopulationPercent = 0;
@@ -11049,6 +11050,12 @@ void CvPlayer::changeFreeWorkers(int iChange)
 	{
 		m_iFreeWorkers = (m_iFreeWorkers + iChange);
 
+		// Civ4 Reimagined: The AI only compares civics
+		if (m_bComparingCivics)
+		{
+			return;
+		}
+
 		if (iChange > 0)
 		{
 			initFreeWorkers(iChange);
@@ -11515,7 +11522,7 @@ void CvPlayer::changeEnableSlavesCount(int iChange)
 {
 	if (iChange != 0)
 	{
-		if (m_iEnableSlavesCount <= 0 && iChange > 0) // Slavery starts
+		if (m_iEnableSlavesCount <= 0 && iChange > 0 && !m_bComparingCivics) // Slavery starts
 		{
 			setSlaveThreshold(GC.getDefineINT("SLAVE_THRESHOLD_START"));
 		}
@@ -11524,7 +11531,7 @@ void CvPlayer::changeEnableSlavesCount(int iChange)
 		FAssert(m_iEnableSlavesCount >= 0);
 		int iLoop;
 		
-		if (m_iEnableSlavesCount <= 0 && iChange < 0) // Slavery ends
+		if (m_iEnableSlavesCount <= 0 && iChange < 0 && !m_bComparingCivics) // Slavery ends
 		{
 			if (getNumSlaveUnits() > 0)
 			{
@@ -28343,6 +28350,12 @@ void CvPlayer::updateIdeology()
 
 		GC.getGameINLINE().updateIdeologyCount();
 		logBBAI("new ideology: %d", (int)eBestIdeology);
+
+		// The AI only compares civics
+		if (m_bComparingCivics)
+		{
+			return;
+		}
 
 		GC.getGameINLINE().checkWarPeaceEurekas();
 
