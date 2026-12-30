@@ -236,3 +236,74 @@ TEST(looters_can_destroy_as_much_as_they_threaten)
 	CHECK_EQUAL(info.getMinPillage(), *destroyed.begin());
 	CHECK_EQUAL(info.getMaxPillage(), *destroyed.rbegin());
 }
+
+// Quests end at the moment that their texts announce
+
+// All technologies that can be learned without one that ends the quest
+static std::set<int> learnableWithout(const std::set<int>& ending)
+{
+	std::set<int> known;
+	for (size_t before = (size_t)-1; before != known.size();)
+	{
+		before = known.size();
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+		{
+			const CvTechInfo& tech = GC.getTechInfo((TechTypes)i);
+			bool possible = !ending.count(i), needsOne = false, hasOne = false;
+			for (int j = 0; j < GC.getNUM_AND_TECH_PREREQS(); j++)
+				possible &= tech.getPrereqAndTechs(j) == NO_TECH || known.count(tech.getPrereqAndTechs(j));
+			for (int j = 0; j < GC.getNUM_OR_TECH_PREREQS(); j++)
+				if (tech.getPrereqOrTechs(j) != NO_TECH)
+				{
+					needsOne = true;
+					hasOne |= known.count(tech.getPrereqOrTechs(j)) > 0;
+				}
+			if (possible && (!needsOne || hasOne))
+				known.insert(i);
+		}
+	}
+	return known;
+}
+
+static std::set<int> technologiesEnding(const std::string& quest)
+{
+	std::set<int> ending;
+	for (const char* part : {"", "_DONE"}) // The first trigger ends a quest that has begun, and without the second one it can't be completed.
+	{
+		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo(type<EventTriggerTypes>(("EVENTTRIGGER_" + quest + part).c_str()));
+		for (int i = 0; i < trigger.getNumObsoleteTechs(); i++)
+			ending.insert(trigger.getObsoleteTech(i));
+	}
+	return ending;
+}
+
+TEST(quests_end_with_the_era_in_their_texts)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"});
+	const std::pair<const char*, const char*> quests[] = {
+		{"WAR_CHARIOTS", "ERA_CLASSICAL"}, {"ELITE_SWORDS", "ERA_MEDIEVAL"}, {"HORSE_WHISPERING", "ERA_RENAISSANCE"}, {"CLASSIC_LITERATURE", "ERA_RENAISSANCE"},
+		{"MASTER_BLACKSMITH", "ERA_RENAISSANCE"}, {"SPORTS_LEAGUE", "ERA_RENAISSANCE"}, {"HARBORMASTER", "ERA_INDUSTRIAL"}};
+	for (const auto& quest : quests)
+	{
+		const int era = type<EraTypes>(quest.second);
+		const std::set<int> ending = technologiesEnding(quest.first);
+		for (int tech : ending)
+			if (GC.getTechInfo((TechTypes)tech).getEra() < era)
+				failTest(__FILE__, __LINE__, std::string(quest.first) + " already ends with " + GC.getTechInfo((TechTypes)tech).getType());
+		for (int tech : learnableWithout(ending))
+			if (GC.getTechInfo((TechTypes)tech).getEra() >= era)
+				failTest(__FILE__, __LINE__, std::string(quest.first) + " doesn't end with " + GC.getTechInfo((TechTypes)tech).getType());
+	}
+}
+
+TEST(quests_end_with_the_technologies_in_their_texts)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"});
+	CHECK(technologiesEnding("WARSHIPS") == std::set<int>({type<TechTypes>("TECH_GUILDS")}));
+	const std::set<int> announced = {type<TechTypes>("TECH_CHEMISTRY"), type<TechTypes>("TECH_ECONOMICS"), type<TechTypes>("TECH_MILITARY_TRADITION")};
+	const std::set<int> known = learnableWithout(announced);
+	for (int tech : technologiesEnding("BEST_DEFENSE"))
+		CHECK(!known.count(tech)); // Further ones are fine if one of the announced ones is needed for them.
+	for (int tech : announced)
+		CHECK(technologiesEnding("BEST_DEFENSE").count(tech));
+}
