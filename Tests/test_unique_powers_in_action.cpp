@@ -625,6 +625,33 @@ TEST(carthage_keeps_the_legacy_of_its_first_government)
 		}
 }
 
+// The first government counts from the start of the game. The starting government doesn't count.
+TEST(carthage_keeps_the_legacy_of_a_government_from_the_ancient_era)
+{
+	const CivicOptionTypes government = type<CivicOptionTypes>("CIVICOPTION_GOVERNMENT");
+	const CivicTypes dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM"), cityStates = type<CivicTypes>("CIVIC_CITY_STATES");
+	for (const bool oldSave : {false, true}) // In older saved games, the legacy only starts in the Classical Era.
+	{
+		startWar("CIVILIZATION_CARTHAGE", "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+		const CivicTypes start = player(0).getCivics(government);
+		CHECK_EQUAL(NO_CIVIC, player(0).getLegacyCivic());
+		player(0).setIsLegacyCivic(!oldSave);
+		const int food = player(0).getCapitalExtraYieldFromCityPercent(YIELD_FOOD);
+		player(0).setCivics(government, dynasticism);
+		player(0).setCurrentEra(ERA_CLASSICAL);
+		CHECK_EQUAL(dynasticism, player(0).getLegacyCivic());
+		player(0).setCivics(government, start);
+		CHECK_EQUAL(food + 40, player(0).getCapitalExtraYieldFromCityPercent(YIELD_FOOD));
+		player(0).setCivics(government, cityStates);
+		CHECK_EQUAL(dynasticism, player(0).getLegacyCivic());
+	}
+	startWar("CIVILIZATION_CARTHAGE", "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+	player(0).setCurrentEra(ERA_CLASSICAL);
+	CHECK_EQUAL(NO_CIVIC, player(0).getLegacyCivic());
+	player(0).setCivics(government, cityStates);
+	CHECK_EQUAL(cityStates, player(0).getLegacyCivic());
+}
+
 TEST(aztecs_loot_twice_as_much)
 {
 	int loot[2] = {0, 0}, i = 0;

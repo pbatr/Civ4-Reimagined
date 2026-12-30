@@ -16741,7 +16741,8 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 			processCivics(getCivics(eIndex), 1);
 
 			// Civ4 Reimagined: Carthage UP
-			if (isLegacyCivic() && getLegacyCivic() == NO_CIVIC && eIndex == (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT"))
+			if (isLegacyCivic() && getLegacyCivic() == NO_CIVIC && eIndex == (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT")
+				&& eNewValue != GC.getCivilizationInfo(getCivilizationType()).getCivilizationInitialCivics(eIndex)) // the starting government has no legacy
 			{
 				setLegacyCivic(eNewValue);
 			}
@@ -30659,11 +30660,22 @@ void CvPlayer::updateUniquePowers(EraTypes eEra)
 	}
 	else if (getCivilizationType() == (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_CARTHAGE"))
 	{
-		if (eEra == ERA_CLASSICAL)
+		if (eEra == ERA_ANCIENT)
+		{
+			setIsLegacyCivic(true);
+		}
+		else if (eEra == ERA_CLASSICAL)
 		{
 			setSpecialTradeRoutePerPlayer(true);
 			changeMercenaryCostModifier(-50);
+
+			// Saved games from before the legacy started in the Ancient Era: the current government is the first one we know.
 			setIsLegacyCivic(true);
+			const CivicOptionTypes eGovernment = (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT");
+			if (getLegacyCivic() == NO_CIVIC && getCivics(eGovernment) != GC.getCivilizationInfo(getCivilizationType()).getCivilizationInitialCivics(eGovernment))
+			{
+				setLegacyCivic(getCivics(eGovernment));
+			}
 			notifyUniquePowersChanged(true);
 		}
 	}
