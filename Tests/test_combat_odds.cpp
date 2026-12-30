@@ -1,4 +1,6 @@
 #include "engine/WholeGame.h"
+#include "engine/HumanPlayer.h"
+#include "CvGameTextMgr.h"
 #include <cmath>
 
 // The odds that the player sees before an attack, compared with what happens in many fights.
@@ -14,7 +16,7 @@ static CvUnit* randomUnit(int player, CvPlot* plot, DomainTypes domain, bool att
 	{
 		const UnitTypes type = (UnitTypes)random.get(GC.getNumUnitInfos());
 		const CvUnitInfo& info = GC.getUnitInfo(type);
-		if (info.getDomainType() != domain || info.getCombat() == 0 || (attacker && info.isOnlyDefensive()))
+		if (info.getDomainType() != domain || info.getCombat() == 0 || (attacker && (info.isOnlyDefensive() || info.isAnimal())))
 			continue;
 		CvUnit* unit = GET_PLAYER((PlayerTypes)player).initUnit(type, plot->getX(), plot->getY());
 		for (int i = 0; i < 6; i++)
@@ -82,3 +84,127 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 
 TEST(combat_odds_on_land) { compareOdds(DOMAIN_LAND, 60, 1000, 4); }
 TEST(combat_odds_at_sea) { compareOdds(DOMAIN_SEA, 40, 1000, 5); }
+
+static int addPercentages(const std::wstring& text)
+{
+	int sum = 0;
+	for (size_t i = text.find(L'%'); i != std::wstring::npos; i = text.find(L'%', i + 1))
+	{
+		size_t number = i;
+		while (number > 0 && std::iswdigit(text[number - 1]))
+			number--;
+		if (number > 0 && number < i)
+			sum += std::stoi(text.substr(number, i - number)) * (text[number - 1] == L'-' ? -1 : 1);
+	}
+	return sum;
+}
+
+// All percentages that the player sees below "Defense modifiers" have to add up to the modifier that the fight really uses.
+static void compareModifiers(DomainTypes domain, int seed, bool advanced)
+{
+	startGame("ERA_INDUSTRIAL", seed);
+	playTurns(12);
+	HumanPlayer human(seed);
+	CvPlayer &player = GET_PLAYER((PlayerTypes)0), &enemy = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	CvRandom random;
+	random.init(seed);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	user.bugOptions = advanced ? 3 : 0;
+	const std::wstring label = gDLL->getText("TXT_ACO_DefenseModifiers").GetCString(), total = gDLL->getText("TXT_ACO_TotalDefenseModifier").GetCString();
+	int compared = 0, inCities = 0, inForts = 0;
+	std::set<std::string> seen;
+	for (int round = 0; round < 100000 && compared < 1500; round++)
+	{
+		CvPlot* to = GC.getMap().plotByIndex(random.get(GC.getMap().numPlots()));
+		if (random.get(3) == 0)
+		{
+			int loop;
+			CvCity* city = enemy.firstCity(&loop);
+			for (int i = random.get(enemy.getNumCities()); i > 0; i--)
+				city = enemy.nextCity(&loop);
+			to = city->plot();
+		}
+		CvPlot* from = plotDirection(to->getX(), to->getY(), (DirectionTypes)random.get(NUM_DIRECTION_TYPES));
+		if (!from || from->isImpassable() || to->isImpassable() || from->isCity() || (to->isCity() && to->getPlotCity()->getOwner() != 1) || from->getNumUnits() > 0 || (to->getNumUnits() > 0 && !to->isCity())
+			|| to->isWater() != (domain == DOMAIN_SEA) || (domain == DOMAIN_SEA && !from->isWater()))
+			continue;
+		if (domain == DOMAIN_LAND && !to->isCity() && random.get(4) == 0)
+		{
+			to->setOwner((PlayerTypes)1, false, false);
+			to->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FORT"));
+			inForts++;
+		}
+		// Things that only some civilizations have
+		player.changeCombatBonusOnHomeArea(random.get(2) ? 10 - player.getCombatBonusOnHomeArea() : -player.getCombatBonusOnHomeArea());
+		enemy.changeCombatBonusOnHomeArea(random.get(2) ? 10 - enemy.getCombatBonusOnHomeArea() : -enemy.getCombatBonusOnHomeArea());
+		player.setFaithConquest(random.get(2) == 0);
+		player.setLastStateReligion((ReligionTypes)random.get(2));
+		enemy.setLastStateReligion((ReligionTypes)random.get(2));
+		std::vector<CvUnit*> others;
+		if (to->isCity())
+		{
+			while (to->getNumUnits() > 0)
+				to->getUnitByIndex(0)->kill(false);
+			to->getPlotCity()->changeDefenseDamage(random.get(3) == 0 ? random.get(60) : -to->getPlotCity()->getDefenseDamage());
+		}
+		const bool barbarian = !to->isCity() && random.get(5) == 0;
+		CvUnit* attacker = randomUnit(0, from, domain, true, random);
+		CvUnit* defender = randomUnit(barbarian ? BARBARIAN_PLAYER : 1, to, domain, false, random);
+		user.unit = attacker;
+		CvWStringBuffer buffer, help;
+		if (GAMETEXT.setCombatPlotHelp(buffer, to))
+		{
+			const std::wstring text = buffer.getCString();
+			size_t begin, end, attack = std::wstring::npos;
+			if (advanced)
+			{
+				GAMETEXT.setUnitHelp(help, defender, true, true);
+				begin = text.rfind(help.getCString()) + std::wcslen(help.getCString());
+				end = text.find(total, begin);
+			}
+			else // first a list for the attacker, then one for the defender
+			{
+				end = text.rfind(L"TXT_KEY_COLOR_REVERT");
+				begin = text.rfind(L"TXT_KEY_COLOR_NEGATIVE", end);
+				attack = text.rfind(L"TXT_KEY_COLOR_POSITIVE", begin);
+			}
+			CHECK(end != std::wstring::npos);
+			if (!advanced || text.find(label) != std::wstring::npos)
+			{
+				std::wstring list = text.substr(begin, end - begin);
+				int shown = addPercentages(list);
+				if (!advanced)
+				{
+					const std::wstring attackList = text.substr(attack, begin - attack);
+					shown -= addPercentages(attackList) - attacker->getExtraCombatPercent(); // which only changes the strength of the attacker
+					list = attackList + L" ... " + list;
+				}
+				CombatDetails details;
+				defender->maxCombatStr(to, attacker, &details);
+				compared++;
+				inCities += to->isCity();
+				if (shown != details.iModifierTotal && seen.size() < 12)
+				{
+					std::string plain;
+					for (wchar_t c : list)
+						plain += c == L'\n' ? '/' : c > 126 ? '?' : (char)c;
+					if (seen.insert(plain).second)
+						failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + (to->isCity() ? " in a city" : "") + ": the texts add up to " + std::to_string(shown) + "%, but it's " + std::to_string(details.iModifierTotal) + "%: " + plain);
+				}
+			}
+		}
+		user.unit = NULL;
+		to->setCenterUnit(NULL); // which the text sets, and which the map only updates with graphics
+		attacker->kill(false);
+		defender->kill(false);
+	}
+	user.bugOptions = 0;
+	if (getenv("SHOW_TURNS"))
+		printf("compared: %d, in cities: %d, in forts: %d\n", compared, inCities, inForts);
+	CHECK(compared > 200);
+}
+
+TEST(all_modifiers_of_a_fight_on_land_are_shown) { compareModifiers(DOMAIN_LAND, 6, true); }
+TEST(all_modifiers_of_a_fight_at_sea_are_shown) { compareModifiers(DOMAIN_SEA, 7, true); }
+TEST(all_modifiers_of_a_fight_are_shown_without_advanced_odds) { compareModifiers(DOMAIN_LAND, 8, false); }

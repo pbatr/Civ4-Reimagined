@@ -8,4 +8,100 @@
 		<Italian>English</Italian>
 		<Spanish>English</Spanish>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_KAMIKAZE_MOD</Tag>
+		<English>%D1%% from a kamikaze attack</English>
+		<French>%D1%% from a kamikaze attack</French>
+		<German>%D1%% from a kamikaze attack</German>
+		<Italian>%D1%% from a kamikaze attack</Italian>
+		<Spanish>%D1%% from a kamikaze attack</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_AMPHIB_MOD</Tag>
+		<English>%D1%% attack from the sea</English>
+		<French>%D1%% attack from the sea</French>
+		<German>%D1%% attack from the sea</German>
+		<Italian>%D1%% attack from the sea</Italian>
+		<Spanish>%D1%% attack from the sea</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_CITY_MOD</Tag>
+		<English>%D1%% in cities</English>
+		<French>%D1%% in cities</French>
+		<German>%D1%% in cities</German>
+		<Italian>%D1%% in cities</Italian>
+		<Spanish>%D1%% in cities</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_EXTRA_STRENGTH</Tag>
+		<English>%D1%% strength</English>
+		<French>%D1%% strength</French>
+		<German>%D1%% strength</German>
+		<Italian>%D1%% strength</Italian>
+		<Spanish>%D1%% strength</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_FORTIFY_MOD</Tag>
+		<English>%D1%% fortified</English>
+		<French>%D1%% fortified</French>
+		<German>%D1%% fortified</German>
+		<Italian>%D1%% fortified</Italian>
+		<Spanish>%D1%% fortified</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_HILLS_MOD</Tag>
+		<English>%D1%% on hills</English>
+		<French>%D1%% on hills</French>
+		<German>%D1%% on hills</German>
+		<Italian>%D1%% on hills</Italian>
+		<Spanish>%D1%% on hills</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_MOD_VS_TYPE</Tag>
+		<English>%D1%% against %s2</English>
+		<French>%D1%% against %s2</French>
+		<German>%D1%% against %s2</German>
+		<Italian>%D1%% against %s2</Italian>
+		<Spanish>%D1%% against %s2</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_RIVER_MOD</Tag>
+		<English>%D1%% attack across a river</English>
+		<French>%D1%% attack across a river</French>
+		<German>%D1%% attack across a river</German>
+		<Italian>%D1%% attack across a river</Italian>
+		<Spanish>%D1%% attack across a river</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_TILE_MOD</Tag>
+		<English>%D1%% from the plot</English>
+		<French>%D1%% from the plot</French>
+		<German>%D1%% from the plot</German>
+		<Italian>%D1%% from the plot</Italian>
+		<Spanish>%D1%% from the plot</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_COMBAT_PLOT_UNIT_MOD</Tag>
+		<English>%D1%% in %s2</English>
+		<French>%D1%% in %s2</French>
+		<German>%D1%% in %s2</German>
+		<Italian>%D1%% in %s2</Italian>
+		<Spanish>%D1%% in %s2</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_UNIT_ANIMAL_COMBAT_MOD</Tag>
+		<English>%D1%% against animals</English>
+		<French>%D1%% against animals</French>
+		<German>%D1%% against animals</German>
+		<Italian>%D1%% against animals</Italian>
+		<Spanish>%D1%% against animals</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_UNIT_BARBARIAN_COMBAT_MOD</Tag>
+		<English>%D1%% against barbarians</English>
+		<French>%D1%% against barbarians</French>
+		<German>%D1%% against barbarians</German>
+		<Italian>%D1%% against barbarians</Italian>
+		<Spanish>%D1%% against barbarians</Spanish>
+	</TEXT>
 </Civ4GameText>

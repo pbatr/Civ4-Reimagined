@@ -3677,6 +3677,17 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				}
 			}
 
+			// Civ4 Reimagined: Russia UP
+			if (GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea() > 0)
+			{
+				CvCity* pCapital = GET_PLAYER(pDefender->getOwnerINLINE()).getCapitalCity();
+				if (pCapital && pPlot->getArea() == pCapital->getArea() && pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE())
+				{
+					szString.append(NEWLINE);
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HOME_AREA", GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea()));
+				}
+			}
+
 			szString.append(gDLL->getText("TXT_KEY_COLOR_REVERT"));
 
 			szString.append(L' ');//XXX
@@ -3760,7 +3771,7 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				if (iModifier != 0)
 				{
 					szString.append(NEWLINE);
-					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_CITY_MOD", -iModifier));
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_CITY_MOD", iModifier)); // Civ4 Reimagined: already negative
 				}
 
 				// Civ4 Reimagined
@@ -3769,7 +3780,7 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				if (bFaithConquest)
 				{
 					ReligionTypes eAttackerStateReligion = GET_PLAYER(pAttacker->getOwnerINLINE()).getStateReligion();
-					bool bDefenderIsInfidel = GET_PLAYER(pAttackedCity->getOwnerINLINE()).getStateReligion() != NO_RELIGION && GET_PLAYER(pAttackedCity->getOwnerINLINE()).getStateReligion() != eAttackerStateReligion;
+					bool bDefenderIsInfidel = GET_PLAYER(pDefender->getOwnerINLINE()).getStateReligion() != NO_RELIGION && GET_PLAYER(pDefender->getOwnerINLINE()).getStateReligion() != eAttackerStateReligion; // not pAttackedCity, which is NULL in a fort
 					
 					if (bDefenderIsInfidel)
 					{
@@ -3797,6 +3808,16 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			}
 
 			// Civ4 Reimagined
+			if (pAttacker->isHurt())
+			{
+				iModifier = pDefender->againstInjuredModifier();
+
+				if (iModifier != 0)
+				{
+					szString.append(NEWLINE);
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_AGAINST_INJURED_MOD", iModifier));
+				}
+			}
 			if (pDefender->isHurt())
 			{
 				iModifier = pAttacker->againstInjuredModifier();
@@ -3924,12 +3945,6 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_EXTRA_STRENGTH", iModifier));
 		}
 
-		// Civ4 Reimagined
-		if (pAttacker->collateralDamage() > 0 && ((GC.getUnitInfo(pAttacker->getUnitType())).getFirstStrikes() > GC.getUnitInfo(pDefender->getUnitType()).getFirstStrikes()))
-		{
-			szString.append(NEWLINE);
-			szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_MOD_VS_TYPE", -500, GC.getUnitClassInfo(pAttacker->getUnitClassType()).getTextKeyWide()));
-		}
 		
 		iModifier = pAttacker->unitClassAttackModifier(pDefender->getUnitClassType());
 
@@ -3978,10 +3993,43 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 		{
 			iModifier = pAttacker->cityAttackModifier();
 
+			// Civ4 Reimagined: It can't be higher than the defense of the city, see CvUnit::maxCombatStr
+			const CvCity* pAttackedCity = pPlot->getPlotCity();
+			if (NO_IMPROVEMENT != pPlot->getImprovementType())
+			{
+				iModifier = std::min(iModifier, GC.getImprovementInfo(pPlot->getImprovementType()).getDefenseModifier());
+			}
+			else if (pAttackedCity != NULL)
+			{
+				iModifier = std::min(iModifier, pAttackedCity->isOccupation() ? 0 : (pAttackedCity->getTotalDefense(pAttacker->ignoreBuildingDefense()) * (GC.getMAX_CITY_DEFENSE_DAMAGE() - pAttackedCity->getDefenseDamage())) / GC.getMAX_CITY_DEFENSE_DAMAGE());
+			}
+
 			if (iModifier != 0)
 			{
 				szString.append(NEWLINE);
 				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_CITY_MOD", iModifier));
+			}
+
+			// Civ4 Reimagined: Arabia UP
+			if (GET_PLAYER(pAttacker->getOwnerINLINE()).isHasFaithConquest())
+			{
+				const ReligionTypes eDefenderReligion = GET_PLAYER(pDefender->getOwnerINLINE()).getStateReligion();
+				if (eDefenderReligion != NO_RELIGION && eDefenderReligion != GET_PLAYER(pAttacker->getOwnerINLINE()).getStateReligion())
+				{
+					szString.append(NEWLINE);
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_FAITH_MOD", GC.getDefineINT("UNIQUE_POWER_ARABIA")));
+				}
+			}
+		}
+
+		// Civ4 Reimagined: Russia UP
+		if (GET_PLAYER(pAttacker->getOwnerINLINE()).getCombatBonusOnHomeArea() > 0)
+		{
+			CvCity* pCapital = GET_PLAYER(pAttacker->getOwnerINLINE()).getCapitalCity();
+			if (pCapital && pPlot->getArea() == pCapital->getArea() && pPlot->getOwnerINLINE() == pAttacker->getOwnerINLINE())
+			{
+				szString.append(NEWLINE);
+				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HOME_AREA", GET_PLAYER(pAttacker->getOwnerINLINE()).getCombatBonusOnHomeArea()));
 			}
 		}
 
@@ -4225,6 +4273,29 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			{
 				szString.append(NEWLINE);
 				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HILLS_MOD", iModifier));
+			}
+		}
+
+		// Civ4 Reimagined: Russia UP
+		if (GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea() > 0)
+		{
+			CvCity* pCapital = GET_PLAYER(pDefender->getOwnerINLINE()).getCapitalCity();
+			if (pCapital && pPlot->getArea() == pCapital->getArea() && pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE())
+			{
+				szString.append(NEWLINE);
+				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HOME_AREA", GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea()));
+			}
+		}
+
+		// Civ4 Reimagined
+		if (pAttacker->isHurt())
+		{
+			iModifier = pDefender->againstInjuredModifier();
+
+			if (iModifier != 0)
+			{
+				szString.append(NEWLINE);
+				szString.append(gDLL->getText("TXT_KEY_COMBAT_AGAINST_INJURED_MOD", iModifier));
 			}
 		}
 
