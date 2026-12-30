@@ -916,6 +916,7 @@ public:
 	void setLastStateReligion(ReligionTypes eNewValue);	// Exposed to Python
 	PlayerTypes getParent() const;
 	void setParent(PlayerTypes eParent);
+	int getFormerColonyCommerceModifier() const; // Civ4 Reimagined
 
 	DllExport TeamTypes getTeam() const;	// Exposed to Python	
 	void setTeam(TeamTypes eTeam);	

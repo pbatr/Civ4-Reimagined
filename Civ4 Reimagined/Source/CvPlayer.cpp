@@ -14335,6 +14335,12 @@ void CvPlayer::setParent(PlayerTypes eParent)
 	m_eParent = eParent;
 }
 
+// Civ4 Reimagined: helps a colony after its independence, see splitEmpire()
+int CvPlayer::getFormerColonyCommerceModifier() const
+{
+	return (getParent() != NO_PLAYER) ? 100 : 0;
+}
+
 TeamTypes CvPlayer::getTeam() const
 {
 	return m_eTeamType;
@@ -18542,7 +18548,7 @@ int CvPlayer::getEspionageMissionBaseCost(EspionageMissionTypes eMission, Player
 					int iCurrent = GET_PLAYER(eTargetPlayer).getHasReligionCount(eCurrentReligion);
 					int iNew = GET_PLAYER(eTargetPlayer).getHasReligionCount(eReligion);
 					int iCitiesTarget = GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getTargetNumCities();
-					FAssert(iCurrent > 0 && iNew > 0);
+					// Civ4 Reimagined: both can be 0, if the last city with it is lost or only an ally has it
 					iMissionCost *= std::max(iCurrent, iNew) + iCitiesTarget;
 					iMissionCost /= iNew + iCitiesTarget;
 				}
@@ -25682,7 +25688,7 @@ bool CvPlayer::splitEmpire(int iAreaId)
 		
 		for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 		{
-			GET_PLAYER(eNewPlayer).changeCommerceRateModifier((CommerceTypes)iI, 100);
+			GET_PLAYER(eNewPlayer).changeCommerceRateModifier((CommerceTypes)iI, GET_PLAYER(eNewPlayer).getFormerColonyCommerceModifier());
 		}
 
 		GET_TEAM(getTeam()).assignVassal(GET_PLAYER(eNewPlayer).getTeam(), false);

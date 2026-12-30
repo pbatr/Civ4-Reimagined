@@ -465,6 +465,8 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes,
 	recalculate("", NULL);
 	for (int i = 0; i < changes; i++)
 	{
+		if (i % 5 == 4)
+			showExplanations();
 		const std::string change = changeSomething();
 		if (getenv("SHOW_TURNS"))
 		{
@@ -491,6 +493,8 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes,
 	GC.getGame().setAIAutoPlay(10000); // isn't saved
 	for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		GC.getGame().setVictoryValid((VictoryTypes)i, false);
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+		player(i).changeGold(1000); // Some of them would go bankrupt.
 	playTurns(5);
 	checkSight("some turns later");
 	checkTotals("some turns later");

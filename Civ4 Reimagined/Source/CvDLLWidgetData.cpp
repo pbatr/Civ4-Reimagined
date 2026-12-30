@@ -2670,31 +2670,12 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 				eRoute = ((RouteTypes)(GC.getBuildInfo(eBuild).getRoute()));
 				eBonus = pMissionPlot->getBonusType(pHeadSelectedUnit->getTeam());
 
+				// Civ4 Reimagined: exactly what changes, including railroads, rivers and removed improvements
+				const PlayerTypes eYieldPlayer = (pMissionPlot->getOwnerINLINE() != NO_PLAYER) ? pMissionPlot->getOwnerINLINE() : pHeadSelectedUnit->getOwnerINLINE();
+
 				for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
 				{
-					iYield = 0;
-
-					if (eImprovement != NO_IMPROVEMENT)
-					{
-						iYield += pMissionPlot->calculateImprovementYieldChange(eImprovement, ((YieldTypes)iI), pHeadSelectedUnit->getOwnerINLINE());
-						if (pMissionPlot->getImprovementType() != NO_IMPROVEMENT)
-						{
-							iYield -= pMissionPlot->calculateImprovementYieldChange(pMissionPlot->getImprovementType(), ((YieldTypes)iI), pHeadSelectedUnit->getOwnerINLINE());
-						}
-					}
-
-					if (NO_FEATURE != pMissionPlot->getFeatureType())
-					{
-						if (GC.getBuildInfo(eBuild).isFeatureRemove(pMissionPlot->getFeatureType()))
-						{
-							iYield -= GC.getFeatureInfo(pMissionPlot->getFeatureType()).getYieldChange(iI);
-
-							if (pMissionPlot->getOwnerINLINE() != NO_PLAYER)
-							{
-								iYield -= GET_PLAYER(pMissionPlot->getOwnerINLINE()).getFeatureExtraYield(pMissionPlot->getFeatureType(), (YieldTypes)iI);
-							}
-						}
-					}
+					iYield = pMissionPlot->calculateYieldWithBuild(eBuild, (YieldTypes)iI, eYieldPlayer, false) - pMissionPlot->calculateYieldWithBuild(NO_BUILD, (YieldTypes)iI, eYieldPlayer, false);
 
 					if (iYield != 0)
 					{

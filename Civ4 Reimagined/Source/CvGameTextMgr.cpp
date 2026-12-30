@@ -6998,7 +6998,7 @@ void CvGameTextMgr::parseFreeSpecialistHelp(CvWStringBuffer &szHelpString, const
 
 			for (int iI = 0; iI < NUM_COMMERCE_TYPES; ++iI)
 			{
-				aiCommerces[iI] = iNumSpecialists * GET_PLAYER(kCity.getOwnerINLINE()).specialistCommerce(eSpecialist, ((CommerceTypes)iI));
+				aiCommerces[iI] = kCity.getAdditionalBaseCommerceRateBySpecialistImpl((CommerceTypes)iI, eSpecialist, iNumSpecialists, true); // Civ4 Reimagined
 			}
 
 			CvWStringBuffer szCommerceString;
@@ -7021,7 +7021,7 @@ void CvGameTextMgr::parseFreeSpecialistHelp(CvWStringBuffer &szHelpString, const
 			}
 
 			// Civ4 Reimagined
-			const int iHappiness = GET_PLAYER(kCity.getOwnerINLINE()).getExtraSpecialistHappiness(eSpecialist);
+			const int iHappiness = GC.getSpecialistInfo(eSpecialist).getHappiness() + GET_PLAYER(kCity.getOwnerINLINE()).getExtraSpecialistHappiness(eSpecialist);
 			if (iHappiness > 0)
 			{
 				if (!szYield.isEmpty() || !szCommerceString.isEmpty())
@@ -12384,7 +12384,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 		// Civ4 Reimagined
 		if (kBuilding.getPlotTypeFatCross() == (TerrainTypes)GC.getInfoTypeForString("TERRAIN_PEAK"))
 		{
-			if ((pCity == NULL) || (pCity->getNumPlotTypesInFatCross(PLOT_PEAK) < 1))
+			if ((pCity == NULL) || (pCity->getNumPlotTypesInFatCross(PLOT_PEAK, false) < 1))
 			{
 				szBuffer.append(NEWLINE);
 				szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_REQUIRES_PEAK_IN_FATCROSS"));
@@ -17671,7 +17671,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	}
 	
 	// Civ4 Reimagined: Gold for happiness resource
-	int iGoldForHappinessBonus = city.getGoldForHappinessBonus();
+	int iGoldForHappinessBonus = (city.isCapital() && !owner.isNoCapital()) ? city.getGoldForHappinessBonus() : 0;
 	if (eCommerceType == COMMERCE_GOLD && iGoldForHappinessBonus != 0)
 	{
 		CvWString szTechValueString = CvWString::format(L"%d.%02d", iGoldForHappinessBonus/100, iGoldForHappinessBonus%100);
@@ -17756,7 +17756,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	int iFatcrossPeakCulture = owner.getFatcrossPeakCulture();
 	if (eCommerceType == COMMERCE_CULTURE && iFatcrossPeakCulture > 0)
 	{
-		if (city.getNumPlotTypesInFatCross(PLOT_PEAK) > 0)
+		if (city.getNumPlotTypesInFatCross(PLOT_PEAK, false) > 0)
 		{
 			CvWString szRate = CvWString::format(L"%d.%02d", iFatcrossPeakCulture/100, iFatcrossPeakCulture%100);
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_UNIQUE_POWER_COMMERCE", szRate.GetCString(), info.getChar()));
@@ -17905,6 +17905,15 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 		iModifier += iUniquePowerMod;
 	}
 	
+	// Civ4 Reimagined: Former colonies
+	int iFormerColonyMod = owner.getFormerColonyCommerceModifier();
+	if (0 != iFormerColonyMod)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_COMMERCE_FORMER_COLONY", iFormerColonyMod, info.getChar()));
+		szBuffer.append(NEWLINE);
+		iModifier += iFormerColonyMod;
+	}
+
 	int iModYield = (iModifier * iBaseCommerceRate) / 100;
 
 	int iProductionToCommerce = city.getProductionToCommerceModifier(eCommerceType) * city.getYieldRate(YIELD_PRODUCTION);
@@ -19735,7 +19744,7 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 					{
 						iNewMod += (GET_PLAYER(pCity->getOwnerINLINE())).getColonyTradeModifier();
 					}
-					else
+					else if (GET_TEAM(pOtherCity->getTeam()).isVassal(pCity->getTeam())) // Civ4 Reimagined
 					{
 						iNewMod += (GET_PLAYER(pCity->getOwnerINLINE())).getLiberatedColonyTradeRouteModifier();
 					}

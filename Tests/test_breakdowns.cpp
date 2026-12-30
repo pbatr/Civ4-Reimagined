@@ -188,6 +188,68 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 	}
 }
 
+// What a further specialist changes, compared with what the help of the specialist says
+static void compareSpecialist(CvCity& city, SpecialistTypes specialist, std::map<std::string, std::string>& wrong)
+{
+	std::map<std::string, std::pair<int, int> > values; // promised change and real change
+	const auto measure = [&](int sign)
+	{
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+			values[GC.getYieldInfo((YieldTypes)i).getType()].second += sign * city.getYieldRate((YieldTypes)i);
+		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+			values[GC.getCommerceInfo((CommerceTypes)i).getType()].second += sign * city.getCommerceRateTimes100((CommerceTypes)i);
+		values["great people"].second += sign * city.getGreatPeopleRate();
+		values["happiness"].second += sign * city.happyLevel();
+	};
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		values[GC.getYieldInfo((YieldTypes)i).getType()].first = city.getAdditionalYieldBySpecialist((YieldTypes)i, specialist);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		values[GC.getCommerceInfo((CommerceTypes)i).getType()].first = city.getAdditionalCommerceTimes100BySpecialist((CommerceTypes)i, specialist);
+	values["great people"].first = city.getAdditionalGreatPeopleRateBySpecialist(specialist);
+	values["happiness"].first = GC.getSpecialistInfo(specialist).getHappiness() + GET_PLAYER(city.getOwner()).getExtraSpecialistHappiness(specialist);
+	const auto change = [&](int count) { GC.getSpecialistInfo(specialist).isVisible() ? city.changeSpecialistCount(specialist, count) : city.changeFreeSpecialistCount(specialist, count); };
+	measure(-1);
+	change(1);
+	measure(1);
+	change(-1);
+	for (const auto& value : values)
+		if (value.first.find("COMMERCE_") == 0 && (values["YIELD_COMMERCE"].first != 0 || (values["YIELD_PRODUCTION"].first != 0 && city.isProductionProcess())))
+			continue; // The text shows commerce and production, and not what they are turned into.
+		else if (value.first.find("COMMERCE_") == 0 && values["happiness"].first != 0 && city.isCapital())
+			continue; // Some civics give more commerce for every happy citizen in the capital.
+		else if (value.second.first != value.second.second)
+			wrong[std::string(GC.getSpecialistInfo(specialist).getType()) + " " + value.first + " " + GC.getCivilizationInfo(GET_PLAYER(city.getOwner()).getCivilizationType()).getType()]
+				= "promised " + std::to_string(value.second.first) + ", got " + std::to_string(value.second.second);
+}
+
+static void checkSpecialists(const char* era, int turns, int seed)
+{
+	seed += getenv("SEED") ? atoi(getenv("SEED")) : 0;
+	startGame(era, seed);
+	playTurns(turns);
+	dice.init(seed);
+	std::map<std::string, std::string> wrong;
+	for (int round = 0; round < 10; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (round > 0)
+				changeSomething(player);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				for (int j = 0; j < GC.getNumSpecialistInfos() && !city->isDisorder(); j++)
+					if (!GC.getSpecialistInfo((SpecialistTypes)j).isVisible() || city->isSpecialistValid((SpecialistTypes)j, 1))
+						compareSpecialist(*city, (SpecialistTypes)j, wrong);
+		}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+}
+TEST(specialists_give_what_was_promised_in_an_ancient_game) { checkSpecialists("ERA_ANCIENT", 40, 3); }
+TEST(specialists_give_what_was_promised_in_a_renaissance_game) { checkSpecialists("ERA_RENAISSANCE", 5, 6); }
+TEST(specialists_give_what_was_promised_in_a_modern_game) { checkSpecialists("ERA_MODERN", 3, 12); }
+
 static void checkPredictions(const char* era, int turns, int seed)
 {
 	startGame(era, seed);

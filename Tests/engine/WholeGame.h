@@ -25,3 +25,6 @@ void checkTotals(const std::string& when);
 
 // Ranks of cities (for example the third largest city) are only calculated when something asks for them.
 void calculateCityRanks();
+
+// Shows every text that explains a number by its parts. The DLL's own checks compare the sum of the parts with the number.
+void showExplanations();
