@@ -6917,8 +6917,8 @@ int CvUnit::getTradeGold(const CvPlot* pPlot) const
 			iPopulationModifier = std::min(35, (35 * pCity->getPopulation()) / iBestPopulation);
 		}
 		
-		// Up to +65% from distance
-		int iDistanceModifier = 130 * plotDistance(getX_INLINE(), getY_INLINE(), pCity->getX_INLINE(), pCity->getY_INLINE());
+		// Up to +65% from distance to our capital. (The unit itself is already in the city when it trades.)
+		int iDistanceModifier = 130 * plotDistance(pOwnCapitalCity->getX_INLINE(), pOwnCapitalCity->getY_INLINE(), pCity->getX_INLINE(), pCity->getY_INLINE());
 		iDistanceModifier /= GC.getMapINLINE().maxPlotDistance();
 		iDistanceModifier = std::min(65, iDistanceModifier);
 
@@ -7944,9 +7944,8 @@ bool CvUnit::giveExperience()
 				{
 					pUnit->changeExperience(i < iRemainder ? iMinExperiencePerUnit+1 : iMinExperiencePerUnit);
 					pUnit->testPromotionReady();
+					i++; // Civ4 Reimagined: count only units that get experience, or a part of it is lost
 				}
-
-				i++;
 			}
 
 			return true;
