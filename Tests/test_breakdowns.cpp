@@ -141,6 +141,16 @@ struct CityNumbers
 	}
 };
 
+static bool onlyForSomeProduction(const CvBuildingInfo& info)
+{
+	bool result = info.getMilitaryProductionModifier() || info.getBuildingProductionModifier() || info.getNuclearProductionModifier() || info.getSpaceProductionModifier() || info.getGlobalSpaceProductionModifier();
+	for (int i = 0; i < NUM_DOMAIN_TYPES; i++)
+		result |= info.getDomainProductionModifier(i) != 0;
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		result |= info.getBonusUnitProductionModifier(i) || info.getBonusBuildingProductionModifier(i);
+	return result;
+}
+
 static void comparePredictions(CvCity& city, BuildingTypes building, std::map<std::string, std::string>& wrong)
 {
 	std::map<std::string, int> expected;
@@ -182,6 +192,8 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue; // Some civics give more commerce for every happy citizen in the capital.
 		if (changesCommerce && value.first.find("COMMERCE_") == 0)
 			continue; // The text shows more commerce as commerce, and not as what the player turns it into.
+		if (value.first == "YIELD_PRODUCTION" && onlyForSomeProduction(info))
+			continue; // The text also counts bonuses that only apply to units or buildings.
 		const int real = after.values.at(value.first) - value.second;
 		if (real != expected[value.first])
 			wrong.emplace(std::string(GC.getBuildingInfo(building).getType()) + " " + value.first, "expected " + std::to_string(expected[value.first]) + ", got " + std::to_string(real));

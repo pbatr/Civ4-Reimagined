@@ -3,21 +3,93 @@
 	<EmphasizeInfos>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_FOOD</Type>
+			<bAvoidGrowth>0</bAvoidGrowth>
+			<bGreatPeople>0</bGreatPeople>
+			<YieldModifiers>
+				<iYield>1</iYield>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+			</YieldModifiers>
+			<CommerceModifiers>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+			</CommerceModifiers>
 		</EmphasizeInfo>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_PRODUCTION</Type>
+			<bAvoidGrowth>0</bAvoidGrowth>
+			<bGreatPeople>0</bGreatPeople>
+			<YieldModifiers>
+				<iYield>0</iYield>
+				<iYield>1</iYield>
+				<iYield>0</iYield>
+			</YieldModifiers>
+			<CommerceModifiers>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+			</CommerceModifiers>
 		</EmphasizeInfo>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_COMMERCE</Type>
+			<bAvoidGrowth>0</bAvoidGrowth>
+			<bGreatPeople>0</bGreatPeople>
+			<YieldModifiers>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+				<iYield>1</iYield>
+			</YieldModifiers>
+			<CommerceModifiers>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+			</CommerceModifiers>
 		</EmphasizeInfo>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_RESEARCH</Type>
+			<bAvoidGrowth>0</bAvoidGrowth>
+			<bGreatPeople>0</bGreatPeople>
+			<YieldModifiers>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+			</YieldModifiers>
+			<CommerceModifiers>
+				<iCommerce>0</iCommerce>
+				<iCommerce>1</iCommerce>
+				<iCommerce>0</iCommerce>
+			</CommerceModifiers>
 		</EmphasizeInfo>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_GREAT_PEOPLE</Type>
+			<bAvoidGrowth>0</bAvoidGrowth>
+			<bGreatPeople>1</bGreatPeople>
+			<YieldModifiers>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+			</YieldModifiers>
+			<CommerceModifiers>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+			</CommerceModifiers>
 		</EmphasizeInfo>
 		<EmphasizeInfo>
 			<Type>EMPHASIZE_AVOID_GROWTH</Type>
+			<bAvoidGrowth>1</bAvoidGrowth>
+			<bGreatPeople>0</bGreatPeople>
+			<YieldModifiers>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+				<iYield>0</iYield>
+			</YieldModifiers>
+			<CommerceModifiers>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+				<iCommerce>0</iCommerce>
+			</CommerceModifiers>
 		</EmphasizeInfo>
 	</EmphasizeInfos>
 </Civ4EmphasizeInfo>

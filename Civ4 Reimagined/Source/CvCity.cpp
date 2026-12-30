@@ -11258,6 +11258,15 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
         {
             iExtraRate += kBuilding.getCommerceFromAirlift(eIndex);
         }
+		else if (kBuilding.getAirlift() > 0)
+		{
+			// The first airlift also helps the buildings that are already here.
+			iExtraRate += kBuilding.getCommerceFromAirlift(eIndex);
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+			{
+				iExtraRate += GC.getBuildingInfo((BuildingTypes)iI).getCommerceFromAirlift(eIndex) * getNumActiveBuilding((BuildingTypes)iI);
+			}
+		}
 
 		if (kBuilding.getReligionType() != NO_RELIGION)
 		{
