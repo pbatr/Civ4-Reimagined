@@ -17236,7 +17236,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 					const BonusClassTypes BONUSCLASS_WONDER = (BonusClassTypes)GC.getInfoTypeForString("BONUSCLASS_WONDER");
 					for (int iI = 0; iI < GC.getNumBonusInfos(); iI++)
 					{
-						if(!pCapital->hasBonus((BonusTypes)iI) && GC.getBonusInfo((BonusTypes)iI).getBonusClassType() != BONUSCLASS_WONDER)
+						// Not for resources of the future, such as oil in the Classical Era
+						if (!pCapital->hasBonus((BonusTypes)iI) && GC.getBonusInfo((BonusTypes)iI).getBonusClassType() != BONUSCLASS_WONDER && GET_TEAM(getTeam()).isHasTech((TechTypes)GC.getBonusInfo((BonusTypes)iI).getTechReveal()))
 						{
 							iBonusValue += std::max(0, AI_baseBonusVal((BonusTypes)iI, true) - (GC.getBonusInfo((BonusTypes)iI).getHappiness() * 100) - (GC.getBonusInfo((BonusTypes)iI).getHealth() * 100));
 						}

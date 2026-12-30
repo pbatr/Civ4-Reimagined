@@ -198,3 +198,24 @@ TEST(the_ai_looks_at_the_best_cities_for_great_people)
 	CHECK(p.AI_civicValue(scholasticism) > before + 20); // more great people
 	CHECK(p.AI_civicValue(autocracy) < autocracyBefore - 20); // no great people
 }
+
+TEST(mercenaries_do_not_replace_resources_of_the_future)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_CLASSICAL");
+	CvPlayerAI& p = player(0);
+	CvCity* city = p.initCity(5, 5, false, false);
+	const TechTypes horses = (TechTypes)GC.getBonusInfo(type<BonusTypes>("BONUS_HORSE")).getTechReveal();
+	GET_TEAM((TeamTypes)0).setHasTech(horses, true, (PlayerTypes)0, false, false);
+	const CivicTypes mercenaries = type<CivicTypes>("CIVIC_MERCENARIES");
+	const int before = p.AI_civicValue(mercenaries);
+	for (const char* bonus : {"BONUS_OIL", "BONUS_URANIUM", "BONUS_ALUMINUM", "BONUS_COAL"})
+	{
+		CHECK(!GET_TEAM((TeamTypes)0).isHasTech((TechTypes)GC.getBonusInfo(type<BonusTypes>(bonus)).getTechReveal()));
+		city->changeNumBonuses(type<BonusTypes>(bonus), 1);
+	}
+	CHECK_EQUAL(p.AI_civicValue(mercenaries), before);
+	if (getenv("SHOW_TURNS"))
+		printf("mercenaries %d, horses %d\n", before, p.AI_baseBonusVal(type<BonusTypes>("BONUS_HORSE"), true));
+	city->changeNumBonuses(type<BonusTypes>("BONUS_HORSE"), 1);
+	CHECK(p.AI_civicValue(mercenaries) < before);
+}
