@@ -69,6 +69,7 @@ void startGame(const char* startEra, int seed, MapKind mapKind, const TestEngine
 		GET_PLAYER((PlayerTypes)i).setStartingPlot(GC.getMap().plot(starts[i][0], starts[i][1]), true);
 	GC.getGame().setAIAutoPlay(10000);
 	GC.getGame().setInitialItems();
+	GC.getGame().initScoreCalculation();
 }
 
 void playTurns(int turns)

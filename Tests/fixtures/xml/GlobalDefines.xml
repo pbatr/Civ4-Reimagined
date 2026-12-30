@@ -321,6 +321,42 @@
 		<iDefineIntVal>1000</iDefineIntVal>
 	</Define>
 	<Define>
+		<DefineName>SCORE_FREE_PERCENT</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>SCORE_VICTORY_PERCENT</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>SCORE_HANDICAP_PERCENT_OFFSET</DefineName>
+		<iDefineIntVal>-60</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>SCORE_HANDICAP_PERCENT_PER</DefineName>
+		<iDefineIntVal>20</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>BASE_CAPTURE_GOLD</DefineName>
+		<iDefineIntVal>20</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_PER_POPULATION</DefineName>
+		<iDefineIntVal>10</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_RAND1</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_RAND2</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_MAX_TURNS</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
 		<DefineName>SHIP_BLOCKADE_RANGE</DefineName>
 		<iDefineIntVal>3</iDefineIntVal>
 	</Define>

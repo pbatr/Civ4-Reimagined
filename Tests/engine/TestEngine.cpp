@@ -83,9 +83,18 @@ namespace
 	{
 	public:
 		using StubPython::callFunction;
+		PyObject* MakeFunctionArgs(void** args, int count) override
+		{
+			arguments.assign(args, args + count);
+			return NULL;
+		}
 		bool callFunction(const char* moduleName, const char* functionName, void*, long* result) override
 		{
 			const std::string function = functionName ? functionName : "";
+			if (function == "calculateScore")
+				*result = score((int)(intptr_t)arguments[0], arguments[1] != NULL, arguments[2] != NULL);
+			if (function == "doCityCaptureGold")
+				*result = captureGold(*(CyCity*)arguments[0]);
 			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
 				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
 				*result = 0;
@@ -97,6 +106,53 @@ namespace
 			if (function == "getOptionINT")
 				*result = user.bugOptions;
 			return false;
+		}
+
+	private:
+		std::vector<void*> arguments;
+
+		// Like getScoreComponent in the mod's CvUtil.py
+		static int part(int value, int start, int most, const char* factor, bool exponential, bool final, bool victory)
+		{
+			CvGame& game = GC.getGame();
+			if (game.getEstimateEndTurn() == 0)
+				return 0;
+			double highest = most;
+			if (final && victory)
+			{
+				const double time = (double)game.getGameTurn() / game.getEstimateEndTurn();
+				highest = exponential && start != 0 ? start * pow((double)(most / start), time) : start + time * (most - start);
+			}
+			const double free = GC.getDefineINT("SCORE_FREE_PERCENT") * highest / 100;
+			double result = GC.getDefineINT(factor);
+			if (free + highest != 0)
+				result = floor(result * (value + free) / (free + highest));
+			if (victory)
+				result = (100 + GC.getDefineINT("SCORE_VICTORY_PERCENT")) * result / 100;
+			if (final)
+				result = (100 + GC.getDefineINT("SCORE_HANDICAP_PERCENT_OFFSET") + game.getHandicapType() * GC.getDefineINT("SCORE_HANDICAP_PERCENT_PER")) * result / 100;
+			return (int)result;
+		}
+
+		// These two follow the game's CvGameUtils.py.
+		static int score(int id, bool final, bool victory)
+		{
+			CvGame& game = GC.getGame();
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)id);
+			return part(player.getPopScore(), game.getInitPopulation(), game.getMaxPopulation(), "SCORE_POPULATION_FACTOR", true, final, victory)
+				+ part(player.getLandScore(), game.getInitLand(), game.getMaxLand(), "SCORE_LAND_FACTOR", true, final, victory)
+				+ part(player.getTechScore(), game.getInitTech(), game.getMaxTech(), "SCORE_TECH_FACTOR", true, final, victory)
+				+ part(player.getWondersScore(), game.getInitWonders(), game.getMaxWonders(), "SCORE_WONDER_FACTOR", false, final, victory);
+		}
+
+		static int captureGold(CyCity& city)
+		{
+			CvGame& game = GC.getGame();
+			int gold = GC.getDefineINT("BASE_CAPTURE_GOLD") + city.getPopulation() * GC.getDefineINT("CAPTURE_GOLD_PER_POPULATION");
+			gold += game.getSorenRandNum(GC.getDefineINT("CAPTURE_GOLD_RAND1"), "Capture Gold 1");
+			gold += game.getSorenRandNum(GC.getDefineINT("CAPTURE_GOLD_RAND2"), "Capture Gold 2");
+			const int turns = GC.getDefineINT("CAPTURE_GOLD_MAX_TURNS");
+			return turns > 0 ? gold * range(game.getGameTurn() - city.getGameTurnAcquired(), 0, turns) / turns : gold;
 		}
 	};
 
@@ -343,5 +399,6 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 		plot->setTerrainType(type<TerrainTypes>(water ? "TERRAIN_COAST" : "TERRAIN_GRASS"), false, false);
 	}
 	GC.getMap().recalculateAreas();
+	GC.getGame().initScoreCalculation();
 	GC.getGame().setFinalInitialized(true);
 }
