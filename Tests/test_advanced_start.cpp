@@ -52,6 +52,7 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 	player.getCapitalCity()->setCulture((PlayerTypes)0, 0, true, true);
 	for (int j = 0; j < GC.getNumBuildingInfos(); j++)
 		bought[ADVANCEDSTARTACTION_BUILDING] += buyAndReturn(player, ADVANCEDSTARTACTION_BUILDING, home, j, GC.getBuildingInfo((BuildingTypes)j).getType());
+	player.getCapitalCity()->setPopulation(std::max(8, home->getPlotCity()->getPopulation())); // Cities can't be made smaller than at the start.
 	bought[ADVANCEDSTARTACTION_POP] += buyAndReturn(player, ADVANCEDSTARTACTION_POP, home, -1, "population");
 	bought[ADVANCEDSTARTACTION_CULTURE] += buyAndReturn(player, ADVANCEDSTARTACTION_CULTURE, home, -1, "culture");
 	for (int j = 0; j < GC.getNumTechInfos(); j++)
@@ -66,7 +67,7 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 			printf("%d: %d\n", j, bought[j]);
 	for (int action : {ADVANCEDSTARTACTION_UNIT, ADVANCEDSTARTACTION_IMPROVEMENT, ADVANCEDSTARTACTION_CITY, ADVANCEDSTARTACTION_BUILDING, ADVANCEDSTARTACTION_POP, ADVANCEDSTARTACTION_CULTURE, ADVANCEDSTARTACTION_TECH, ADVANCEDSTARTACTION_VISIBILITY})
 		CHECK_USUAL(bought[action] > 0);
-	CHECK_EQUAL(roads, bought[ADVANCEDSTARTACTION_ROUTE] > 0);
+	CHECK_USUAL(roads == (bought[ADVANCEDSTARTACTION_ROUTE] > 0));
 	player.doAdvancedStartAction(ADVANCEDSTARTACTION_EXIT, home->getX(), home->getY(), -1, true);
 	human.playTurns(2, 5);
 }

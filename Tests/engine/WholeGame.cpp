@@ -78,6 +78,26 @@ void createMap(MapKind mapKind)
 	GC.getGame().setFinalInitialized(true);
 }
 
+// In other worlds, this place can be a mountain, a lake or a desert. Then the player starts at the nearest place for a city.
+static CvPlot* startingPlot(int x, int y)
+{
+	CvPlot* best = GC.getMap().plot(x, y);
+	if (!getenv("WORLD"))
+		return best;
+	int bestDistance = INT_MAX;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		const int distance = plotDistance(x, y, plot->getX(), plot->getY());
+		if (distance < bestDistance && plot->area()->getNumTiles() > 9 && GET_PLAYER((PlayerTypes)0).canFound(plot->getX(), plot->getY()))
+		{
+			best = plot;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
 void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
 {
 	if (getenv("WORLD")) // other civilizations on another map, for every test
@@ -95,7 +115,7 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 	TestEngine::newGame(civilizations, startEra, 14 * columns, seed, rules);
 	createMap(mapKind);
 	for (int i = 0; i < players; i++)
-		GET_PLAYER((PlayerTypes)i).setStartingPlot(GC.getMap().plot(6 + i % columns * 14, 6 + i / columns * 14), true);
+		GET_PLAYER((PlayerTypes)i).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
 	GC.getGame().setAIAutoPlay(10000);
 	GC.getGame().setInitialItems();
 	GC.getGame().initScoreCalculation();
