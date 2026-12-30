@@ -101,6 +101,7 @@ TEST(espionage_missions)
 		const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo((EspionageMissionTypes)i);
 		if (info.isPassive())
 			continue;
+		team(0).setEspionagePointsAgainstTeam((TeamTypes)1, 10000);
 		int choices = 1;
 		if (info.getDestroyBuildingCostFactor() > 0) choices = GC.getNumBuildingInfos();
 		if (info.getDestroyProjectCostFactor() > 0) choices = GC.getNumProjectInfos();
