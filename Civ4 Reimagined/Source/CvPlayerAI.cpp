@@ -21704,6 +21704,7 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 				}
 
 				iBuildingValue *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getConstructPercent();
+				iBuildingValue /= 100; // Civ4 Reimagined: like units above
 				iValue += kEvent.getBuildingChange() * iBuildingValue;
 			}
 		}
@@ -21794,7 +21795,7 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 				if (kEvent.getFreeSpecialistCount(iSpecialist) > 0)
 				{
 					//iCityTurnValue += (pCity->AI_specialistValue((SpecialistTypes)iSpecialist, false, false) / 300);
-					iCityTurnValue += pCity->AI_permanentSpecialistValue((SpecialistTypes)iSpecialist) / 100; // K-Mod
+					iCityTurnValue += kEvent.getFreeSpecialistCount(iSpecialist) * pCity->AI_permanentSpecialistValue((SpecialistTypes)iSpecialist) / 100; // K-Mod
 				}
 			}
 		}
@@ -21832,6 +21833,44 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 		int iPerTurnValue = 0;
 		iPerTurnValue += iNumCities * ((iHappy * 4) + (kEvent.getHappy() * 8));
 		iPerTurnValue += iNumCities * ((iHealth * 3) + (kEvent.getHealth() * 6));
+
+		// Civ4 Reimagined: extra yields and commerces of a building in all cities, with the same weights as for a single city
+		for (int iBuildingClass = 0; iBuildingClass < GC.getNumBuildingClassInfos(); ++iBuildingClass)
+		{
+			int iBuildingTurnValue = 0;
+			if (kEvent.getNumBuildingYieldChanges() > 0)
+			{
+				iBuildingTurnValue += kEvent.getBuildingYieldChange(iBuildingClass, YIELD_FOOD) * 5;
+				iBuildingTurnValue += kEvent.getBuildingYieldChange(iBuildingClass, YIELD_PRODUCTION) * 5;
+				iBuildingTurnValue += kEvent.getBuildingYieldChange(iBuildingClass, YIELD_COMMERCE) * 3;
+			}
+			if (kEvent.getNumBuildingCommerceChanges() > 0)
+			{
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_RESEARCH) * 3;
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_GOLD) * 3;
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_CULTURE) * 2;
+				iBuildingTurnValue += kEvent.getBuildingCommerceChange(iBuildingClass, COMMERCE_ESPIONAGE) * 2;
+			}
+			if (iBuildingTurnValue != 0)
+			{
+				const int iBuildings = getBuildingClassCount((BuildingClassTypes)iBuildingClass);
+				// expect that half of the other cities will get the building as well
+				iPerTurnValue += iBuildingTurnValue * (isLimitedWonderClass((BuildingClassTypes)iBuildingClass) ? iBuildings : (iBuildings + iNumCities + 1) / 2);
+			}
+		}
+
+		// Civ4 Reimagined: free specialists come to the same city as in CvPlayer::applyEvent
+		const CvCity* pSpecialistCity = (NULL != pCity) ? pCity : getCapitalCity();
+		if (NULL != pSpecialistCity)
+		{
+			for (int iSpecialist = 0; iSpecialist < GC.getNumSpecialistInfos(); ++iSpecialist)
+			{
+				if (kEvent.getFreeSpecialistCount(iSpecialist) > 0)
+				{
+					iPerTurnValue += kEvent.getFreeSpecialistCount(iSpecialist) * pSpecialistCity->AI_permanentSpecialistValue((SpecialistTypes)iSpecialist) / 100;
+				}
+			}
+		}
 		
 		iValue += (iPerTurnValue * 20 * iGameSpeedPercent) / 100;
 		
@@ -21910,7 +21949,8 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 				if (pPlot->getWorkingCity() != NULL)
 				{
 					FAssertMsg(pPlot->getWorkingCity()->getOwner() == getID(), "Event creates a boni for another player?");
-					aiYields[i] += kEvent.getPlotExtraYield(i);
+					// Civ4 Reimagined: aiYields has already been evaluated above
+					iValue += (20 * (i == YIELD_COMMERCE ? 3 : 5) * kEvent.getPlotExtraYield(i) * iGameSpeedPercent) / 100;
 				}
 				else
 				{
@@ -21965,12 +22005,13 @@ int CvPlayerAI::AI_eventValue(EventTypes eEvent, const EventTriggeredData& kTrig
 	
 	if (kEvent.getInflationModifier() != 0)
 	{
-		iValue -= (20 * kEvent.getInflationModifier() * calculatePreInflatedCosts() * iGameSpeedPercent) / 100;		
+		// Civ4 Reimagined: the modifier is a percentage of the inflation, not a multiple of the costs
+		iValue -= 20 * kEvent.getInflationModifier() * (calculateInflatedCosts() - calculatePreInflatedCosts()) / 100 * iGameSpeedPercent / 100;
 	}
 
 	if (kEvent.getSpaceProductionModifier() != 0)
 	{
-		iValue += ((20 + iNumCities) * getSpaceProductionModifier() * iGameSpeedPercent) / 100;
+		iValue += ((20 + iNumCities) * kEvent.getSpaceProductionModifier() * iGameSpeedPercent) / 100;
 	}
 
 	int iOtherPlayerAttitudeWeight = 0;

@@ -202,3 +202,77 @@ TEST(the_ai_values_cheaper_corporations_with_cities_on_two_continents)
 	CHECK_EQUAL(far, 1);
 	CHECK(gain() > 0);
 }
+
+struct EventValue : CvPlayerAI
+{
+	static int get(const CvPlayerAI& p, EventTypes event, const EventTriggeredData& data)
+	{
+		GC.getGame().getSorenRand().init(7);
+		return (p.*&EventValue::AI_eventValue)(event, data);
+	}
+};
+
+static EventTriggeredData somethingHappens(CvPlayerAI& p, CvPlot* plot = NULL)
+{
+	EventTriggeredData data;
+	data.m_iId = 0;
+	data.m_eTrigger = (EventTriggerTypes)0;
+	data.m_iTurn = 0;
+	data.m_ePlayer = p.getID();
+	data.m_iCityId = p.getCapitalCity()->getID();
+	data.m_iPlotX = plot ? plot->getX() : INVALID_PLOT_COORD;
+	data.m_iPlotY = plot ? plot->getY() : INVALID_PLOT_COORD;
+	data.m_iUnitId = -1;
+	data.m_eOtherPlayer = NO_PLAYER;
+	data.m_iOtherPlayerCityId = -1;
+	data.m_eReligion = NO_RELIGION;
+	data.m_eCorporation = NO_CORPORATION;
+	data.m_eBuilding = NO_BUILDING;
+	return data;
+}
+
+TEST(the_ai_sees_what_random_events_bring)
+{
+	startGame("ERA_INDUSTRIAL", 22);
+	playTurns(5);
+	CvPlayerAI& p = player(0);
+	const auto value = [&](const char* event, CvPlot* plot = NULL) { return EventValue::get(p, type<EventTypes>(event), somethingHappens(p, plot)); };
+
+	// Buildings in all cities, and a specialist that comes to the capital
+	const char* events[] = {"EVENT_HARBORMASTER_DONE_2", "EVENT_SPORTS_LEAGUE_DONE_2", "EVENT_HORSE_WHISPERING_DONE_3", "EVENT_WARSHIPS_DONE_2", "EVENT_COMET_FRAGMENT_1"};
+	for (const char* event : events)
+		if (value(event) <= 0)
+			failTest(__FILE__, __LINE__, std::string(event) + " is worth " + std::to_string(value(event)));
+	CHECK(value("EVENT_OVERWHELM_DONE_2") > value("EVENT_WARSHIPS_DONE_2")); // 2 instead of 1 commerce per harbor
+	CHECK(value("EVENT_CHILD_PRODIGY_2") > p.getNumCities() * 15 * 10 + 100); // more than the 15 happy turns
+
+	// A better tile of the capital
+	CvPlot* plot = plotXY(p.getCapitalCity()->getX(), p.getCapitalCity()->getY(), 1, 0);
+	CHECK(plot->getWorkingCity() == p.getCapitalCity());
+	CHECK(value("EVENT_TASTY_MUSHROOMS", plot) > 0);
+	CHECK(value("EVENT_JADE_1", plot) > value("EVENT_PARROTS_1", plot));
+
+	// A lost building isn't worth more than two or three times its costs
+	const int loss = -value("EVENT_BROKEN_DAM_1");
+	CHECK(loss > 0);
+	CHECK(loss < 3000);
+}
+
+// Federal Reserve lowers the inflation by 5%, so the AI should compare it with 5% of what it pays for inflation.
+TEST(the_ai_does_not_overrate_less_inflation)
+{
+	startGame("ERA_MODERN", 23);
+	playTurns(5);
+	CvPlayerAI& p = player(0);
+	for (int i = 0; i < 100; i++)
+		p.initUnit(type<UnitTypes>("UNIT_WARRIOR"), p.getCapitalCity()->getX(), p.getCapitalCity()->getY());
+	GC.getGame().setGameTurn(400); // there is no inflation right after the start
+	p.updateInflationRate();
+	const EventTypes event = type<EventTypes>("EVENT_FEDERAL_RESERVE_1");
+	const int inflation = p.calculateInflatedCosts() - p.calculatePreInflatedCosts();
+	CHECK(inflation > 0);
+	const int saved = 20 * inflation * 5 / 100 * GC.getGameSpeedInfo(GC.getGame().getGameSpeedType()).getVictoryDelayPercent() / 100;
+	const int value = EventValue::get(p, event, somethingHappens(player(0)));
+	CHECK(value >= saved);
+	CHECK(value <= (saved + GC.getEventInfo(event).getAIValue()) * 6 / 5); // some of it is random
+}
