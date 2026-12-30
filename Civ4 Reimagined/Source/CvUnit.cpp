@@ -6290,6 +6290,12 @@ bool CvUnit::canSpreadCorporation(const CvPlot* pPlot, CorporationTypes eCorpora
 			return false;
 		}
 
+		// Civ4 Reimagined: Coastal corporations can only spread at the coast, see CvCity::doCorporation
+		if (GC.getCorporationInfo(eCorporation).isCoastal() && !pCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+		{
+			return false;
+		}
+
 		for (int iCorporation = 0; iCorporation < GC.getNumCorporationInfos(); ++iCorporation)
 		{
 			if (pCity->isHeadquarters((CorporationTypes)iCorporation))

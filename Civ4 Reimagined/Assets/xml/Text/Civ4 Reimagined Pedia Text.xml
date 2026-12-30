@@ -153,7 +153,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CONCEPT_DRAFT_PEDIA</Tag>
-		<English>[H1]Draft[\H1][PARAGRAPH:2]The [LINK=CIVIC_CONSCRIPTION]Conscription[\LINK] civic allows you to "draft" three units each turn. When you draft a unit in a city, some of the city's population is turned into a military unit.[PARAGRAPH:2][H2]Unit Type[\H2][PARAGRAPH:2]The drafted unit is the best "standard" foot-soldier available to your civilization: in early eras this might be a swordsman, while later it might be a maceman, musketeer or infantry.[PARAGRAPH:2][H2]Unit Experience[\H2][H2]Unhappiness[\H2][PARAGRAPH:2]Employing the draft causes [LINK=CONCEPT_HAPPINESS]Unhappiness[\LINK] in the city where you drafted the unit. This unhappiness isn't permanent: it dissipates over time. Drafting the same city multiple times will increase the unhappiness duration further.[PARAGRAPH:2]</English>
+		<English>[H1]Draft[\H1][PARAGRAPH:2]The [LINK=CIVIC_CONSCRIPTION]Conscription[\LINK] civic allows you to "draft" two units each turn. When you draft a unit in a city, some of the city's population is turned into a military unit.[PARAGRAPH:2][H2]Unit Type[\H2][PARAGRAPH:2]The drafted unit is the best "standard" foot-soldier available to your civilization: in early eras this might be a swordsman, while later it might be a maceman, musketeer or infantry.[PARAGRAPH:2][H2]Unit Experience[\H2][H2]Unhappiness[\H2][PARAGRAPH:2]Employing the draft causes [LINK=CONCEPT_HAPPINESS]Unhappiness[\LINK] in the city where you drafted the unit. This unhappiness isn't permanent: it dissipates over time. Drafting the same city multiple times will increase the unhappiness duration further.[PARAGRAPH:2]</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_TERRACOTTA_ARMY_PEDIA</Tag>

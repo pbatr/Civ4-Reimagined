@@ -2134,7 +2134,8 @@ void CvGame::normalizeAddExtras()
 		{
 			CvPlot* pLoopPlot = plotCity(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), aiShuffle[iJ]);
 			
-			if (pLoopPlot->getBonusType() == eUniqueBonus || eUniqueBonus == NO_BONUS || eUniqueBonus == BONUS_IRON || eUniqueBonus == BONUS_COPPER || eUniqueBonus == BONUS_OIL)
+			// The plot is NULL beyond the edge of the map.
+			if (eUniqueBonus == NO_BONUS || (pLoopPlot != NULL && pLoopPlot->getBonusType() == eUniqueBonus) || eUniqueBonus == BONUS_IRON || eUniqueBonus == BONUS_COPPER || eUniqueBonus == BONUS_OIL)
 			{
 				bHasUniqueBonus = true;
 				break;
@@ -2346,12 +2347,19 @@ void CvGame::normalizeAddExtras()
 			if (!bHasUniqueBonus)
 			{
 				shuffleArray(aiShuffle, NUM_CITY_PLOTS, getMapRand());
-				for (int iJ = 0; iJ < NUM_CITY_PLOTS; iJ++)
+				// If every suitable plot has another bonus, replace one of them in the second round.
+				for (int iJ = 0; iJ < 2 * NUM_CITY_PLOTS; iJ++)
 				{
-					CvPlot* pLoopPlot = plotCity(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), aiShuffle[iJ]);
+					CvPlot* pLoopPlot = plotCity(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), aiShuffle[iJ % NUM_CITY_PLOTS]);
 
-					if ((pLoopPlot != NULL) && (pLoopPlot != pStartingPlot) && (pLoopPlot->getBonusType() == NO_BONUS) && (!pLoopPlot->isWater()) && (!pLoopPlot->isImpassable()))
+					if ((pLoopPlot != NULL) && (pLoopPlot != pStartingPlot) && (!pLoopPlot->isWater()) && (!pLoopPlot->isImpassable()))
 					{
+						const BonusTypes ePlotBonus = pLoopPlot->getBonusType();
+						if (ePlotBonus != NO_BONUS && (iJ < NUM_CITY_PLOTS || ePlotBonus == BONUS_IRON || ePlotBonus == BONUS_COPPER || ePlotBonus == BONUS_OIL
+							|| GC.getCivilizationInfo(eCiv).getCivilizationBonusBias(ePlotBonus) > 0))
+						{
+							continue;
+						}
 						if ((GC.getBonusInfo(eUniqueBonus).isFlatlands()) && pLoopPlot->isHills())
 						{
 							continue;

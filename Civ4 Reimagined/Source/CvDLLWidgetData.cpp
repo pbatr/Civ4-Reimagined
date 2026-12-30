@@ -2350,6 +2350,13 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 							szBuffer.append(gDLL->getText("TXT_KEY_ACTION_CORPORATION_NOT_ACTIVE", GC.getCorporationInfo(eCorporation).getTextKeyWide(), GET_PLAYER(pMissionCity->getOwnerINLINE()).getCivilizationAdjective()));
 						}
 
+						// Civ4 Reimagined
+						if (GC.getCorporationInfo(eCorporation).isCoastal() && !pMissionCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+						{
+							szBuffer.append(NEWLINE);
+							szBuffer.append(gDLL->getText("TXT_KEY_ACTION_CORPORATION_NEEDS_COAST", GC.getCorporationInfo(eCorporation).getTextKeyWide()));
+						}
+
 						CorporationTypes eCompetition = NO_CORPORATION;
 						for (int iCorporation = 0; iCorporation < GC.getNumCorporationInfos(); ++iCorporation)
 						{
