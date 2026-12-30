@@ -16540,6 +16540,7 @@ void CvGameTextMgr::buildFinanceUnitCostString(CvWStringBuffer& szBuffer, Player
 	iCost = ROUND_DIVIDE(iCost*(100+player.getInflationRate()), 100);
 	iUnitCost = ROUND_DIVIDE(iUnitCost*(100+player.getInflationRate()), 100);
 	iMilitaryCost = ROUND_DIVIDE(iMilitaryCost*(100+player.getInflationRate()), 100);
+	iExtraCost = ROUND_DIVIDE(iExtraCost*(100+player.getInflationRate()), 100); // Civ4 Reimagined
 	iHandicap = ROUND_DIVIDE(iHandicap*(100+player.getInflationRate()), 100);
 	// K-Mod end
 
@@ -16647,8 +16648,16 @@ void CvGameTextMgr::buildFinanceCityMaintString(CvWStringBuffer& szBuffer, Playe
 
 	int iNumCityMaint = ROUND_DIVIDE(player.getTotalMaintenance() * iInflationFactor, 100) - iDistanceMaint - iColonyMaint - iCorporationMaint;
 
+	// Civ4 Reimagined: The rounded parts can be more than the total.
+	while (iNumCityMaint < 0 && (iDistanceMaint > 0 || iColonyMaint > 0 || iCorporationMaint > 0))
+	{
+		int& iLargest = iDistanceMaint >= std::max(iColonyMaint, iCorporationMaint) ? iDistanceMaint : (iColonyMaint >= iCorporationMaint ? iColonyMaint : iCorporationMaint);
+		iLargest--;
+		iNumCityMaint++;
+	}
+
 	szBuffer.append(NEWLINE);
-	szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_CITY_MAINT_COST", iDistanceMaint, iNumCityMaint, iColonyMaint, iCorporationMaint, player.getTotalMaintenance()*iInflationFactor/100));
+	szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_CITY_MAINT_COST", iDistanceMaint, iNumCityMaint, iColonyMaint, iCorporationMaint, ROUND_DIVIDE(player.getTotalMaintenance()*iInflationFactor, 100)));
 }
 
 void CvGameTextMgr::buildFinanceCivicUpkeepString(CvWStringBuffer& szBuffer, PlayerTypes ePlayer)
