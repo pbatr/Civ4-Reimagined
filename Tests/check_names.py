@@ -3,7 +3,8 @@
 functions of the own class (self.x). Also checks the names from the XML files that Python and the DLL ask for.
 
 A name that doesn't exist only stops the game's Python code once it gets there, for example when the mouse points at a
-wounded unit. A name that isn't in the XML files just gives -1.
+wounded unit. A name that isn't in the XML files just gives -1, and one of another kind the number of something else.
+Also checks that the conditions of the random events always give an answer.
 """
 import ast
 import builtins
@@ -33,6 +34,9 @@ FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures/xml"  # files tha
 NOT_IN_XML = {"NO_IMPROVEMENT"}
 
 
+KINDS = {"SpecialBuilding": "SPECIALBUILDING_", "World": "WORLDSIZE_"}  # The others are like BuildingClass and BUILDINGCLASS_.
+
+
 def check_types():
     """Returns the number of checked names and the problems"""
     types, checked, problems = set(NOT_IN_XML), 0, []
@@ -45,6 +49,35 @@ def check_types():
             checked += 1
             if m[1] not in types:
                 problems.append(f"{file.relative_to(MOD)}:{source.count(chr(10), 0, m.start()) + 1}: {m[1]} isn't in the XML files")
+        for m in re.finditer(r"""\b(?:findInfoTypeNum\(\s*gc\.get(\w+)Info\s*,[^"'\n]*,|get(\w+)Info\(\s*gc\.getInfoTypeForString\()\s*["'](\w+)["']""", source):
+            kind = m[1] or m[2]
+            if not m[3].startswith(KINDS.get(kind, kind.upper() + "_")):
+                problems.append(f"{file.relative_to(MOD)}:{source.count(chr(10), 0, m.start()) + 1}: {m[3]} is used as {kind}")
+    return checked, problems
+
+
+def always_answers(statements):
+    """Whether a function returns a value on every way through these statements"""
+    last = statements[-1]
+    if isinstance(last, ast.If):
+        return always_answers(last.body) and bool(last.orelse) and always_answers(last.orelse)
+    return isinstance(last, ast.Return) and last.value is not None
+
+
+def check_events(modules):
+    """The functions that the random events ask for a decision. No answer counts as no, or as anything."""
+    checked, problems = 0, []
+    module = modules["CvRandomEventInterface"]
+    functions = {node.name: node for node in module.tree.body if isinstance(node, ast.FunctionDef)}
+    names = set()
+    for file in (MOD / "Assets/xml/Events").glob("*.xml"):
+        names |= set(re.findall(r"<Python(?:CanDo|CanDoCity|CanDoUnit|ExpireCheck|Help)>\s*(\w+)\s*<", read(file)))
+    for name in sorted(names):
+        checked += 1
+        if name not in functions:
+            problems.append(f"{module.file.relative_to(MOD)}: {name} doesn't exist, but a random event uses it")
+        elif not always_answers(functions[name].body):
+            problems.append(f"{module.file.relative_to(MOD)}:{functions[name].lineno}: {name} doesn't always return an answer")
     return checked, problems
 
 
@@ -223,9 +256,11 @@ def main():
 
     checked_types, wrong_types = check_types()
     problems += wrong_types
+    checked_events, wrong_events = check_events(modules)
+    problems += wrong_events
     for problem in problems:
         print(problem)
-    print(f"{checked} names in Python files and {checked_types} names of the XML files checked, {len(problems)} problems")
+    print(f"{checked} names in Python files and {checked_types} names of the XML files and {checked_events} functions of random events checked, {len(problems)} problems")
     return len(problems) > 0
 
 

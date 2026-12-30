@@ -2,6 +2,7 @@
 """Checks that getText(...) in C++ and Python gets a value for every placeholder of the text, such as %s1_CityName or %d2.
 
 A missing value shows garbage or crashes the game. Only knows the mod's texts, not those of the base game.
+Also checks that no text exists twice with different contents, because the game only shows one of them.
 """
 import pathlib
 import re
@@ -11,15 +12,17 @@ MOD = pathlib.Path(__file__).resolve().parent.parent / "Civ4 Reimagined"
 
 
 def load_texts():
-    """tag -> highest number of a placeholder, in any language"""
-    texts = {}
+    """tag -> highest number of a placeholder, in any language; and the tags that exist twice with different contents"""
+    texts, contents, contradicting = {}, {}, []
     for file in sorted((MOD / "Assets/xml/Text").glob("*.xml"), key=lambda f: f.name.lower()):
         xml = re.sub(r"<!--.*?-->", "", file.read_bytes().decode("cp1252", errors="replace"), flags=re.S)
         for entry in re.findall(r"<TEXT>(.*?)</TEXT>", xml, flags=re.S):
             tag = re.search(r"<Tag>\s*(.*?)\s*</Tag>", entry, flags=re.S)
             if tag:
                 texts[tag[1]] = max([int(n) for n in re.findall(r"(?<!%)%[sdDFc](\d+)", entry)], default=0)
-    return texts
+                if contents.setdefault(tag[1], "".join(entry.split())) != "".join(entry.split()):
+                    contradicting.append(f"{file.name}: {tag[1]} exists twice with different contents")
+    return texts, contradicting
 
 
 def split_arguments(source):
@@ -41,8 +44,8 @@ def split_arguments(source):
 
 
 def main():
-    texts = load_texts()
-    checked, problems = 0, []
+    texts, problems = load_texts()
+    checked = 0
     for file in sorted((MOD / "Source").glob("*.cpp")):
         source = file.read_bytes().decode("cp1252", errors="replace")
         # Blank out comments, but keep the line numbers.
