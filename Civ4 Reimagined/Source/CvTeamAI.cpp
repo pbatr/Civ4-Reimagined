@@ -983,6 +983,24 @@ bool CvTeamAI::AI_isWarPossible() const
 	return false;
 }
 
+// Whether a team on our continent is much weaker than we are, together with everyone who would defend it.
+// Teams that we can never attack, like our vassals, don't count.
+bool CvTeamAI::AI_hasWeakNeighbour() const
+{
+	const int iMinPowerPercent = 160; // our power compared to theirs
+
+	for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	{
+		const TeamTypes eTeam = (TeamTypes)iI;
+		if (eTeam != getID() && GET_TEAM(eTeam).isAlive() && canEventuallyDeclareWar(eTeam) && AI_isLandTarget(eTeam) &&
+			100 * getPower(true) > iMinPowerPercent * GET_TEAM(eTeam).getDefensivePower(getID()))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 // This function has been completely rewritten for K-Mod. The original BtS code, and the BBAI code have been deleted.
 bool CvTeamAI::AI_isLandTarget(TeamTypes eTeam) const
 {
@@ -5795,6 +5813,8 @@ void CvTeamAI::AI_doWar()
 	    int iLimitedWarRand;
 	    int iDogpileWarRand;
 		AI_getWarRands( iTotalWarRand, iLimitedWarRand, iDogpileWarRand );
+		if (AI_hasWeakNeighbour())
+			iTotalWarRand = std::max(1, iTotalWarRand / 3); // think about a total war three times as often
 
 		int iTotalWarThreshold;
 		int iLimitedWarThreshold;

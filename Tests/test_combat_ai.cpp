@@ -288,6 +288,29 @@ TEST(the_ai_expects_realistic_defenders_in_cities_it_can_not_see)
 	CHECK(expected < real * 3);
 }
 
+TEST(much_weaker_neighbours_tempt_the_ai_to_start_a_war)
+{
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_ANCIENT", 20, 1);
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < i; j++)
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+	for (int i = 0; i < 3; i++)
+	{
+		player(i).initCity(3 + 6 * i, 10, true, true);
+		place(i, 3 + 6 * i, 10, {{"UNIT_AXEMAN", 10}}, UNITAI_CITY_DEFENSE);
+	}
+	const CvTeamAI& team = GET_TEAM((TeamTypes)1);
+	CHECK(!team.AI_hasWeakNeighbour());
+	place(1, 9, 10, {{"UNIT_AXEMAN", 5}}, UNITAI_ATTACK_CITY);
+	CHECK(!team.AI_hasWeakNeighbour());
+	place(1, 9, 10, {{"UNIT_AXEMAN", 5}}, UNITAI_ATTACK_CITY);
+	CHECK(team.AI_hasWeakNeighbour());
+	// They don't attack their own vassals.
+	for (int i : {0, 2})
+		GET_TEAM((TeamTypes)i).setVassal((TeamTypes)1, true, true);
+	CHECK(!team.AI_hasWeakNeighbour());
+}
+
 TEST(lab)
 {
 	if (!getenv("LAB"))
