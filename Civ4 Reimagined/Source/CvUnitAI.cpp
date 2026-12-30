@@ -952,6 +952,16 @@ bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* 
 				{
 					int iValue = pCity->AI_getBestBuildValue(iI);
 
+					// Civ4 Reimagined: The value is 1 if the plot yields more as it is now. Workers without other work built it anyway, and built the old improvement again soon after.
+					if (iValue <= 1 && pLoopPlot->getImprovementType() != NO_IMPROVEMENT && pCity->AI_getBestBuild(iI) != NO_BUILD)
+					{
+						const ImprovementTypes eNewImprovement = (ImprovementTypes)GC.getBuildInfo(pCity->AI_getBestBuild(iI)).getImprovement();
+						if (eNewImprovement != NO_IMPROVEMENT && GC.getImprovementInfo(eNewImprovement).getHappiness() <= 0 && pCity->getImprovementFreeSpecialists(eNewImprovement) <= 0)
+						{
+							continue;
+						}
+					}
+
 					if (iValue > iBestValue)
 					{
 						BuildTypes eBuild = pCity->AI_getBestBuild(iI);
