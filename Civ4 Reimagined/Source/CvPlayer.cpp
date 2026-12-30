@@ -23404,7 +23404,7 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 				{
 					if (kTrigger.getBuildingRequired(i) != NO_BUILDINGCLASS)
 					{
-						iNumBuildings += getBuildingClassCount((BuildingClassTypes)kTrigger.getBuildingRequired(i));
+						iNumBuildings += kLoopPlayer.getBuildingClassCount((BuildingClassTypes)kTrigger.getBuildingRequired(i)); // Civ4 Reimagined: of every player
 					}
 				}
 			}

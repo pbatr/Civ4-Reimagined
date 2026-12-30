@@ -307,3 +307,147 @@ TEST(quests_end_with_the_technologies_in_their_texts)
 	for (int tech : announced)
 		CHECK(technologiesEnding("BEST_DEFENSE").count(tech));
 }
+
+// Some events need a number of buildings in the whole world, no matter who owns them.
+TEST(events_count_the_buildings_of_everybody)
+{
+	const EventTriggerTypes trigger = type<EventTriggerTypes>("EVENTTRIGGER_DEFECTING_AGENT");
+	const BuildingTypes agency = type<BuildingTypes>("BUILDING_INTELLIGENCE_AGENCY");
+	const int needed = GC.getEventTriggerInfo(trigger).getNumBuildingsGlobal();
+	CHECK_EQUAL(5, needed);
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE", "CIVILIZATION_INCA"}, "ERA_MODERN", 24);
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+			GET_PLAYER((PlayerTypes)i).found(4 + 7 * i, 4 + 7 * j);
+		for (int j = 0; j < i; j++)
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+	}
+	CvPlayer& china = GET_PLAYER((PlayerTypes)0);
+	int loop, built = 0;
+	const auto possible = [&](CvPlayer& player) { return player.initTriggeredData(trigger) != NULL; };
+	// two of China's cities: with three players, these used to count as six
+	for (CvCity* city = china.firstCity(&loop); city && built < 2; city = china.nextCity(&loop), built++)
+		city->setNumRealBuilding(agency, 1);
+	CHECK(!possible(china));
+	for (int i = 1; i < 3; i++)
+		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city && built < needed; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+		{
+			for (int j = 0; j < 3; j++)
+				CHECK(!possible(GET_PLAYER((PlayerTypes)j)));
+			city->setNumRealBuilding(agency, 1);
+			built++;
+		}
+	CHECK_EQUAL(needed, built);
+	for (int j = 0; j < 3; j++)
+		CHECK(possible(GET_PLAYER((PlayerTypes)j)));
+}
+
+// Makes up what an event is about, instead of waiting for the right circumstances.
+static EventTriggeredData* prepareEvent(CvPlayerAI& player, EventTriggerTypes trigger, int variant)
+{
+	const CvEventTriggerInfo& info = GC.getEventTriggerInfo(trigger);
+	int loop;
+	CvCity* city = player.getCapitalCity();
+	for (int i = 0; i < variant % 3 && city; i++)
+		city = i ? player.nextCity(&loop) : player.firstCity(&loop);
+	if (!city)
+		return NULL;
+	const PlayerTypes other = (PlayerTypes)((player.getID() + 1 + variant % 3) % 4);
+	CvCity* theirs = GET_PLAYER(other).getCapitalCity();
+	if (!theirs)
+		return NULL;
+	CvPlot* plot = city->getCityIndexPlot(1 + variant * 5 % 20);
+	if (!plot)
+		plot = city->plot();
+	const ReligionTypes religion = variant % 2 && player.getStateReligion() != NO_RELIGION ? player.getStateReligion() : (ReligionTypes)(variant % GC.getNumReligionInfos());
+	BuildingTypes building = NO_BUILDING;
+	for (int i = 0; i < info.getNumBuildingsRequired() && building == NO_BUILDING; i++)
+		if (info.getBuildingRequired(i) != NO_BUILDINGCLASS)
+			building = (BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(info.getBuildingRequired(i));
+	CvUnit* unit = NULL;
+	for (int i = 0; i < info.getNumUnitsRequired() && !unit; i++)
+	{
+		const UnitTypes needed = (UnitTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationUnits(info.getUnitRequired(i));
+		if (needed != NO_UNIT && GC.getUnitInfo(needed).getDomainType() == DOMAIN_LAND)
+			unit = player.initUnit(needed, city->getX(), city->getY());
+	}
+	if (building != NO_BUILDING)
+		city->setNumRealBuilding(building, 1);
+	EventTriggeredData* data = player.addEventTriggered();
+	data->m_eTrigger = trigger;
+	data->m_ePlayer = player.getID();
+	data->m_iTurn = GC.getGame().getGameTurn();
+	data->m_iCityId = city->getID();
+	data->m_iPlotX = plot->getX();
+	data->m_iPlotY = plot->getY();
+	data->m_eOtherPlayer = info.isPickPlayer() ? other : NO_PLAYER;
+	data->m_iOtherPlayerCityId = info.isPickPlayer() ? theirs->getID() : -1;
+	data->m_eReligion = info.isPickReligion() ? religion : NO_RELIGION;
+	data->m_eCorporation = info.isPickCorporation() ? (CorporationTypes)(variant % GC.getNumCorporationInfos()) : NO_CORPORATION;
+	data->m_iUnitId = unit ? unit->getID() : -1;
+	data->m_eBuilding = building;
+	return data;
+}
+
+TEST(every_event_can_happen)
+{
+	std::set<int> happened, all;
+	int variant = getenv("SEED") ? atoi(getenv("SEED")) : 0;
+	for (const char* era : {"ERA_CLASSICAL", "ERA_INDUSTRIAL"})
+	{
+		startGame(era, 3 + variant);
+		playTurns(12);
+		for (int i = 0; i < 4; i++)
+			for (int j = 0; j < i; j++)
+				GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+		for (int round = 0; round < 6; round++, variant++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)(round % 4));
+			for (int j = 0; j < GC.getNumBonusInfos(); j++) // for gifts to others
+				player.changeBonusImport((BonusTypes)j, 2);
+			for (int trigger = 0; trigger < GC.getNumEventTriggerInfos() && player.isAlive(); trigger++)
+			{
+				const CvEventTriggerInfo& info = GC.getEventTriggerInfo((EventTriggerTypes)trigger);
+				for (int j = 0; j < info.getNumEvents(); j++)
+				{
+					const EventTypes event = (EventTypes)info.getEvent(j);
+					all.insert(event);
+					if (happened.count(event))
+						continue;
+					player.setGold(100000);
+					GET_PLAYER((PlayerTypes)((player.getID() + 1 + variant % 3) % 4)).setGold(100000);
+					EventTriggeredData* data = prepareEvent(player, (EventTriggerTypes)trigger, variant);
+					if (!data)
+						continue;
+					const int id = data->getID();
+					CvWStringBuffer text;
+					GAMETEXT.setEventHelp(text, event, id, player.getID());
+					if (player.canDoEvent(event, *data))
+					{
+						player.applyEvent(event, id);
+						happened.insert(event);
+					}
+					player.deleteEventTriggered(id);
+				}
+			}
+			for (int i = 0; i < 4; i++) // most wars of the events should end again
+				for (int j = 0; j < i; j++)
+					if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
+						GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
+			for (int j = 0; j < GC.getNumBonusInfos(); j++)
+				player.changeBonusImport((BonusTypes)j, -2);
+			playTurns(1);
+			checkTotals("after many events");
+		}
+	}
+	if (getenv("SHOW_TURNS"))
+		for (const int event : all)
+			if (!happened.count(event))
+				printf("%s didn't happen\n", GC.getEventInfo((EventTypes)event).getType());
+	if (getenv("SHOW_TURNS"))
+		printf("%d of %d events happened\n", (int)happened.size(), (int)all.size());
+	for (const std::string& problem : TestEngine::textProblems())
+		failTest(__FILE__, __LINE__, problem);
+	CHECK(happened.size() * 10 > all.size() * 8);
+}
