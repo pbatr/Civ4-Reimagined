@@ -2,8 +2,10 @@
 """Checks that functions of the mod's Python files get the right number of values from other Python functions.
 
 Only checks calls where the function is clear: function(), File.function(), self.function() and Class().
+Also checks that texts like "%s has %d" get the right number of values.
 """
 import ast
+import re
 import sys
 import warnings
 
@@ -21,6 +23,35 @@ def functions(body):
                 for name, found in functions(part).items():
                     result.setdefault(name, []).extend(found)
     return result
+
+
+def plain_text(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        parts = plain_text(node.left), plain_text(node.right)
+        return None if None in parts else "".join(parts)
+    return None
+
+
+def check_formats(module):
+    checked, problems = 0, []
+    for node in ast.walk(module.tree):
+        text = plain_text(node.left) if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) else None
+        if text is None or "%(" in text:
+            continue
+        gaps = [gap for gap in re.findall(r"%[#0\- +]*(\*|\d+)?(?:\.(\*|\d+))?[hlL]?(.)", text) if gap[2] != "%"]
+        wanted = len(gaps) + sum(gap[:2].count("*") for gap in gaps)
+        checked += 1
+        if isinstance(node.right, ast.Tuple):
+            count = len(node.right.elts)
+        elif wanted == 0 or isinstance(node.right, (ast.Constant, ast.BinOp)):
+            count = 1
+        else: # may be a tuple
+            continue
+        if count != wanted:
+            problems.append(f"{module.file.relative_to(MOD)}:{node.lineno}: {text[:60]!r} needs {wanted} values, but gets {count}")
+    return checked, problems
 
 
 class Calls:
@@ -111,7 +142,12 @@ def main():
     calls = Calls()
     for name, module in calls.modules.items():
         calls.visit(module.tree, name, None, set())
-    print("\n".join(calls.problems + [f"{calls.checked} calls between Python functions checked, {len(calls.problems)} problems"]))
+    formats = 0
+    for module in calls.modules.values():
+        checked, problems = check_formats(module)
+        formats += checked
+        calls.problems += problems
+    print("\n".join(calls.problems + [f"{calls.checked} calls between Python functions and {formats} texts with values checked, {len(calls.problems)} problems"]))
     return len(calls.problems) > 0 or calls.checked == 0
 
 

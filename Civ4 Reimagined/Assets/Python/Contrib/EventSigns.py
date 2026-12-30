@@ -283,7 +283,7 @@ class MapSigns:
 			BugUtil.debug("MapSigns.displaySign() could not show sign; no caption found for player %d on plot %s" % (ePlayer, str(thisKey)))
 			return False
 		if ePlayer == -1:
-			BugUtil.debug("MapSigns.displaySign() landmark (%s) shown on plot %s" % (szCaption, ePlayer, str(thisKey)))
+			BugUtil.debug("MapSigns.displaySign() landmark (%s) shown on plot %s" % (szCaption, str(thisKey)))
 			engine.addLandmark(pPlot, szCaption.encode('latin_1'))
 		else:
 			pPlayer = gc.getPlayer(ePlayer)
