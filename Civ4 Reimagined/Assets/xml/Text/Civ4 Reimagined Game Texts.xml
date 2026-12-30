@@ -1566,4 +1566,8 @@
 		<Tag>TXT_KEY_ACTION_CORPORATION_NEEDS_COAST</Tag>
 		<English>%s1_corporation can only spread to coastal cities</English>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_UNIT_REQUIRES_OBSOLETE_BUILDING</Tag>
+		<English>[COLOR_WARNING_TEXT]Requires [LINK=literal]%s1_building[\LINK], which is obsolete[COLOR_REVERT]</English>
+	</TEXT>
 </Civ4GameText>

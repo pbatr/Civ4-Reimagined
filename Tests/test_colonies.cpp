@@ -154,3 +154,54 @@ TEST(colonies_become_more_expensive_when_other_civilizations_enter_a_new_era)
 	checkMaintenance("after the other civilization has died");
 	CHECK(player(0).getTotalMaintenance() < before + 1);
 }
+
+struct SplitAccess : CvPlayerAI
+{
+	static void split(CvPlayerAI& player) { (player.*&SplitAccess::AI_doSplit)(); }
+};
+
+static bool isReleased(bool rich)
+{
+	startWithTwoContinents("CIVILIZATION_CHINA", "ERA_INDUSTRIAL");
+	player(0).getCapitalCity()->setPopulation(12);
+	CvUnit* guard = NULL;
+	for (int x : {5, 10})
+	{
+		CvCity* city = foundCity(x, 17);
+		city->setPopulation(rich ? 12 : 1);
+		if (rich)
+			city->changeBaseYieldRate(YIELD_PRODUCTION, 60);
+		else
+			city->changeMaintenanceModifier(400);
+		city->updateMaintenance();
+		guard = player(0).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), x, 17);
+	}
+	const int guardID = guard->getID();
+	const int before = GC.getGame().countCivPlayersAlive();
+	SplitAccess::split(player(1)); // It has no colonies.
+	CHECK_EQUAL(before, GC.getGame().countCivPlayersAlive());
+	SplitAccess::split(player(0));
+	const bool released = GC.getGame().countCivPlayersAlive() > before;
+	const CvPlot* plot = GC.getMap().plot(5, 17);
+	CHECK_EQUAL(released, plot->getOwner() != player(0).getID());
+	if (released)
+	{
+		CHECK_EQUAL(player(0).getID(), GET_PLAYER(plot->getOwner()).getParent());
+		CHECK(GET_TEAM(plot->getTeam()).isVassal(player(0).getTeam()));
+		// The guards are handed over to the new country.
+		const CvUnit* left = player(0).getUnit(guardID);
+		CHECK(left == NULL || left->isDelayedDeath());
+		const CvPlayer& heir = GET_PLAYER(plot->getOwner());
+		CHECK_EQUAL(2, heir.getUnitClassCount((UnitClassTypes)GC.getUnitInfo(type<UnitTypes>("UNIT_MUSKETMAN")).getUnitClassType()));
+		CHECK(plot->getNumDefenders(plot->getOwner()) > 0);
+	}
+	CHECK_EQUAL(released ? 1 : 3, player(0).getNumCities());
+	checkMaintenance("after a decision about colonies");
+	return released;
+}
+
+TEST(only_colonies_that_cost_more_than_they_give_are_released)
+{
+	CHECK(isReleased(false));
+	CHECK(!isReleased(true));
+}

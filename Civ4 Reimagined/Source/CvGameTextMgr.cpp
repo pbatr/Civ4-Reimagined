@@ -10191,6 +10191,17 @@ void CvGameTextMgr::setUnitHelp(CvWStringBuffer &szBuffer, UnitTypes eUnit, bool
 						szBuffer.append(gDLL->getText("TXT_KEY_UNIT_REQUIRES_STRING", GC.getBuildingInfo((BuildingTypes)(GC.getUnitInfo(eUnit).getPrereqBuilding())).getTextKeyWide()));
 					}
 				}
+				// Civ4 Reimagined: An obsolete building doesn't count, see CvPlot::canTrain
+				else if (GET_TEAM(pCity->getTeam()).isObsoleteBuilding((BuildingTypes)GC.getUnitInfo(eUnit).getPrereqBuilding()))
+				{
+					SpecialBuildingTypes eSpecialBuilding = (SpecialBuildingTypes)GC.getBuildingInfo((BuildingTypes)(GC.getUnitInfo(eUnit).getPrereqBuilding())).getSpecialBuildingType();
+
+					if (eSpecialBuilding == NO_SPECIALBUILDING || !GET_PLAYER(pCity->getOwnerINLINE()).isSpecialBuildingNotRequired(eSpecialBuilding))
+					{
+						szBuffer.append(NEWLINE);
+						szBuffer.append(gDLL->getText("TXT_KEY_UNIT_REQUIRES_OBSOLETE_BUILDING", GC.getBuildingInfo((BuildingTypes)(GC.getUnitInfo(eUnit).getPrereqBuilding())).getTextKeyWide()));
+					}
+				}
 			}
 
 			if (!bTechChooserText)
@@ -12243,8 +12254,22 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 					//if ((pCity == NULL) || (GET_PLAYER(ePlayer).getBuildingClassCount((BuildingClassTypes)iI) < GET_PLAYER(ePlayer).getBuildingClassPrereqBuilding(eBuilding, ((BuildingClassTypes)iI))))
 					// K-Mod end
 
+					// Civ4 Reimagined: Only show what is missing, see the comment at bShowedPrereq
+					if (pCity != NULL && kPlayer.getBuildingClassCount((BuildingClassTypes)iI) >= iNeeded)
+					{
+						iNeeded = 0;
+					}
+
 					CvWString szTempBuffer;
-					if (pCity != NULL)
+					if (iNeeded <= 0)
+					{
+						// Civ4 Reimagined: The percentage isn't a whole building in a small empire
+						if (pCity == NULL && kBuilding.getPercentPrereqNumOfBuildingClass((BuildingClassTypes)iI) > 0)
+						{
+							szTempBuffer.Format(L"%s%s", NEWLINE, gDLL->getText("TXT_KEY_BUILDING_REQUIRES_PERCENT_SPECIAL_BUILDINGS_NO_CITY", GC.getBuildingInfo(eLoopBuilding).getTextKeyWide(), kBuilding.getPercentPrereqNumOfBuildingClass((BuildingClassTypes)iI)).c_str());
+						}
+					}
+					else if (pCity != NULL)
 					{
 						//szTempBuffer.Format(L"%s%s", NEWLINE, gDLL->getText("TXT_KEY_BUILDING_REQUIRES_NUM_SPECIAL_BUILDINGS", GC.getBuildingInfo(eLoopBuilding).getTextKeyWide(), GET_PLAYER(ePlayer).getBuildingClassCount((BuildingClassTypes)iI), GET_PLAYER(ePlayer).getBuildingClassPrereqBuilding(eBuilding, ((BuildingClassTypes)iI))).c_str());
 						szTempBuffer.Format(L"%s%s", NEWLINE, gDLL->getText("TXT_KEY_BUILDING_REQUIRES_NUM_SPECIAL_BUILDINGS", GC.getBuildingInfo(eLoopBuilding).getTextKeyWide(), kPlayer.getBuildingClassCount((BuildingClassTypes)iI), iNeeded).c_str()); // K-Mod
@@ -12256,7 +12281,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 					}
 
 					szBuffer.append(szTempBuffer);
-					bShowedPrereq = true;
+					bShowedPrereq = !szTempBuffer.empty();
 				}
 			}
 			
@@ -12383,7 +12408,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 		// Civ4 Reimagined
 		if (kBuilding.getBonusFatCross() != NO_BONUS)
 		{
-			if ((pCity == NULL) || (pCity->getNumBonusesInFatCross((BonusTypes)kBuilding.getBonusFatCross()) < 1))
+			if ((pCity == NULL) || (pCity->getNumBonusesInFatCross((BonusTypes)kBuilding.getBonusFatCross(), false) < 1))
 			{
 				szBuffer.append(NEWLINE);
 				szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_REQUIRES_IN_FATCROSS", GC.getBonusInfo((BonusTypes)kBuilding.getBonusFatCross()).getTextKeyWide()));
@@ -16175,6 +16200,8 @@ void CvGameTextMgr::getAttitudeString(CvWStringBuffer& szBuffer, PlayerTypes ePl
 				{
 					szTempBuffer.Format(SETCOLR L"%s" ENDCOLR, TEXT_COLOR((iAttitudeChange > 0) ? "COLOR_POSITIVE_TEXT" : "COLOR_NEGATIVE_TEXT"), gDLL->getText("TXT_KEY_MISC_ATTITUDE_DISLIKE_SMALLER", iAttitudeChange).GetCString());
 				}
+				szBuffer.append(NEWLINE);
+				szBuffer.append(szTempBuffer);
 			}
 		}
 
@@ -20652,7 +20679,7 @@ void CvGameTextMgr::getTurnTimerText(CvWString& strText)
 					strText += L" -- ";
 				}
 
-				strText += gDLL->getText("TXT_KEY_MISC_ADVANCED_START_PEACE_REMAINING", GC.getGameINLINE().getPeaceDealLength()); // Civ4 Reimagined: Added gamespeed modifier
+				strText += gDLL->getText("TXT_KEY_MISC_ADVANCED_START_PEACE_REMAINING", GC.getGameINLINE().getPeaceDealLength() - GC.getGameINLINE().getElapsedGameTurns()); // Civ4 Reimagined: Added gamespeed modifier
 			}
 			else if (iMinVictoryTurns < MAX_INT)
 			{

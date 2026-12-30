@@ -7931,7 +7931,8 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	}
 
 	// War Weariness Modifier
-	if (kBuilding.getWarWearinessModifier() != 0)
+	// Civ4 Reimagined: The Gutenberg Press only changes the unhappiness about wars against the same faith
+	if (kBuilding.getWarWearinessModifier() != 0 || kBuilding.isNoWarAgainstSameFaithUnhappiness())
 	{
 		int iBaseAngerPercent = 0;
 

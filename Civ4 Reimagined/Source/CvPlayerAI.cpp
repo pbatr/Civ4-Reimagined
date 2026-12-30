@@ -11992,9 +11992,10 @@ int CvPlayerAI::AI_stopTradingTradeVal(TeamTypes eTradeTeam, PlayerTypes ePlayer
 
 	for(pLoopDeal = GC.getGameINLINE().firstDeal(&iLoop); pLoopDeal != NULL; pLoopDeal = GC.getGameINLINE().nextDeal(&iLoop))
 	{
-		if (pLoopDeal->isCancelable(getID()) && !(pLoopDeal->isPeaceDeal()))
+		// Civ4 Reimagined: Only the deals that will really end, see CvPlayer::stopTradingWithTeam
+		if (pLoopDeal->isCancelable(ePlayer) && !(pLoopDeal->isPeaceDeal()))
 		{
-			if (GET_PLAYER(pLoopDeal->getFirstPlayer()).getTeam() == GET_PLAYER(ePlayer).getTeam())
+			if (GET_PLAYER(pLoopDeal->getFirstPlayer()).getTeam() == GET_PLAYER(ePlayer).getTeam() && GET_PLAYER(pLoopDeal->getSecondPlayer()).getTeam() == eTradeTeam)
 			{
 				if (pLoopDeal->getLengthSecondTrades() > 0)
 				{
@@ -12002,7 +12003,7 @@ int CvPlayerAI::AI_stopTradingTradeVal(TeamTypes eTradeTeam, PlayerTypes ePlayer
 				}
 			}
 
-			if (GET_PLAYER(pLoopDeal->getSecondPlayer()).getTeam() == GET_PLAYER(ePlayer).getTeam())
+			if (GET_PLAYER(pLoopDeal->getSecondPlayer()).getTeam() == GET_PLAYER(ePlayer).getTeam() && GET_PLAYER(pLoopDeal->getFirstPlayer()).getTeam() == eTradeTeam)
 			{
 				if (pLoopDeal->getLengthFirstTrades() > 0)
 				{
