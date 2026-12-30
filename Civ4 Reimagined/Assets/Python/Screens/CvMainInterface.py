@@ -3180,7 +3180,7 @@ class CvMainInterface:
 					screen.setBarPercentage( szResearchBar, InfoBarTypes.INFOBAR_STORED, float(researchProgress + overflowResearch) / researchCost )
 
 					# Civ4 Reimagined
-					if ( gc.getTeam(gc.getPlayer(ePlayer).getTeam()).isTechBoostable(gc.getPlayer(ePlayer).getCurrentResearch())):
+					if ( researchCost > researchProgress + researchRate + overflowResearch and gc.getTeam(gc.getPlayer(ePlayer).getTeam()).isTechBoostable(gc.getPlayer(ePlayer).getCurrentResearch())):
 						# TODO: Adapt to Sumer UP
 						screen.setBarPercentage( szResearchBar, InfoBarTypes.INFOBAR_RATE_EXTRA, float(researchCost * 0.4) / (researchCost - researchProgress - researchRate - overflowResearch ) )
 					else:
