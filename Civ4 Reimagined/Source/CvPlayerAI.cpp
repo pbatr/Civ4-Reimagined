@@ -19425,10 +19425,19 @@ void CvPlayerAI::AI_updateBreadbaskets()
 	{
 		CvCityAI* pCity = static_cast<CvCityAI*>(pLoopCity);
 		const bool bBreadbasket = pCity->isBreadbasket();
-		const int iFood = pCity->AI_potentialSurplusFood();
+		int iCost;
+		const int iFood = pCity->AI_potentialSurplusFood(iCost);
 		const int iArrivingFood = iFood * GC.getDefineINT("BREADBASKET_AI_FOOD_PERCENT") / 100;
-		const int iCenterValue = calculateBreadbasketFoodValue(pCity);
-		const int iOwnValue = pCity->angryPopulation(1) > 0 ? 0 : pCity->AI_growthValuePerFood();
+		const int iCenterValue = calculateBreadbasketFoodValue(pCity) * iFood;
+
+		// What the city itself loses: production, commerce and growth. Small cities need less food to grow than the capital.
+		int iOwnValue = iCost;
+
+		if (pCity->angryPopulation(1) <= 0 && getCapitalCity() != NULL)
+		{
+			const int iGrowthValue = pCity->AI_growthValuePerFood() * getCapitalCity()->growthThreshold() / std::max(1, pCity->growthThreshold());
+			iOwnValue += iGrowthValue * std::max(0, bBreadbasket ? iFood : pCity->foodDifference(false, true));
+		}
 
 		const bool bPossible = iCenterValue > 0
 			&& !pCity->isCapital()
@@ -19451,7 +19460,7 @@ void CvPlayerAI::AI_updateBreadbaskets()
 		}
 		else if (bPossible && pCity->getBreadbasketLockTurns() == 0 && iCenterValue * 100 > iOwnValue * iPercentToStart && !pCity->AI_isDanger())
 		{
-			candidates.push_back(std::make_pair((iCenterValue - iOwnValue) * iFood, pCity->getID()));
+			candidates.push_back(std::make_pair(iCenterValue - iOwnValue, pCity->getID()));
 		}
 	}
 
@@ -19465,7 +19474,8 @@ void CvPlayerAI::AI_updateBreadbaskets()
 		pCity->setBreadbasket(eBreadbasket, true);
 
 		// The city no longer imports food itself.
-		iDemand -= iOwnDemand + pCity->AI_potentialSurplusFood() * GC.getDefineINT("BREADBASKET_AI_FOOD_PERCENT") / 100;
+		int iCost;
+		iDemand -= iOwnDemand + pCity->AI_potentialSurplusFood(iCost) * GC.getDefineINT("BREADBASKET_AI_FOOD_PERCENT") / 100;
 	}
 }
 

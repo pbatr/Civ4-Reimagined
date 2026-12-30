@@ -6843,10 +6843,16 @@ int CvCityAI::AI_neededAirDefenders()
 	// the sum of AI_neededAirDefenders for each city won't necessarily equal our intended total.
 }
 
-// Civ4 Reimagined: Food that would be left if the citizens worked the plots with the most food
-int CvCityAI::AI_potentialSurplusFood() const
+// Civ4 Reimagined: Food that would be left if the citizens worked the plots with the most food.
+// iCost is the value of the production and commerce that this would cost, in the units of AI_yieldValue.
+int CvCityAI::AI_potentialSurplusFood(int& iCost) const
 {
-	std::vector<int> aiFood;
+	const int iProductionModifier = getBaseYieldRateModifier(YIELD_PRODUCTION);
+	const int iCommerceModifier = getBaseYieldRateModifier(YIELD_COMMERCE);
+	const int iCitizens = getPopulation() - angryPopulation();
+	std::vector<std::pair<int, int> > plots; // food and the value of the other yields
+	int iWorkedPlots = 0;
+	iCost = 0;
 
 	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
 	{
@@ -6854,19 +6860,32 @@ int CvCityAI::AI_potentialSurplusFood() const
 
 		if (iI != CITY_HOME_PLOT && pLoopPlot != NULL && (isWorkingPlot(iI) || canWork(pLoopPlot)))
 		{
-			aiFood.push_back(pLoopPlot->getYield(YIELD_FOOD));
+			// (The same weights as in AI_yieldValue)
+			const int iOtherValue = (7 * pLoopPlot->getYield(YIELD_PRODUCTION) * iProductionModifier + 5 * pLoopPlot->getYield(YIELD_COMMERCE) * iCommerceModifier) / 100;
+			plots.push_back(std::make_pair(pLoopPlot->getYield(YIELD_FOOD), iOtherValue));
+
+			if (isWorkingPlot(iI))
+			{
+				iCost += iOtherValue;
+				iWorkedPlots++;
+			}
 		}
 	}
 
-	std::sort(aiFood.begin(), aiFood.end(), std::greater<int>());
+	std::sort(plots.begin(), plots.end(), std::greater<std::pair<int, int> >());
 
-	const int iCitizens = getPopulation() - angryPopulation();
+	const int iSpecialistValue = 15; // a rough average
+	iCost += iSpecialistValue * std::max(0, iCitizens - iWorkedPlots);
+
 	int iFood = getCityIndexPlot(CITY_HOME_PLOT)->getYield(YIELD_FOOD);
 
-	for (int iI = 0; iI < std::min(iCitizens, (int)aiFood.size()); iI++)
+	for (int iI = 0; iI < std::min(iCitizens, (int)plots.size()); iI++)
 	{
-		iFood += aiFood[iI];
+		iFood += plots[iI].first;
+		iCost -= plots[iI].second;
 	}
+
+	iCost = std::max(0, iCost);
 
 	return iFood - (foodConsumption() + getSharedFood());
 }

@@ -580,6 +580,39 @@ TEST(the_ai_uses_full_cities_as_breadbaskets)
 	CHECK_EQUAL(4, s.center->getSharedFood());
 }
 
+// The city could send as much food as the one above, but would lose all of its production.
+TEST(the_ai_keeps_productive_cities)
+{
+	Supply s = startAiSupply();
+	for (int i = 1; i < NUM_CITY_PLOTS; i++)
+		if (CvPlot* plot = s.breadbasket->getCityIndexPlot(i))
+			if (plot->getY() == 11)
+			{
+				plot->setImprovementType(NO_IMPROVEMENT);
+				GC.getGame().setPlotExtraYield(plot->getX(), plot->getY(), YIELD_PRODUCTION, 10);
+				s.breadbasket->setWorkingPlot(i, true);
+			}
+	int cost;
+	CHECK(static_cast<CvCityAI*>(s.breadbasket)->AI_potentialSurplusFood(cost) >= 3);
+	CHECK(cost > 200);
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+}
+
+TEST(the_ai_lets_small_cities_grow_first)
+{
+	Supply s = startAiSupply();
+	s.center->setPopulation(15);
+	s.breadbasket->changeExtraHappiness(10);
+	setSurplus(s.breadbasket, 10);
+	CHECK(s.center->getFoodImportNeed() > 0);
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+	s.breadbasket->changeExtraHappiness(-10);
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+}
+
 TEST(the_ai_needs_a_center_that_wants_food)
 {
 	Supply s = startAiSupply();
@@ -608,6 +641,18 @@ TEST(the_ai_ends_the_role_when_no_center_needs_food)
 	s.center->setCulture((PlayerTypes)0, 0, true, true);
 	letAiChoose();
 	CHECK(!s.breadbasket->isBreadbasket());
+}
+
+TEST(breadbaskets_of_the_ai_do_not_give_up_production_for_a_little_food)
+{
+	Supply s = startAiSupply();
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+	shareFood();
+	const int value = player(0).calculateBreadbasketFoodValue(s.breadbasket);
+	CHECK(value > 1);
+	CHECK_EQUAL(value * GC.getDefineINT("BREADBASKET_AI_FOOD_VALUE_PERCENT") / 100, s.breadbasket->getBreadbasketFoodValue());
+	CHECK(s.breadbasket->getBreadbasketFoodValue() < value);
 }
 
 TEST(automated_workers_value_food_more_for_breadbaskets)

@@ -18548,7 +18548,15 @@ void CvPlayer::doFoodSharing()
 	{
 		CvCity* pBreadbasket = breadbaskets[i];
 		pBreadbasket->setSharedFood(0);
-		pBreadbasket->setBreadbasketFoodValue(calculateBreadbasketFoodValue(pBreadbasket));
+		int iFoodValue = calculateBreadbasketFoodValue(pBreadbasket);
+
+		if (iFoodValue > 0 && !isHuman())
+		{
+			// Otherwise the breadbaskets of the AI would give up too much production for a little more food.
+			iFoodValue = std::max(1, iFoodValue * GC.getDefineINT("BREADBASKET_AI_FOOD_VALUE_PERCENT") / 100);
+		}
+
+		pBreadbasket->setBreadbasketFoodValue(iFoodValue);
 
 		// Sending food comes first, even while the city builds settlers or workers. Foreign culture keeps its share.
 		const int iSurplus = std::max(0, pBreadbasket->foodDifference(false, true));

@@ -538,7 +538,7 @@
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_START_PERCENT</DefineName>
-		<iDefineIntVal>90</iDefineIntVal> <!-- Civ4 Reimagined: The AI turns a city into a breadbasket if food is worth this much in a cultural center, compared to the city itself -->
+		<iDefineIntVal>90</iDefineIntVal> <!-- Civ4 Reimagined: The AI turns a city into a breadbasket if its food is worth this much in a cultural center, compared to the production, commerce and growth that the city loses -->
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_STOP_PERCENT</DefineName>
@@ -555,6 +555,10 @@
 	<Define>
 		<DefineName>BREADBASKET_AI_FOOD_PERCENT</DefineName>
 		<iDefineIntVal>70</iDefineIntVal> <!-- Civ4 Reimagined: How much of a breadbasket's possible surplus the AI expects to arrive -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_FOOD_VALUE_PERCENT</DefineName>
+		<iDefineIntVal>40</iDefineIntVal> <!-- Civ4 Reimagined: How much the citizens of the AI's breadbaskets value food, compared to its value in the center. Less means more production -->
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_WORKER_FOOD_PERCENT</DefineName>
