@@ -1049,6 +1049,9 @@ int getEspionageModifier(TeamTypes eOurTeam, TeamTypes eTargetTeam)
 
 void setTradeItem(TradeData* pItem, TradeableItems eItemType, int iData)
 {
+	// Civ4 Reimagined: Saved games contain the whole struct, including the unused bytes at its end
+	memset(pItem, 0, sizeof(TradeData));
+
 	pItem->m_eItemType = eItemType;
 	pItem->m_iData = iData;
 	pItem->m_bOffering = false;

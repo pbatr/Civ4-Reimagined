@@ -97,3 +97,14 @@ TEST(answers_in_diplomacy)
 	}
 	human.playTurns(3, 10);
 }
+
+// Saved games contain the whole struct. Bytes that nobody sets would make two saves of the same game differ.
+TEST(trade_items_have_no_random_bytes)
+{
+	TradeData item, same;
+	memset(&item, 0xAB, sizeof(TradeData));
+	memset(&same, 0xCD, sizeof(TradeData));
+	setTradeItem(&item, TRADE_GOLD, 5);
+	setTradeItem(&same, TRADE_GOLD, 5);
+	CHECK(memcmp(&item, &same, sizeof(TradeData)) == 0);
+}
