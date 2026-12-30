@@ -562,7 +562,7 @@ TEST(ottoman_civics_are_cheap)
 	start("CIVILIZATION_OTTOMAN");
 	const CivicTypes civic = type<CivicTypes>("CIVIC_THEOCRACY");
 	for (int i = 0; i < 2; i++)
-		player(i).getCapitalCity()->setPopulation(20);
+		player(i).getCapitalCity()->setPopulation(60);
 	const int ours = player(0).getSingleCivicUpkeep(civic, true), theirs = player(1).getSingleCivicUpkeep(civic, true);
 	CHECK(theirs > 1);
 	CHECK(abs(theirs - 2 * ours) <= 1);
