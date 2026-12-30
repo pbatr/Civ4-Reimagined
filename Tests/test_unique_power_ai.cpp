@@ -24,6 +24,7 @@ struct SpreadAccess : CvCityAI
 struct UnitAccess : CvUnitAI
 {
 	static int pillageValue(CvUnit* unit, CvPlot* plot) { return (static_cast<CvUnitAI*>(unit)->*&UnitAccess::AI_pillageValue)(plot, 0); }
+	static bool searchGoldMines(CvUnit* unit) { return (static_cast<CvUnitAI*>(unit)->*&UnitAccess::AI_searchGoldMines)(); }
 };
 
 static void learn(int i, const char* tech)
@@ -389,4 +390,36 @@ TEST(aztec_captives_wait_for_an_altar)
 		playTurns(1);
 	CHECK(player(1).getUnit(id) != NULL);
 	CHECK(player(1).getUnit(id)->plot() == capital->plot());
+}
+
+static CvPlot* desertHill(int x, int y)
+{
+	CvPlot* plot = GC.getMap().plot(x, y);
+	plot->setFeatureType(NO_FEATURE);
+	plot->setBonusType(NO_BONUS);
+	plot->setPlotType(PLOT_HILLS, true, true);
+	plot->setTerrainType(type<TerrainTypes>("TERRAIN_DESERT"), true, true);
+	plot->setOwner((PlayerTypes)1, false, true);
+	return plot;
+}
+
+// Workers used to choose the nearest desert hill, even if they couldn't get there. They got stuck in an endless loop
+// then, turn after turn, and never worked again. And all of them walked to the same hill.
+TEST(malian_workers_only_search_for_gold_where_they_can_go)
+{
+	twoPlayers("CIVILIZATION_MALI");
+	player(1).setCurrentEra(ERA_CLASSICAL);
+	learn(1, "TECH_MINING");
+	CHECK(player(1).isDesertGold());
+	desertHill(14, 12);
+	for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+		plotDirection(14, 12, (DirectionTypes)i)->setPlotType(PLOT_PEAK, true, true);
+	const auto worker = [] { return player(1).initUnit(type<UnitTypes>("UNIT_WORKER"), 12, 12); };
+	CHECK(!UnitAccess::searchGoldMines(worker()));
+
+	CvPlot* reachable = desertHill(12, 15);
+	CvUnit* first = worker();
+	CHECK(UnitAccess::searchGoldMines(first));
+	CHECK(first->getGroup()->AI_getMissionAIPlot() == reachable);
+	CHECK(!UnitAccess::searchGoldMines(worker()));
 }

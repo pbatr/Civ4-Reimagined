@@ -19761,8 +19761,24 @@ bool CvUnitAI::AI_searchGoldMines()
 			continue;
 		}
 
+		if (pLoopPlot->isVisibleEnemyUnit(this))
+		{
+			continue;
+		}
+
+		if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_BUILD, getGroup(), 1) > 0)
+		{
+			continue;
+		}
+
+		int iPathTurns;
+		if (!generatePath(pLoopPlot, 0, true, &iPathTurns))
+		{
+			continue;
+		}
+
 		int iValue = 10000;
-		iValue /= 1 + plotDistance(plot()->getX_INLINE(), plot()->getY_INLINE(), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE());
+		iValue /= 1 + iPathTurns;
 
 		if (iValue > iBestValue)
 		{
