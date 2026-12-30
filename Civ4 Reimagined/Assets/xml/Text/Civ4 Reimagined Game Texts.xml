@@ -1487,6 +1487,10 @@
 		<English>[ICON_BULLET]%D1_Change%F2_HappOrUnhapp in Cities with a %s3_ImprovementName in City Radius</English>
 	</TEXT>	
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_IMPROVEMENT_PLOT_CULTURE</Tag>
+		<English>[ICON_BULLET]+%d1_Change%F2_Culture per Turn on the Plot of every %s3_ImprovementName</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_HAPPY_FEATURES</Tag>
 		<English>+%d1_Change[ICON_HAPPY]: "The surrounding landscape and structures make us happy!"</English>
 	</TEXT>
