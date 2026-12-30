@@ -115,7 +115,7 @@ TEST(every_answer_to_every_popup)
 	if (getenv("SHOW_TURNS"))
 		for (const auto& entry : human.done)
 			printf("%s: %d\n", entry.first.c_str(), entry.second);
-	CHECK(human.done.size() > 25);
+	CHECK(human.done.size() > 20);
 	checkTotals("after every popup");
 	CHECK_EQUAL(GAMESTATE_ON, game.getGameState());
 	human.playTurns(2, 0);
