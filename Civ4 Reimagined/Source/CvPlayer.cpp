@@ -14827,6 +14827,8 @@ void CvPlayer::changeTownAdjacencyBonus(YieldTypes eIndex, int iChange)
 	{
 		m_aiTownAdjacencyBonus[eIndex] = (m_aiTownAdjacencyBonus[eIndex] + iChange);
 
+		updateYield(); // Towns that are already there
+
 		invalidateYieldRankCache(eIndex);
 		
 		if (eIndex == YIELD_COMMERCE)
@@ -16515,7 +16517,31 @@ void CvPlayer::changeGreatPeopleRateChangeModifier(SpecialistTypes eIndex, int i
 	if (iChange != 0)
 	{
 		FAssertMsg(m_paiGreatPeopleRateChangeModifier != NULL, "m_paiGreatPeopleRateChangeModifier is not expected to be equal with NULL");
+		const int iOldRate = getAdditionalBaseGreatPeopleRateBySpecialist(eIndex, 1);
 		m_paiGreatPeopleRateChangeModifier[eIndex] = (m_paiGreatPeopleRateChangeModifier[eIndex] + iChange);
+		const int iRateChange = getAdditionalBaseGreatPeopleRateBySpecialist(eIndex, 1) - iOldRate;
+
+		// Specialists that are already at work. Otherwise, a city would lose more with them than it got.
+		const UnitClassTypes eUnitClass = (UnitClassTypes)GC.getSpecialistInfo(eIndex).getGreatPeopleUnitClass();
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			const int iCityChange = iRateChange * (pLoopCity->getSpecialistCount(eIndex) + pLoopCity->getFreeSpecialistCount(eIndex));
+
+			if (iCityChange != 0)
+			{
+				if (eUnitClass != NO_UNITCLASS)
+				{
+					const UnitTypes eUnit = (UnitTypes)GC.getCivilizationInfo(pLoopCity->getCivilizationType()).getCivilizationUnits(eUnitClass);
+					if (eUnit != NO_UNIT)
+					{
+						pLoopCity->changeGreatPeopleUnitRate(eUnit, iCityChange);
+					}
+				}
+
+				pLoopCity->changeBaseGreatPeopleRate(iCityChange);
+			}
+		}
 	}
 }
 

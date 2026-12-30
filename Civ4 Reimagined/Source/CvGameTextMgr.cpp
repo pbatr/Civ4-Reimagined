@@ -5824,10 +5824,11 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 											if (kImprovementInfo.getImprovementBonusYield(eBonus, k) > 0 && GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getStrategicBonusYieldModifier() != 0)
 											{
 												CvBonusInfo& kBonusInfo = GC.getBonusInfo(eBonus);
-												if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0)
+												CvCity* pCapitalCity = GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getCapitalCity();
+												if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0 && pCapitalCity != NULL && pPlot->getArea() == pCapitalCity->getArea())
 												{
-													iYieldChange *= 100 + GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getStrategicBonusYieldModifier();
-													iYieldChange /= 100;
+													// Only the part that comes from the resource
+													iYieldChange += kImprovementInfo.getImprovementBonusYield(eBonus, k) * GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getStrategicBonusYieldModifier() / 100;
 												}
 											}
 
