@@ -256,13 +256,14 @@ void CvCityAI::AI_assignWorkingPlots()
 			{
 				setSpecialistCount(i, getMaxSpecialistCount(i));
 			}
-			// K-Mod. Apply the cap to forced specialist count as well.
-			if (getForceSpecialistCount(i) > getMaxSpecialistCount(i))
-			{
-				setForceSpecialistCount(i, getMaxSpecialistCount(i));
-			}
 
 			FAssert(isSpecialistValid(i));
+		}
+		// K-Mod. Apply the cap to forced specialist count as well.
+		// Civ4 Reimagined: Also if fewer specialists are working than the player asked for
+		if (!isSpecialistValid(i, getForceSpecialistCount(i) - getSpecialistCount(i)))
+		{
+			setForceSpecialistCount(i, getMaxSpecialistCount(i));
 		}
 	}
 	
@@ -8280,7 +8281,7 @@ void CvCityAI::AI_updateBestBuild()
 						int iLoop;
 						for(CvSelectionGroup* pLoopSelectionGroup = kOwner.firstSelectionGroup(&iLoop); pLoopSelectionGroup; pLoopSelectionGroup = kOwner.nextSelectionGroup(&iLoop))
 						{
-							if (pLoopSelectionGroup->AI_getMissionAIPlot() == pLoopPlot && pLoopSelectionGroup->AI_getMissionAIType() == MISSIONAI_BUILD)
+							if (pLoopSelectionGroup->getNumUnits() > 0 && pLoopSelectionGroup->AI_getMissionAIPlot() == pLoopPlot && pLoopSelectionGroup->AI_getMissionAIType() == MISSIONAI_BUILD)
 							{
 								FAssert(pLoopSelectionGroup->getHeadUnitAI() == UNITAI_WORKER || pLoopSelectionGroup->getHeadUnitAI() == UNITAI_WORKER_SEA);
 								pLoopSelectionGroup->clearMissionQueue();
@@ -10629,8 +10630,8 @@ int CvCityAI::AI_jobChangeValue(std::pair<bool, int> new_job, std::pair<bool, in
 {
 	PROFILE_FUNC();
 
-	FAssert(new_job.second < 0 || (new_job.first ? new_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(new_job.second)));
-	FAssert(old_job.second < 0 || (old_job.first ? old_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(old_job.second)));
+	FAssert(new_job.second < 0 || (new_job.first ? new_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(new_job.second) != NULL));
+	FAssert(old_job.second < 0 || (old_job.first ? old_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(old_job.second) != NULL));
 
 	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
 

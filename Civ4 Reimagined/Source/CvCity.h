@@ -330,6 +330,7 @@ public:
 
 	int getBaseGreatPeopleRate() const;																		// Exposed to Python
 	int getGreatPeopleRate() const;																				// Exposed to Python
+	int getGreatPeopleRateWithoutModifier() const; // Civ4 Reimagined
 	int getTotalGreatPeopleRateModifier() const;													// Exposed to Python
 	void changeBaseGreatPeopleRate(int iChange);										// Exposed to Python
 

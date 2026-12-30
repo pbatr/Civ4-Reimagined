@@ -235,7 +235,7 @@ void HumanPlayer::clickForCity(CvCity* city)
 		break;
 	case 9: control.sendPopOrder(id, random(city->getOrderQueueLength())); break;
 	case 10: if (city->getLiberationPlayer(false) != NO_PLAYER) task(TASK_LIBERATE, 0); break;
-	default: city->chooseProduction(); break;
+	default: if (!city->isProductionAutomated()) city->chooseProduction(); break;
 	}
 	executeOrders();
 }

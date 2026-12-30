@@ -184,7 +184,7 @@ namespace
 		uint getNumForms(CvWString) override { return 1; }
 
 	private:
-		CvDLLEntityIFaceBase entity;
+		StubEntity entity;
 		TestInterface interface_;
 		TestMapView engine;
 		StubIniParser iniParser;

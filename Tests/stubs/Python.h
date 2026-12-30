@@ -4,6 +4,7 @@ struct PyObject;
 inline PyObject* const Py_None = 0;
 #define Py_INCREF(x) ((void)0)
 #define Py_DECREF(x) ((void)0)
+inline bool PyInt_Check(PyObject*) { return true; }
 inline PyObject* PyInt_FromLong(long) { return 0; }
 inline PyObject* PyFloat_FromDouble(double) { return 0; }
 inline PyObject* PyString_FromString(const char*) { return 0; }

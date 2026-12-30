@@ -104,4 +104,172 @@
 		<Italian>%D1%% against barbarians</Italian>
 		<Spanish>%D1%% against barbarians</Spanish>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_FEATURES</Tag>
+		<English>%d1 from features</English>
+		<French>%d1 from features</French>
+		<German>%d1 from features</German>
+		<Italian>%d1 from features</Italian>
+		<Spanish>%d1 from features</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_FEAT_GOOD_HEALTH</Tag>
+		<English>%d1 from %s2</English>
+		<French>%d1 from %s2</French>
+		<German>%d1 from %s2</German>
+		<Italian>%d1 from %s2</Italian>
+		<Spanish>%d1 from %s2</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_FEAT_HEALTH</Tag>
+		<English>%d1 from %s2</English>
+		<French>%d1 from %s2</French>
+		<German>%d1 from %s2</German>
+		<Italian>%d1 from %s2</Italian>
+		<Spanish>%d1 from %s2</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_FROM_FRESH_WATER</Tag>
+		<English>%d1 from from fresh water</English>
+		<French>%d1 from from fresh water</French>
+		<German>%d1 from from fresh water</German>
+		<Italian>%d1 from from fresh water</Italian>
+		<Spanish>%d1 from from fresh water</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_GOOD_HEALTH_FROM_BONUSES</Tag>
+		<English>%d1 from good health from bonuses</English>
+		<French>%d1 from good health from bonuses</French>
+		<German>%d1 from good health from bonuses</German>
+		<Italian>%d1 from good health from bonuses</Italian>
+		<Spanish>%d1 from good health from bonuses</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_GOOD_HEALTH_FROM_BUILDINGS</Tag>
+		<English>%d1 from good health from buildings</English>
+		<French>%d1 from good health from buildings</French>
+		<German>%d1 from good health from buildings</German>
+		<Italian>%d1 from good health from buildings</Italian>
+		<Spanish>%d1 from good health from buildings</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_GOOD_HEALTH_FROM_CIV</Tag>
+		<English>%d1 from good health from civ</English>
+		<French>%d1 from good health from civ</French>
+		<German>%d1 from good health from civ</German>
+		<Italian>%d1 from good health from civ</Italian>
+		<Spanish>%d1 from good health from civ</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_GOOD_HEALTH_FROM_HANDICAP</Tag>
+		<English>%d1 from good health from handicap</English>
+		<French>%d1 from good health from handicap</French>
+		<German>%d1 from good health from handicap</German>
+		<Italian>%d1 from good health from handicap</Italian>
+		<Spanish>%d1 from good health from handicap</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_GOOD_HEALTH_FROM_POWER</Tag>
+		<English>%d1 from good health from power</English>
+		<French>%d1 from good health from power</French>
+		<German>%d1 from good health from power</German>
+		<Italian>%d1 from good health from power</Italian>
+		<Spanish>%d1 from good health from power</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_EXTRA</Tag>
+		<English>%d1 from health extra</English>
+		<French>%d1 from health extra</French>
+		<German>%d1 from health extra</German>
+		<Italian>%d1 from health extra</Italian>
+		<Spanish>%d1 from health extra</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_BONUSES</Tag>
+		<English>%d1 from health from bonuses</English>
+		<French>%d1 from health from bonuses</French>
+		<German>%d1 from health from bonuses</German>
+		<Italian>%d1 from health from bonuses</Italian>
+		<Spanish>%d1 from health from bonuses</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_BUILDINGS</Tag>
+		<English>%d1 from health from buildings</English>
+		<French>%d1 from health from buildings</French>
+		<German>%d1 from health from buildings</German>
+		<Italian>%d1 from health from buildings</Italian>
+		<Spanish>%d1 from health from buildings</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_CIV</Tag>
+		<English>%d1 from health from civ</English>
+		<French>%d1 from health from civ</French>
+		<German>%d1 from health from civ</German>
+		<Italian>%d1 from health from civ</Italian>
+		<Spanish>%d1 from health from civ</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_ESPIONAGE</Tag>
+		<English>%d1 from health from espionage</English>
+		<French>%d1 from health from espionage</French>
+		<German>%d1 from health from espionage</German>
+		<Italian>%d1 from health from espionage</Italian>
+		<Spanish>%d1 from health from espionage</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_FRESH_WATER</Tag>
+		<English>%d1 from health from fresh water</English>
+		<French>%d1 from health from fresh water</French>
+		<German>%d1 from health from fresh water</German>
+		<Italian>%d1 from health from fresh water</Italian>
+		<Spanish>%d1 from health from fresh water</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_HANDICAP</Tag>
+		<English>%d1 from health from handicap</English>
+		<French>%d1 from health from handicap</French>
+		<German>%d1 from health from handicap</German>
+		<Italian>%d1 from health from handicap</Italian>
+		<Spanish>%d1 from health from handicap</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_POP</Tag>
+		<English>%d1 from health from pop</English>
+		<French>%d1 from health from pop</French>
+		<German>%d1 from health from pop</German>
+		<Italian>%d1 from health from pop</Italian>
+		<Spanish>%d1 from health from pop</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HEALTH_FROM_POWER</Tag>
+		<English>%d1 from health from power</English>
+		<French>%d1 from health from power</French>
+		<German>%d1 from health from power</German>
+		<Italian>%d1 from health from power</Italian>
+		<Spanish>%d1 from health from power</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_TOTAL_HEALTHY</Tag>
+		<English>total %d1</English>
+		<French>total %d1</French>
+		<German>total %d1</German>
+		<Italian>total %d1</Italian>
+		<Spanish>total %d1</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_TOTAL_UNHEALTHY</Tag>
+		<English>total %d1</English>
+		<French>total %d1</French>
+		<German>total %d1</German>
+		<Italian>total %d1</Italian>
+		<Spanish>total %d1</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_UNHEALTH_EXTRA</Tag>
+		<English>%d1 from unhealth extra</English>
+		<French>%d1 from unhealth extra</French>
+		<German>%d1 from unhealth extra</German>
+		<Italian>%d1 from unhealth extra</Italian>
+		<Spanish>%d1 from unhealth extra</Spanish>
+	</TEXT>
 </Civ4GameText>

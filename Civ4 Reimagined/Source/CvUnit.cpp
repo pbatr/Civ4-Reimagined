@@ -11805,7 +11805,7 @@ int CvUnit::getNoUpgradeCount() const
 void CvUnit::changeNoUpgradeCount(int iChange)
 {
 	m_iNoUpgradeCount += iChange;
-	FAssert(getNoUpgradeCount() >= 0)
+	FAssert(getNoUpgradeCount() >= 0);
 }
 
 bool CvUnit::isNoUpgrade() const

@@ -11162,7 +11162,6 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 	// Civ4 Reimagined: always both values together, so that they don't depend on which one was asked for first
 	if (m_aiBonusValue[eBonus] == -1 || m_aiAdditionalBonusValue[eBonus] == -1)
 	{
-		int iAdditionalValue = 0;
 		PROFILE("CvPlayerAI::AI_baseBonusVal::recalculate");
 
 		if (!GET_TEAM(getTeam()).isBonusObsolete(eBonus))
@@ -11293,7 +11292,6 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						
 						// Civ4 Reimagined
 						iValue += iUnitValue * 4;
-						iAdditionalValue += iUnitValue;
 					}
 					// K-Mod end
 				}
@@ -11428,7 +11426,6 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						
 						// Civ4 Reimagined
 						iValue += iTempValue;
-						iAdditionalValue += iTempValue / 4;
 					}
 				}
 			}
@@ -11479,11 +11476,12 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 					
 					// Civ4 Reimagined
 					iValue += iTempValue;
-					iAdditionalValue += iTempValue / 4;
 				}
 			}
 			
-			m_aiAdditionalBonusValue[eBonus] = std::max(0, iAdditionalValue / 10);
+			// Civ4 Reimagined: Another one counts almost as much as the first one. Lower values, such as a quarter for units and
+			// buildings, made the AI weaker: -0.5 +- 0.24 cities in 400 simulated games.
+			m_aiAdditionalBonusValue[eBonus] = std::max(0, iValue / 10);
 
 			// Civ4 Reimagined: Only for the first instance of the bonus
 			{
@@ -16481,7 +16479,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		int iTempValue = 0;
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
-			iHealthDifference = ROUND_DIVIDE(pLoopCity->badHealth() - (100 + kCivic.getPollutionModifier()) * pLoopCity->badHealth(), 100);
+			iHealthDifference = ROUND_DIVIDE(-kCivic.getPollutionModifier() * pLoopCity->badHealth(), 100);
 			iTempValue += (9 * AI_getHealthWeight(isCivic(eCivic) ? -iHealthDifference : iHealthDifference, 1));
 		}
 		iValue += iTempValue / 100;

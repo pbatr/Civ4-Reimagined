@@ -48,12 +48,11 @@ TEST(asking_for_the_value_of_a_resource_changes_nothing)
 	checkEqual(before, after, "after asking");
 }
 
-TEST(another_resource_of_the_same_kind_is_worth_less)
+TEST(values_of_resources_do_not_depend_on_who_asks_first)
 {
 	startGame("ERA_RENAISSANCE", 4);
 	playTurns(3);
 	CvPlayerAI& rater = player(0);
-	int differences = 0;
 	for (int i = 0; i < GC.getNumBonusInfos(); i++)
 	{
 		const BonusTypes bonus = (BonusTypes)i;
@@ -61,12 +60,10 @@ TEST(another_resource_of_the_same_kind_is_worth_less)
 		const int first = rater.AI_baseBonusVal(bonus, false);
 		const int another = rater.AI_baseBonusVal(bonus, true);
 		CHECK(another <= first);
-		differences += another < first;
 
-		// The value of another one was the full value if someone had asked for the first one before.
+		// The value of another one used to depend on whether someone had asked for the first one before.
 		rater.AI_updateBonusValue(bonus);
 		CHECK_EQUAL(another, rater.AI_baseBonusVal(bonus, true));
 		CHECK_EQUAL(first, rater.AI_baseBonusVal(bonus, false));
 	}
-	CHECK(differences > 10);
 }
