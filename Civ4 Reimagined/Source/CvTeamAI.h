@@ -71,6 +71,7 @@ public:
 	bool AI_haveSeenCities(TeamTypes eTeam, bool bPrimaryAreaOnly = false, int iMinimum = 1) const; // K-Mod
 	bool AI_isWarPossible() const;
 	bool AI_isLandTarget(TeamTypes eTeam) const;
+	bool AI_canReachCities(TeamTypes eTeam) const;
 	bool AI_isAllyLandTarget(TeamTypes eTeam) const;
 	bool AI_shareWar(TeamTypes eTeam) const;
 

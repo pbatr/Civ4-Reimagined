@@ -561,6 +561,22 @@ void CvUnitAI::AI_upgrade()
 }
 
 
+// Whether AI_upgrade could improve this unit right now. (CvUnit::getUpgradeCity ignores gold and units that can never be upgraded.)
+bool CvUnitAI::AI_canUpgradeNow() const
+{
+	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
+	const int iCurrentValue = kOwner.AI_unitValue(getUnitType(), AI_getUnitAIType(), area());
+
+	for (int iI = 0; iI < GC.getNumUnitInfos(); iI++)
+	{
+		const UnitTypes eUnit = (UnitTypes)iI;
+		if (kOwner.AI_unitValue(eUnit, AI_getUnitAIType(), area()) > iCurrentValue && canUpgrade(eUnit))
+			return true;
+	}
+	return false;
+}
+
+
 void CvUnitAI::AI_promote()
 {
 	PROFILE_FUNC();
@@ -3471,7 +3487,7 @@ void CvUnitAI::AI_attackCityMove()
 						CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
 						pUnitNode = getGroup()->nextUnitNode(pUnitNode);
 
-						if( pLoopUnit->getUpgradeCity(false) != NULL )
+						if (((CvUnitAI*)pLoopUnit)->AI_canUpgradeNow())
 						{
 							iNeedUpgradeCount++;
 
