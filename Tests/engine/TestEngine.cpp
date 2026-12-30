@@ -17,6 +17,10 @@ namespace
 	{
 	public:
 		int getLengthSelectionList() override { return user.unit ? 1 : 0; }
+		void addMessage(PlayerTypes, bool, int, CvWString text, LPCTSTR, InterfaceMessageTypes, LPCSTR, ColorTypes, int, int, bool, bool) override
+		{
+			user.news.push_back(text.c_str());
+		}
 		CvSelectionGroup* getSelectionList() override { return user.unit ? user.unit->getGroup() : NULL; }
 		CvUnit* getHeadSelectedUnit() override { return user.unit; }
 		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
@@ -307,6 +311,7 @@ void TestEngine::selectSomething()
 }
 void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
+void TestEngine::addText(const char* tag, const wchar_t* text) { utility.texts.add(tag, text); }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
 
@@ -406,7 +411,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
 				leaders.push_back((LeaderHeadTypes)leader);
 		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
-		initCore.setTeam(player, (TeamTypes)i);
+		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam));
 		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);

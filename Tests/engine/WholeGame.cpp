@@ -50,7 +50,7 @@ static void addForests()
 	}
 }
 
-static void createMap(MapKind mapKind)
+void createMap(MapKind mapKind)
 {
 	CvMap& map = GC.getMap();
 	CvRandom& random = GC.getGame().getMapRand();

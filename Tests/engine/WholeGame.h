@@ -4,8 +4,11 @@
 
 enum MapKind { ONE_CONTINENT, ISLANDS };
 
-// Starts a game of four AI civilizations on a random map. The seed decides which ones.
+// Changes the map of a new game to a random one with rivers, forests and resources.
 // ISLANDS: every civilization has an island of its own, and there are small free islands.
+void createMap(MapKind mapKind);
+
+// Starts a game of four AI civilizations on a random map. The seed decides which ones.
 void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
 // The same with up to 32 civilizations on a larger map
 void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
