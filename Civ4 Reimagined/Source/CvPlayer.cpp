@@ -27208,7 +27208,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 	case TRADE_RESOURCES:
 		if (bOffer)
 		{	
-			int iNumResources = GET_PLAYER(eOtherPlayer).getNumTradeableBonuses((BonusTypes)zTradeData.m_iData) + getBonusImport((BonusTypes)zTradeData.m_iData); // Civ4 Reimagined
+			int iNumResources = GET_PLAYER(eOtherPlayer).getNumAvailableBonuses((BonusTypes)zTradeData.m_iData); // Civ4 Reimagined: with the imported ones
 			if (bShowingCurrent)
 			{
 				++iNumResources;
@@ -27236,7 +27236,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 			}
 			if (NULL != pCity)
 			{
-				if (pCity->getLiberationPlayer(false) == eOtherPlayer)
+				if (pCity->getLiberationPlayer(false) == (bOffer ? getID() : eOtherPlayer)) // Civ4 Reimagined
 				{
 					szString.Format(L"%s (%s)", pCity->getName().GetCString(), gDLL->getText("TXT_KEY_LIBERATE_CITY").GetCString());
 				}
