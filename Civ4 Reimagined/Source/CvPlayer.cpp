@@ -7529,8 +7529,16 @@ bool CvPlayer::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestV
 
 	CvCivilizationInfo &civilizationInfo = GC.getCivilizationInfo(getCivilizationType());
 	int numBuildingClassInfos = GC.getNumBuildingClassInfos();
+	const CvBuildingInfo& kBuilding = GC.getBuildingInfo(eBuilding);
+	bool bNeedsBuildings = false; // Most buildings don't need others.
 	for (iI = 0; iI < numBuildingClassInfos; iI++)
 	{
+		if (kBuilding.getPrereqNumOfBuildingClass(iI) < 1 && kBuilding.getPercentPrereqNumOfBuildingClass(iI) < 1)
+		{
+			continue;
+		}
+		bNeedsBuildings = true;
+
 		BuildingTypes ePrereqBuilding = (BuildingTypes)civilizationInfo.getCivilizationBuildings(iI);
 
 		if (NO_BUILDING != ePrereqBuilding && currentTeam.isObsoleteBuilding(ePrereqBuilding))
@@ -7612,7 +7620,7 @@ bool CvPlayer::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestV
 			}
 		}
 		
-		for (iI = 0; iI < numBuildingClassInfos; iI++)
+		for (iI = 0; bNeedsBuildings && iI < numBuildingClassInfos; iI++)
 		{
 			if (getBuildingClassCount((BuildingClassTypes)iI) < getBuildingClassPrereqBuilding(eBuilding, ((BuildingClassTypes)iI), ((bContinue) ? 0 : getBuildingClassMaking(eBuildingClass))))
 			{
