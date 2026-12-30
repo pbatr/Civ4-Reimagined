@@ -1,0 +1,248 @@
+#include "engine/WholeGame.h"
+#include "engine/HumanPlayer.h"
+#include "CvGameTextMgr.h"
+#include <cmath>
+
+// The odds that the player sees before an attack, compared with what happens in many fights.
+
+struct Access : CvUnit
+{
+	static void fight(CvUnit& attacker, CvUnit& defender) { (attacker.*&Access::resolveCombat)(&defender, defender.plot(), false); }
+};
+
+static CvUnit* randomUnit(int player, CvPlot* plot, DomainTypes domain, bool attacker, CvRandom& random)
+{
+	for (;;)
+	{
+		const UnitTypes type = (UnitTypes)random.get(GC.getNumUnitInfos());
+		const CvUnitInfo& info = GC.getUnitInfo(type);
+		if (info.getDomainType() != domain || info.getCombat() == 0 || (attacker && (info.isOnlyDefensive() || info.isAnimal())))
+			continue;
+		CvUnit* unit = GET_PLAYER((PlayerTypes)player).initUnit(type, plot->getX(), plot->getY());
+		for (int i = 0; i < 6; i++)
+		{
+			const PromotionTypes promotion = (PromotionTypes)random.get(GC.getNumPromotionInfos());
+			if (unit->canAcquirePromotion(promotion))
+				unit->setHasPromotion(promotion, true);
+		}
+		if (domain == DOMAIN_SEA && random.get(3) == 0) // which units only get from a building
+			unit->setHasPromotion(::type<PromotionTypes>("PROMOTION_GREEK_FIRE"), true);
+		unit->setDamage(random.get(2) ? 10 * random.get(8) : 0, NO_PLAYER);
+		return unit;
+	}
+}
+
+static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
+{
+	startGame("ERA_RENAISSANCE", seed);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	CvPlot *from = NULL, *to = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !to; i++)
+	{
+		from = GC.getMap().plotByIndex(i);
+		CvPlot* next = plotXY(from->getX(), from->getY(), 1, 0);
+		if (next && from->getNumUnits() + next->getNumUnits() == 0 && from->isWater() == (domain == DOMAIN_SEA) && next->isWater() == from->isWater() && !from->isImpassable() && !next->isImpassable())
+			to = next;
+	}
+	CvRandom random;
+	random.init(seed);
+	double surprise = 0;
+	for (int pair = 0; pair < pairs; pair++)
+	{
+		CvUnit* attacker = randomUnit(0, from, domain, true, random);
+		CvUnit* defender = randomUnit(1, to, domain, false, random);
+		if (defender->getDamage() >= attacker->combatLimit())
+			defender->setDamage(0, NO_PLAYER); // otherwise, the attack isn't allowed
+		const int attackerDamage = attacker->getDamage(), defenderDamage = defender->getDamage();
+		const int odds = getCombatOdds(attacker, defender);
+		int wins = 0, withdrawals = 0;
+		for (int i = 0; i < fights; i++)
+		{
+			attacker->setCombatUnit(defender, true);
+			defender->setCombatUnit(attacker, false);
+			Access::fight(*attacker, *defender);
+			if (defender->isDead() || (!attacker->isDead() && attacker->combatLimit() < 100 && defender->getDamage() >= attacker->combatLimit()))
+				wins++;
+			else if (!attacker->isDead())
+				withdrawals++;
+			attacker->setCombatUnit(NULL);
+			defender->setCombatUnit(NULL);
+			attacker->setDamage(attackerDamage, NO_PLAYER);
+			defender->setDamage(defenderDamage, NO_PLAYER);
+		}
+		const double expected = odds / 1000.0, actual = (double)wins / fights;
+		const double deviation = (actual - expected) / std::sqrt(std::max(0.01, expected * (1 - expected)) / fights);
+		surprise = std::max(surprise, std::fabs(deviation));
+		if (std::fabs(deviation) > 5)
+			failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " (damage " + std::to_string(attackerDamage) + ", limit " + std::to_string(attacker->combatLimit()) + ", first strikes " + std::to_string(attacker->firstStrikes()) + "+" + std::to_string(attacker->chanceFirstStrikes())
+				+ ", withdrawal " + std::to_string(attacker->withdrawalProbability()) + ") attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + " (damage " + std::to_string(defenderDamage) + ", first strikes " + std::to_string(defender->firstStrikes()) + "+" + std::to_string(defender->chanceFirstStrikes())
+				+ "): odds " + std::to_string(odds) + ", wins " + std::to_string(wins * 1000 / fights) + ", withdrawals " + std::to_string(withdrawals * 1000 / fights));
+		attacker->kill(false);
+		defender->kill(false);
+	}
+	if (getenv("SHOW_TURNS"))
+		printf("largest deviation: %.1f\n", surprise);
+}
+
+TEST(combat_odds_on_land) { compareOdds(DOMAIN_LAND, 60, 1000, 4); }
+TEST(combat_odds_at_sea) { compareOdds(DOMAIN_SEA, 40, 1000, 5); }
+
+static int addPercentages(const std::wstring& text)
+{
+	int sum = 0;
+	for (size_t i = text.find(L'%'); i != std::wstring::npos; i = text.find(L'%', i + 1))
+	{
+		size_t number = i;
+		while (number > 0 && std::iswdigit(text[number - 1]))
+			number--;
+		if (number > 0 && number < i)
+			sum += std::stoi(text.substr(number, i - number)) * (text[number - 1] == L'-' ? -1 : 1);
+	}
+	return sum;
+}
+
+// What the combat log lists (combatDetailMessageBuilder in CvUtil.py)
+static int addLogged(const CombatDetails& d)
+{
+	return d.iExtraCombatPercent + d.iExtraCombatPercentAgainstWoodenShips
+		+ d.iAnimalCombatModifierTA + d.iAIAnimalCombatModifierTA + d.iAnimalCombatModifierAA + d.iAIAnimalCombatModifierAA
+		+ d.iBarbarianCombatModifierTB + d.iAIBarbarianCombatModifierTB + d.iBarbarianCombatModifierAB + d.iAIBarbarianCombatModifierAB
+		+ d.iPlotDefenseModifier + d.iFortifyModifier + d.iCityDefenseModifier + d.iFaithModifier + d.iHomeAreaOwnBordersModifier + d.iAgainstInjuredModifier + d.iRangedCombatModifier
+		+ d.iHillsAttackModifier + d.iHillsDefenseModifier + d.iFeatureAttackModifier + d.iFeatureDefenseModifier + d.iTerrainAttackModifier + d.iTerrainDefenseModifier
+		+ d.iCityAttackModifier + d.iDomainDefenseModifier + d.iCityBarbarianDefenseModifier + d.iClassDefenseModifier + d.iClassAttackModifier
+		+ d.iCombatModifierT + d.iCombatModifierA + d.iDomainModifierA + d.iDomainModifierT + d.iAnimalCombatModifierA + d.iAnimalCombatModifierT
+		+ d.iRiverAttackModifier + d.iAmphibAttackModifier + d.iKamikazeModifier;
+}
+
+// All percentages that the player sees below "Defense modifiers" have to add up to the modifier that the fight really uses.
+static void compareModifiers(DomainTypes domain, int seed, bool advanced)
+{
+	startGame("ERA_INDUSTRIAL", seed);
+	playTurns(12);
+	HumanPlayer human(seed);
+	CvPlayer &player = GET_PLAYER((PlayerTypes)0), &enemy = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	CvRandom random;
+	random.init(seed);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	user.bugOptions = advanced ? 3 : 0;
+	const std::wstring label = gDLL->getText("TXT_ACO_DefenseModifiers").GetCString(), total = gDLL->getText("TXT_ACO_TotalDefenseModifier").GetCString();
+	int compared = 0, inCities = 0, inForts = 0;
+	std::set<std::string> seen;
+	for (int round = 0; round < 100000 && compared < 1500; round++)
+	{
+		CvPlot* to = GC.getMap().plotByIndex(random.get(GC.getMap().numPlots()));
+		if (random.get(3) == 0)
+		{
+			int loop;
+			CvCity* city = enemy.firstCity(&loop);
+			for (int i = random.get(enemy.getNumCities()); i > 0; i--)
+				city = enemy.nextCity(&loop);
+			to = city->plot();
+		}
+		CvPlot* from = plotDirection(to->getX(), to->getY(), (DirectionTypes)random.get(NUM_DIRECTION_TYPES));
+		if (!from || from->isImpassable() || to->isImpassable() || from->isCity() || (to->isCity() && to->getPlotCity()->getOwner() != 1) || from->getNumUnits() > 0 || (to->getNumUnits() > 0 && !to->isCity())
+			|| to->isWater() != (domain == DOMAIN_SEA) || (domain == DOMAIN_SEA && !from->isWater()))
+			continue;
+		if (domain == DOMAIN_LAND && !to->isCity() && random.get(4) == 0)
+		{
+			to->setOwner((PlayerTypes)1, false, false);
+			to->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FORT"));
+			inForts++;
+		}
+		// Things that only some civilizations have
+		player.changeCombatBonusOnHomeArea(random.get(2) ? 10 - player.getCombatBonusOnHomeArea() : -player.getCombatBonusOnHomeArea());
+		enemy.changeCombatBonusOnHomeArea(random.get(2) ? 10 - enemy.getCombatBonusOnHomeArea() : -enemy.getCombatBonusOnHomeArea());
+		player.setFaithConquest(random.get(2) == 0);
+		player.setLastStateReligion((ReligionTypes)random.get(2));
+		enemy.setLastStateReligion((ReligionTypes)random.get(2));
+		std::vector<CvUnit*> others;
+		if (to->isCity())
+		{
+			while (to->getNumUnits() > 0)
+				to->getUnitByIndex(0)->kill(false);
+			to->getPlotCity()->changeDefenseDamage(random.get(3) == 0 ? random.get(60) : -to->getPlotCity()->getDefenseDamage());
+		}
+		const bool barbarian = !to->isCity() && random.get(5) == 0;
+		CvUnit* attacker = randomUnit(0, from, domain, true, random);
+		CvUnit* defender = randomUnit(barbarian ? BARBARIAN_PLAYER : 1, to, domain, false, random);
+		user.unit = attacker;
+		CvWStringBuffer buffer, help;
+		if (GAMETEXT.setCombatPlotHelp(buffer, to))
+		{
+			const std::wstring text = buffer.getCString();
+			size_t begin, end, attack = std::wstring::npos;
+			if (advanced)
+			{
+				GAMETEXT.setUnitHelp(help, defender, true, true);
+				begin = text.rfind(help.getCString()) + std::wcslen(help.getCString());
+				end = text.find(total, begin);
+			}
+			else // first a list for the attacker, then one for the defender
+			{
+				end = text.rfind(L"TXT_KEY_COLOR_REVERT");
+				begin = text.rfind(L"TXT_KEY_COLOR_NEGATIVE", end);
+				attack = text.rfind(L"TXT_KEY_COLOR_POSITIVE", begin);
+			}
+			CHECK(end != std::wstring::npos);
+			if (!advanced || text.find(label) != std::wstring::npos)
+			{
+				std::wstring list = text.substr(begin, end - begin);
+				int shown = addPercentages(list);
+				if (!advanced)
+				{
+					const std::wstring attackList = text.substr(attack, begin - attack);
+					shown -= addPercentages(attackList) - attacker->getExtraCombatPercent(); // which only changes the strength of the attacker
+					list = attackList + L" ... " + list;
+				}
+				CombatDetails details;
+				defender->maxCombatStr(to, attacker, &details);
+				if (addLogged(details) != details.iModifierTotal && seen.size() < 12 && seen.insert("log").second)
+					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the combat log adds up to " + std::to_string(addLogged(details)) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
+				compared++;
+				inCities += to->isCity();
+				if (shown != details.iModifierTotal && seen.size() < 12)
+				{
+					std::string plain;
+					for (wchar_t c : list)
+						plain += c == L'\n' ? '/' : c > 126 ? '?' : (char)c;
+					if (seen.insert(plain).second)
+						failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + (to->isCity() ? " in a city" : "") + ": the texts add up to " + std::to_string(shown) + "%, but it's " + std::to_string(details.iModifierTotal) + "%: " + plain);
+				}
+			}
+		}
+		user.unit = NULL;
+		to->setCenterUnit(NULL); // which the text sets, and which the map only updates with graphics
+		attacker->kill(false);
+		defender->kill(false);
+	}
+	user.bugOptions = 0;
+	if (getenv("SHOW_TURNS"))
+		printf("compared: %d, in cities: %d, in forts: %d\n", compared, inCities, inForts);
+	CHECK(compared > 200);
+}
+
+TEST(all_modifiers_of_a_fight_on_land_are_shown) { compareModifiers(DOMAIN_LAND, 6, true); }
+TEST(all_modifiers_of_a_fight_at_sea_are_shown) { compareModifiers(DOMAIN_SEA, 7, true); }
+TEST(all_modifiers_of_a_fight_are_shown_without_advanced_odds) { compareModifiers(DOMAIN_LAND, 8, false); }
+
+// A bonus for attacks on the ocean must also help when it isn't known yet who defends there.
+TEST(terrain_bonuses_help_against_unknown_defenders)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
+	CvPlot* plot = GC.getMap().plot(8, 8);
+	plot->setPlotType(PLOT_OCEAN, true, true);
+	CvUnit* submarine = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_SUBMARINE"), 8, 8);
+	int tested = 0;
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+	{
+		const TerrainTypes terrain = (TerrainTypes)i;
+		if (!GC.getTerrainInfo(terrain).isWater())
+			continue;
+		plot->setTerrainType(terrain, true, true);
+		const int bonus = submarine->terrainAttackModifier(terrain);
+		CHECK_EQUAL(submarine->maxCombatStr(plot, submarine), submarine->baseCombatStr() * (100 + submarine->getExtraCombatPercent() + bonus));
+		tested += bonus > 0;
+	}
+	CHECK(tested > 0);
+}

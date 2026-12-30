@@ -1,0 +1,401 @@
+#include "engine/WholeGame.h"
+#include "CvGameTextMgr.h"
+#include <cwctype>
+#include <map>
+
+// The lists in the city screen that explain a number, such as "+3 from buildings, +2 from resources". They calculate every
+// part once more, so they are wrong as soon as somebody adds a new effect to the rules only. The DLL checks most of the sums
+// itself (FAssert). Here, the texts are shown in many different situations.
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+static CvRandom dice;
+static int upTo(int end) { return dice.get((unsigned short)end); }
+
+// Adds up the numbers at the start of the lines, up to the line below the list.
+static int addLines(const std::wstring& text)
+{
+	int sum = 0;
+	for (size_t line = 0; line < text.size() && text[line] != L'-'; line = text.find(L'\n', line) + 1)
+		if (std::iswdigit(text[line]))
+			sum += std::stoi(text.substr(line));
+	return sum;
+}
+
+static void changeSomething(CvPlayerAI& player)
+{
+	for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+	{
+		const CivicTypes civic = (CivicTypes)upTo(GC.getNumCivicInfos());
+		if (GC.getCivicInfo(civic).getCivicOptionType() == i)
+			player.setCivics((CivicOptionTypes)i, civic);
+	}
+	player.setLastStateReligion((ReligionTypes)(upTo(GC.getNumReligionInfos() + 1) - 1));
+	player.setCommercePercent(COMMERCE_CULTURE, 5 * upTo(7));
+	player.changeExtraHappiness(upTo(5) - 2 - player.getExtraHappiness());
+	player.changeExtraHealth(upTo(5) - 2 - player.getExtraHealth());
+	int loop;
+	for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+	{
+		city->setHasReligion((ReligionTypes)upTo(GC.getNumReligionInfos()), upTo(3) > 0, false, false);
+		city->changeExtraHappiness(upTo(7) - 3 - city->getExtraHappiness());
+		city->changeExtraHealth(upTo(7) - 3 - city->getExtraHealth());
+		if (upTo(3) == 0)
+			city->changeHurryAngerTimer(10);
+		city->setPopulation(1 + upTo(20));
+		for (int i = 0; i < 5; i++)
+		{
+			const BonusTypes bonus = (BonusTypes)upTo(GC.getNumBonusInfos());
+			city->changeFreeBonus(bonus, upTo(4) - city->getFreeBonus(bonus));
+			const BuildingTypes building = (BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(upTo(GC.getNumBuildingClassInfos()));
+			if (building != NO_BUILDING && !isLimitedWonderClass((BuildingClassTypes)GC.getBuildingInfo(building).getBuildingClassType()))
+				city->setNumRealBuilding(building, upTo(2));
+			city->changeFreeSpecialistCount((SpecialistTypes)upTo(GC.getNumSpecialistInfos()), upTo(5) == 0);
+		}
+		city->AI_assignWorkingPlots();
+	}
+}
+
+static int shown = 0;
+
+static void showProduction(CvCity& city, OrderTypes order, int item, const char* name)
+{
+	city.clearOrderQueue();
+	city.pushOrder(order, item, -1, false, false, 0, true);
+	CvWStringBuffer text;
+	GAMETEXT.setProductionHelp(text, city);
+	if (std::wstring(text.getCString()).find(L"Maximal Production") != std::wstring::npos && city.getFeatureProduction() == 0)
+		failTest(__FILE__, __LINE__, std::string("the parts don't explain the production of ") + name + ": " + CvString(CvWString(text.getCString())).c_str());
+	shown++;
+}
+
+static void showBreakdowns(CvCity& city)
+{
+	CvGameTextMgr& t = GAMETEXT;
+	CvWStringBuffer good, bad, others;
+	t.setGoodHealthHelp(good, city);
+	t.setBadHealthHelp(bad, city);
+	CHECK_EQUAL(city.goodHealth(), addLines(good.getCString()));
+	CHECK_EQUAL(city.badHealth(), addLines(bad.getCString()));
+	t.setHappyHelp(others, city);
+	t.setAngerHelp(others, city);
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		t.setYieldHelp(others, city, (YieldTypes)i);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		t.setCommerceHelp(others, city, (CommerceTypes)i);
+	t.parseGreatPeopleHelp(others, city);
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+		if (city.canTrain((UnitTypes)i))
+			showProduction(city, ORDER_TRAIN, i, GC.getUnitInfo((UnitTypes)i).getType());
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+		if (city.canConstruct((BuildingTypes)i))
+			showProduction(city, ORDER_CONSTRUCT, i, GC.getBuildingInfo((BuildingTypes)i).getType());
+	for (int i = 0; i < GC.getNumProjectInfos(); i++)
+		if (city.canCreate((ProjectTypes)i))
+			showProduction(city, ORDER_CREATE, i, GC.getProjectInfo((ProjectTypes)i).getType());
+}
+
+static void checkBreakdowns(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	dice.init(seed);
+	shown = 0;
+	for (int round = 0; round < 10; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			if (round > 0)
+				changeSomething(player);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				showBreakdowns(*city);
+		}
+	if (getenv("SHOW_TURNS"))
+		printf("%d texts for the production\n", shown);
+	CHECK(shown > 100);
+}
+
+TEST(breakdowns_in_an_ancient_game) { checkBreakdowns("ERA_ANCIENT", 40, 2); }
+TEST(breakdowns_in_a_medieval_game) { checkBreakdowns("ERA_MEDIEVAL", 8, 5); }
+TEST(breakdowns_in_a_modern_game) { checkBreakdowns("ERA_MODERN", 3, 11); }
+
+// What the game says a building would give, and what it gives as soon as it's there
+
+struct CityNumbers
+{
+	std::map<std::string, int> values;
+
+	explicit CityNumbers(const CvCity& city)
+	{
+		values["happiness"] = city.happyLevel();
+		values["unhappiness"] = city.unhappyLevel();
+		values["health"] = city.goodHealth();
+		values["bad health"] = city.badHealth();
+		values["great people"] = city.getGreatPeopleRate();
+		values["defense"] = city.getNaturalDefense() > city.getBuildingDefense() ? city.getNaturalDefense() : city.getBuildingDefense();
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+			values[GC.getYieldInfo((YieldTypes)i).getType()] = city.getYieldRate((YieldTypes)i);
+		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getBaseCommerceRateTimes100((CommerceTypes)i) * city.getTotalCommerceRateModifier((CommerceTypes)i) / 100;
+		if (GC.getGame().isOption(GAMEOPTION_NO_ESPIONAGE))
+		{
+			values["COMMERCE_CULTURE"] += values["COMMERCE_ESPIONAGE"];
+			values["COMMERCE_ESPIONAGE"] = 0;
+		}
+	}
+};
+
+static TestEngine::GameRules withoutEspionage()
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_NO_ESPIONAGE);
+	return rules;
+}
+
+static bool onlyForSomeProduction(const CvBuildingInfo& info)
+{
+	bool result = info.getMilitaryProductionModifier() || info.getBuildingProductionModifier() || info.getNuclearProductionModifier() || info.getSpaceProductionModifier() || info.getGlobalSpaceProductionModifier();
+	for (int i = 0; i < NUM_DOMAIN_TYPES; i++)
+		result |= info.getDomainProductionModifier(i) != 0;
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		result |= info.getBonusUnitProductionModifier(i) || info.getBonusBuildingProductionModifier(i);
+	return result;
+}
+
+static void comparePredictions(CvCity& city, BuildingTypes building, std::map<std::string, std::string>& wrong)
+{
+	std::map<std::string, int> expected;
+	city.getAdditionalHappinessByBuilding(building, expected["happiness"], expected["unhappiness"]);
+	city.getAdditionalHealthByBuilding(building, expected["health"], expected["bad health"]);
+	expected["great people"] = city.getAdditionalGreatPeopleRateByBuilding(building);
+	expected["defense"] = city.getAdditionalDefenseByBuilding(building);
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		expected[GC.getYieldInfo((YieldTypes)i).getType()] = city.getAdditionalYieldByBuilding((YieldTypes)i, building);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		expected[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getAdditionalCommerceTimes100ByBuilding((CommerceTypes)i, building);
+
+	const CityNumbers before(city);
+	city.setNumRealBuilding(building, 1);
+	const CityNumbers after(city);
+	city.setNumRealBuilding(building, 0);
+
+	const CvBuildingInfo& info = GC.getBuildingInfo(building);
+	const bool changesTrade = info.getTradeRoutes() || info.getTradeRouteModifier() || info.getForeignTradeRouteModifier() || info.getOverseaTradeRouteModifier();
+	const std::string commerce = GC.getYieldInfo(YIELD_COMMERCE).getType();
+	const bool changesCommerce = after.values.at(commerce) != before.values.at(commerce);
+	for (const auto& value : before.values)
+	{
+		if (info.getFreeBuildingClass() != NO_BUILDINGCLASS)
+			continue; // The other building has its own text.
+		if (value.first.find("ppiness") != std::string::npos && (info.getGlobalHappiness() || info.getFreeBonus() != NO_BONUS))
+			continue; // The bonus for the whole civilization and the resource are listed separately.
+		if (value.first.find("health") != std::string::npos && (info.getGlobalHealth() || info.getFreeBonus() != NO_BONUS))
+			continue;
+		if (value.first == "bad health" && info.getNoBonus() != NO_BONUS && city.hasBonus((BonusTypes)info.getNoBonus()))
+			continue; // Without coal, the dirty power plant stops as well.
+		if (changesTrade && value.first == commerce)
+			continue; // The new trade routes are only estimated.
+		if (info.getVoteSourceType() != NO_VOTESOURCE && value.first == commerce)
+			continue; // The Holy Roman Empire trades more as soon as the Apostolic Palace has a religion.
+		if (value.first == commerce && (info.getRiverPlotYieldChange(YIELD_COMMERCE) || info.getSeaPlotYieldChange(YIELD_COMMERCE)))
+			continue; // Some civilizations get even more from plots with a lot of commerce.
+		if (value.first == "COMMERCE_GOLD" && player(city.getOwner()).getGoldPerHappinessBonus() != 0)
+			continue; // also counts the happiness from resources
+		if (value.first == "COMMERCE_RESEARCH" && after.values.at("YIELD_PRODUCTION") != before.values.at("YIELD_PRODUCTION"))
+			continue; // from culture, which can be produced
+		if (value.first.find("COMMERCE_") == 0 && after.values.at("happiness") != before.values.at("happiness") && city.isCapital())
+			continue; // Some civics give more commerce for every happy citizen in the capital.
+		if (changesCommerce && value.first.find("COMMERCE_") == 0)
+			continue; // The text shows more commerce as commerce, and not as what the player turns it into.
+		if (value.first == "YIELD_PRODUCTION" && onlyForSomeProduction(info))
+			continue; // The text also counts bonuses that only apply to units or buildings.
+		const int real = after.values.at(value.first) - value.second;
+		if (real != expected[value.first])
+			wrong.emplace(std::string(GC.getBuildingInfo(building).getType()) + " " + value.first, "expected " + std::to_string(expected[value.first]) + ", got " + std::to_string(real));
+	}
+}
+
+// What a further specialist changes, compared with what the help of the specialist says
+static void compareSpecialist(CvCity& city, SpecialistTypes specialist, std::map<std::string, std::string>& wrong)
+{
+	std::map<std::string, std::pair<int, int> > values; // promised change and real change
+	const auto measure = [&](int sign)
+	{
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+			values[GC.getYieldInfo((YieldTypes)i).getType()].second += sign * city.getYieldRate((YieldTypes)i);
+		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+			values[GC.getCommerceInfo((CommerceTypes)i).getType()].second += sign * city.getCommerceRateTimes100((CommerceTypes)i);
+		values["great people"].second += sign * city.getGreatPeopleRate();
+		values["happiness"].second += sign * city.happyLevel();
+	};
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		values[GC.getYieldInfo((YieldTypes)i).getType()].first = city.getAdditionalYieldBySpecialist((YieldTypes)i, specialist);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		values[GC.getCommerceInfo((CommerceTypes)i).getType()].first = city.getAdditionalCommerceTimes100BySpecialist((CommerceTypes)i, specialist);
+	values["great people"].first = city.getAdditionalGreatPeopleRateBySpecialist(specialist);
+	values["happiness"].first = GC.getSpecialistInfo(specialist).getHappiness() + GET_PLAYER(city.getOwner()).getExtraSpecialistHappiness(specialist);
+	const auto change = [&](int count) { GC.getSpecialistInfo(specialist).isVisible() ? city.changeSpecialistCount(specialist, count) : city.changeFreeSpecialistCount(specialist, count); };
+	measure(-1);
+	change(1);
+	measure(1);
+	change(-1);
+	for (const auto& value : values)
+		if (value.first.find("COMMERCE_") == 0 && (values["YIELD_COMMERCE"].first != 0 || (values["YIELD_PRODUCTION"].first != 0 && city.isProductionProcess())))
+			continue; // The text shows commerce and production, and not what they are turned into.
+		else if (value.first.find("COMMERCE_") == 0 && values["happiness"].first != 0 && city.isCapital())
+			continue; // Some civics give more commerce for every happy citizen in the capital.
+		else if (value.second.first != value.second.second)
+			wrong[std::string(GC.getSpecialistInfo(specialist).getType()) + " " + value.first + " " + GC.getCivilizationInfo(GET_PLAYER(city.getOwner()).getCivilizationType()).getType()]
+				= "promised " + std::to_string(value.second.first) + ", got " + std::to_string(value.second.second);
+}
+
+static void checkSpecialists(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
+{
+	seed += getenv("SEED") ? atoi(getenv("SEED")) : 0;
+	startGame(era, seed, ONE_CONTINENT, rules);
+	playTurns(turns);
+	dice.init(seed);
+	std::map<std::string, std::string> wrong;
+	for (int round = 0; round < 10; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (round > 0)
+				changeSomething(player);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				for (int j = 0; j < GC.getNumSpecialistInfos() && !city->isDisorder(); j++)
+					if (!GC.getSpecialistInfo((SpecialistTypes)j).isVisible() || city->isSpecialistValid((SpecialistTypes)j, 1))
+						compareSpecialist(*city, (SpecialistTypes)j, wrong);
+		}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+}
+TEST(specialists_give_what_was_promised_in_an_ancient_game) { checkSpecialists("ERA_ANCIENT", 40, 3); }
+TEST(specialists_give_what_was_promised_in_a_renaissance_game) { checkSpecialists("ERA_RENAISSANCE", 5, 6); }
+TEST(specialists_give_what_was_promised_in_a_modern_game) { checkSpecialists("ERA_MODERN", 3, 12); }
+TEST(specialists_give_what_was_promised_without_espionage) { checkSpecialists("ERA_RENAISSANCE", 5, 6, withoutEspionage()); }
+
+static void checkPredictions(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
+{
+	startGame(era, seed, ONE_CONTINENT, rules);
+	playTurns(turns);
+	dice.init(seed);
+	std::map<std::string, std::string> wrong;
+	int compared = 0;
+	for (int round = 0; round < 6; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			if (round > 0)
+				changeSomething(player);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				for (int j = 0; j < GC.getNumBuildingInfos() && !city->isDisorder(); j++)
+					if (city->getNumBuilding((BuildingTypes)j) == 0 && city->canConstruct((BuildingTypes)j))
+					{
+						comparePredictions(*city, (BuildingTypes)j, wrong);
+						compared++;
+					}
+		}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+	if (getenv("SHOW_TURNS"))
+		printf("%d buildings compared\n", compared);
+	CHECK(compared > 50);
+}
+
+// Hotels and odeons give more for every world wonder in the city, also for the next one.
+TEST(the_forecast_of_a_wonder_includes_the_hotel)
+{
+	startGame("ERA_MODERN", 12, ONE_CONTINENT);
+	playTurns(3);
+	std::map<std::string, std::string> wrong;
+	int wonders = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		CvCity& city = *GET_PLAYER((PlayerTypes)i).getCapitalCity();
+		for (const char* name : {"BUILDING_HOTEL", "BUILDING_GREEK_ODEON"})
+			city.setNumRealBuilding(type<BuildingTypes>(name), 1);
+		for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+			if (isWorldWonderClass((BuildingClassTypes)GC.getBuildingInfo((BuildingTypes)j).getBuildingClassType()) && city.canConstruct((BuildingTypes)j))
+			{
+				comparePredictions(city, (BuildingTypes)j, wrong);
+				wonders++;
+			}
+	}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+	CHECK(wonders > 0);
+}
+
+TEST(buildings_give_what_was_promised_in_an_ancient_game) { checkPredictions("ERA_ANCIENT", 40, 3); }
+TEST(buildings_give_what_was_promised_in_a_renaissance_game) { checkPredictions("ERA_RENAISSANCE", 5, 6); }
+TEST(buildings_give_what_was_promised_in_a_modern_game) { checkPredictions("ERA_MODERN", 3, 12); }
+TEST(buildings_give_what_was_promised_without_espionage) { checkPredictions("ERA_RENAISSANCE", 5, 6, withoutEspionage()); }
+
+// Every bonus for trade routes at the same time. The DLL checks itself that the explanation adds up to the real income.
+TEST(explanations_of_trade_routes_add_up)
+{
+	startGame("ERA_RENAISSANCE", 8, ISLANDS);
+	playTurns(25);
+	int routes = 0;
+	for (int step = 0; step < 2; step++)
+	{
+		if (step > 0 && GET_TEAM((TeamTypes)3).isAlive() && !GET_TEAM((TeamTypes)3).isAVassal())
+			GET_TEAM((TeamTypes)3).setVassal((TeamTypes)0, true, false); // colonies and liberated colonies
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			{
+				city->updateTradeRoutes();
+				for (int route = 0; route < GC.getDefineINT("MAX_TRADE_ROUTES"); route++)
+				{
+					CvWStringBuffer buffer;
+					GAMETEXT.setTradeRouteHelp(buffer, route, city);
+					routes += city->getTradeCity(route) != NULL;
+				}
+			}
+			if (step > 0 || !player.getCapitalCity())
+				continue;
+			player.changeTradeRoutes(3);
+			player.changeDomesticTradeModifier(11);
+			player.changeColonyTradeModifier(12);
+			player.changeCapitalTradeModifier(13);
+			player.changeTradeYieldModifier(YIELD_COMMERCE, 14);
+			player.changeCoastalTradeRouteModifier(15);
+			player.setSpecialTradeRoutePerPlayer(true);
+			player.changeLiberatedColonyTradeRouteModifier(16);
+			player.changeCorporationTraderouteModifier(17);
+			player.changeOverseaTradeRouteModifier(18);
+			for (int j = 0; j < GC.getNumIdeologyInfos(); j++)
+				player.changeForeignTradeIdeologyModifier((IdeologyTypes)j, 19);
+			player.getCapitalCity()->area()->changeTradeYieldModifier(player.getID(), YIELD_COMMERCE, 20);
+			player.getCapitalCity()->changeForeignTradeRouteModifier(21);
+			player.getCapitalCity()->changeOverseaTradeRouteModifier(22);
+			GC.getGame().setHeadquarters((CorporationTypes)i, player.getCapitalCity(), false);
+			for (int j = 0; j < 4; j++)
+			{
+				if (GET_PLAYER((PlayerTypes)j).getCapitalCity())
+					GET_PLAYER((PlayerTypes)j).getCapitalCity()->setHasCorporation((CorporationTypes)i, true, false, false);
+				if (j < i)
+				{
+					GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+					GET_TEAM((TeamTypes)i).setOpenBorders((TeamTypes)j, true);
+					GET_TEAM((TeamTypes)j).setOpenBorders((TeamTypes)i, true);
+				}
+			}
+			for (int j = 0; j < GC.getNumTechInfos(); j++)
+				GET_TEAM(player.getTeam()).setHasTech((TechTypes)j, true, player.getID(), false, false);
+		}
+	}
+	CHECK(routes > 20);
+}

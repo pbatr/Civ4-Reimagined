@@ -1019,6 +1019,35 @@ int estimateCollateralWeight(const CvPlot* pPlot, TeamTypes eAttackTeam, TeamTyp
 	}
 	return iBaseCollateral; // note, a factor of 100 is included in the result.
 }
+
+// Civ4 Reimagined
+// Units with a combat limit (siege, archers) can't kill anyone when they attack. They only weaken the defenders for the other attackers.
+// Returns how much damage an attack by this unit does to each of the defenders on average, times 100.
+int estimateSiegeDamage(const CvUnit* pUnit, int iDefenders)
+{
+	iDefenders = std::max(1, iDefenders);
+
+	// Same as in CvUnit::collateralCombat, for defenders with the same strength as this unit
+	const int iCollateral = pUnit->collateralDamage();
+	int iDamagePerTarget = 0;
+	if (iCollateral > 0)
+	{
+		iDamagePerTarget = GC.getDefineINT("COLLATERAL_COMBAT_DAMAGE") * (3 * iCollateral + 100) * (100 + pUnit->getExtraCollateralDamage()) / (iCollateral + 300);
+		iDamagePerTarget = std::min(iDamagePerTarget, 100 * pUnit->collateralDamageLimit());
+	}
+
+	return (100 * pUnit->combatLimit() + iDamagePerTarget * std::min(pUnit->collateralDamageMaxUnits(), iDefenders - 1)) / iDefenders;
+}
+
+// Civ4 Reimagined
+// Returns by how many percent siege units improve the ratio between the other attackers and the defenders.
+// iAverageDamage: the sum of estimateSiegeDamage for all siege units. iMaxDamage: their highest combat limit
+int estimateSiegeBonus(int iAverageDamage, int iMaxDamage)
+{
+	const int iHealth = std::max(1, 100 - std::min(iMaxDamage, iAverageDamage / 100));
+	// Same as in CvUnit::currEffectiveStr
+	return 2000000 / (iHealth * (100 + iHealth)) - 100;
+}
 // K-Mod end
 
 int getEspionageModifier(TeamTypes eOurTeam, TeamTypes eTargetTeam)
@@ -1454,7 +1483,9 @@ int checkFreshWater(FAStarNode* parent, FAStarNode* node, int data, const void* 
 {
 	if (data == ASNL_ADDCLOSED)
 	{
-		if (GC.getMapINLINE().plotSorenINLINE(node->m_iX, node->m_iY)->isFreshWater())
+		const CvPlot* pPlot = GC.getMapINLINE().plotSorenINLINE(node->m_iX, node->m_iY);
+		// Civ4 Reimagined: farms of the Maya don't need fresh water
+		if (pPlot->isFreshWater() || (pPlot->isPotentialIrrigation() && GET_PLAYER(pPlot->getOwnerINLINE()).isAlwaysFreshWater()))
 		{
 			*((bool *)pointer) = true;
 		}

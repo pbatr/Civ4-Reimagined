@@ -1011,7 +1011,7 @@ void CvUnit::resolveAirCombat(CvUnit* pInterceptor, CvPlot* pPlot, CvAirMissionD
 			pInterceptor->changeExperience(iExperience, maxXPValue(pInterceptor->getOwnerINLINE()), true, pPlot->getOwnerINLINE() == pInterceptor->getOwnerINLINE(), !isBarbarian());
 
 			// Civ4 Reimagined
-			if (! GET_TEAM(pInterceptor->getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_ADVANCED_FLIGHT")))
+			if (pInterceptor->getDomainType() == DOMAIN_AIR && ! GET_TEAM(pInterceptor->getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_ADVANCED_FLIGHT")))
 			{
 				GET_TEAM(pInterceptor->getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_ADVANCED_FLIGHT"), pInterceptor->getOwnerINLINE(), true);
 			}
@@ -1418,8 +1418,9 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 #ifdef LOG_COMBAT_OUTCOMES
 	if (!isBarbarian() && !pDefender->isBarbarian()) // don't log barb battles, because they have special rules.
 	{
-		TCHAR message[20];
-		_snprintf(message, 20, "%.2f\t%d\n", (float)iLoggedOdds/1000, isDead() ? 0 : 1);
+		TCHAR message[256];
+		_snprintf(message, 255, "Combat: %.3f\t%d\t%s\t%s\t%s\n", (float)iLoggedOdds/1000, isDead() ? 0 : 1, getUnitInfo().getType(), pDefender->getUnitInfo().getType(), pPlot->isCity() ? "city" : "field");
+		message[255] = 0;
 		gDLL->logMsg("combat.txt", message ,false, false);
 	}
 #endif
@@ -5172,7 +5173,7 @@ bool CvUnit::pillage()
 		}
 		
 		// Civ4 Reimagined
-		if (GET_PLAYER(pPlot->getOwnerINLINE()).isNoPillage())
+		if (GET_PLAYER(pPlot->getOwnerINLINE()).isNoPillage() && pPlot->getOwnerINLINE() != getOwnerINLINE())
 		{
 			return false;
 		}
@@ -6306,6 +6307,12 @@ bool CvUnit::canSpreadCorporation(const CvPlot* pPlot, CorporationTypes eCorpora
 			return false;
 		}
 
+		// Civ4 Reimagined: Coastal corporations can only spread at the coast, see CvCity::doCorporation
+		if (GC.getCorporationInfo(eCorporation).isCoastal() && !pCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+		{
+			return false;
+		}
+
 		for (int iCorporation = 0; iCorporation < GC.getNumCorporationInfos(); ++iCorporation)
 		{
 			if (pCity->isHeadquarters((CorporationTypes)iCorporation))
@@ -6933,8 +6940,8 @@ int CvUnit::getTradeGold(const CvPlot* pPlot) const
 			iPopulationModifier = std::min(35, (35 * pCity->getPopulation()) / iBestPopulation);
 		}
 		
-		// Up to +65% from distance
-		int iDistanceModifier = 130 * plotDistance(getX_INLINE(), getY_INLINE(), pCity->getX_INLINE(), pCity->getY_INLINE());
+		// Up to +65% from distance to our capital. (The unit itself is already in the city when it trades.)
+		int iDistanceModifier = 130 * plotDistance(pOwnCapitalCity->getX_INLINE(), pOwnCapitalCity->getY_INLINE(), pCity->getX_INLINE(), pCity->getY_INLINE());
 		iDistanceModifier /= GC.getMapINLINE().maxPlotDistance();
 		iDistanceModifier = std::min(65, iDistanceModifier);
 
@@ -7960,9 +7967,8 @@ bool CvUnit::giveExperience()
 				{
 					pUnit->changeExperience(i < iRemainder ? iMinExperiencePerUnit+1 : iMinExperiencePerUnit);
 					pUnit->testPromotionReady();
+					i++; // Civ4 Reimagined: count only units that get experience, or a part of it is lost
 				}
-
-				i++;
 			}
 
 			return true;
@@ -8951,6 +8957,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 		pCombatDetails->iTerrainAttackModifier = 0;
 		pCombatDetails->iTerrainDefenseModifier = 0;
 		pCombatDetails->iAgainstInjuredModifier = 0; // Civ4 Reimagined
+		pCombatDetails->iRangedCombatModifier = 0; // Civ4 Reimagined
 		pCombatDetails->iHomeAreaOwnBordersModifier = 0; // Civ4 Reimagined
 		pCombatDetails->iCityAttackModifier = 0;
 		pCombatDetails->iDomainDefenseModifier = 0;
@@ -9242,7 +9249,9 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 			if (bFaithConquest)
 			{
 				ReligionTypes eAttackerStateReligion = GET_PLAYER(pAttacker->getOwnerINLINE()).getStateReligion();
-				bool bDefenderIsInfidel = GET_PLAYER(getOwnerINLINE()).getStateReligion() != NO_RELIGION && GET_PLAYER(getOwnerINLINE()).getStateReligion() != eAttackerStateReligion;
+				// If the defender is unknown, then this unit is the attacker.
+				const PlayerTypes eDefender = bAttackingUnknownDefender && pAttackedPlot->isOwned() ? pAttackedPlot->getOwnerINLINE() : getOwnerINLINE();
+				bool bDefenderIsInfidel = GET_PLAYER(eDefender).getStateReligion() != NO_RELIGION && GET_PLAYER(eDefender).getStateReligion() != eAttackerStateReligion;
 				
 				if (bDefenderIsInfidel)
 				{
@@ -9278,7 +9287,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 		else
 		{
 			iExtraModifier = -pAttacker->terrainAttackModifier(pAttackedPlot->getTerrainType());
-			iModifier += iExtraModifier;
+			iTempModifier += iExtraModifier;
 			if (pCombatDetails != NULL)
 			{
 				pCombatDetails->iTerrainAttackModifier = iExtraModifier;
@@ -9307,17 +9316,20 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 
 			iExtraModifier = unitClassDefenseModifier(pAttacker->getUnitClassType());
 			iTempModifier += iExtraModifier;
-			
-			// Civ4 Reimagined: Ranged Combat for collateral units
-			
-			if (pAttacker->collateralDamage() > 0 && ((GC.getUnitInfo(pAttacker->getUnitType())).getFirstStrikes() > GC.getUnitInfo(getUnitType()).getFirstStrikes()))
-			{
-				iTempModifier -= 500;
-			}
-			
 			if (pCombatDetails != NULL)
 			{
 				pCombatDetails->iClassDefenseModifier = iExtraModifier;
+			}
+
+			// Civ4 Reimagined: Ranged Combat for collateral units
+			if (pAttacker->collateralDamage() > 0 && ((GC.getUnitInfo(pAttacker->getUnitType())).getFirstStrikes() > GC.getUnitInfo(getUnitType()).getFirstStrikes()))
+			{
+				iExtraModifier = -500;
+				iTempModifier += iExtraModifier;
+				if (pCombatDetails != NULL)
+				{
+					pCombatDetails->iRangedCombatModifier = iExtraModifier;
+				}
 			}
 
 			iExtraModifier = -pAttacker->unitClassAttackModifier(getUnitClassType());
@@ -9353,7 +9365,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 				iModifier += iExtraModifier;
 				if (pCombatDetails != NULL)
 				{
-					pCombatDetails->iAgainstInjuredModifier = iExtraModifier;
+					pCombatDetails->iAgainstInjuredModifier += iExtraModifier; // both units can be hurt
 				}
 			}
 			if (isHurt())
@@ -9362,7 +9374,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 				iModifier += iExtraModifier;
 				if (pCombatDetails != NULL)
 				{
-					pCombatDetails->iAgainstInjuredModifier = iExtraModifier;
+					pCombatDetails->iAgainstInjuredModifier += iExtraModifier; // both units can be hurt
 				}
 			}
 
@@ -9376,7 +9388,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 					iModifier += iExtraModifier;
 					if (pCombatDetails != NULL)
 					{
-						pCombatDetails->iExtraCombatPercentAgainstWoodenShips = iExtraModifier;
+						pCombatDetails->iExtraCombatPercentAgainstWoodenShips += iExtraModifier; // both units can have this bonus
 					}
 				}
 			}
@@ -9389,7 +9401,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 					iModifier += iExtraModifier;
 					if (pCombatDetails != NULL)
 					{
-						pCombatDetails->iExtraCombatPercentAgainstWoodenShips = iExtraModifier;
+						pCombatDetails->iExtraCombatPercentAgainstWoodenShips += iExtraModifier; // both units can have this bonus
 					}
 				}
 			}
@@ -11821,7 +11833,7 @@ int CvUnit::getNoUpgradeCount() const
 void CvUnit::changeNoUpgradeCount(int iChange)
 {
 	m_iNoUpgradeCount += iChange;
-	FAssert(getNoUpgradeCount() >= 0)
+	FAssert(getNoUpgradeCount() >= 0);
 }
 
 bool CvUnit::isNoUpgrade() const
@@ -13344,6 +13356,16 @@ void CvUnit::read(FDataStreamBase* pStream)
 
 	pStream->Read(GC.getNumPromotionInfos(), m_pabHasPromotion);
 
+	// Civ4 Reimagined: This isn't in the saved game, so units lost it when a game was loaded.
+	m_iExtraCombatPercentAgainstWoodenShips = 0;
+	for (int iI = 0; iI < GC.getNumPromotionInfos(); iI++)
+	{
+		if (m_pabHasPromotion[iI])
+		{
+			m_iExtraCombatPercentAgainstWoodenShips += GC.getPromotionInfo((PromotionTypes)iI).getCombatPercentAgainstWoodenShips();
+		}
+	}
+
 	pStream->Read(GC.getNumTerrainInfos(), m_paiTerrainDoubleMoveCount);
 	pStream->Read(GC.getNumFeatureInfos(), m_paiFeatureDoubleMoveCount);
 	pStream->Read(GC.getNumTerrainInfos(), m_paiExtraTerrainAttackPercent);
@@ -14032,7 +14054,8 @@ bool CvUnit::canCoastalRaidAt(const CvPlot* pPlot, int iX, int iY) const
 		return false;
 	}
 
-	if (!pPlot->canSeePlot(pTargetPlot, getTeam(), airRange(), getFacingDirection(true)))
+	// Ships have no air range. With a range of 0 they would only see higher land next to them.
+	if (!pPlot->canSeePlot(pTargetPlot, getTeam(), 1, getFacingDirection(true)))
 	{
 		return false;
 	}
@@ -14059,7 +14082,7 @@ bool CvUnit::canCoastalRaidAt(const CvPlot* pPlot, int iX, int iY) const
 
 	if (pTargetPlot->isOwned())
 	{
-		if (pTargetPlot->getOwnerINLINE() == getOwnerINLINE())
+		if (pTargetPlot->getTeam() == getTeam())
 		{
 			return false;
 		}
@@ -15263,13 +15286,17 @@ void CvUnit::bombardCity(CvCity* pCity, int bombardRate)
 	
 	if (buildingList.getLength() > 0)
 	{
-		for (CLLNode<int> *pNode = buildingList.head(); pNode; pNode = buildingList.next(pNode))
+		for (CLLNode<int> *pNode = buildingList.head(); pNode; )
 		{
 			const CvBuildingInfo& kBuildingInfo = GC.getBuildingInfo((BuildingTypes)pNode->m_data);
 
 			if (kBuildingInfo.getDefenseModifier() > 0 && kBuildingInfo.getDefenseModifier() > minDefense)
 			{
-				buildingList.deleteNode(pNode);
+				pNode = buildingList.deleteNode(pNode);
+			}
+			else
+			{
+				pNode = buildingList.next(pNode);
 			}
 		}
 		

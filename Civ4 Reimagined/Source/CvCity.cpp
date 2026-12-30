@@ -267,7 +267,7 @@ void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, 
 		}
 	}
 
-	changeMilitaryHappinessUnits(pPlot->plotCount(PUF_isMilitaryHappiness));
+	changeMilitaryHappinessUnits(pPlot->plotCount(PUF_isMilitaryHappiness, -1, -1, getOwnerINLINE())); // Civ4 Reimagined: Only units you own contribute to happiness.
 
 	for (iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 	{
@@ -1920,7 +1920,8 @@ UnitTypes CvCity::allUpgradesAvailable(UnitTypes eUnit, int iUpgradeCount) const
 			return eUpgradeUnit;
 		}
 
-		if (canTrain(eUnit, false, false, false, true))
+		// Civ4 Reimagined: Mercenaries can be hired without the resource of the unit. We can still build the older unit then.
+		if (canTrain(eUnit, false, false, false, true) && getUnitProductionMultiplier(eUnit) > 0)
 		{
 			return eUnit;
 		}
@@ -3301,8 +3302,8 @@ int CvCity::getProductionTurnsLeft(UnitTypes eUnit, int iNum) const
 
 	return getProductionTurnsLeft(iProductionNeeded, 
 								  iProduction, 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), (iNum == 0), iProductionMultiplier), 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), false, iProductionMultiplier));
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), (iNum == 0), iProductionMultiplier, eUnit), 
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), false, iProductionMultiplier, eUnit));
 }
 
 
@@ -3324,8 +3325,8 @@ int CvCity::getProductionTurnsLeft(BuildingTypes eBuilding, int iNum) const
 
 	return getProductionTurnsLeft(iProductionNeeded, 
 								  iProduction, 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), iProductionMultiplier), 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, iProductionMultiplier));
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), iProductionMultiplier, NO_UNIT), 
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, iProductionMultiplier, NO_UNIT));
 }
 
 
@@ -3345,8 +3346,8 @@ int CvCity::getProductionTurnsLeft(ProjectTypes eProject, int iNum) const
 
 	return getProductionTurnsLeft(iProductionNeeded, 
 							      iProduction, 
-							      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), 100), 
-		   					      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, 100));
+							      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), 100, NO_UNIT), 
+		   					      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, 100, NO_UNIT));
 }
 
 
@@ -3514,7 +3515,7 @@ int CvCity::getProductionModifier(BuildingTypes eBuilding) const
 	
 	// Civ4 Reimagined
 	const BuildingClassTypes eBuildingClass = (BuildingClassTypes)GC.getBuildingInfo(eBuilding).getBuildingClassType();
-	if (isLimitedWonderClass(eBuildingClass))
+	if (isWorldWonderClass(eBuildingClass))
 	{
 		iMultiplier += GET_PLAYER(getOwnerINLINE()).getWorldWonderProductionModifier();
 	}
@@ -3588,7 +3589,8 @@ int CvCity::getProductionModifier(ProjectTypes eProject) const
 }
 
 // Civ4 Reimagined: Added unit specific feature production bonus
-int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, bool bFoodProduction, bool bOverflow, int iProductionMultiplier) const
+// eUnit is the unit that the numbers belong to, or NO_UNIT for buildings and projects. The city may produce something else now.
+int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, bool bFoodProduction, bool bOverflow, int iProductionMultiplier, UnitTypes eUnit) const
 {
 	if (isDisorder())
 	{
@@ -3601,11 +3603,10 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	int iBonusProduction = 0;
 	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) : 0;
 
-	const UnitTypes eUnit = getProductionUnit();
 	if (eUnit != NO_UNIT)
 	{
 		const int iFeatureProductionModifier = GC.getUnitInfo(eUnit).getFeatureProductionModifier();
-		if (iFeatureProductionModifier != 0)
+		if (iFeatureProductionModifier != 0 && bOverflow)
 		{
 			iBonusProduction = iFeatureProduction * iFeatureProductionModifier / 100;
 			iFeatureProduction += iBonusProduction;
@@ -3624,7 +3625,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	int iResult = std::max(1, (ROUND_DIVIDE((getBaseYieldRate(YIELD_PRODUCTION) + iOverflow) * iProductionModfiers, 10000) + iFoodProduction));
 	
 	// Civ4 Reimagined: Don't transfer unit specific feature production bonus to overflow
-	const int iProductionLeft = getProductionNeeded() - getProduction();
+	const int iProductionLeft = iProductionNeeded - iProduction;
 	const int iNewOverflow = iResult - iProductionLeft;
 
 	if (iNewOverflow > 0 && iBonusProduction > 0)
@@ -3638,7 +3639,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 
 int CvCity::getCurrentProductionDifference(bool bIgnoreFood, bool bOverflow) const
 {
-	return getProductionDifference(getProductionNeeded(), getProduction(), getProductionModifier(), (!bIgnoreFood && isFoodProduction()), bOverflow, getProductionMultiplier());
+	return getProductionDifference(getProductionNeeded(), getProduction(), getProductionModifier(), (!bIgnoreFood && isFoodProduction()), bOverflow, getProductionMultiplier(), getProductionUnit());
 }
 
 
@@ -4245,6 +4246,17 @@ int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) cons
 }
 
 
+// Civ4 Reimagined: 2 coal in the capital boost Railroad
+void CvCity::checkRailroadBoost()
+{
+	const TechTypes eRailroad = (TechTypes)GC.getInfoTypeForString("TECH_RAILROAD");
+	if (isCapital() && !GET_TEAM(getTeam()).isTechBoosted(eRailroad) && getNumBonuses((BonusTypes)GC.getInfoTypeForString("BONUS_COAL")) > 1)
+	{
+		GET_TEAM(getTeam()).setTechBoosted(eRailroad, getOwnerINLINE(), true);
+	}
+}
+
+
 // Civ4 Reimagined: Quantifiable Resource System
 void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, bool bYieldModifier)
 {
@@ -4263,12 +4275,9 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, boo
 	}
 
 	// Civ4 Reimagined
-	if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_RAILROAD")))
+	if (eBonus == GC.getInfoTypeForString("BONUS_COAL"))
 	{
-		if (eBonus == GC.getInfoTypeForString("BONUS_COAL") && iNewCount > 1)
-		{
-			GET_TEAM(getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_RAILROAD"), getOwnerINLINE(), true);
-		}
+		checkRailroadBoost();
 	}
 	
 	if (bChangeValue)
@@ -4498,7 +4507,7 @@ void CvCity::processBuilding(BuildingTypes eBuilding, int iChange, bool bObsolet
 				// Civ4 Reimagined: Japan UP
 				iBuildingHealth += GET_PLAYER(getOwnerINLINE()).getBonusHealthFromBuilding(eBuilding, (BonusTypes)iI);
 
-				if (GC.getBuildingInfo(eBuilding).getBonusHealthChanges(iI) > 0)
+				if (iBuildingHealth > 0)
 				{
 					changeBonusGoodHealth((double)(iBuildingHealth * iChange));
 				}
@@ -4886,8 +4895,8 @@ int CvCity::getNoMilitaryPercentAnger() const
 int CvCity::getCulturePercentAnger() const
 {
 	int iTotalCulture;
-	int iAngryCulture;
-	int iCulture;
+	__int64 iAngryCulture;
+	__int64 iCulture;
 	int iI;
 
 	iTotalCulture = plot()->countTotalCulture();
@@ -5469,11 +5478,7 @@ int CvCity::badHealth(bool bNoAngry, int iExtra) const
 		iTotalHealth += iHealth;
 	}
 
-	iHealth = getExtraBuildingBadHealth();
-	if (iHealth < 0)
-	{
-		iTotalHealth += iHealth;
-	}
+	// Civ4 Reimagined: totalBadBuildingHealth already contains getExtraBuildingBadHealth
 	
 	//Civ4 Reimagined
 	iTotalHealth = (unhealthyPopulation(bNoAngry, iExtra) - iTotalHealth) * (100 + GET_PLAYER(getOwner()).getPollutionModifier());
@@ -5836,11 +5841,12 @@ int CvCity::cultureStrength(PlayerTypes ePlayer) const
 	/* original bts code
 	iStrength *= std::max(0, (((GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE()) + 1)) / (plot()->getCulture(ePlayer) + 1)) + 100));
 	*/
-	iStrength *= std::max(0, (GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE()))) / (plot()->getCulture(getOwnerINLINE()) + 1) + 100);
+	// Civ4 Reimagined: The result doesn't fit into an int if the owner has almost no culture here. Revolts are almost certain long before the limit.
+	const __int64 iCultureModifier = (__int64)GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE())) / (plot()->getCulture(getOwnerINLINE()) + 1) + 100;
+	iStrength = iCultureModifier > 0 ? (int)std::min((__int64)100000, iStrength * iCultureModifier / 100) : 0;
 /*
 ** K-Mod end
 */
-	iStrength /= 100;
 
 	if (GET_PLAYER(ePlayer).getStateReligion() != NO_RELIGION)
 	{
@@ -6329,6 +6335,18 @@ void CvCity::setPopulation(int iNewValue)
 		updateExtraSpecialistYield();
 		updateCommerce();
 
+		// Civ4 Reimagined: City States only help the largest cities, so another city can gain or lose the bonus now
+		if (GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYieldBaseThreshold() != 0 || GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYieldEraThreshold() != 0)
+		{
+			GET_PLAYER(getOwnerINLINE()).updateExtraSpecialistYield();
+		}
+
+		// Civ4 Reimagined: the largest cities are happier, and the income of the capital can depend on its happiness
+		if (GET_PLAYER(getOwnerINLINE()).getCapitalCity() != NULL)
+		{
+			GET_PLAYER(getOwnerINLINE()).getCapitalCity()->updateHappinessCommerce();
+		}
+
 		if (((iOldPopulation == 1) && (getPopulation() > 1)) ||
 			  ((getPopulation() == 1) && (iOldPopulation > 1))
 			  || ((getPopulation() > iOldPopulation) && (GET_PLAYER(getOwnerINLINE()).getNumCities() <= 2)))
@@ -6462,6 +6480,13 @@ int CvCity::getGreatPeopleRate() const
 		return 0;
 	}
 
+	return std::max(0, ((getGreatPeopleRateWithoutModifier() * getTotalGreatPeopleRateModifier()) / 100));
+}
+
+
+// Civ4 Reimagined
+int CvCity::getGreatPeopleRateWithoutModifier() const
+{
 	int iGreatPeopleRate = getBaseGreatPeopleRate();
 
 	// Civ4 Reimagined: Dutch UP
@@ -6481,7 +6506,7 @@ int CvCity::getGreatPeopleRate() const
 
 	iGreatPeopleRate += getGreatPeopleRatePerWorldWonder() * getNumWorldWonders();
 
-	return std::max(0, ((iGreatPeopleRate * getTotalGreatPeopleRateModifier()) / 100));
+	return iGreatPeopleRate;
 }
 
 
@@ -6541,7 +6566,13 @@ int CvCity::getAdditionalGreatPeopleRateByBuilding(BuildingTypes eBuilding) cons
 	FAssertMsg(eBuilding >= 0, "eBuilding expected to be >= 0");
 	FAssertMsg(eBuilding < GC.getNumBuildingInfos(), "eBuilding expected to be < GC.getNumBuildingInfos()");
 
-	int iRate = getBaseGreatPeopleRate();
+	// Civ4 Reimagined
+	if (GET_PLAYER(getOwnerINLINE()).isNoGreatPeople())
+	{
+		return 0;
+	}
+
+	int iRate = getGreatPeopleRateWithoutModifier(); // Civ4 Reimagined: with the points from unique powers
 	int iModifier = getTotalGreatPeopleRateModifier();
 	int iExtra = ((iRate + getAdditionalBaseGreatPeopleRateByBuilding(eBuilding)) * (iModifier + getAdditionalGreatPeopleRateModifierByBuilding(eBuilding)) / 100) - (iRate * iModifier / 100);
 
@@ -6630,7 +6661,13 @@ int CvCity::getAdditionalGreatPeopleRateModifierByBuilding(BuildingTypes eBuildi
  */
 int CvCity::getAdditionalGreatPeopleRateBySpecialist(SpecialistTypes eSpecialist, int iChange) const
 {
-	int iRate = getBaseGreatPeopleRate();
+	// Civ4 Reimagined
+	if (GET_PLAYER(getOwnerINLINE()).isNoGreatPeople())
+	{
+		return 0;
+	}
+
+	int iRate = getGreatPeopleRateWithoutModifier(); // Civ4 Reimagined: with the points from unique powers
 	int iModifier = getTotalGreatPeopleRateModifier();
 	int iExtraRate = GET_PLAYER(getOwnerINLINE()).getAdditionalBaseGreatPeopleRateBySpecialist(eSpecialist, iChange);
 
@@ -6664,6 +6701,8 @@ void CvCity::changeNumWorldWonders(int iChange)
 {
 	m_iNumWorldWonders = (m_iNumWorldWonders + iChange);
 	FAssert(getNumWorldWonders() >= 0);
+
+	updateBuildingCommerce(); // Civ4 Reimagined: some buildings give more for every wonder
 
 	// CIv4 Reimagined
 	if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_PHILOSOPHY")))
@@ -7147,7 +7186,7 @@ int CvCity::calculateCorporationMaintenanceTimes100(CorporationTypes eCorporatio
 	if (iTechValue < iPopulation)
 	{
 		iMaintenance *= iPopulation;
-		iMaintenance /= iTechValue;
+		iMaintenance /= std::max(1, iTechValue); // 0 without techs (World Builder)
 	}
 	
 	iMaintenance *= GC.getHandicapInfo(getHandicapType()).getCorporationMaintenancePercent();
@@ -7221,18 +7260,14 @@ void CvCity::changeHurryAngerModifier(int iChange)
 {
 	if (0 != iChange)
 	{
-		int iRatio = 0;
-
-		if (m_iHurryAngerTimer > 0)
-		{
-			iRatio = (100 * (m_iHurryAngerTimer - 1)) / std::max(1, 100 + getHurryAngerModifier());
-		}
+		const int iOldLength = flatHurryAngerLength();
 
 		m_iHurryAngerModifier += iChange;
 
 		if (m_iHurryAngerTimer > 0)
 		{
-			m_iHurryAngerTimer = (iRatio * std::max(1, 100 + getHurryAngerModifier())) / 100 + 1;
+			// Civ4 Reimagined: with the real lengths, because another way of rounding could make one more citizen angry
+			m_iHurryAngerTimer = (m_iHurryAngerTimer - 1) * flatHurryAngerLength() / iOldLength + 1;
 		}
 	}
 }
@@ -7275,6 +7310,9 @@ void CvCity::changeEspionageHappinessCounter(int iChange)
 	if (iChange != 0)
 	{
 		m_iEspionageHappinessCounter += iChange;
+
+		// Civ4 Reimagined
+		updateHappinessCommerce();
 	}
 }
 
@@ -7933,11 +7971,14 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	// Commerce
 	for (iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 	{
-		addGoodOrBad(kBuilding.getCommerceHappiness(iI) * GET_PLAYER(getOwnerINLINE()).getCommercePercent((CommerceTypes)iI) / 100, iGood, iBad);
+		// Civ4 Reimagined: rounded together with the other buildings, as in getCommerceHappinessByType
+		const int iNewHappinessPer = getCommerceHappinessPer((CommerceTypes)iI) + kBuilding.getCommerceHappiness(iI);
+		addGoodOrBad(iNewHappinessPer * GET_PLAYER(getOwnerINLINE()).getCommercePercent((CommerceTypes)iI) / 100 - getCommerceHappinessByType((CommerceTypes)iI), iGood, iBad);
 	}
 
 	// War Weariness Modifier
-	if (kBuilding.getWarWearinessModifier() != 0)
+	// Civ4 Reimagined: The Gutenberg Press only changes the unhappiness about wars against the same faith
+	if (kBuilding.getWarWearinessModifier() != 0 || kBuilding.isNoWarAgainstSameFaithUnhappiness())
 	{
 		int iBaseAngerPercent = 0;
 
@@ -8086,7 +8127,8 @@ int CvCity::getAdditionalHealthByBuilding(BuildingTypes eBuilding, int& iGood, i
 	{
 		iEffectiveModifier = std::max(-100, kBuilding.getUnhealthyPopulationModifier());
 	}
-	iBad += ROUND_DIVIDE(getPopulation() * iEffectiveModifier, 100);
+	// Civ4 Reimagined: rounded like in unhealthyPopulation()
+	iBad += ROUND_DIVIDE(getPopulation() * std::max(0, 100 + getUnhealthyPopulationModifier() + iEffectiveModifier), 100) - unhealthyPopulation();
 	/*
 	** K-Mod end
 	*/
@@ -9525,12 +9567,13 @@ void CvCity::setProductionAutomated(bool bNewValue, bool bClear)
 		if ((getOwnerINLINE() == GC.getGameINLINE().getActivePlayer()) && isCitySelected())
 		{
 			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		}
 
-			// if automated and not network game and all 3 modifiers down, clear the queue and choose again
-			if (bNewValue && bClear)
-			{
-				clearOrderQueue();
-			}
+		// if automated and all 3 modifiers down, clear the queue and choose again
+		// Civ4 Reimagined: on every computer, not only where the city is selected
+		if (bNewValue && bClear)
+		{
+			clearOrderQueue();
 		}
 
 		if (!isProduction())
@@ -9754,6 +9797,7 @@ void CvCity::setCultureLevel(CultureLevelTypes eNewValue, bool bUpdatePlotGroups
 			}
 		}
 
+		updateBuildingCommerce(); // Civ4 Reimagined: some buildings give more for every culture level
 		updateCommerce();
 	}
 }
@@ -9886,6 +9930,19 @@ int CvCity::getAdditionalBaseYieldRateByBuilding(YieldTypes eIndex, BuildingType
 				}
 			}
 		}
+		// Civ4 Reimagined: effects on all cities of the player, of which this is the part for this city
+		for (int iI = 0; iI < NUM_CITY_PLOTS; ++iI)
+		{
+			if (isWorkingPlot(iI) && getCityIndexPlot(iI)->isWater())
+			{
+				iExtraRate += getCityIndexPlot(iI)->isLake() ? kBuilding.getGlobalLakePlotYieldChange(eIndex) : kBuilding.getGlobalSeaPlotYieldChange(eIndex);
+			}
+		}
+		for (int iI = 0; iI < GC.getNumSpecialistInfos(); ++iI)
+		{
+			iExtraRate += kBuilding.getSpecialistYieldChange(iI, eIndex) * (getSpecialistCount((SpecialistTypes)iI) + getFreeSpecialistCount((SpecialistTypes)iI) + kBuilding.getFreeSpecialistCount(iI));
+		}
+
 		iExtraRate += kBuilding.getYieldChange(eIndex);
 		iExtraRate += getBuildingYieldChange((BuildingClassTypes)kBuilding.getBuildingClassType(), eIndex); 
 		iExtraRate += GET_PLAYER((PlayerTypes)getOwnerINLINE()).getBuildingYieldChange((BuildingClassTypes)kBuilding.getBuildingClassType(), eIndex);
@@ -10065,7 +10122,8 @@ int CvCity::getAdditionalBaseYieldRateBySpecialist(YieldTypes eIndex, Specialist
 	FAssertMsg(eSpecialist < GC.getNumSpecialistInfos(), "eSpecialist expected to be < GC.getNumSpecialistInfos()");
 	
 	CvSpecialistInfo& kSpecialist = GC.getSpecialistInfo(eSpecialist);
-	return iChange * (kSpecialist.getYieldChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYield(eSpecialist, eIndex));
+	return iChange * (kSpecialist.getYieldChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYield(eSpecialist, eIndex))
+		+ getExtraSpecialistThresholdYield(eIndex, 0, iChange) - getExtraSpecialistThresholdYield(eIndex); // Civ4 Reimagined
 }
 // BUG - Specialist Additional Yield - end
 
@@ -10199,7 +10257,7 @@ void CvCity::changeYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -10234,7 +10292,7 @@ void CvCity::changePowerYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -10268,7 +10326,7 @@ void CvCity::changeBonusYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -10879,7 +10937,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	// Civ4 Reimagined
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
-		iBaseCommerceRate += 100 * (getSpecialistCount((SpecialistTypes)iI) * GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange((SpecialistTypes)iI, eIndex));
+		iBaseCommerceRate += 100 * ((getSpecialistCount((SpecialistTypes)iI) + getFreeSpecialistCount((SpecialistTypes)iI)) * GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange((SpecialistTypes)iI, eIndex));
 	}
 	
 	// Civ4 Reimagined: Research per culture
@@ -11088,7 +11146,7 @@ int CvCity::getBuildingCommerceByBuilding(CommerceTypes eIndex, BuildingTypes eB
 				iCommerce += GC.getBuildingInfo(eBuilding).getCommerceChange(eIndex) * getNumActiveBuilding(eBuilding) * iTimeFactor; // 2
 				iCommerce += getBuildingCommerceChange((BuildingClassTypes)GC.getBuildingInfo(eBuilding).getBuildingClassType(), eIndex) * getNumActiveBuilding(eBuilding);
 				// Civ4 Reimagined
-				iCommerce += GC.getBuildingInfo(eBuilding).getCommercePerCultureLevel(eIndex) * getNumActiveBuilding(eBuilding) * getCultureLevel();
+				iCommerce += GC.getBuildingInfo(eBuilding).getCommercePerCultureLevel(eIndex) * getNumActiveBuilding(eBuilding) * std::max(0, (int)getCultureLevel()); // a city that is removed has no level
 				iCommerce += GC.getBuildingInfo(eBuilding).getCommercePerWorldWonder(eIndex) * getNumActiveBuilding(eBuilding) * getNumWorldWonders();
 
 				// Civ4 Reimagined
@@ -11179,16 +11237,41 @@ int CvCity::getAdditionalCommerceByBuilding(CommerceTypes eIndex, BuildingTypes 
  */
 int CvCity::getAdditionalCommerceTimes100ByBuilding(CommerceTypes eIndex, BuildingTypes eBuilding) const
 {
-	int iExtraRate = getAdditionalBaseCommerceRateByBuilding(eIndex, eBuilding);
-	int iExtraModifier = getAdditionalCommerceRateModifierByBuilding(eIndex, eBuilding);
-	if (iExtraRate == 0 && iExtraModifier == 0)
+	// Civ4 Reimagined: without espionage, it becomes culture, but keeps its own modifiers (like in getCommerceRateTimes100)
+	if (GC.getGameINLINE().isOption(GAMEOPTION_NO_ESPIONAGE))
+	{
+		if (eIndex == COMMERCE_ESPIONAGE)
+		{
+			return 0;
+		}
+		if (eIndex == COMMERCE_CULTURE)
+		{
+			return getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_CULTURE, eBuilding) + getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_ESPIONAGE, eBuilding);
+		}
+	}
+	return getAdditionalCommerceTimes100ByBuildingImpl(eIndex, eBuilding);
+}
+
+int CvCity::getAdditionalCommerceTimes100ByBuildingImpl(CommerceTypes eIndex, BuildingTypes eBuilding) const
+{
+	int iExtraRate = getAdditionalBaseCommerceRateByBuildingImpl(eIndex, eBuilding);
+	int iExtraModifier = getAdditionalCommerceRateModifierByBuildingImpl(eIndex, eBuilding);
+	// Civ4 Reimagined: More culture can also mean more research
+	int iExtraRateTimes100 = 100 * iExtraRate;
+	const int iResearchPerCulture = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
+	if (eIndex == COMMERCE_RESEARCH && iResearchPerCulture != 0)
+	{
+		const int iCultureTimes100 = getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE) / 100;
+		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_CULTURE, eBuilding)) / 100 - iCultureTimes100 / 100);
+	}
+	if (iExtraRateTimes100 == 0 && iExtraModifier == 0)
 	{
 		return 0;
 	}
 
 	int iRateTimes100 = getBaseCommerceRateTimes100(eIndex);
 	int iModifier = getTotalCommerceRateModifier(eIndex);
-	int iExtraTimes100 = ((iModifier + iExtraModifier) * (100 * iExtraRate + iRateTimes100) / 100) - (iModifier * iRateTimes100 / 100);
+	int iExtraTimes100 = ((iModifier + iExtraModifier) * (iExtraRateTimes100 + iRateTimes100) / 100) - (iModifier * iRateTimes100 / 100);
 
 	return iExtraTimes100;
 }
@@ -11241,6 +11324,15 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
 		iExtraRate += kBuilding.getCommercePerCultureLevel(eIndex) * getCultureLevel();
 		iExtraRate += kBuilding.getCommercePerWorldWonder(eIndex) * getNumWorldWonders();
 
+		// Another world wonder also helps the buildings that are already here.
+		if (isWorldWonderClass((BuildingClassTypes)kBuilding.getBuildingClassType()))
+		{
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+			{
+				iExtraRate += GC.getBuildingInfo((BuildingTypes)iI).getCommercePerWorldWonder(eIndex) * getNumActiveBuilding((BuildingTypes)iI);
+			}
+		}
+
 		// Civ4 Reimagind
 		if (isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 		{
@@ -11252,12 +11344,34 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
         {
             iExtraRate += kBuilding.getCommerceFromAirlift(eIndex);
         }
+		else if (kBuilding.getAirlift() > 0)
+		{
+			// The first airlift also helps the buildings that are already here.
+			iExtraRate += kBuilding.getCommerceFromAirlift(eIndex);
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+			{
+				iExtraRate += GC.getBuildingInfo((BuildingTypes)iI).getCommerceFromAirlift(eIndex) * getNumActiveBuilding((BuildingTypes)iI);
+			}
+		}
 
 		if (kBuilding.getReligionType() != NO_RELIGION)
 		{
 			if (kBuilding.getReligionType() == GET_PLAYER(getOwnerINLINE()).getStateReligion())
 			{
 				iExtraRate += GET_PLAYER(getOwnerINLINE()).getStateReligionBuildingCommerce(eIndex);
+			}
+		}
+
+		// Civ4 Reimagined: effects on all cities of the player, of which this is the part for this city
+		iExtraRate += kBuilding.getSpecialistExtraCommerce(eIndex) * (getSpecialistPopulation() + getNumGreatPeople());
+		if (kBuilding.getStateReligionCommerce(eIndex) != 0 && GET_PLAYER(getOwnerINLINE()).getStateReligion() != NO_RELIGION)
+		{
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+			{
+				if (GC.getBuildingInfo((BuildingTypes)iI).getReligionType() == GET_PLAYER(getOwnerINLINE()).getStateReligion())
+				{
+					iExtraRate += kBuilding.getStateReligionCommerce(eIndex) * getNumActiveBuilding((BuildingTypes)iI);
+				}
 			}
 		}
 
@@ -11281,7 +11395,7 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
 		{
 			if (kBuilding.getFreeSpecialistCount((SpecialistTypes)iI) != 0)
 			{
-				iExtraRate += getAdditionalBaseCommerceRateBySpecialistImpl(eIndex, (SpecialistTypes)iI, kBuilding.getFreeSpecialistCount((SpecialistTypes)iI));
+				iExtraRate += getAdditionalBaseCommerceRateBySpecialistImpl(eIndex, (SpecialistTypes)iI, kBuilding.getFreeSpecialistCount((SpecialistTypes)iI), true);
 			}
 		}
 	}
@@ -11392,15 +11506,39 @@ int CvCity::getAdditionalCommerceBySpecialist(CommerceTypes eIndex, SpecialistTy
  */
 int CvCity::getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
 {
-	int iExtraRate = getAdditionalBaseCommerceRateBySpecialist(eIndex, eSpecialist, iChange);
-	if (iExtraRate == 0)
+	// Civ4 Reimagined: without espionage, it becomes culture, but keeps its own modifiers (like in getCommerceRateTimes100)
+	if (GC.getGameINLINE().isOption(GAMEOPTION_NO_ESPIONAGE))
+	{
+		if (eIndex == COMMERCE_ESPIONAGE)
+		{
+			return 0;
+		}
+		if (eIndex == COMMERCE_CULTURE)
+		{
+			return getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_CULTURE, eSpecialist, iChange) + getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_ESPIONAGE, eSpecialist, iChange);
+		}
+	}
+	return getAdditionalCommerceTimes100BySpecialistImpl(eIndex, eSpecialist, iChange);
+}
+
+int CvCity::getAdditionalCommerceTimes100BySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
+{
+	int iExtraRateTimes100 = 100 * getAdditionalBaseCommerceRateBySpecialistImpl(eIndex, eSpecialist, iChange);
+	// Civ4 Reimagined: More culture can also mean more research
+	const int iResearchPerCulture = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
+	if (eIndex == COMMERCE_RESEARCH && iResearchPerCulture != 0)
+	{
+		const int iCultureTimes100 = getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE) / 100;
+		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_CULTURE, eSpecialist, iChange)) / 100 - iCultureTimes100 / 100);
+	}
+	if (iExtraRateTimes100 == 0)
 	{
 		return 0;
 	}
 
 	int iRateTimes100 = getBaseCommerceRateTimes100(eIndex);
 	int iModifier = getTotalCommerceRateModifier(eIndex);
-	int iExtraTimes100 = (iModifier * (100 * iExtraRate + iRateTimes100) / 100) - (iModifier * iRateTimes100 / 100);
+	int iExtraTimes100 = (iModifier * (iExtraRateTimes100 + iRateTimes100) / 100) - (iModifier * iRateTimes100 / 100);
 
 	return iExtraTimes100;
 }
@@ -11429,7 +11567,7 @@ int CvCity::getAdditionalBaseCommerceRateBySpecialist(CommerceTypes eIndex, Spec
 /*
  * Returns the additional base commerce rate that changing the number of given specialists will provide/remove.
  */
-int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
+int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange, bool bFree) const
 {
 	FAssertMsg(eIndex >= 0, "eIndex expected to be >= 0");
 	FAssertMsg(eIndex < NUM_COMMERCE_TYPES, "eIndex expected to be < NUM_COMMERCE_TYPES");
@@ -11438,7 +11576,15 @@ int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, 
 
 	CvSpecialistInfo& kSpecialist = GC.getSpecialistInfo(eSpecialist);
 
-	return iChange * (kSpecialist.getCommerceChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraCommerce(eIndex));
+	int iCommerce = kSpecialist.getCommerceChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraCommerce(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange(eSpecialist, eIndex);
+
+	// Civ4 Reimagined: great people and free specialists
+	if ((bFree || !kSpecialist.isVisible()) && isCapital())
+	{
+		iCommerce += GET_PLAYER(getOwnerINLINE()).getGreatPeopleExtraCommerceInCapital(eIndex);
+	}
+
+	return iChange * iCommerce;
 }
 // BUG - Specialist Additional Commerce - end
 
@@ -11498,6 +11644,11 @@ void CvCity::updateReligionCommerce(CommerceTypes eIndex)
 
 		updateCommerce(eIndex);
 	}
+	// Civ4 Reimagined: Khmer UP
+	else if (GET_PLAYER(getOwnerINLINE()).getStateReligionCommercePerPopulationOverThreshold(eIndex) != 0)
+	{
+		updateCommerce(eIndex);
+	}
 }
 
 
@@ -11545,6 +11696,47 @@ int CvCity::getCorporationCommerce(CommerceTypes eIndex) const
 }
 
 
+// Civ4 Reimagined: 0 if the corporation has nothing to work with in this city
+int CvCity::countCorporationBonuses(CorporationTypes eCorporation, bool bHeadquarters) const
+{
+	const CvCorporationInfo& kCorporation = GC.getCorporationInfo(eCorporation);
+	int iBonusCount = 0;
+	for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
+	{
+		const BonusTypes eBonus = (BonusTypes)kCorporation.getPrereqBonus(i);
+		if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
+		{
+			iBonusCount += getNumBonuses(eBonus);
+		}
+	}
+
+	if (iBonusCount == 0)
+	{
+		return 0;
+	}
+
+	if (kCorporation.isSlaves())
+	{
+		iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
+	}
+
+	if (bHeadquarters)
+	{
+		iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
+	}
+
+	return iBonusCount;
+}
+
+// Civ4 Reimagined: yield or commerce of a corporation, rounded up. Every resource counts with the value of a single one.
+int CvCity::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const
+{
+	const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
+	const int iOutput = (iProducedPerBonusTimes100 * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+
+	return (iOutput + 99) / 100;
+}
+
 int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const
 {
 	FAssertMsg(eIndex >= 0, "eIndex expected to be >= 0");
@@ -11552,38 +11744,12 @@ int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes
 	FAssertMsg(eCorporation >= 0, "eCorporation expected to be >= 0");
 	FAssertMsg(eCorporation < GC.getNumCorporationInfos(), "GC.getNumCorporationInfos expected to be >= 0");
 
-	int iYield = 0;
-
-	if (isActiveCorporation(eCorporation) && !isDisorder())
+	if (!isActiveCorporation(eCorporation) || isDisorder())
 	{
-		int iBonusCount = 0; // Civ4 Reimagined
-		for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-		{
-			BonusTypes eBonus = (BonusTypes)GC.getCorporationInfo(eCorporation).getPrereqBonus(i);
-			if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
-			{
-				iBonusCount += getNumBonuses(eBonus);
-			}
-		}
-		
-		// Civ4 Reimagined
-		if (GC.getCorporationInfo(eCorporation).isSlaves())
-		{
-			iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
-		}
-
-		// Civ4 Reimagined
-		if (GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation))
-		{
-			iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-		}
-
-		const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
-		
-		iYield += (GC.getCorporationInfo(eCorporation).getYieldProduced(eIndex) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+		return 0;
 	}
 
-	return (iYield + 99) / 100;
+	return calculateCorporationOutput(GC.getCorporationInfo(eCorporation).getYieldProduced(eIndex), countCorporationBonuses(eCorporation, GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation)));
 }
 
 int CvCity::getCorporationCommerceByCorporation(CommerceTypes eIndex, CorporationTypes eCorporation) const
@@ -11593,38 +11759,12 @@ int CvCity::getCorporationCommerceByCorporation(CommerceTypes eIndex, Corporatio
 	FAssertMsg(eCorporation >= 0, "eCorporation expected to be >= 0");
 	FAssertMsg(eCorporation < GC.getNumCorporationInfos(), "GC.getNumCorporationInfos expected to be >= 0");
 
-	int iCommerce = 0;
-
-	if (isActiveCorporation(eCorporation) && !isDisorder())
+	if (!isActiveCorporation(eCorporation) || isDisorder())
 	{
-		int iBonusCount = 0; // Civ4 Reimagined
-		for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-		{
-			BonusTypes eBonus = (BonusTypes)GC.getCorporationInfo(eCorporation).getPrereqBonus(i);
-			if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
-			{
-				iBonusCount += getNumBonuses(eBonus);
-			}
-		}
-		
-		// Civ4 Reimagined
-		if (GC.getCorporationInfo(eCorporation).isSlaves())
-		{
-			iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
-		}
-
-		// Civ4 Reimagined
-		if (GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation))
-		{
-			iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-		}
-
-		const int iNormalizedCountTimes100 = getBonusValueTimes100(iBonusCount) * iBonusCount;
-		
-		iCommerce += (GC.getCorporationInfo(eCorporation).getCommerceProduced(eIndex) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+		return 0;
 	}
 
-	return (iCommerce + 99) / 100;
+	return calculateCorporationOutput(GC.getCorporationInfo(eCorporation).getCommerceProduced(eIndex), countCorporationBonuses(eCorporation, GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation)));
 }
 
 void CvCity::updateCorporationCommerce(CommerceTypes eIndex)
@@ -14278,7 +14418,7 @@ void CvCity::setHasCorporation(CorporationTypes eIndex, bool bNewValue, bool bAn
 			// Civ4 Reimagined
 			if (bNewValue)
 			{
-				const eCorporationOwner = pHeadquarters->getOwnerINLINE();
+				const PlayerTypes eCorporationOwner = pHeadquarters->getOwnerINLINE();
 
 				if (eCorporationOwner != getOwnerINLINE())
 				{
@@ -15670,10 +15810,10 @@ void CvCity::doPlotCultureTimes100(bool bUpdate, PlayerTypes ePlayer, int iCultu
 								* iCultureRateTimes100 / (iCultureRange * 100); */
 							//int iCultureToAdd = (int)(iScale*iCultureRateTimes100*exp(-iB*iDistance)/100);
 							int iCultureToAdd =
-								iCultureRateTimes100*((iScale-1)*(iDistance-iCultureRange)*(iDistance-iCultureRange) + iCultureRange*iCultureRange)/(100*iCultureRange*iCultureRange);
+								(int)((__int64)iCultureRateTimes100*((iScale-1)*(iDistance-iCultureRange)*(iDistance-iCultureRange) + iCultureRange*iCultureRange)/(100*iCultureRange*iCultureRange)); // Civ4 Reimagined: __int64, because the culture of a legendary city is too large
 
 							// Civ4 Reimagined: Japan UP
-							if (pLoopPlot->getOwnerINLINE() != NO_PLAYER && pLoopPlot->getOwnerINLINE() != getOwnerINLINE() && GET_PLAYER(pLoopPlot->getOwnerINLINE()).getCultureResistanceModifier() != 0)
+							if (pLoopPlot->getOwnerINLINE() != NO_PLAYER && pLoopPlot->getOwnerINLINE() != ePlayer && GET_PLAYER(pLoopPlot->getOwnerINLINE()).getCultureResistanceModifier() != 0)
 							{
 								iCultureToAdd *= 100 - GET_PLAYER(pLoopPlot->getOwnerINLINE()).getCultureResistanceModifier();
 								iCultureToAdd /= 100;
@@ -15848,7 +15988,8 @@ void CvCity::doProduction(bool bAllowNoProduction)
 
 	if (!isHuman() || isProductionAutomated())
 	{
-		if (!isProduction() || isProductionProcess() || AI_isChooseProductionDirty())
+		// Civ4 Reimagined: In human cities, this flag only belongs to the popup and can be different on every computer.
+		if (!isProduction() || isProductionProcess() || (!isHuman() && AI_isChooseProductionDirty()))
 		{
 			AI_chooseProduction();
 		}
@@ -16176,7 +16317,7 @@ void CvCity::doReligion()
 					
 					if( gCityLogLevel >= 1 )
 					{
-						logBBAI(" %S dies out in %S", GC.getReligionInfo(eLoopReligion).getDescription(0), getName(0).GetCString());
+						logBBAI(" %S dies out in %S", GC.getReligionInfo(eWeakestReligion).getDescription(0), getName(0).GetCString());
 					}					
 					break; // end the loop
 				}
@@ -17588,7 +17729,7 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 		if (kEvent.getRevoltTurns() > 0)
 		{
 			changeCultureUpdateTimer(kEvent.getRevoltTurns());
-			changeOccupationTimer(std::max(1, (kEvent.getRevoltTurns() * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getOccupyLengthPercent()) / 100)); // Civ4 Reimagined: Added gamespeed modifier
+			changeOccupationTimer(GC.getGameINLINE().getEventRevoltTurns(eEvent)); // Civ4 Reimagined: Added gamespeed modifier
 		}
 
 		if (0 != kEvent.getSpaceProductionModifier())
@@ -17599,7 +17740,7 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 		if (kEvent.getMaxPillage() > 0)
 		{
 			FAssert(kEvent.getMaxPillage() >= kEvent.getMinPillage());
-			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage(), "Pick number of event pillaged plots");
+			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage() + 1, "Pick number of event pillaged plots");
 
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
@@ -17704,7 +17845,11 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 	{
 		for (int iBuildingClass = 0; iBuildingClass < GC.getNumBuildingClassInfos(); ++iBuildingClass)
 		{
-			setBuildingHappyChange((BuildingClassTypes)iBuildingClass, kEvent.getBuildingHappyChange(iBuildingClass));
+			// Civ4 Reimagined: Add it to what earlier events gave, instead of replacing the bonuses of all buildings
+			if (kEvent.getBuildingHappyChange(iBuildingClass) != 0)
+			{
+				setBuildingHappyChange((BuildingClassTypes)iBuildingClass, getBuildingHappyChange((BuildingClassTypes)iBuildingClass) + kEvent.getBuildingHappyChange(iBuildingClass));
+			}
 		}
 	}
 
@@ -17712,7 +17857,11 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 	{
 		for (int iBuildingClass = 0; iBuildingClass < GC.getNumBuildingClassInfos(); ++iBuildingClass)
 		{
-			setBuildingHealthChange((BuildingClassTypes)iBuildingClass, kEvent.getBuildingHealthChange(iBuildingClass));
+			// Civ4 Reimagined: Add it to what earlier events gave, instead of replacing the bonuses of all buildings
+			if (kEvent.getBuildingHealthChange(iBuildingClass) != 0)
+			{
+				setBuildingHealthChange((BuildingClassTypes)iBuildingClass, getBuildingHealthChange((BuildingClassTypes)iBuildingClass) + kEvent.getBuildingHealthChange(iBuildingClass));
+			}
 		}
 	}
 
@@ -18345,8 +18494,8 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		if (pCapital == NULL)
 			continue;
 
-		// Civ4 Reimagined
-		int iCapitalDistance = getDistanceToCapital();
+		// Civ4 Reimagined: the distance to the capital of this player, not to the one of the owner
+		int iCapitalDistance = ::plotDistance(getX_INLINE(), getY_INLINE(), pCapital->getX_INLINE(), pCapital->getY_INLINE());
 		if (area() != pCapital->area())
 		{
 			iCapitalDistance *= 2;

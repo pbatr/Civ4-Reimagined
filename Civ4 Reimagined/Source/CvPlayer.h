@@ -314,6 +314,7 @@ public:
 	void foundCorporation(CorporationTypes eCorporation);	// Exposed to Python
 
 	DllExport int getCivicAnarchyLength(CivicTypes* paeNewCivics) const;	// Exposed to Python
+	int getMinTurnsBetweenChanges(const char* szDefine) const; // Civ4 Reimagined
 	DllExport int getReligionAnarchyLength() const;	// Exposed to Python
 
 	DllExport int unitsRequiredForGoldenAge() const;	// Exposed to Python
@@ -916,6 +917,7 @@ public:
 	void setLastStateReligion(ReligionTypes eNewValue);	// Exposed to Python
 	PlayerTypes getParent() const;
 	void setParent(PlayerTypes eParent);
+	int getFormerColonyCommerceModifier() const; // Civ4 Reimagined
 
 	DllExport TeamTypes getTeam() const;	// Exposed to Python	
 	void setTeam(TeamTypes eTeam);	
@@ -1585,6 +1587,7 @@ public:
 	bool isIgnoreForeignTradeBan() const; // Civ4 Reimagined
 	void setIsIgnoreForeignTradeBan(bool bNewValue); // Civ4 Reimagined
 	bool isAlwaysReceiveGreatPeopleLateTechs() const; // Civ4 Reimagined
+	bool isAlwaysReceiveTechFreeUnit(TechTypes eTech) const; // Civ4 Reimagined
 	void setIsAlwaysReceiveGreatPeopleLateTechs(bool bNewValue); // Civ4 Reimagined
 	bool isCanGoldenAgeWithSamePeople() const; // Civ4 Reimagined
 	void setIsCanGoldenAgeWithSamePeople(bool bNewValue); // Civ4 Reimagined
@@ -1758,6 +1761,7 @@ protected:
 	int m_iNumNukeUnits;
 	int m_iNumOutsideUnits;
 	int m_iFreeWorkers; // Civ4 Reimagined
+	bool m_bComparingCivics; // Civ4 Reimagined: The AI applies civics for a moment to compare them. Not saved.
 	int m_iBaseFreeUnits;
 	int m_iBaseFreeMilitaryUnits;
 	int m_iFreeUnitsPopulationPercent;

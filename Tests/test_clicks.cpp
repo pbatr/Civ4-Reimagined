@@ -1,0 +1,184 @@
+#include "engine/Buttons.h"
+#include "engine/HumanPlayer.h"
+#include "CvPopupReturn.h"
+
+// What happens when the player clicks on buttons and answers popups
+
+static void startAsHuman(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	for (int i = 1; i < 4; i++)
+		GET_TEAM((TeamTypes)0).meet((TeamTypes)i, false);
+}
+
+// Clicks on every button of the screen, once with a selected city and once with a selected unit.
+static void clickEveryButton(const char* era, int turns, int seed)
+{
+	startAsHuman(era, turns, seed);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	HumanPlayer human(seed);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	for (bool rightClick : {false, true})
+	{
+		for (const CvWidgetDataStruct& button : allButtons())
+		{
+			if (player.getNumCities() == 0)
+				continue;
+			int loop;
+			user.city = player.firstCity(&loop);
+			user.shift = button.m_iData1 % 4 == 1;
+			user.ctrl = button.m_iData1 % 4 == 2;
+			user.alt = button.m_iData1 % 4 == 3;
+			user.unit = button.m_bOption ? player.firstUnit(&loop) : NULL;
+			if (!human.canClickButton(button))
+				continue;
+			human.clickButton(button, rightClick);
+		}
+	}
+	user.shift = user.ctrl = user.alt = false;
+	checkTotals("after every button");
+	human.playTurns(2, 0);
+}
+
+TEST(every_button_of_the_screen_in_the_renaissance) { clickEveryButton("ERA_RENAISSANCE", 5, 4); }
+TEST(every_button_of_the_screen_in_the_modern_era) { clickEveryButton("ERA_MODERN", 5, 6); }
+
+TEST(the_menu_button_only_opens_the_menu)
+{
+	startAsHuman("ERA_RENAISSANCE", 2, 4);
+	HumanPlayer human(1);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	user.city = GET_PLAYER((PlayerTypes)0).getCapitalCity();
+	CvWidgetDataStruct button = { -1, -1, false, WIDGET_MENU_ICON };
+	CvDLLWidgetData::getInstance().executeAction(button);
+	CHECK_EQUAL((size_t)1, user.popups.size());
+	CHECK_EQUAL((size_t)0, user.orders.size()); // It also drafted a unit in the selected city.
+	CvWStringBuffer text;
+	CvDLLWidgetData::getInstance().parseHelp(text, button);
+	CHECK(std::wstring(text.getCString()) == L"TXT_KEY_MAIN_MENU");
+}
+
+struct Religions : CvGame
+{
+	static void forget(CvGame& game, ReligionTypes religion) { (game.*&Religions::m_paiReligionGameTurnFounded)[religion] = -1; }
+};
+
+// Every answer to every popup that needs no special situation
+TEST(every_answer_to_every_popup)
+{
+	startAsHuman("ERA_MODERN", 5, 6);
+	CvGame& game = GC.getGame();
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	HumanPlayer human(1);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	GET_TEAM((TeamTypes)0).assignVassal((TeamTypes)1, false);
+	std::vector<int> types;
+	for (int type = 0; type < NUM_BUTTONPOPUP_TYPES; type++)
+		if (type != BUTTONPOPUP_RAZECITY && type != BUTTONPOPUP_DISBANDCITY)
+			types.push_back(type);
+	types.push_back(BUTTONPOPUP_RAZECITY); // last, because the player loses cities
+	types.push_back(BUTTONPOPUP_DISBANDCITY);
+	for (int type : types)
+	{
+		for (int answer = 0, answers = 1; answer < answers && player.getNumCities() > 0; answer++)
+		{
+			int loop;
+			CvCity* city = player.firstCity(&loop);
+			CvUnit* unit = player.firstUnit(&loop);
+			user.unit = unit;
+			std::unique_ptr<CvPopupInfo> popup(new CvPopupInfo((ButtonPopupTypes)type));
+			switch (type)
+			{
+			case BUTTONPOPUP_DECLAREWARMOVE: popup->setData1(2); popup->setData2(unit->getX()); popup->setData3(unit->getY() + 1); break;
+			case BUTTONPOPUP_CONFIRMCOMMAND: popup->setData1(COMMAND_DELETE); break;
+			case BUTTONPOPUP_RAZECITY: popup->setData1(city->getID()); popup->setData2(3); break;
+			case BUTTONPOPUP_DISBANDCITY: popup->setData1(city->getID()); break;
+			case BUTTONPOPUP_CHOOSEPRODUCTION: popup->setData1(city->getID()); break;
+			case BUTTONPOPUP_CHOOSETECH: popup->setData1(0); break;
+			case BUTTONPOPUP_VASSAL_DEMAND_TRIBUTE: popup->setData1(1); break;
+			case BUTTONPOPUP_VASSAL_GRANT_TRIBUTE: popup->setData1(1); popup->setData2(1); break;
+			case BUTTONPOPUP_LAUNCH: popup->setData1(0); break;
+			case BUTTONPOPUP_FOUND_RELIGION: popup->setData1(0); Religions::forget(game, (ReligionTypes)0); break;
+			case BUTTONPOPUP_CHOOSEELECTION: case BUTTONPOPUP_DIPLOVOTE: case BUTTONPOPUP_EVENT: // see test_votes.cpp and test_events.cpp
+			case BUTTONPOPUP_DOESPIONAGE: case BUTTONPOPUP_DOESPIONAGE_TARGET: // see test_espionage.cpp
+			case BUTTONPOPUP_CONFIRM_MENU: case BUTTONPOPUP_MAIN_MENU: case BUTTONPOPUP_EXTENDED_GAME: // end the game
+				continue;
+			}
+			CHECK(popup->getButtonPopupType() == type);
+			user.popups.clear();
+			user.popups.push_back(std::move(popup));
+			answers = human.answerPopup(answer);
+			human.executeOrders();
+		}
+	}
+	if (getenv("SHOW_TURNS"))
+		for (const auto& entry : human.done)
+			printf("%s: %d\n", entry.first.c_str(), entry.second);
+	CHECK(human.done.size() > 20);
+	checkTotals("after every popup");
+	CHECK_EQUAL(GAMESTATE_ON, game.getGameState());
+	human.playTurns(2, 0);
+}
+
+TEST(answers_of_popups_can_be_copied)
+{
+	PopupReturn answer;
+	answer.setCurrentSpinBoxValue(7);
+	const PopupReturn copy(answer);
+	PopupReturn assigned;
+	assigned = answer;
+	CHECK_EQUAL(7, copy.getCurrentSpinBoxValue());
+	CHECK_EQUAL(7, assigned.getCurrentSpinBoxValue());
+}
+
+// The window of a random event: every answer that can be clicked happens, and "examine city" only looks at the city.
+static void answerEveryEvent(const char* era, int turns, int seed)
+{
+	startAsHuman(era, turns, seed);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	HumanPlayer human(1);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	int windows = 0, answered = 0, examined = 0;
+	for (int trigger = 0; trigger < GC.getNumEventTriggerInfos(); trigger++)
+		for (int answer = 0, answers = 1; answer < answers && player.isAlive() && player.getNumCities() > 0; answer++)
+		{
+			EventTriggeredData* data = player.initTriggeredData((EventTriggerTypes)trigger);
+			if (!data)
+				break;
+			const int id = data->getID();
+			user.popups.clear();
+			user.popups.emplace_back(new CvPopupInfo(BUTTONPOPUP_EVENT, id));
+			answers = human.answerPopup(answer);
+			windows++;
+			const int button = answer < (int)user.buttons.size() ? user.buttons[answer] : -1;
+			const std::string name = std::string(GC.getEventTriggerInfo((EventTriggerTypes)trigger).getType()) + ", button " + std::to_string(button);
+			if (button == GC.getNumEventInfos())
+			{
+				examined++;
+				if (user.popups.size() != 1 || !player.getEventTriggered(id))
+					failTest(__FILE__, __LINE__, name + ": the window doesn't come back");
+				user.popups.clear();
+			}
+			else if (button >= 0)
+			{
+				answered++;
+				human.executeOrders();
+				// Some end themselves by chance, for example a revolt of slaves.
+				if (!player.getEventOccured((EventTypes)button) && GC.getEventInfo((EventTypes)button).getClearEventChance(button) == 0)
+					failTest(__FILE__, __LINE__, name + ": didn't happen");
+				if (player.getEventTriggered(id))
+					failTest(__FILE__, __LINE__, name + ": can still be answered");
+			}
+			if (player.getEventTriggered(id))
+				player.deleteEventTriggered(id);
+		}
+	if (getenv("SHOW_TURNS"))
+		printf("%d windows, %d answers, %d cities examined\n", windows, answered, examined);
+	CHECK(answered > 10);
+	checkTotals("after every event");
+	human.playTurns(2, 0);
+}
+
+TEST(every_answer_to_every_event_in_the_renaissance) { answerEveryEvent("ERA_RENAISSANCE", 8, 4); }
+TEST(every_answer_to_every_event_in_the_modern_era) { answerEveryEvent("ERA_MODERN", 5, 6); }

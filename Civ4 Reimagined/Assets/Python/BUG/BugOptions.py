@@ -432,7 +432,7 @@ class AbstractOption(object):
 		return self.id
 	
 	def getFullID(self):
-		return self.idFull
+		return self.id
 	
 	def getMod(self):
 		return self.mod

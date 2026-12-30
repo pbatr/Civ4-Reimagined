@@ -20,6 +20,7 @@ static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const
 static void checkAdvancedStart(const char* era, int seed, bool roads)
 {
 	startGame(era, seed);
+	GC.getGame().setOption(GAMEOPTION_ADVANCED_START, true);
 	playTurns(3);
 	HumanPlayer human(seed);
 	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
@@ -72,3 +73,36 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 
 TEST(advanced_start_in_the_ancient_era) { checkAdvancedStart("ERA_ANCIENT", 3, false); }
 TEST(advanced_start_in_the_renaissance) { checkAdvancedStart("ERA_RENAISSANCE", 5, true); }
+
+// The AI spends its points by itself.
+static void checkAdvancedStartOfTheAI(const char* era, int seed, int points, MapKind mapKind)
+{
+	startGame(era, seed, mapKind);
+	GC.getGame().setOption(GAMEOPTION_ADVANCED_START, true);
+	for (int i = 0; i < 4; i++)
+	{
+		GET_PLAYER((PlayerTypes)i).killUnits();
+		GET_PLAYER((PlayerTypes)i).setAdvancedStartPoints(points);
+	}
+	int units = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+		player.AI_doAdvancedStart(true);
+		if (getenv("SHOW_TURNS"))
+			printf("player %d: %d cities, %d people, %d units, %d points left\n", i, player.getNumCities(), player.getTotalPopulation(), player.getNumUnits(), player.getAdvancedStartPoints());
+		CHECK(player.getNumCities() > 0);
+		units += player.getNumUnits();
+		CHECK(player.getAdvancedStartPoints() >= 0);
+		CHECK(player.getAdvancedStartPoints() < points);
+		checkTotals("advanced start of player " + std::to_string(i));
+	}
+	for (int i = 0; i < 4; i++)
+		GET_PLAYER((PlayerTypes)i).doAdvancedStartAction(ADVANCEDSTARTACTION_EXIT, -1, -1, -1, true);
+	CHECK(units > 0);
+	playTurns(5);
+	checkTotals("five turns later");
+}
+
+TEST(advanced_start_of_the_ai_in_the_ancient_era) { checkAdvancedStartOfTheAI("ERA_ANCIENT", 3, 600, ONE_CONTINENT); }
+TEST(advanced_start_of_the_ai_in_the_renaissance) { checkAdvancedStartOfTheAI("ERA_RENAISSANCE", 5, 3000, ISLANDS); }

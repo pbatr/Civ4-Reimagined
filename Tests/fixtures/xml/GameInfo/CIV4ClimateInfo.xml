@@ -3,6 +3,11 @@
 	<ClimateInfos>
 		<ClimateInfo>
 			<Type>CLIMATE_TEMPERATE</Type>
+			<iJungleLatitude>5</iJungleLatitude>
+			<iHillRange>5</iHillRange>
+			<iPeakPercent>25</iPeakPercent>
+			<fIceLatitude>0.95</fIceLatitude>
+			<fRandIceLatitude>0.25</fRandIceLatitude>
 		</ClimateInfo>
 	</ClimateInfos>
 </Civ4ClimateInfo>

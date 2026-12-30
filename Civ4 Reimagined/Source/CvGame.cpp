@@ -2134,7 +2134,8 @@ void CvGame::normalizeAddExtras()
 		{
 			CvPlot* pLoopPlot = plotCity(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), aiShuffle[iJ]);
 			
-			if (pLoopPlot->getBonusType() == eUniqueBonus || eUniqueBonus == NO_BONUS || eUniqueBonus == BONUS_IRON || eUniqueBonus == BONUS_COPPER || eUniqueBonus == BONUS_OIL)
+			// The plot is NULL beyond the edge of the map.
+			if (eUniqueBonus == NO_BONUS || (pLoopPlot != NULL && pLoopPlot->getBonusType() == eUniqueBonus) || eUniqueBonus == BONUS_IRON || eUniqueBonus == BONUS_COPPER || eUniqueBonus == BONUS_OIL)
 			{
 				bHasUniqueBonus = true;
 				break;
@@ -2346,12 +2347,19 @@ void CvGame::normalizeAddExtras()
 			if (!bHasUniqueBonus)
 			{
 				shuffleArray(aiShuffle, NUM_CITY_PLOTS, getMapRand());
-				for (int iJ = 0; iJ < NUM_CITY_PLOTS; iJ++)
+				// If every suitable plot has another bonus, replace one of them in the second round.
+				for (int iJ = 0; iJ < 2 * NUM_CITY_PLOTS; iJ++)
 				{
-					CvPlot* pLoopPlot = plotCity(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), aiShuffle[iJ]);
+					CvPlot* pLoopPlot = plotCity(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), aiShuffle[iJ % NUM_CITY_PLOTS]);
 
-					if ((pLoopPlot != NULL) && (pLoopPlot != pStartingPlot) && (pLoopPlot->getBonusType() == NO_BONUS) && (!pLoopPlot->isWater()) && (!pLoopPlot->isImpassable()))
+					if ((pLoopPlot != NULL) && (pLoopPlot != pStartingPlot) && (!pLoopPlot->isWater()) && (!pLoopPlot->isImpassable()))
 					{
+						const BonusTypes ePlotBonus = pLoopPlot->getBonusType();
+						if (ePlotBonus != NO_BONUS && (iJ < NUM_CITY_PLOTS || ePlotBonus == BONUS_IRON || ePlotBonus == BONUS_COPPER || ePlotBonus == BONUS_OIL
+							|| GC.getCivilizationInfo(eCiv).getCivilizationBonusBias(ePlotBonus) > 0))
+						{
+							continue;
+						}
 						if ((GC.getBonusInfo(eUniqueBonus).isFlatlands()) && pLoopPlot->isHills())
 						{
 							continue;
@@ -2754,6 +2762,19 @@ void CvGame::updatePlotGroups()
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
 			GET_PLAYER((PlayerTypes)iI).updatePlotGroups();
+		}
+	}
+}
+
+
+// Civ4 Reimagined
+void CvGame::updateMaintenance()
+{
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		if (GET_PLAYER((PlayerTypes)iI).isAlive())
+		{
+			GET_PLAYER((PlayerTypes)iI).updateMaintenance();
 		}
 	}
 }
@@ -3190,7 +3211,13 @@ void CvGame::implementDeal(PlayerTypes eWho, PlayerTypes eOtherWho, CLinkList<Tr
 
 	pDeal = addDeal();
 	pDeal->init(pDeal->getID(), eWho, eOtherWho);
+	const int iDeal = pDeal->getID();
 	pDeal->addTrades(pOurList, pTheirList, !bForce);
+	// Civ4 Reimagined: the trades can end the deal itself, for example when they lead to a war between the partners
+	if (getDeal(iDeal) != pDeal)
+	{
+		return;
+	}
 	if ((pDeal->getLengthFirstTrades() == 0) && (pDeal->getLengthSecondTrades() == 0))
 	{
 		pDeal->kill();
@@ -3850,6 +3877,12 @@ int CvGame::victoryDelay(VictoryTypes eVictory) const
 }
 
 
+
+// Civ4 Reimagined: turns that an event stops a city, for the rule and its text
+int CvGame::getEventRevoltTurns(EventTypes eEvent) const
+{
+	return std::max(1, (GC.getEventInfo(eEvent).getRevoltTurns() * GC.getGameSpeedInfo(getGameSpeedType()).getOccupyLengthPercent()) / 100);
+}
 
 int CvGame::getImprovementUpgradeTime(ImprovementTypes eImprovement) const
 {
@@ -6564,6 +6597,16 @@ void CvGame::doTurn()
 	incrementGameTurn();
 	incrementElapsedGameTurns();
 
+	// Civ4 Reimagined: at the same time on every computer, so that multiplayer games stay in sync
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		int iLoop;
+		for (CvCity* pLoopCity = GET_PLAYER((PlayerTypes)iI).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER((PlayerTypes)iI).nextCity(&iLoop))
+		{
+			pLoopCity->AI_cachePlayerCloseness(DEFAULT_PLAYER_CLOSENESS);
+		}
+	}
+
 	if (isMPOption(MPOPTION_SIMULTANEOUS_TURNS))
 	{
 		int aiShuffle[MAX_PLAYERS];
@@ -6903,7 +6946,8 @@ void CvGame::doGlobalWarming()
 				if (bChanged)
 				{
 					// only destroy the improvement if the new terrain cannot support it
-					if (!pPlot->canHaveImprovement(pPlot->getImprovementType()))
+					// Civ4 Reimagined: some improvements are only possible with the unique power of the owner
+					if (!pPlot->canHaveImprovement(pPlot->getImprovementType()) && !pPlot->canHaveImprovement(pPlot->getImprovementType(), pPlot->getOwnerINLINE()))
 						pPlot->setImprovementType(NO_IMPROVEMENT);
 
 					CvCity* pCity = GC.getMapINLINE().findCity(pPlot->getX_INLINE(), pPlot->getY_INLINE(), NO_PLAYER, NO_TEAM, false);

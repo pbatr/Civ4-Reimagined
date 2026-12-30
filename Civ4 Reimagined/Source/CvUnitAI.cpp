@@ -952,6 +952,16 @@ bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* 
 				{
 					int iValue = pCity->AI_getBestBuildValue(iI);
 
+					// Civ4 Reimagined: The value is 1 if the plot yields more as it is now. Workers without other work built it anyway, and built the old improvement again soon after.
+					if (iValue <= 1 && pLoopPlot->getImprovementType() != NO_IMPROVEMENT && pCity->AI_getBestBuild(iI) != NO_BUILD)
+					{
+						const ImprovementTypes eNewImprovement = (ImprovementTypes)GC.getBuildInfo(pCity->AI_getBestBuild(iI)).getImprovement();
+						if (eNewImprovement != NO_IMPROVEMENT && GC.getImprovementInfo(eNewImprovement).getHappiness() <= 0 && pCity->getImprovementFreeSpecialists(eNewImprovement) <= 0)
+						{
+							continue;
+						}
+					}
+
 					if (iValue > iBestValue)
 					{
 						BuildTypes eBuild = pCity->AI_getBestBuild(iI);
@@ -1156,6 +1166,14 @@ void CvUnitAI::AI_setUnitAIType(UnitAITypes eNewValue)
 
 		joinGroup(NULL);
 	}
+}
+
+// Civ4 Reimagined
+// False for siege and archers: they only damage their enemies when they attack, and need others to finish the job and to protect them.
+// Note: collateralDamage() > 0 is not the same, because it's also true for war elephants.
+bool CvUnitAI::AI_canKill() const
+{
+	return combatLimit() >= 100;
 }
 
 int CvUnitAI::AI_sacrificeValue(const CvPlot* pPlot) const
@@ -1416,6 +1434,7 @@ void CvUnitAI::AI_settleMove()
 	}
 
 	int iAreaBestFoundValue = 0;
+	int iAreaBestFreeValue = 0; // Civ4 Reimagined: without the sites other settlers are heading to
 	int iOtherBestFoundValue = 0;
 
 	for (int iI = 0; iI < kOwner.AI_getNumCitySites(); iI++)
@@ -1461,6 +1480,11 @@ void CvUnitAI::AI_settleMove()
 			}*/
 			// K-Mod end
 			iAreaBestFoundValue = std::max(iAreaBestFoundValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			// Civ4 Reimagined
+			if (kOwner.AI_plotTargetMissionAIs(pCitySitePlot, MISSIONAI_FOUND, getGroup()) == 0)
+			{
+				iAreaBestFreeValue = std::max(iAreaBestFreeValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			}
 
 		}
 		else
@@ -1576,7 +1600,8 @@ void CvUnitAI::AI_settleMove()
 		}
 	}
 
-	if (plot()->getOwnerINLINE() == getOwnerINLINE())
+	// Civ4 Reimagined: If the best site is on this island, the ship would only unload the settler again (see AI_settlerSeaTransport). It has to wait for its escort in the city.
+	if (plot()->getOwnerINLINE() == getOwnerINLINE() && iOtherBestFoundValue >= iAreaBestFreeValue)
 	{
 		if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, NO_UNITAI, -1, -1, -1, 0, iMoveFlags))
 		{
@@ -2218,7 +2243,7 @@ void CvUnitAI::AI_attackMove()
 		if (bDanger && plot()->isCity())
 		{
 			// Civ4 Reimagined
-			if (collateralDamage() == 0 && AI_leaveAttack(2, 55, 105))
+			if (AI_canKill() && AI_leaveAttack(2, 55, 105))
 				return;
 			if (AI_leaveAttack(1, 55, 105))
 				return;
@@ -2367,7 +2392,7 @@ void CvUnitAI::AI_attackMove()
 
 		// K-Mod (moved from below, and replacing the disabled stuff above)
 		// Civ4 Reimagined
-		if (collateralDamage() == 0 && AI_anyAttack(1, 70))
+		if (AI_canKill() && AI_anyAttack(1, 70))
 		{
 			return;
 		}
@@ -2472,7 +2497,7 @@ void CvUnitAI::AI_attackMove()
 				}
 			}
 			// Civ4 Reimagined
-			else if (collateralDamage() == 0 && AI_anyAttack(1, 45))
+			else if (AI_canKill() && AI_anyAttack(1, 45))
 			{
 				return;
 			}
@@ -3879,8 +3904,10 @@ void CvUnitAI::AI_collateralMove()
 
 	// K-Mod
 	if (AI_handleStranded())
+	{
 		if (gPlayerLogLevel > 2) logBBAI("Plot %d,%d: AI_handleStranded",plot()->getX_INLINE(),plot()->getY_INLINE());
 		return;
+	}
 	// K-Mod end
 
 	if (AI_safety())
@@ -4472,7 +4499,15 @@ void CvUnitAI::AI_cityDefenseMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
-	if (collateralDamage() == 0 && bDanger)
+	// Archers can damage enemies next to the city without leaving it and with little risk.
+	if (!AI_canKill() && bDanger && plot()->isCity() && AI_anyAttack(1, 85))
+	{
+		if (gPlayerLogLevel > 2) logBBAI("Plot %d,%d: AI_anyAttack",plot()->getX_INLINE(),plot()->getY_INLINE());
+		return;
+	}
+
+	// Civ4 Reimagined
+	if (AI_canKill() && bDanger)
 	{
 		if (AI_leaveAttack(1, 70, 140)) // was ,,175
 		{
@@ -4497,6 +4532,12 @@ void CvUnitAI::AI_cityDefenseMove()
 		if (plot()->getOwnerINLINE() == getOwnerINLINE())
 		{
 			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, 1, -1, MOVE_SAFE_TERRITORY, 1))
+			{
+				return;
+			}
+
+			// Civ4 Reimagined: Galleons and Transports have more room, but they don't leave without a defender for the settler either
+			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, -1, 0, MOVE_SAFE_TERRITORY, 1))
 			{
 				return;
 			}
@@ -4668,7 +4709,7 @@ void CvUnitAI::AI_cityDefenseExtraMove()
 /************************************************************************************************/
 
 	// Civ4 Reimagined
-	if (collateralDamage() == 0 && AI_leaveAttack(2, 55, 150))
+	if (AI_canKill() && AI_leaveAttack(2, 55, 150))
 	{
 		return;
 	}
@@ -4680,7 +4721,7 @@ void CvUnitAI::AI_cityDefenseExtraMove()
 	}
 	
 	// Civ4 Reimagined
-	if (collateralDamage() == 0 && AI_chokeDefend())
+	if (AI_canKill() && AI_chokeDefend())
 	{
 		return;
 	}
@@ -5679,9 +5720,9 @@ bool CvUnitAI::AI_greatPersonMove()
 							int iCost = pLoopCity->getProductionNeeded(eBuilding);
 							int iHurryProduction = getMaxHurryProduction(pLoopCity);
 							int iProgress = pLoopCity->getBuildingProduction(eBuilding);
-							int iProductionMultiplier = pLoopCity->getProductionMultiplier();
+							int iProductionMultiplier = pLoopCity->getBuildingProductionMultiplier(eBuilding);
 
-							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eBuilding), false, 0, iProductionMultiplier) : 0;
+							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eBuilding), false, 0, iProductionMultiplier, NO_UNIT) : 0;
 							// note: currently, it is impossible for a building to be "food production".
 							// also note that iProductionRate will return 0 if the city is in disorder. This may mess up our great person's decision - but it's a non-trivial problem to fix.
 
@@ -5731,9 +5772,9 @@ bool CvUnitAI::AI_greatPersonMove()
 							int iCost = pLoopCity->getProductionNeeded(eProject);
 							int iHurryProduction = getMaxHurryProduction(pLoopCity);
 							int iProgress = pLoopCity->getProjectProduction(eProject);
-							int iProductionMultiplier = pLoopCity->getProductionMultiplier();
+							int iProductionMultiplier = 100;
 
-							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eProject), false, 0, iProductionMultiplier) : 0;
+							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eProject), false, 0, iProductionMultiplier, NO_UNIT) : 0;
 							// note: currently, it is impossible for a building to be "food production".
 							// also note that iProductionRate will return 0 if the city is in disorder. This may mess up our great person's decision - but it's a non-trivial problem to fix.
 
@@ -11096,7 +11137,7 @@ bool CvUnitAI::AI_omniGroup(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitA
 							&& (pLoopGroup->AI_getMissionAIType() != MISSIONAI_GUARD_CITY || !pLoopGroup->plot()->isCity() || pLoopGroup->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getOwnerINLINE()) > pLoopGroup->plot()->getPlotCity()->AI_minDefenders())
 							)
 						{
-							FAssert(!pPlot->isVisibleEnemyUnit(this))
+							FAssert(isAlwaysHostile(pPlot) || !pPlot->isVisibleEnemyUnit(this)); // Civ4 Reimagined: isAlwaysHostile (our ship can share a plot with units that are only enemies of pirates)
 							if (iOurImpassableCount > 0 || AI_getUnitAIType() == UNITAI_ASSAULT_SEA)
 							{
 								int iTheirImpassableCount = 0;
@@ -11353,7 +11394,7 @@ bool CvUnitAI::AI_load(UnitAITypes eUnitAI, MissionAITypes eMissionAI, UnitAITyp
 									
 									for( int iI = 0; (iI < NUM_DIRECTION_TYPES && !bFoundEnemyPlotInRange); iI++ )
 									{
-										pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), (DirectionTypes)iI);
+										pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), (DirectionTypes)iI); // Civ4 Reimagined: the enemy's coast, not ours
 										if (pAdjacentPlot != NULL)
 										{
 											if( pAdjacentPlot->isWater() )
@@ -15344,7 +15385,7 @@ CvCity* CvUnitAI::AI_pickTargetCity(int iFlags, int iMaxPathTurns, bool bHuntBar
 									// ... except if lots of our units have a hills-attack promotion or something like that.
 									iOurOffence = getGroup()->AI_sumStrength(pLoopCity->plot());
 								}
-								FAssert(iOurOffence > 0);
+								FAssert(iOurOffence >= 0); // Civ4 Reimagined: 0 if we only have siege
 								int iTotalOffence = iOurOffence + iOffenceEnRoute;
 
 								int iValue = 0;
@@ -15429,7 +15470,7 @@ CvCity* CvUnitAI::AI_pickTargetCity(int iFlags, int iMaxPathTurns, bool bHuntBar
 									if (100 * iEnemyDefence > iBase * iTotalOffence) // an uneven comparison, just in case we can get some air support or other help somehow.
 									{
 										iValue *= bCherryPick
-											? std::max(20, (3 * iBase * iTotalOffence - iEnemyDefence) / (2*iEnemyDefence))
+											? std::max(20, (3 * iBase * iTotalOffence - iBase * iEnemyDefence) / (2*iEnemyDefence)) // Civ4 Reimagined: iBase was missing
 											: std::max(33, iBase * iTotalOffence / iEnemyDefence);
 										iValue /= 100;
 									}
@@ -15856,7 +15897,14 @@ bool CvUnitAI::AI_anyAttack(int iRange, int iOddsThreshold, int iFlags, int iMin
 	}
 	
 	// Civ4 Reimagined
-	if (collateralDamage() > 0 && (iRange > 1 || !plot()->isCity()))
+	// Units that can't kill only attack from where they stand, and only where others protect them.
+	bool bCanKill = AI_canKill();
+	for (CLLNode<IDInfo>* pUnitNode = getGroup()->headUnitNode(); pUnitNode != NULL && !bCanKill && !bFollow; pUnitNode = getGroup()->nextUnitNode(pUnitNode))
+	{
+		const CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+		bCanKill = pLoopUnit->canAttack() && pLoopUnit->combatLimit() >= 100;
+	}
+	if (!bCanKill && !plot()->isCity() && plot()->getNumDefenders(getOwnerINLINE()) <= std::max(3, getGroup()->getNumUnits()))
 		return false;
 
 	int iSearchRange = bFollow ? 1 : AI_searchRange(iRange);
@@ -15885,6 +15933,10 @@ bool CvUnitAI::AI_anyAttack(int iRange, int iOddsThreshold, int iFlags, int iMin
 
 			int iEnemyDefenders = bDeclareWar ? pLoopPlot->getNumVisiblePotentialEnemyDefenders(this) : pLoopPlot->getNumVisibleEnemyDefenders(this);
 			if (iEnemyDefenders < iMinStack)
+				continue;
+
+			// Civ4 Reimagined
+			if (!bCanKill && (stepDistance(getX_INLINE(), getY_INLINE(), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE()) > 1 || (iEnemyDefenders == 0 && !pLoopPlot->isCity())))
 				continue;
 
 			if (!atPlot(pLoopPlot) && (bFollow ? getGroup()->canMoveOrAttackInto(pLoopPlot, bDeclareWar, true) : generatePath(pLoopPlot, iFlags, true, 0, iRange)))
@@ -15995,7 +16047,7 @@ bool CvUnitAI::AI_leaveAttack(int iRange, int iOddsThreshold, int iStrengthThres
 	CvCity* pCity = plot()->getPlotCity();
 	
 	// Civ4 Reimagined
-	if (collateralDamage() > 0 && (iRange > 1 || pCity == NULL))
+	if (!AI_canKill() && (iRange > 1 || pCity == NULL))
 		return false;
 
 	if ((pCity != NULL) && (pCity->getOwnerINLINE() == getOwnerINLINE()))
@@ -17552,8 +17604,7 @@ static int estimateAndCacheCityDefence(CvPlayerAI& kPlayer, CvCity* pCity, std::
 		else
 		{
 			// If we don't have vision of the city, we should try to estimate its strength based the expected number of defenders.
-			int iUnitStr = GET_PLAYER(pCity->getOwnerINLINE()).getTypicalUnitValue(UNITAI_CITY_DEFENSE, DOMAIN_LAND) * GC.getGameINLINE().getBestLandUnitCombat() / 100;
-			iDefenceStrength = std::max(GET_TEAM(kPlayer.getTeam()).AI_getStrengthMemory(pCity->plot()), pCity->AI_neededDefenders()*iUnitStr);
+			iDefenceStrength = std::max(GET_TEAM(kPlayer.getTeam()).AI_getStrengthMemory(pCity->plot()), kPlayer.AI_expectedCityDefence(pCity)); // Civ4 Reimagined
 		}
 		city_defence_cache[pCity] = iDefenceStrength;
 	}
@@ -17590,6 +17641,8 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 	int iAmphibiousAttackStrength = 0;
 	int iLandedAttackStrength = 0;
 	int iCollateralDamageScale = estimateCollateralWeight(0, getTeam());
+	int iSiegeDamage = 0; // Civ4 Reimagined
+	int iSiegeLimit = 0; // Civ4 Reimagined
 	std::map<CvCity*, int> city_defence_cache;
 
 	std::vector<CvUnit*> aGroupCargo;
@@ -17612,7 +17665,13 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 			// depending on whether there is another group on this plot and things like that,
 			// and we can't use AI_sumStrength because that currently only works for groups.
 			// What we have here is a list of cargo units rather than a group.
-			if (pLoopUnit->canAttack())
+			// Civ4 Reimagined: Siege only weakens the defenders. It can't win on its own.
+			if (pLoopUnit->canAttack() && pLoopUnit->combatLimit() < 100)
+			{
+				iSiegeDamage += estimateSiegeDamage(pLoopUnit, 4);
+				iSiegeLimit = std::max(iSiegeLimit, pLoopUnit->combatLimit());
+			}
+			else if (pLoopUnit->canAttack())
 			{
 				int iUnitStr = pLoopUnit->currEffectiveStr(NULL, NULL);
 
@@ -17635,6 +17694,7 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 			// K-Mod end
 		}
 	}
+	iLandedAttackStrength += iLandedAttackStrength * estimateSiegeBonus(iSiegeDamage, iSiegeLimit) / 100; // Civ4 Reimagined
 
 	int iFlags = MOVE_AVOID_ENEMY_WEIGHT_3 | MOVE_DECLARE_WAR; // K-Mod
 	int iCargo = getGroup()->getCargo();
@@ -19761,8 +19821,24 @@ bool CvUnitAI::AI_searchGoldMines()
 			continue;
 		}
 
+		if (pLoopPlot->isVisibleEnemyUnit(this))
+		{
+			continue;
+		}
+
+		if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_BUILD, getGroup(), 1) > 0)
+		{
+			continue;
+		}
+
+		int iPathTurns;
+		if (!generatePath(pLoopPlot, 0, true, &iPathTurns))
+		{
+			continue;
+		}
+
 		int iValue = 10000;
-		iValue /= 1 + plotDistance(plot()->getX_INLINE(), plot()->getY_INLINE(), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE());
+		iValue /= 1 + iPathTurns;
 
 		if (iValue > iBestValue)
 		{
@@ -22722,7 +22798,7 @@ bool CvUnitAI::AI_exploreAir()
 int CvUnitAI::AI_exploreAirPlotValue( CvPlot* pPlot )
 {
 	int iValue = 0;
-	if (pPlot->isVisible(getTeam(), false))
+	if (!pPlot->isVisible(getTeam(), false)) // Civ4 Reimagined: was the other way around
 	{
 		iValue++;
 
@@ -22773,7 +22849,7 @@ bool CvUnitAI::AI_exploreAir2()
 						for (int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
 						{
 							DirectionTypes eDirection = (DirectionTypes) iI;
-							CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), eDirection);
+							CvPlot* pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), eDirection); // Civ4 Reimagined: not next to the airplane
 							if (pAdjacentPlot != NULL)
 							{
 								if( !pAdjacentPlot->isVisible(getTeam(),false) )
@@ -23888,7 +23964,7 @@ EspionageMissionTypes CvUnitAI::AI_bestPlotEspionage(PlayerTypes& eTargetPlayer,
 					iValue *= 80 + GC.getGameINLINE().getSorenRandNum(60, "AI best espionage mission");
 					iValue /= 100;
 					iValue -= iOverhead;
-					iValue -= iCost * (bBigEspionage ? 2 : 1) * iCost / std::max(1, iCost + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTargetTeam));
+					iValue -= (int)((__int64)iCost * (bBigEspionage ? 2 : 1) * iCost / std::max(1, iCost + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTargetTeam))); // the square of a high cost doesn't fit into an int
 
 					// If we can't do the mission yet, don't completely give up. It might be worth saving points for.
 					if (!kPlayer.canDoEspionageMission((EspionageMissionTypes)iMission, pSpyPlot->getOwner(), pSpyPlot, iTestData, this))
@@ -24407,6 +24483,14 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 	pBestTarget = 0;
 	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
 
+	// Civ4 Reimagined: Only use tactical nukes if we are losing or close to victory, or against somebody who nuked us
+	const bool bFirstStrike = airRange() <= 0 || GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() < -25 || kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) || kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4);
+	bool bRevenge = false;
+	for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS && !bRevenge; i = (PlayerTypes)(i+1))
+	{
+		bRevenge = GET_PLAYER(i).isAlive() && isEnemy(GET_PLAYER(i).getTeam()) && kOwner.AI_getMemoryCount(i, MEMORY_NUKED_US) > 0;
+	}
+
 	for (int iX = -iSearchRange; iX <= iSearchRange; iX++)
 	{
 		for (int iY = -iSearchRange; iY <= iSearchRange; iY++)
@@ -24447,7 +24531,7 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 						FAssert(bEnemy || pLoopPlot->getTeam() == getTeam()); // it is owned, and we aren't allowed to nuke neutrals; so it is either enemy or ours.
 						
 						// Civ4 Reimagined: Don't use nukes lightly (check only for tactical nukes, ICBM check in AI_nuke() )
-						if (airRange() > 0 && (kOwner.AI_getMemoryCount(pLoopPlot->getOwnerINLINE(), MEMORY_NUKED_US) <= 0) && (GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() >= -25) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4))
+						if (bEnemy && !bFirstStrike && kOwner.AI_getMemoryCount(pLoopPlot->getOwnerINLINE(), MEMORY_NUKED_US) <= 0)
 							bValid = false;
 
 						ImprovementTypes eImprovement = pLoopPlot->getRevealedImprovementType(getTeam(), false);
@@ -24479,7 +24563,7 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 					}
 
 					// Civ4 Reimagined: Don't use nukes lightly (check only for tactical nukes, ICBM check in AI_nuke() )
-					if (bValid && airRange() > 0 && (GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() >= -25) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4))
+					if (!bFirstStrike && !bRevenge)
 						bValid = false;
 					
 					// consider military units if the plot is visible. (todo: increase value of military units that we can chase down this turn, maybe.)

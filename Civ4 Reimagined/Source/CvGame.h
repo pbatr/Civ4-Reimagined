@@ -51,6 +51,7 @@ public:
 
 	DllExport void updatePlotGroups();
 	DllExport void updateBuildingCommerce();
+	void updateMaintenance(); // Civ4 Reimagined
 	DllExport void updateCitySight(bool bIncrement);
 	DllExport void updateTradeRoutes();
 	void updateGwPercentAnger(); // K-Mod
@@ -138,6 +139,7 @@ public:
 
 	int goldenAgeLength() const;																					// Exposed to Python
 	int victoryDelay(VictoryTypes eVictory) const;							// Exposed to Python
+	int getEventRevoltTurns(EventTypes eEvent) const; // Civ4 Reimagined
 	int getImprovementUpgradeTime(ImprovementTypes eImprovement) const;		// Exposed to Python
 
 	bool canTrainNukes() const;																		// Exposed to Python

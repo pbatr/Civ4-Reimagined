@@ -4770,14 +4770,14 @@ int CvPlot::getUpgradeTimeLeft(ImprovementTypes eImprovement, PlayerTypes ePlaye
 
 	if (ePlayer == NO_PLAYER)
 	{
-		return iUpgradeLeft;
+		return (iUpgradeLeft + 99) / 100; // Civ4 Reimagined: turns at the usual rate
 	}
 
 	iUpgradeRate = GET_PLAYER(ePlayer).getImprovementUpgradeRate();
 
 	if (iUpgradeRate == 0)
 	{
-		return iUpgradeLeft;
+		return (iUpgradeLeft + 99) / 100; // Civ4 Reimagined: turns at the usual rate
 	}
 
 	iTurnsLeft = (iUpgradeLeft / iUpgradeRate);
@@ -5266,7 +5266,6 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 	CLLNode<IDInfo>* pUnitNode;
 	CvCity* pOldCity;
 	CvCity* pNewCity;
-	CvCity* pWorkingCity;
 	CvUnit* pLoopUnit;
 	CvWString szBuffer;
 	UnitTypes eBestUnit;
@@ -5372,15 +5371,6 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 				}
 
 				updatePlotGroupBonus(false);
-
-				// Civ4 Reimagined
-				pWorkingCity = getWorkingCity();
-				if (pWorkingCity != NULL)
-				{
-					pWorkingCity->updateImprovementsInRadius(); // Civ4 Reimagined
-					pWorkingCity->updateFeatureHappiness();
-					pWorkingCity->updateFeatureCommerce(); // Civ4 Reimagined
-				}
 			}
 
 			pUnitNode = headUnitNode();
@@ -5438,14 +5428,18 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 				}
 
 				updatePlotGroupBonus(true);
+			}
 
-				// Civ4 Reimagined
-				pWorkingCity = getWorkingCity();
-				if (pWorkingCity != NULL)
+			// Civ4 Reimagined: Cities only count the plots of their owner. This also takes away the bonuses of a lost plot.
+			for (iI = 0; iI < NUM_CITY_PLOTS; ++iI)
+			{
+				CvPlot* pLoopPlot = plotCity(getX_INLINE(), getY_INLINE(), iI);
+
+				if (pLoopPlot != NULL && pLoopPlot->getPlotCity() != NULL)
 				{
-					pWorkingCity->updateImprovementsInRadius(); // Civ4 Reimagined
-					pWorkingCity->updateFeatureHappiness();
-					pWorkingCity->updateFeatureCommerce(); // Civ4 Reimagined
+					pLoopPlot->getPlotCity()->updateImprovementsInRadius();
+					pLoopPlot->getPlotCity()->updateFeatureHappiness();
+					pLoopPlot->getPlotCity()->updateFeatureCommerce();
 				}
 			}
 
@@ -6001,6 +5995,26 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 					pLoopCity->updateFeatureHealth();
 					pLoopCity->updateFeatureHappiness();
 					pLoopCity->updateFeatureCommerce(); // Civ4 Reimagined
+				}
+			}
+		}
+
+		// Civ4 Reimagined: an event can create an oasis
+		if (((eOldFeature != NO_FEATURE) && GC.getFeatureInfo(eOldFeature).isAddsFreshWater()) !=
+			  ((getFeatureType() != NO_FEATURE) && GC.getFeatureInfo(getFeatureType()).isAddsFreshWater()))
+		{
+			for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+			{
+				pLoopPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
+
+				if (pLoopPlot != NULL)
+				{
+					pLoopPlot->updateIrrigated();
+
+					if (pLoopPlot->isCity())
+					{
+						pLoopPlot->getPlotCity()->updateFreshWaterHealth();
+					}
 				}
 			}
 		}
@@ -6949,7 +6963,8 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 			if (iBonusYield > 0 && GET_PLAYER(ePlayer).getStrategicBonusYieldModifier() != 0)
 			{
 				CvBonusInfo& kBonusInfo = GC.getBonusInfo(eBonus);
-				if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0)
+				CvCity* pCapitalCity = GET_PLAYER(ePlayer).getCapitalCity();
+				if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0 && pCapitalCity != NULL && getArea() == pCapitalCity->getArea()) // only on the home continent
 				{
 					iBonusYield *= 100 + GET_PLAYER(ePlayer).getStrategicBonusYieldModifier();
 					iBonusYield /= 100;
@@ -7365,7 +7380,8 @@ void CvPlot::changeCulture(PlayerTypes eIndex, int iChange, bool bUpdate)
 {
 	if (0 != iChange)
 	{
-		setCulture(eIndex, (getCulture(eIndex) + iChange), bUpdate, true);
+		// Civ4 Reimagined: the culture of a plot decays, so events can take more than there is
+		setCulture(eIndex, std::max(0, getCulture(eIndex) + iChange), bUpdate, true);
 	}
 }
 
@@ -9417,6 +9433,16 @@ void CvPlot::doCulture()
 	int iGarrison;
 	int iCityStrength;
 
+	// Civ4 Reimagined: culture for the plots of some improvements (forts with Vassalage)
+	if (isOwned() && getImprovementType() != NO_IMPROVEMENT)
+	{
+		const int iImprovementCulture = GET_PLAYER(getOwnerINLINE()).getRadiusImprovementCommerceChange(getImprovementType(), COMMERCE_CULTURE);
+		if (iImprovementCulture != 0)
+		{
+			changeCulture(getOwnerINLINE(), iImprovementCulture, false); // updateCulture follows below
+		}
+	}
+
 	pCity = getPlotCity();
 
 	if (pCity != NULL)
@@ -9447,7 +9473,7 @@ void CvPlot::doCulture()
 						/* original bts code
 						if ((GC.getGameINLINE().getSorenRandNum(iCityStrength, "Revolt #2") > iGarrison) || pCity->isBarbarian())*/
 						// Note: Pr( [0, S+2G] > 3G) = (S-G)/(S+2*G).   c.f. (S-G)/S
-						if ((GC.getGameINLINE().getSorenRandNum(iCityStrength+2*iGarrison, "Revolt #2") > 3*iGarrison) || pCity->isBarbarian())
+						if ((GC.getGameINLINE().getSorenRandNum(std::min((int)MAX_UNSIGNED_SHORT, iCityStrength+2*iGarrison), "Revolt #2") > 3*iGarrison) || pCity->isBarbarian())
 /*
 ** K-Mod end (2 / 2)
 */
@@ -9619,7 +9645,7 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 				{
 					pArea->changeYieldRateModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 					// Civ4 Reimagined
-					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 				}
 
 				// Civ4 Reimagined
@@ -10314,28 +10340,30 @@ bool CvPlot::shouldUsePlotBuilder()
 
 int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade) const
 {
-	int iYield = 0;
+	return calculateYieldWithBuild(eBuild, eYield, getOwnerINLINE(), bWithUpgrade);
+}
 
-	bool bIgnoreFeature = false;
-	if (getFeatureType() != NO_FEATURE)
-	{
-		if (GC.getBuildInfo(eBuild).isFeatureRemove(getFeatureType()))
-		{
-			bIgnoreFeature = true;
-		}
-	}
+// Civ4 Reimagined: the yield for this player after a build, or the yield now if there is no build.
+// It matches calculateYield(), except for the additional yield of golden ages and cities.
+int CvPlot::calculateYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, PlayerTypes ePlayer, bool bWithUpgrade) const
+{
+	const bool bRemoveFeature = (eBuild != NO_BUILD && getFeatureType() != NO_FEATURE && GC.getBuildInfo(eBuild).isFeatureRemove(getFeatureType()));
 
-	iYield += calculateNatureYield(eYield, getOwnerINLINE(), bIgnoreFeature);
+	int iYield = calculateNatureYield(eYield, ePlayer, bRemoveFeature);
 
-	ImprovementTypes eImprovement = (ImprovementTypes)GC.getBuildInfo(eBuild).getImprovement();
+	ImprovementTypes eImprovement = (eBuild != NO_BUILD) ? (ImprovementTypes)GC.getBuildInfo(eBuild).getImprovement() : NO_IMPROVEMENT;
 	// K-Mod. if the build doesn't have its own improvement - use the existing one!
 	if (eImprovement == NO_IMPROVEMENT)
 	{
 		eImprovement = getImprovementType();
-		// note: unfortunately this won't account for the fact that some builds will destroy the existing improvement without creating a new one.
-		// eg. chopping a forest which has a lumbermill. I'm sorry about that. I may correct it later.
 	}
 	// K-Mod end
+
+	// Civ4 Reimagined: a forest preserve disappears with its forest
+	if (eImprovement != NO_IMPROVEMENT && bRemoveFeature && GC.getImprovementInfo(eImprovement).isRequiresFeature())
+	{
+		eImprovement = NO_IMPROVEMENT;
+	}
 
 	if (eImprovement != NO_IMPROVEMENT)
 	{
@@ -10343,54 +10371,74 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 		{
 			//in the case that improvements upgrade, use 2 upgrade levels higher for the
 			//yield calculations.
-			ImprovementTypes eUpgradeImprovement = (ImprovementTypes)GC.getImprovementInfo(eImprovement).getImprovementUpgrade();
-			if (eUpgradeImprovement != NO_IMPROVEMENT)
+			for (int iI = 0; iI < 2; iI++)
 			{
-				//unless it's commerce on a low food tile, in which case only use 1 level higher
-				// K-Mod, stuff that. Just use 2 levels.
-				//if ((eYield != YIELD_COMMERCE) || (getYield(YIELD_FOOD) >= GC.getFOOD_CONSUMPTION_PER_POPULATION()))
+				const ImprovementTypes eUpgradeImprovement = (ImprovementTypes)GC.getImprovementInfo(eImprovement).getImprovementUpgrade();
+				if (eUpgradeImprovement != NO_IMPROVEMENT)
 				{
-					ImprovementTypes eUpgradeImprovement2 = (ImprovementTypes)GC.getImprovementInfo(eUpgradeImprovement).getImprovementUpgrade();
-					if (eUpgradeImprovement2 != NO_IMPROVEMENT)
-					{
-						eUpgradeImprovement = eUpgradeImprovement2;				
-					}
+					eImprovement = eUpgradeImprovement;
 				}
 			}
-			
-			if ((eUpgradeImprovement != NO_IMPROVEMENT) && (eUpgradeImprovement != eImprovement))
-			{
-				eImprovement = eUpgradeImprovement;
-			}
 		}
-		
-		iYield += calculateImprovementYieldChange(eImprovement, eYield, getOwnerINLINE(), false);
+
+		iYield += calculateImprovementYieldChange(eImprovement, eYield, ePlayer, false);
 	}
-	
-	RouteTypes eRoute = (RouteTypes)GC.getBuildInfo(eBuild).getRoute();
+
+	const RouteTypes eNewRoute = (eBuild != NO_BUILD) ? (RouteTypes)GC.getBuildInfo(eBuild).getRoute() : NO_ROUTE;
+	const RouteTypes eRoute = (eNewRoute != NO_ROUTE) ? eNewRoute : getRouteType();
 	if (eRoute != NO_ROUTE)
 	{
-		//eImprovement = getImprovementType(); // disabled by K-Mod
-		if (eImprovement != NO_IMPROVEMENT)
+		iYield += GC.getRouteInfo(eRoute).getYieldChange(eYield);
+	}
+
+	if (eImprovement != NO_IMPROVEMENT && eRoute != getRouteType())
+	{
+		iYield += GC.getImprovementInfo(eImprovement).getRouteYieldChanges(eRoute, eYield);
+		if (getRouteType() != NO_ROUTE)
 		{
-			for (int iI = 0; iI < NUM_YIELD_TYPES; iI++)
-			{
-				iYield += GC.getImprovementInfo(eImprovement).getRouteYieldChanges(eRoute, iI);
-				if (getRouteType() != NO_ROUTE)
-				{
-					iYield -= GC.getImprovementInfo(eImprovement).getRouteYieldChanges(getRouteType(), iI);
-				}
-			}
+			iYield -= GC.getImprovementInfo(eImprovement).getRouteYieldChanges(getRouteType(), eYield);
 		}
 	}
 
+	if (ePlayer != NO_PLAYER && !isImpassable())
+	{
+		const CvCity* pWorkingCity = getWorkingCity();
+
+		if (isWater())
+		{
+			if (isLake())
+			{
+				iYield += GET_PLAYER(ePlayer).getLakePlotYield(eYield);
+			}
+			else
+			{
+				iYield += GET_PLAYER(ePlayer).getSeaPlotYield(eYield);
+				if (pWorkingCity != NULL)
+				{
+					iYield += pWorkingCity->getSeaPlotYield(eYield);
+				}
+			}
+		}
+
+		if (isRiver() && pWorkingCity != NULL)
+		{
+			iYield += pWorkingCity->getRiverPlotYield(eYield);
+		}
+	}
+
+	iYield += GC.getGameINLINE().getPlotExtraYield(m_iX, m_iY, eYield);
+
 	// K-Mod. Count the 'extra yield' for financial civs. (Don't bother with golden-age bonuses.)
-	int iThreshold = GET_PLAYER(getOwnerINLINE()).getExtraYieldThreshold(eYield);
-	if (iThreshold > 0 && iYield >= iThreshold)
-		iYield += GC.getEXTRA_YIELD();
+	if (ePlayer != NO_PLAYER)
+	{
+		const int iThreshold = GET_PLAYER(ePlayer).getExtraYieldThreshold(eYield);
+		if (iThreshold > 0 && iYield >= iThreshold)
+		{
+			iYield += GC.getEXTRA_YIELD();
+		}
+	}
 	// K-Mod end
 
-	//return iYield;
 	return std::max(0, iYield); // K-Mod - so that it matches calculateYield()
 }
 

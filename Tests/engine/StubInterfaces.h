@@ -648,3 +648,35 @@ public:
 	bool IsAllowXMLCaching() override { return {}; }
 	void MapChildren(FXml*) override {}
 };
+
+// The graphics of units and cities, which the tests do not have
+class StubEntity : public CvDLLEntityIFaceBase
+{
+public:
+	void removeEntity(CvEntity*) override {}
+	void addEntity(CvEntity*, uint uiEntAddFlags) override {}
+	void setup(CvEntity*) override {}
+	void setVisible(CvEntity*, bool) override {}
+	void createCityEntity(CvCity*) override {}
+	void createUnitEntity(CvUnit*) override {}
+	void destroyEntity(CvEntity*&, bool bSafeDelete) override {}
+	void updatePosition(CvEntity *gameEntity) override {}
+	void setupFloodPlains(CvRiver *river) override {}
+	bool IsSelected(const CvEntity*) const override { return {}; }
+	void PlayAnimation(CvEntity*, AnimationTypes eAnim, float fSpeed, bool bQueue, int iLayer, float fStartPct, float fEndPct) override {}
+	void StopAnimation(CvEntity*, AnimationTypes eAnim) override {}
+	void StopAnimation(CvEntity * ) override {}
+	void NotifyEntity(CvUnitEntity*, MissionTypes eMission) override {}
+	void MoveTo(CvUnitEntity*, const CvPlot * pkPlot ) override {}
+	void QueueMove(CvUnitEntity*, const CvPlot * pkPlot ) override {}
+	void ExecuteMove(CvUnitEntity*, float fTimeToExecute, bool bCombat ) override {}
+	void SetPosition(CvUnitEntity* pEntity, const CvPlot * pkPlot ) override {}
+	void AddMission(const CvMissionDefinition* pDefinition) override {}
+	void RemoveUnitFromBattle(CvUnit* pUnit) override {}
+	void showPromotionGlow(CvUnitEntity* pEntity, bool show) override {}
+	void updateEnemyGlow(CvUnitEntity* pEntity) override {}
+	void updatePromotionLayers(CvUnitEntity* pEntity) override {}
+	void updateGraphicEra(CvUnitEntity* pEntity, EraTypes eOldEra) override {}
+	void SetSiegeTower(CvUnitEntity *pEntity, bool show) override {}
+	bool GetSiegeTower(CvUnitEntity *pEntity) override { return {}; }
+};

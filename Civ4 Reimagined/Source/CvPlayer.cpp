@@ -928,6 +928,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iNumNukeUnits = 0; 
 	m_iNumOutsideUnits = 0; 
 	m_iFreeWorkers = 0; // Civ4 Reimagined
+	m_bComparingCivics = false; // Civ4 Reimagined
 	m_iBaseFreeUnits = 0;
 	m_iBaseFreeMilitaryUnits = 0;
 	m_iFreeUnitsPopulationPercent = 0;
@@ -3097,7 +3098,7 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 		{
 			if (iOccupationTimer > 0)
 			{
-				pNewCity->changeOccupationTimer(std::max(1, (iOccupationTimer * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getOccupyLengthPercent()) / 100)); // Civ4 Reimagined: Added gamespeed modifier
+				pNewCity->changeOccupationTimer(iOccupationTimer); // The gamespeed is already included since the conquest
 			}			
 		}
 	}
@@ -8221,6 +8222,10 @@ void CvPlayer::processBuilding(BuildingTypes eBuilding, int iChange, CvArea* pAr
 	changeTradeRoutes(GC.getBuildingInfo(eBuilding).getGlobalTradeRoutes() * iChange);
 	pArea->changeDistanceMaintenanceModifier(getID(), GC.getBuildingInfo(eBuilding).getAreaDistanceMaintenanceModifier() * iChange); // Civ4 Reimagined
 	pArea->changeCorporationMaintenanceModifier(getID(), GC.getBuildingInfo(eBuilding).getAreaCorporationMaintenanceModifier() * iChange); // Civ4 Reimagined
+	if (GC.getBuildingInfo(eBuilding).getAreaDistanceMaintenanceModifier() != 0 || GC.getBuildingInfo(eBuilding).getAreaCorporationMaintenanceModifier() != 0)
+	{
+		updateMaintenance();
+	}
 	if (GC.getBuildingInfo(eBuilding).getAreaHealth() > 0)
 	{
 		pArea->changeBuildingGoodHealth(getID(), (GC.getBuildingInfo(eBuilding).getAreaHealth() * iChange));
@@ -9594,7 +9599,7 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 		changePoliticalInstabilityProgress(iInstability, "Ideological Influence loss");
 	}
 
-	setRevolutionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100) + iAnarchyLength);
+	setRevolutionTimer(getMinTurnsBetweenChanges("MIN_REVOLUTION_TURNS") + iAnarchyLength);
 
 	if (getID() == GC.getGameINLINE().getActivePlayer())
 	{
@@ -9741,7 +9746,7 @@ void CvPlayer::convert(ReligionTypes eReligion)
 
 	setLastStateReligion(eReligion);
 
-	setConversionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_CONVERSION_TURNS")) / 100) + iAnarchyLength);
+	setConversionTimer(getMinTurnsBetweenChanges("MIN_CONVERSION_TURNS") + iAnarchyLength);
 
 	// Civ4 Reimagined
 	updateCommerce();
@@ -10061,6 +10066,16 @@ int CvPlayer::getCivicAnarchyLength(CivicTypes* paeNewCivics) const
 	iAnarchyLength /= 100;
 
 	return range(iAnarchyLength, 1, getMaxAnarchyTurns());
+}
+
+
+// Civ4 Reimagined: turns until civics or the state religion can be changed again, scaled by game speed
+int CvPlayer::getMinTurnsBetweenChanges(const char* szDefine) const
+{
+	int iTurns = GC.getDefineINT(szDefine) * std::max(0, 100 + getAnarchyModifier()) / 100;
+	iTurns = iTurns * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getAnarchyPercent() / 100;
+
+	return std::max(1, iTurns);
 }
 
 
@@ -11123,6 +11138,12 @@ void CvPlayer::changeFreeWorkers(int iChange)
 	{
 		m_iFreeWorkers = (m_iFreeWorkers + iChange);
 
+		// Civ4 Reimagined: The AI only compares civics
+		if (m_bComparingCivics)
+		{
+			return;
+		}
+
 		if (iChange > 0)
 		{
 			initFreeWorkers(iChange);
@@ -11589,7 +11610,7 @@ void CvPlayer::changeEnableSlavesCount(int iChange)
 {
 	if (iChange != 0)
 	{
-		if (m_iEnableSlavesCount <= 0 && iChange > 0) // Slavery starts
+		if (m_iEnableSlavesCount <= 0 && iChange > 0 && !m_bComparingCivics) // Slavery starts
 		{
 			setSlaveThreshold(GC.getDefineINT("SLAVE_THRESHOLD_START"));
 		}
@@ -11598,7 +11619,7 @@ void CvPlayer::changeEnableSlavesCount(int iChange)
 		FAssert(m_iEnableSlavesCount >= 0);
 		int iLoop;
 		
-		if (m_iEnableSlavesCount <= 0 && iChange < 0) // Slavery ends
+		if (m_iEnableSlavesCount <= 0 && iChange < 0 && !m_bComparingCivics) // Slavery ends
 		{
 			if (getNumSlaveUnits() > 0)
 			{
@@ -13111,10 +13132,10 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			}
 		}
 
+		// Civ4 Reimagined: before updateMaintenance, because colonies pay more
+		updateColonialCities();
 		updateMaintenance();
 		updateTradeRoutes();
-		// Civ4 Reimagined
-		updateColonialCities();
 		
 		recalculateGoldPerHappinessBonusForNewCapital(); // Civ4 Reimagined
 
@@ -13127,6 +13148,7 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 		if (pNewCapitalCity != NULL)
 		{
 			pNewCapitalCity->updateCommerce();
+			pNewCapitalCity->checkRailroadBoost(); // Civ4 Reimagined
 
 			pNewCapitalCity->setInfoDirty(true);
 		}
@@ -13593,6 +13615,8 @@ void CvPlayer::setAlive(bool bNewValue)
 				}
 			}
 		}
+
+		GC.getGameINLINE().updateMaintenance(); // Civ4 Reimagined: the average era has changed
 
 		GC.getGameINLINE().setScoreDirty(true);
 	}
@@ -14256,7 +14280,7 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 			{
 				pLoopCity->setLayoutDirty(true);
 				pLoopCity->changeMilitaryHappinessUnits(-pLoopCity->getMilitaryHappinessUnits()); //Civ4 Reimagined
-				pLoopCity->changeMilitaryHappinessUnits(pLoopCity->plot()->plotCount(PUF_isMilitaryHappiness)); //Civ4 Reimagined
+				pLoopCity->changeMilitaryHappinessUnits(pLoopCity->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, getID())); //Civ4 Reimagined
 				pLoopCity->AI_setAssignWorkDirty(true);
 			}
 		}
@@ -14288,6 +14312,8 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 				}
 			}
 		}
+
+		GC.getGameINLINE().updateMaintenance(); // Civ4 Reimagined: colonies are more expensive in later eras
 	}
 }
 
@@ -14325,6 +14351,7 @@ void CvPlayer::setLastStateReligion(ReligionTypes eNewValue)
 		updateReligionHappiness();
 		updateReligionCommerce();
 		updateBuildingCommerce();
+		updateStateReligionTempleCache(); // Civ4 Reimagined
 
 		GC.getGameINLINE().updateSecretaryGeneral();
 
@@ -14402,6 +14429,12 @@ PlayerTypes CvPlayer::getParent() const
 void CvPlayer::setParent(PlayerTypes eParent)
 {
 	m_eParent = eParent;
+}
+
+// Civ4 Reimagined: helps a colony after its independence, see splitEmpire()
+int CvPlayer::getFormerColonyCommerceModifier() const
+{
+	return (getParent() != NO_PLAYER) ? 100 : 0;
 }
 
 TeamTypes CvPlayer::getTeam() const
@@ -14618,7 +14651,7 @@ void CvPlayer::changeYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		invalidateYieldRankCache(eIndex);
 		
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -14889,6 +14922,8 @@ void CvPlayer::changeTownAdjacencyBonus(YieldTypes eIndex, int iChange)
 	if (iChange != 0)
 	{
 		m_aiTownAdjacencyBonus[eIndex] = (m_aiTownAdjacencyBonus[eIndex] + iChange);
+
+		updateYield(); // Towns that are already there
 
 		invalidateYieldRankCache(eIndex);
 		
@@ -15459,7 +15494,7 @@ void CvPlayer::changeStateReligionBuildingCommerce(CommerceTypes eIndex, int iCh
 		m_aiStateReligionBuildingCommerce[eIndex] = (m_aiStateReligionBuildingCommerce[eIndex] + iChange);
 		FAssert(getStateReligionBuildingCommerce(eIndex) >= 0);
 
-		updateCommerce(eIndex);
+		updateBuildingCommerce(); // Civ4 Reimagined: was updateCommerce, which doesn't count the buildings again
 	}
 }
 
@@ -15867,6 +15902,7 @@ void CvPlayer::changeFreeBuildingCount(BuildingTypes eIndex, int iChange)
 void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iChange)
 {
 	CvCity* pLoopCity;
+	int iFreeBuildingCount;
 	int iOldFreeBuildingCount;
 	int iLoop;
 
@@ -15875,14 +15911,13 @@ void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iC
 
 	if (iChange != 0)
 	{
-		iOldFreeBuildingCount = getFreeBuildingCount(eIndex);
-
-		m_paiFreeBuildingCount[eIndex] = (m_paiFreeBuildingCount[eIndex] + iChange);
-		FAssert(getFreeBuildingCount(eIndex) >= 0);
+		// The area has counted the change already. The count of the player is for buildings that are free everywhere.
+		iFreeBuildingCount = GC.getMapINLINE().getArea(iAreaID)->getFreeBuildingCount(getID(), eIndex);
+		iOldFreeBuildingCount = iFreeBuildingCount - iChange;
 
 		if (iOldFreeBuildingCount == 0)
 		{
-			FAssertMsg(getFreeBuildingCount(eIndex) > 0, "getFreeBuildingCount(eIndex) is expected to be greater than 0");
+			FAssertMsg(iFreeBuildingCount > 0, "iFreeBuildingCount is expected to be greater than 0");
 
 			for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
@@ -15892,7 +15927,7 @@ void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iC
 				}
 			}
 		}
-		else if (getFreeBuildingCount(eIndex) == 0)
+		else if (iFreeBuildingCount == 0)
 		{
 			FAssertMsg(iOldFreeBuildingCount > 0, "iOldFreeBuildingCount is expected to be greater than 0");
 
@@ -16578,7 +16613,31 @@ void CvPlayer::changeGreatPeopleRateChangeModifier(SpecialistTypes eIndex, int i
 	if (iChange != 0)
 	{
 		FAssertMsg(m_paiGreatPeopleRateChangeModifier != NULL, "m_paiGreatPeopleRateChangeModifier is not expected to be equal with NULL");
+		const int iOldRate = getAdditionalBaseGreatPeopleRateBySpecialist(eIndex, 1);
 		m_paiGreatPeopleRateChangeModifier[eIndex] = (m_paiGreatPeopleRateChangeModifier[eIndex] + iChange);
+		const int iRateChange = getAdditionalBaseGreatPeopleRateBySpecialist(eIndex, 1) - iOldRate;
+
+		// Specialists that are already at work. Otherwise, a city would lose more with them than it got.
+		const UnitClassTypes eUnitClass = (UnitClassTypes)GC.getSpecialistInfo(eIndex).getGreatPeopleUnitClass();
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			const int iCityChange = iRateChange * (pLoopCity->getSpecialistCount(eIndex) + pLoopCity->getFreeSpecialistCount(eIndex));
+
+			if (iCityChange != 0)
+			{
+				if (eUnitClass != NO_UNITCLASS)
+				{
+					const UnitTypes eUnit = (UnitTypes)GC.getCivilizationInfo(pLoopCity->getCivilizationType()).getCivilizationUnits(eUnitClass);
+					if (eUnit != NO_UNIT)
+					{
+						pLoopCity->changeGreatPeopleUnitRate(eUnit, iCityChange);
+					}
+				}
+
+				pLoopCity->changeBaseGreatPeopleRate(iCityChange);
+			}
+		}
 	}
 }
 
@@ -16760,7 +16819,8 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 			processCivics(getCivics(eIndex), 1);
 
 			// Civ4 Reimagined: Carthage UP
-			if (isLegacyCivic() && getLegacyCivic() == NO_CIVIC && eIndex == (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT"))
+			if (isLegacyCivic() && getLegacyCivic() == NO_CIVIC && eIndex == (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT")
+				&& eNewValue != GC.getCivilizationInfo(getCivilizationType()).getCivilizationInitialCivics(eIndex)) // the starting government has no legacy
 			{
 				setLegacyCivic(eNewValue);
 			}
@@ -18616,7 +18676,7 @@ int CvPlayer::getEspionageMissionBaseCost(EspionageMissionTypes eMission, Player
 					int iCurrent = GET_PLAYER(eTargetPlayer).getHasReligionCount(eCurrentReligion);
 					int iNew = GET_PLAYER(eTargetPlayer).getHasReligionCount(eReligion);
 					int iCitiesTarget = GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getTargetNumCities();
-					FAssert(iCurrent > 0 && iNew > 0);
+					// Civ4 Reimagined: both can be 0, if the last city with it is lost or only an ally has it
 					iMissionCost *= std::max(iCurrent, iNew) + iCitiesTarget;
 					iMissionCost /= iNew + iCitiesTarget;
 				}
@@ -19123,7 +19183,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 				bSomethingHappened = true;
 				bShowExplosion = true;
 				// K-Mod
-				if (!isHuman() || pCity->isProductionAutomated())
+				if (!pCity->isHuman() || pCity->isProductionAutomated()) // Civ4 Reimagined: the owner of the city, not of the spy
 					pCity->AI_setChooseProductionDirty(true);
 				// K-Mod end
 			}
@@ -19169,7 +19229,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 				bSomethingHappened = true;
 				bShowExplosion = true;
 				// K-Mod
-				if (!isHuman()) // not for automated cities
+				if (!pCity->isHuman()) // not for automated cities. Civ4 Reimagined: the owner of the city, not of the spy
 					pCity->AI_setChooseProductionDirty(true);
 				// K-Mod end
 			}
@@ -19440,7 +19500,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 
 			szBuffer = gDLL->getText("TXT_KEY_ESPIONAGE_TARGET_SWITCH_CIVIC", GC.getCivicInfo((CivicTypes) iCivic).getDescription()).GetCString();
 			GET_PLAYER(eTargetPlayer).setCivics((CivicOptionTypes) GC.getCivicInfo((CivicTypes) iCivic).getCivicOptionType(), (CivicTypes) iCivic);
-			GET_PLAYER(eTargetPlayer).setRevolutionTimer(std::max(1, ((100 + GET_PLAYER(eTargetPlayer).getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100));
+			GET_PLAYER(eTargetPlayer).setRevolutionTimer(GET_PLAYER(eTargetPlayer).getMinTurnsBetweenChanges("MIN_REVOLUTION_TURNS"));
 			bSomethingHappened = true;
 		}
 	}
@@ -19456,7 +19516,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 
 			szBuffer = gDLL->getText("TXT_KEY_ESPIONAGE_TARGET_SWITCH_RELIGION", GC.getReligionInfo((ReligionTypes) iReligion).getDescription()).GetCString();
 			GET_PLAYER(eTargetPlayer).setLastStateReligion((ReligionTypes) iReligion);
-			GET_PLAYER(eTargetPlayer).setConversionTimer(std::max(1, ((100 + GET_PLAYER(eTargetPlayer).getAnarchyModifier()) * GC.getDefineINT("MIN_CONVERSION_TURNS")) / 100));
+			GET_PLAYER(eTargetPlayer).setConversionTimer(GET_PLAYER(eTargetPlayer).getMinTurnsBetweenChanges("MIN_CONVERSION_TURNS"));
 			bSomethingHappened = true;
 		}
 	}
@@ -21680,6 +21740,7 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read((int*)&m_eUniquePowerBuilding); // Civ4 Reimagined
 	pStream->Read((int*)&m_eUniquePowerPromotion); // Civ4 Reimagined
 	updateTeamType(); //m_eTeamType not saved
+	m_bDisableHuman = (getID() == GC.getGameINLINE().getActivePlayer() && GC.getGameINLINE().getAIAutoPlay() > 0); // Civ4 Reimagined: the AI goes on playing
 	updateHuman();
 
 	pStream->Read(NUM_YIELD_TYPES, m_aiSeaPlotYield);
@@ -24219,7 +24280,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 		if (kEvent.getMaxPillage() > 0)
 		{
 			FAssert(kEvent.getMaxPillage() >= kEvent.getMinPillage());
-			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage(), "Pick number of event pillaged plots");
+			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage() + 1, "Pick number of event pillaged plots");
 
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
@@ -24229,7 +24290,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 				{
 					int iPlot = (j + iRandOffset) % GC.getMapINLINE().numPlotsINLINE();
 					CvPlot* pPlot = GC.getMapINLINE().plotByIndexINLINE(iPlot);
-					if (NULL != pPlot && pPlot->getOwnerINLINE() == getID() && pPlot->isCity())
+					if (NULL != pPlot && pPlot->getOwnerINLINE() == getID() && !pPlot->isCity()) // Civ4 Reimagined: cities have no improvements
 					{
 						if (NO_IMPROVEMENT != pPlot->getImprovementType() && !GC.getImprovementInfo(pPlot->getImprovementType()).isPermanent())
 						{
@@ -24292,6 +24353,19 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 				if (pLoopCity->getCultureTimes100(pLoopCity->getOwnerINLINE()) + 100 * kEvent.getCulture() > 0)
 				{
 					pLoopCity->changeCulture(pLoopCity->getOwnerINLINE(), kEvent.getCulture(), true, true);
+				}
+			}
+		}
+
+		// Civ4 Reimagined: like units, free specialists come to the city of the event or to the capital
+		CvCity* pSpecialistCity = (NULL != pCity) ? pCity : getCapitalCity();
+		if (NULL != pSpecialistCity)
+		{
+			for (int i = 0; i < GC.getNumSpecialistInfos(); ++i)
+			{
+				if (kEvent.getFreeSpecialistCount(i) > 0)
+				{
+					pSpecialistCity->changeFreeSpecialistCount((SpecialistTypes)i, kEvent.getFreeSpecialistCount(i));
 				}
 			}
 		}
@@ -25236,7 +25310,7 @@ void CvPlayer::doFamineCrisis()
 		changeUnhealthyPopulationModifier(150);
 	}
 
-	const iDisbandingUnits = getNumUnits() / 14;
+	const int iDisbandingUnits = getNumUnits() / 14;
 
 	if (iDisbandingUnits > 0)
 	{
@@ -26249,7 +26323,7 @@ bool CvPlayer::splitEmpire(int iAreaId)
 		
 		for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 		{
-			GET_PLAYER(eNewPlayer).changeCommerceRateModifier((CommerceTypes)iI, 100);
+			GET_PLAYER(eNewPlayer).changeCommerceRateModifier((CommerceTypes)iI, GET_PLAYER(eNewPlayer).getFormerColonyCommerceModifier());
 		}
 
 		GET_TEAM(getTeam()).assignVassal(GET_PLAYER(eNewPlayer).getTeam(), false);
@@ -27769,7 +27843,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 	case TRADE_RESOURCES:
 		if (bOffer)
 		{	
-			int iNumResources = GET_PLAYER(eOtherPlayer).getNumTradeableBonuses((BonusTypes)zTradeData.m_iData) + getBonusImport((BonusTypes)zTradeData.m_iData); // Civ4 Reimagined
+			int iNumResources = GET_PLAYER(eOtherPlayer).getNumAvailableBonuses((BonusTypes)zTradeData.m_iData); // Civ4 Reimagined: with the imported ones
 			if (bShowingCurrent)
 			{
 				++iNumResources;
@@ -27797,7 +27871,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 			}
 			if (NULL != pCity)
 			{
-				if (pCity->getLiberationPlayer(false) == eOtherPlayer)
+				if (pCity->getLiberationPlayer(false) == (bOffer ? getID() : eOtherPlayer)) // Civ4 Reimagined
 				{
 					szString.Format(L"%s (%s)", pCity->getName().GetCString(), gDLL->getText("TXT_KEY_LIBERATE_CITY").GetCString());
 				}
@@ -28214,8 +28288,8 @@ void CvPlayer::getUnitLayerColors(GlobeLayerUnitOptionTypes eOption, std::vector
 							if (eOption == SHOW_ENEMIES_IN_TERRITORY)
 							{
 								kIndicator.m_kColor.r = 1;
-								kIndicator.m_kColor.r = 0;
-								kIndicator.m_kColor.r = 0;
+								kIndicator.m_kColor.g = 0;
+								kIndicator.m_kColor.b = 0;
 							}
 							else
 							{
@@ -28730,6 +28804,11 @@ void CvPlayer::updateBonusRatio(bool bAlwaysUpdate)
 		{
 			pLoopCity->updateResources();
 
+			if (pLoopCity->getCorporationCount() > 0)
+			{
+				pLoopCity->updateCorporation();
+			}
+
 			if (pLoopCity->isCapital())
 			{
 				pLoopCity->updateCommerce();
@@ -28946,6 +29025,12 @@ void CvPlayer::updateIdeology()
 
 		GC.getGameINLINE().updateIdeologyCount();
 		logBBAI("new ideology: %d", (int)eBestIdeology);
+
+		// The AI only compares civics
+		if (m_bComparingCivics)
+		{
+			return;
+		}
 
 		GC.getGameINLINE().checkWarPeaceEurekas();
 
@@ -29310,7 +29395,7 @@ void CvPlayer::checkWarPeaceEurekas()
 		const ReligionTypes ourStateReligion = getStateReligion();
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			if (!GET_PLAYER((PlayerTypes)iI).isBarbarian())
+			if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 			{
 				if (GET_TEAM(getTeam()).isAtWar(GET_PLAYER((PlayerTypes)iI).getTeam()))
 				{
@@ -29331,7 +29416,7 @@ void CvPlayer::checkWarPeaceEurekas()
 		const IdeologyTypes ourIdeology = getIdeology();
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			if (!GET_PLAYER((PlayerTypes)iI).isBarbarian())
+			if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 			{
 				if (GET_TEAM(getTeam()).isAtWar(GET_PLAYER((PlayerTypes)iI).getTeam()))
 				{
@@ -30481,7 +30566,8 @@ void CvPlayer::changeTurnsToEffectFromStayingAtCivic(CivicTypes eIndex, int iCha
 				continue;
 			}
 
-			if (m_paiCivicEffect[(CivicTypes)iI] == 0)
+			// The turns of the current government go on below 0
+			if (m_paiCivicEffect[(CivicTypes)iI] <= 0)
 			{
 				iCount++;
 			}
@@ -30837,6 +30923,12 @@ void CvPlayer::setIsAlwaysReceiveGreatPeopleLateTechs(bool bNewValue)
 bool CvPlayer::isAlwaysReceiveGreatPeopleLateTechs() const
 {
 	return m_bAlwaysReceiveGreatPeopleLateTechs;
+}
+
+//Civ4 Reimagined
+bool CvPlayer::isAlwaysReceiveTechFreeUnit(TechTypes eTech) const
+{
+	return isAlwaysReceiveGreatPeopleLateTechs() && GC.getTechInfo(eTech).getEra() >= ERA_RENAISSANCE;
 }
 
 //Civ4 Reimagined
@@ -31406,11 +31498,22 @@ void CvPlayer::updateUniquePowers(EraTypes eEra)
 	}
 	else if (getCivilizationType() == (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_CARTHAGE"))
 	{
-		if (eEra == ERA_CLASSICAL)
+		if (eEra == ERA_ANCIENT)
+		{
+			setIsLegacyCivic(true);
+		}
+		else if (eEra == ERA_CLASSICAL)
 		{
 			setSpecialTradeRoutePerPlayer(true);
 			changeMercenaryCostModifier(-50);
+
+			// Saved games from before the legacy started in the Ancient Era: the current government is the first one we know.
 			setIsLegacyCivic(true);
+			const CivicOptionTypes eGovernment = (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT");
+			if (getLegacyCivic() == NO_CIVIC && getCivics(eGovernment) != GC.getCivilizationInfo(getCivilizationType()).getCivilizationInitialCivics(eGovernment))
+			{
+				setLegacyCivic(getCivics(eGovernment));
+			}
 			notifyUniquePowersChanged(true);
 		}
 	}
