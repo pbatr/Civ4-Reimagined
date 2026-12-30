@@ -115,7 +115,7 @@ static void startNetworkGame(const char* era, int seed, MapKind map)
 	startGame(era, seed, map, rules);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
-	for (int i = 1; i < 4; i++)
+	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
 		team.meet((TeamTypes)i, false);
 	if (team.canDeclareWar((TeamTypes)1))
 		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);

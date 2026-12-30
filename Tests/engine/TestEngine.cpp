@@ -376,6 +376,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 		rules = GameRules::random(atoi(getenv("ALL_RULES")));
 		rules.options.erase(std::remove(rules.options.begin(), rules.options.end(), GAMEOPTION_ONE_CITY_CHALLENGE), rules.options.end()); // most tests need several cities
 	}
+	if (getenv("TEAMS")) // players in each team, for every test
+		rules.playersPerTeam = std::max(1, atoi(getenv("TEAMS")));
 	if (const char* wraps = getenv("WRAPS")) // "X", "Y" or "XY": for every test
 	{
 		rules.wrapsX = strchr(wraps, 'X') != NULL;

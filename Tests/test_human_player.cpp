@@ -21,7 +21,7 @@ static void playAsHuman(const char* era, int turns, int clicks, int seed, MapKin
 	startGame(era, seed, mapKind, rules);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
-	for (int i = 1; i < 4; i++)
+	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
 		team.meet((TeamTypes)i, false);
 	if (team.canDeclareWar((TeamTypes)1))
 		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
@@ -49,7 +49,7 @@ static void clickEveryButton(const char* era, int seed, MapKind mapKind)
 	playTurns(2);
 	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
-	for (int i = 1; i < 4; i++)
+	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
 		team.meet((TeamTypes)i, false);
 	team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	player.setGold(100000);

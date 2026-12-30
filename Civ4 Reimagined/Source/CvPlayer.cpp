@@ -9284,7 +9284,7 @@ int CvPlayer::getResearchTurnsLeftTimes100(TechTypes eTech, bool bOverflow) cons
 				{
 					//iResearchRate += GET_PLAYER((PlayerTypes)iI).calculateResearchRate(eTech);
 					iResearchRate += std::max(1, GET_PLAYER((PlayerTypes)iI).calculateResearchRate(eTech)); // K-Mod (replacing the minimum which use to be in calculateResearchRate)
-					iOverflow += (GET_PLAYER((PlayerTypes)iI).getOverflowResearch() * calculateResearchModifier(eTech)) / 100;
+					iOverflow += (GET_PLAYER((PlayerTypes)iI).getOverflowResearch() * GET_PLAYER((PlayerTypes)iI).calculateResearchModifier(eTech)) / 100; // Civ4 Reimagined: of the team member
 				}
 			}
 		}
