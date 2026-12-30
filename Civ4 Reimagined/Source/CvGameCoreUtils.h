@@ -293,6 +293,8 @@ bool isLimitedProject(ProjectTypes eProject);													// Exposed to Python
 __int64 getBinomialCoefficient(int iN, int iK);
 int getCombatOdds(const CvUnit* pAttacker, const CvUnit* pDefender); // Exposed to Python
 int estimateCollateralWeight(const CvPlot* pPlot, TeamTypes eAttackTeam, TeamTypes eDefenceTeam = NO_TEAM); // K-Mod
+int estimateSiegeDamage(const CvUnit* pUnit, int iDefenders); // Civ4 Reimagined
+int estimateSiegeBonus(int iAverageDamage, int iMaxDamage); // Civ4 Reimagined
 
 int getEspionageModifier(TeamTypes eOurTeam, TeamTypes eTargetTeam);							// Exposed to Python
 

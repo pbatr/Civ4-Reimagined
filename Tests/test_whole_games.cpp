@@ -1,19 +1,60 @@
 #include "engine/WholeGame.h"
 #include "CvGameTextMgr.h"
 
-// Lets the AI play four civilizations. Together with --sanitize, this finds crashes and memory errors.
-static void playGame(const char* startEra, int turns, int seed, MapKind mapKind = ONE_CONTINENT)
+// Gives every player three cities and an army, and puts everyone at war with everyone else until the end.
+static void startWar()
 {
+	const int offsets[][2] = {{0, 0}, {4, 1}, {-1, 4}};
+	const UnitAITypes army[] = {UNITAI_CITY_DEFENSE, UNITAI_CITY_DEFENSE, UNITAI_CITY_DEFENSE, UNITAI_ATTACK_CITY, UNITAI_ATTACK_CITY, UNITAI_ATTACK_CITY, UNITAI_ATTACK, UNITAI_ATTACK, UNITAI_COLLATERAL, UNITAI_COUNTER};
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+		for (const int* offset : offsets)
+		{
+			CvPlot* plot = GC.getMap().plot(player.getStartingPlot()->getX() + offset[0], player.getStartingPlot()->getY() + offset[1]);
+			plot->setPlotType(PLOT_LAND);
+			CvCityAI* city = (CvCityAI*)player.initCity(plot->getX(), plot->getY(), true, true);
+			city->setPopulation(5);
+			for (int bonus = 0; bonus < GC.getNumBonusInfos(); bonus++)
+				city->changeFreeBonus((BonusTypes)bonus, 1);
+			for (UnitAITypes role : army)
+			{
+				const UnitTypes unit = city->AI_bestUnitAI(role);
+				if (unit != NO_UNIT)
+					player.initUnit(unit, plot->getX(), plot->getY(), role);
+			}
+		}
+	}
+	for (int i = 0; i < 4; i++)
+		for (int j = i + 1; j < 4; j++)
+		{
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+			GET_TEAM((TeamTypes)i).declareWar((TeamTypes)j, false, WARPLAN_TOTAL);
+			GET_TEAM((TeamTypes)i).setPermanentWarPeace((TeamTypes)j, true);
+			GET_TEAM((TeamTypes)j).setPermanentWarPeace((TeamTypes)i, true);
+		}
+}
+
+// Lets the AI play four civilizations. Together with --sanitize, this finds crashes and memory errors.
+static void playGame(const char* startEra, int turns, int seed, MapKind mapKind = ONE_CONTINENT, bool war = false)
+{
+	if (getenv("SHOW_LOG"))
+		TestEngine::onLog([](const char* line) { printf("%s", line); });
 	startGame(startEra, seed, mapKind);
+	if (war)
+		startWar();
 	checkTotals("at the start");
 	playTurns(turns);
 	checkTotals("at the end");
+	TestEngine::onLog(NULL);
 }
 
 TEST(the_ai_plays_from_the_ancient_era) { playGame("ERA_ANCIENT", 60, 1); }
 TEST(the_ai_plays_from_the_classical_era) { playGame("ERA_CLASSICAL", 30, 2); }
 TEST(the_ai_plays_from_the_renaissance) { playGame("ERA_RENAISSANCE", 20, 4); }
 TEST(the_ai_plays_from_the_modern_era) { playGame("ERA_MODERN", 15, 6); }
+TEST(the_ai_fights_a_classical_war) { playGame("ERA_CLASSICAL", 25, 1, ONE_CONTINENT, true); }
+TEST(the_ai_fights_an_industrial_war) { playGame("ERA_INDUSTRIAL", 20, 2, ONE_CONTINENT, true); }
 
 // Ships, transports, naval attacks and settlers for other islands
 TEST(the_ai_plays_on_islands_from_the_renaissance) { playGame("ERA_RENAISSANCE", 30, 3, ISLANDS); }
@@ -190,12 +231,14 @@ TEST(save_on_demand)
 }
 
 // Longer games on demand: PLAY="ERA_MEDIEVAL 200 7 0" (era, turns, seed, islands) python3 Tests/run_tests.py --sanitize game_on_demand
+// WAR=1 puts everyone at war from the start.
+// SHOW_TURNS=1 prints the state of each player every turn, SHOW_LOG=1 what the AI writes to its log and the result of every battle.
 TEST(game_on_demand)
 {
 	char era[50];
 	int turns, seed, islands;
 	if (getenv("PLAY") && sscanf(getenv("PLAY"), "%49s %d %d %d", era, &turns, &seed, &islands) == 4)
-		playGame(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
+		playGame(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT, getenv("WAR") != NULL);
 }
 
 // RULES="ERA_MEDIEVAL 60 7 0" (like PLAY): with random rules
