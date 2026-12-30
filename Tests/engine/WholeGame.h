@@ -6,7 +6,7 @@ enum MapKind { ONE_CONTINENT, ISLANDS };
 
 // Starts a game of four AI civilizations on a random map. The seed decides which ones.
 // ISLANDS: every civilization has an island of its own, and there are small free islands.
-void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT);
+void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
 void playTurns(int turns);
 
 // The parts of a saved game, so that a difference in one of them doesn't hide the others.

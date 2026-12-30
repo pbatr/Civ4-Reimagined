@@ -305,6 +305,8 @@ TEST(explanations_of_trade_routes_add_up)
 	int routes = 0;
 	for (int step = 0; step < 2; step++)
 	{
+		if (step > 0 && GET_TEAM((TeamTypes)3).isAlive() && !GET_TEAM((TeamTypes)3).isAVassal())
+			GET_TEAM((TeamTypes)3).setVassal((TeamTypes)0, true, false); // colonies and liberated colonies
 		for (int i = 0; i < 4; i++)
 		{
 			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);

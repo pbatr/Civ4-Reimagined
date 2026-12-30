@@ -20,10 +20,11 @@ TEST(the_ai_plays_on_islands_from_the_renaissance) { playGame("ERA_RENAISSANCE",
 TEST(the_ai_plays_on_islands_from_the_modern_era) { playGame("ERA_MODERN", 20, 8, ISLANDS); }
 
 // Everything that matters must be in the saved game: loading it must not change how the game goes on.
-static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed, MapKind mapKind = ONE_CONTINENT)
+static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed, MapKind mapKind = ONE_CONTINENT,
+	const TestEngine::GameRules& rules = TestEngine::GameRules())
 {
 	SavedGame saved, savedAgain, continued, loaded;
-	startGame(startEra, seed, mapKind);
+	startGame(startEra, seed, mapKind, rules);
 	playTurns(turnsBefore);
 	saveGame(saved);
 	playTurns(turnsAfter);
@@ -86,6 +87,12 @@ TEST(a_loaded_game_goes_on_like_before)
 	playSaveAndLoad("ERA_RENAISSANCE", 5, 4, 4);
 }
 
+TEST(a_loaded_game_with_other_rules_goes_on_like_before)
+{
+	playSaveAndLoad("ERA_CLASSICAL", 10, 5, 5, ONE_CONTINENT, TestEngine::GameRules::random(5));
+	playSaveAndLoad("ERA_INDUSTRIAL", 4, 3, 7, ISLANDS, TestEngine::GameRules::random(7));
+}
+
 // Otherwise, a multiplayer game goes out of sync when only one of the players has played another game before.
 TEST(a_new_game_does_not_depend_on_the_game_before)
 {
@@ -128,13 +135,33 @@ TEST(units_keep_the_effects_of_their_promotions_after_loading)
 	CHECK(std::wstring(before.getCString()) == after.getCString());
 }
 
-// On demand, for example: SAVE="ERA_MODERN 6 4 9 1" (era, turns before and after saving, seed, islands)
+// Random game options, speed, difficulty, world size and leaders
+static void playWithRandomRules(const char* startEra, int turns, int seed, MapKind mapKind = ONE_CONTINENT)
+{
+	const TestEngine::GameRules rules = TestEngine::GameRules::random(seed);
+	if (getenv("SHOW_TURNS"))
+		printf("%s\n", rules.describe().c_str());
+	startGame(startEra, seed, mapKind, rules);
+	checkTotals("at the start");
+	playTurns(turns);
+	checkTotals("at the end");
+	showExplanations();
+}
+
+TEST(the_ai_plays_with_other_rules)
+{
+	playWithRandomRules("ERA_CLASSICAL", 25, 1);
+	playWithRandomRules("ERA_INDUSTRIAL", 10, 2, ISLANDS);
+}
+
+// On demand, for example: SAVE="ERA_MODERN 6 4 9 1" (era, turns before and after saving, seed, islands); RANDOM_RULES=1
 TEST(save_on_demand)
 {
 	char era[50];
 	int before, after, seed, islands;
 	if (getenv("SAVE") && sscanf(getenv("SAVE"), "%49s %d %d %d %d", era, &before, &after, &seed, &islands) == 5)
-		playSaveAndLoad(era, before, after, seed, islands ? ISLANDS : ONE_CONTINENT);
+		playSaveAndLoad(era, before, after, seed, islands ? ISLANDS : ONE_CONTINENT,
+			getenv("RANDOM_RULES") ? TestEngine::GameRules::random(seed) : TestEngine::GameRules());
 }
 
 // Longer games on demand: PLAY="ERA_MEDIEVAL 200 7 0" (era, turns, seed, islands) python3 Tests/run_tests.py --sanitize game_on_demand
@@ -144,4 +171,13 @@ TEST(game_on_demand)
 	int turns, seed, islands;
 	if (getenv("PLAY") && sscanf(getenv("PLAY"), "%49s %d %d %d", era, &turns, &seed, &islands) == 4)
 		playGame(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
+}
+
+// RULES="ERA_MEDIEVAL 60 7 0" (like PLAY): with random rules
+TEST(random_rules_on_demand)
+{
+	char era[50];
+	int turns, seed, islands;
+	if (getenv("RULES") && sscanf(getenv("RULES"), "%49s %d %d %d", era, &turns, &seed, &islands) == 4)
+		playWithRandomRules(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
 }

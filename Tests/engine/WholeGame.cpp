@@ -53,7 +53,7 @@ static void createMap(MapKind mapKind)
 	GC.getGame().setFinalInitialized(true);
 }
 
-void startGame(const char* startEra, int seed, MapKind mapKind)
+void startGame(const char* startEra, int seed, MapKind mapKind, const TestEngine::GameRules& rules)
 {
 	std::vector<const char*> playable, civilizations;
 	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
@@ -62,7 +62,7 @@ void startGame(const char* startEra, int seed, MapKind mapKind)
 	for (int i = 0; i < 4; i++)
 		civilizations.push_back(playable[(seed * 4 + i) % playable.size()]);
 
-	TestEngine::newGame(civilizations, startEra, 28, seed);
+	TestEngine::newGame(civilizations, startEra, 28, seed, rules);
 	createMap(mapKind);
 	const int starts[][2] = {{6, 6}, {20, 6}, {6, 20}, {20, 20}};
 	for (int i = 0; i < 4; i++)

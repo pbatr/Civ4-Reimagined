@@ -7043,7 +7043,8 @@ int CvPlayerAI::AI_obsoleteBuildingPenalty(TechTypes eTech, bool bConstCache) co
 int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bEnablesWonder) const
 {
 	PROFILE_FUNC();
-	FAssertMsg(!isAnarchy(), "AI_techBuildingValue should not be used while in anarchy. Results will be inaccurate.");
+	// Civ4 Reimagined: humans get their recommended technologies during anarchy too
+	FAssertMsg(!isAnarchy() || isHuman(), "AI_techBuildingValue should not be used while in anarchy. Results will be inaccurate.");
 
 	long iTotalValue = 0;
 	std::vector<const CvCity*> relevant_cities; // (this will be populated when we find a building that needs to be evaluated)
@@ -7121,7 +7122,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian(), "No revelent cities in AI_techBuildingValue");
+				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
 				return 0;
 			}
 		}
@@ -7248,7 +7249,8 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 {
 	PROFILE_FUNC();
-	FAssertMsg(!isAnarchy(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
+	// Civ4 Reimagined: humans get their recommended technologies during anarchy too
+	FAssertMsg(!isAnarchy() || isHuman(), "AI_techProjectValue should not be used while in anarchy. Results will be inaccurate.");
 
 	// Civ4 Reimagined: Barbarians can't create projects, and rating The Internet for them overflows.
 	if (isBarbarian())
@@ -7299,7 +7301,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian(), "No revelent cities in AI_techBuildingValue");
+				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
 				return 0;
 			}
 		}
