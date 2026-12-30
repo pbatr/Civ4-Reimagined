@@ -166,3 +166,23 @@ TEST(revolts_are_as_likely_as_shown)
 	const double error = sqrt(shown * (1 - shown) / turns);
 	CHECK(fabs((double)revolts / turns - shown) < 5 * error);
 }
+
+// A colony that gets a city from its mother country also gets half of its culture, and spreads it on the land around.
+TEST(the_new_owner_of_a_legendary_city_spreads_culture_everywhere_around)
+{
+	CvCity* city = threatenedCity(100000, 0);
+	GC.getInitCore().setGameSpeed(type<GameSpeedTypes>("GAMESPEED_MARATHON")); // Culture levels need the most culture there.
+	const int legendary = CvCity::getCultureThreshold((CultureLevelTypes)(GC.getNumCultureLevelInfos() - 1));
+	city->setCulture((PlayerTypes)1, legendary, false, true);
+	CvPlot* center = city->plot();
+	center->setCulture((PlayerTypes)2, 0, false, false);
+	player(2).setParent((PlayerTypes)1);
+	city->liberate(false);
+	city = center->getPlotCity();
+	CHECK_EQUAL(2, (int)city->getOwner());
+	CHECK_EQUAL(legendary / 2, city->getCulture((PlayerTypes)2));
+	const int inCity = center->getCulture((PlayerTypes)2), nextToCity = plotXY(center->getX(), center->getY(), 1, 0)->getCulture((PlayerTypes)2), farAway = plotXY(center->getX(), center->getY(), 4, 0)->getCulture((PlayerTypes)2);
+	CHECK(farAway > legendary / 2);
+	CHECK(nextToCity > farAway);
+	CHECK(inCity > nextToCity);
+}
