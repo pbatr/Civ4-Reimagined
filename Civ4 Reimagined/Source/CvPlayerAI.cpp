@@ -17731,7 +17731,7 @@ int CvPlayerAI::AI_espionageVal(PlayerTypes eTargetPlayer, EspionageMissionTypes
 					{
 						//iValue += 2*GET_PLAYER(eTargetPlayer).AI_bonusVal(eBonus, -1); // was 1*
 						// Civ4 Reimagined: Value of AI_bonusVal is per city
-						iValue += getNumCities() * 2 * GET_PLAYER(eTargetPlayer).AI_bonusVal(eBonus, -1);
+						iValue += GET_PLAYER(eTargetPlayer).getNumCities() * 2 * GET_PLAYER(eTargetPlayer).AI_bonusVal(eBonus, -1);
 						
 						int iTempValue = 0;
 						if (NULL != pPlot->getWorkingCity())
