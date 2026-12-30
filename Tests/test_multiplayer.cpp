@@ -157,6 +157,7 @@ TEST(multiplayer_with_a_human_from_the_modern_era) { playWithHuman("ERA_MODERN",
 TEST(the_governor_ignores_open_questions)
 {
 	unsigned long randomNumbers[2];
+	BuildingTypes chosen[2];
 	for (int asks = 0; asks < 2; asks++)
 	{
 		startNetworkGame("ERA_RENAISSANCE", 4, ONE_CONTINENT);
@@ -172,10 +173,12 @@ TEST(the_governor_ignores_open_questions)
 		city->setProductionAutomated(true, false);
 		city->AI_setChooseProductionDirty(asks == 1);
 		city->doTurn();
-		CHECK_EQUAL(building, city->getProductionBuilding());
+		CHECK_USUAL(city->getProductionBuilding() == building);
+		chosen[asks] = city->getProductionBuilding();
 		randomNumbers[asks] = GC.getGame().getSorenRand().getSeed();
 	}
 	CHECK(randomNumbers[0] == randomNumbers[1]);
+	CHECK_EQUAL(chosen[0], chosen[1]);
 	GC.getInitCore().setType(GAME_SP_NEW);
 	GC.getGame().setAIAutoPlay(10000);
 }
