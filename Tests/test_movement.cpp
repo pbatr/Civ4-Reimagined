@@ -129,3 +129,27 @@ TEST(ships_arrive_in_the_shown_number_of_turns)
 	for (const char* civilization : {"CIVILIZATION_ENGLAND", "CIVILIZATION_PORTUGAL"})
 		checkMovement(civilization, "ERA_RENAISSANCE", ISLANDS, 3, SHIPS);
 }
+
+// The AI waits for units that are on their way, but not for those that can't come.
+TEST(units_without_a_path_are_not_expected)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_MODERN");
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	player.found(5, 5);
+	CvUnit* waiting = player.initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 5);
+	MissionAITypes mission = MISSIONAI_PICKUP;
+	for (const bool ship : {false, true})
+	{
+		CvUnit* coming = player.initUnit(type<UnitTypes>(ship ? "UNIT_GALLEY" : "UNIT_WARRIOR"), 8, ship ? 0 : 5);
+		coming->getGroup()->AI_setMissionAI(mission, waiting->plot(), waiting);
+		for (const bool moved : {false, true})
+		{
+			if (moved)
+				coming->finishMoves();
+			CHECK_EQUAL(1, player.AI_unitTargetMissionAIs(waiting, mission));
+			CHECK_EQUAL(ship ? 0 : 1, player.AI_unitTargetMissionAIs(waiting, &mission, 1, NULL, 10));
+			CHECK_EQUAL(0, player.AI_unitTargetMissionAIs(waiting, &mission, 1, NULL, 0));
+		}
+		coming->kill(false);
+	}
+}

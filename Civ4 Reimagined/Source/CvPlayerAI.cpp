@@ -14825,8 +14825,12 @@ int CvPlayerAI::AI_unitTargetMissionAIs(CvUnit* pUnit, MissionAITypes* aeMission
 
 				if( iMaxPathTurns >= 0 && (pUnit->plot() != NULL) && (pLoopSelectionGroup->plot() != NULL))
 				{
-					pLoopSelectionGroup->generatePath(pLoopSelectionGroup->plot(), pUnit->plot(), 0, false, &iPathTurns);
-					if( !(pLoopSelectionGroup->canAllMove()) )
+					// Civ4 Reimagined: Without a path, adding a turn to MAX_INT made it negative, so that the group seemed to arrive immediately.
+					if( !pLoopSelectionGroup->generatePath(pLoopSelectionGroup->plot(), pUnit->plot(), 0, false, &iPathTurns) )
+					{
+						iPathTurns = MAX_INT;
+					}
+					else if( !(pLoopSelectionGroup->canAllMove()) )
 					{
 						iPathTurns++;
 					}
