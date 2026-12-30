@@ -27842,20 +27842,17 @@ int CvPlayerAI::AI_getBonusRatioModfierValue(const int iModifier) const
 	{
 		if (pCapital->hasBonus((BonusTypes)iI))
 		{
+			// The value of a resource is capped at 100, like in CvPlayer::getBonusValueTimes100
 			const int iNumBonus = pCapital->getNumBonuses((BonusTypes)iI);
+			const int iValueChange = std::min(100, iNewRatio * iNumBonus) - std::min(100, iCurrentRatio * iNumBonus);
 			if (GC.getBonusInfo((BonusTypes)iI).getHappiness() > 0 || GC.getBonusInfo((BonusTypes)iI).getHealth() > 0)
 			{
-				const int iCurrentBonusHappiness = GC.getBonusInfo((BonusTypes)iI).getHappiness() * iNumBonus * iCurrentRatio;
-				const int iNewBonusHappiness     = GC.getBonusInfo((BonusTypes)iI).getHappiness() * iNumBonus * iNewRatio;
-				iHappinessChange += iNewBonusHappiness - iCurrentBonusHappiness;
-
-				const int iCurrentBonusHealth = GC.getBonusInfo((BonusTypes)iI).getHealth() * iNumBonus * iCurrentRatio;
-				const int iNewBonusHealth     = GC.getBonusInfo((BonusTypes)iI).getHealth() * iNumBonus * iNewRatio;
-				iHealthChange += iNewBonusHealth - iCurrentBonusHealth;
-			} 
+				iHappinessChange += GC.getBonusInfo((BonusTypes)iI).getHappiness() * iValueChange;
+				iHealthChange += GC.getBonusInfo((BonusTypes)iI).getHealth() * iValueChange;
+			}
 			else // strategic resource... this is a bit of a stretch because we are missing some resources like ivory
 			{
-				iProductionDifference += AI_baseBonusVal((BonusTypes)iI) * (std::max(100, iNewRatio * iNumBonus) - std::max(100, iCurrentRatio * iNumBonus));
+				iProductionDifference += AI_baseBonusVal((BonusTypes)iI) * iValueChange;
 			}
 		}
 	}

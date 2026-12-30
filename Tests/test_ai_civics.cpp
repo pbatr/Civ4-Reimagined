@@ -147,3 +147,33 @@ TEST(france_has_no_revolution_while_it_compares_civics)
 	CHECK(france.isGoldenAge());
 	CHECK(!france.isFrenchRevolution());
 }
+
+// The game caps the value of a resource at 100%, no matter how many of them there are.
+TEST(the_ai_values_a_better_resource_ratio_only_up_to_the_cap)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayerAI& p = player(0);
+	CvCity* city = p.initCity(5, 5, false, false);
+	city->setPopulation(20);
+	p.changeTechValue(20 * 50 - p.getTechValue());
+	p.updateBonusRatio(true);
+	CHECK_EQUAL(p.getBonusRatio(), 50);
+	CHECK_EQUAL(p.AI_getBonusRatioModfierValue(100), 0); // no resources
+
+	const std::vector<std::vector<const char*>> groups = {{"BONUS_IRON", "BONUS_HORSE", "BONUS_COPPER"}, {"BONUS_SILK", "BONUS_FUR", "BONUS_GEMS", "BONUS_WHEAT", "BONUS_CORN"}};
+	for (const auto& group : groups)
+	{
+		for (const char* bonus : group)
+			city->changeNumBonuses(type<BonusTypes>(bonus), 1);
+		const int one = p.AI_getBonusRatioModfierValue(100);
+		for (const char* bonus : group)
+			city->changeNumBonuses(type<BonusTypes>(bonus), 1);
+		const int two = p.AI_getBonusRatioModfierValue(100);
+		for (const char* bonus : group)
+			city->changeNumBonuses(type<BonusTypes>(bonus), -2);
+		if (getenv("SHOW_TURNS"))
+			printf("%s: one %d, two %d\n", group[0], one, two);
+		CHECK(one > 0 || group[0] == std::string("BONUS_IRON")); // Strategic resources only count in larger empires.
+		CHECK_EQUAL(two, 0); // Two of them already have the full value.
+	}
+}
