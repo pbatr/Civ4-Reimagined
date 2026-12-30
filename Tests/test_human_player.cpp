@@ -15,14 +15,16 @@ static void giveUnits(CvPlayer& player)
 	}
 }
 
-static void playAsHuman(const char* era, int turns, int clicks, int seed, MapKind mapKind = ONE_CONTINENT)
+static void playAsHuman(const char* era, int turns, int clicks, int seed, MapKind mapKind = ONE_CONTINENT,
+	const TestEngine::GameRules& rules = TestEngine::GameRules())
 {
-	startGame(era, seed, mapKind);
+	startGame(era, seed, mapKind, rules);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
 	for (int i = 1; i < 4; i++)
 		team.meet((TeamTypes)i, false);
-	team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	if (team.canDeclareWar((TeamTypes)1))
+		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	giveUnits(GET_PLAYER((PlayerTypes)0));
 	HumanPlayer human(seed);
 	human.playTurns(turns, clicks);
@@ -105,11 +107,12 @@ TEST(a_human_plays_from_the_ancient_era) { playAsHuman("ERA_ANCIENT", 30, 30, 1)
 TEST(a_human_plays_from_the_modern_era) { playAsHuman("ERA_MODERN", 8, 60, 6, ISLANDS); }
 TEST(a_human_plays_from_the_future_era) { playAsHuman("ERA_FUTURE", 3, 120, 6, ISLANDS); }
 
-// For example: HUMAN="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands)
+// For example: HUMAN="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands). RANDOM_RULES=1 adds random rules.
 TEST(human_on_demand)
 {
 	char era[50];
 	int turns, clicks, seed, islands;
 	if (getenv("HUMAN") && sscanf(getenv("HUMAN"), "%49s %d %d %d %d", era, &turns, &clicks, &seed, &islands) == 5)
-		playAsHuman(era, turns, clicks, seed, islands ? ISLANDS : ONE_CONTINENT);
+		playAsHuman(era, turns, clicks, seed, islands ? ISLANDS : ONE_CONTINENT,
+			getenv("RANDOM_RULES") ? TestEngine::GameRules::random(seed) : TestEngine::GameRules());
 }

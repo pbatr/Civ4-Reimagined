@@ -20,6 +20,7 @@ static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const
 static void checkAdvancedStart(const char* era, int seed, bool roads)
 {
 	startGame(era, seed);
+	GC.getGame().setOption(GAMEOPTION_ADVANCED_START, true);
 	playTurns(3);
 	HumanPlayer human(seed);
 	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
@@ -77,6 +78,7 @@ TEST(advanced_start_in_the_renaissance) { checkAdvancedStart("ERA_RENAISSANCE", 
 static void checkAdvancedStartOfTheAI(const char* era, int seed, int points, MapKind mapKind)
 {
 	startGame(era, seed, mapKind);
+	GC.getGame().setOption(GAMEOPTION_ADVANCED_START, true);
 	for (int i = 0; i < 4; i++)
 	{
 		GET_PLAYER((PlayerTypes)i).killUnits();

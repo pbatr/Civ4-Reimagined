@@ -65,3 +65,83 @@ TEST(the_ai_can_rate_late_units_in_a_productive_city)
 		CHECK(city->AI_bestUnitAI(UNITAI_ATTACK) != NO_UNIT);
 	}
 }
+
+static void giveTechs(CvPlayerAI& p, const char* lastEra)
+{
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).getEra() <= type<EraTypes>(lastEra))
+			GET_TEAM(p.getTeam()).setHasTech((TechTypes)i, true, p.getID(), false, false);
+}
+
+static CvCity* mercenaryPort()
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL", 40);
+	CvCity* city = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !city; i++)
+		if (GC.getMap().plotByIndex(i)->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+			city = GET_PLAYER((PlayerTypes)1).initCity(GC.getMap().plotByIndex(i)->getX(), GC.getMap().plotByIndex(i)->getY(), true, true);
+	city->setPopulation(6);
+	return city;
+}
+
+static void setMercenaries(CvPlayerAI& p, bool on)
+{
+	const CivicTypes mercenaries = type<CivicTypes>("CIVIC_MERCENARIES");
+	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(mercenaries).getCivicOptionType();
+	p.setCivics(option, on ? mercenaries : (CivicTypes)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationInitialCivics(option));
+}
+
+// With the Mercenaries civic, cities can hire units without the resources. They can still build everything else.
+TEST(mercenaries_do_not_replace_the_units_a_city_can_build)
+{
+	CvCity* city = mercenaryPort();
+	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
+	int more = 0;
+	for (const char* era : {"ERA_MEDIEVAL", "ERA_RENAISSANCE", "ERA_INDUSTRIAL", "ERA_MODERN"})
+	{
+		giveTechs(p, era);
+		setMercenaries(p, false);
+		std::vector<bool> before;
+		for (int i = 0; i < GC.getNumUnitInfos(); i++)
+			before.push_back(city->canTrain((UnitTypes)i));
+		setMercenaries(p, true);
+		for (int i = 0; i < GC.getNumUnitInfos(); i++)
+		{
+			if (before[i] && !city->canTrain((UnitTypes)i))
+				failTest(__FILE__, __LINE__, std::string(era) + ": can't build " + GC.getUnitInfo((UnitTypes)i).getType() + " anymore");
+			more += !before[i] && city->canTrain((UnitTypes)i);
+		}
+	}
+	CHECK(more > 20);
+}
+
+// The AI can't pay for mercenaries here. It should build weaker units then, and not nothing at all.
+TEST(the_ai_builds_weaker_units_when_a_resource_is_missing)
+{
+	CvCity* city = mercenaryPort();
+	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
+	setMercenaries(p, true);
+	int withoutResource = 0;
+	for (const char* era : {"ERA_MEDIEVAL", "ERA_RENAISSANCE", "ERA_INDUSTRIAL", "ERA_MODERN"})
+	{
+		giveTechs(p, era);
+		p.setGold(0);
+		for (int i = 0; i < NUM_UNITAI_TYPES; i++)
+		{
+			const UnitAITypes task = (UnitAITypes)i;
+			bool possible = false;
+			for (int j = 0; j < GC.getNumUnitClassInfos(); j++)
+			{
+				const UnitTypes unit = (UnitTypes)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationUnits(j);
+				if (unit == NO_UNIT || !city->canTrain(unit) || p.AI_unitValue(unit, task, city->area()) <= 0)
+					continue;
+				possible |= city->getUnitProductionMultiplier(unit) > 0;
+				withoutResource += city->getUnitProductionMultiplier(unit) == 0;
+			}
+			const UnitTypes best = city->AI_bestUnitAI(task);
+			if (possible && (best == NO_UNIT || city->getUnitProductionMultiplier(best) == 0))
+				failTest(__FILE__, __LINE__, std::string(era) + ": the AI finds no unit for task " + std::to_string(i));
+		}
+	}
+	CHECK(withoutResource > 20);
+}

@@ -938,6 +938,12 @@ void CvSelectionGroup::startMission()
 				case MISSION_SKIP:
 					// If the unit has some particular purpose for its 'skip' mission, automatically unload it.
 					// (eg. if a unit in a boat wants to do MISSIONAI_GUARD_CITY; we should unload it here.)
+					// Civ4 Reimagined: Only for the AI. The group of a human can still have a purpose from an AI that played before.
+					if (!AI_isControlled())
+					{
+						pUnitNode = 0;
+						break;
+					}
 					switch (AI_getMissionAIType())
 					{
 					case NO_MISSIONAI:
@@ -4321,6 +4327,10 @@ void CvSelectionGroup::setAutomateType(AutomateTypes eNewValue)
 		// if canceling automation, cancel on cargo as well
 		if (eNewValue == NO_AUTOMATE)
 		{
+			// Civ4 Reimagined: The plans of the automation end with it. Otherwise other automated units would still count on them,
+			// and "skip" could unload the group from its ship.
+			AI_setMissionAI(NO_MISSIONAI, NULL, NULL);
+
 			CvPlot* pPlot = plot();
 			if (pPlot != NULL)
 			{

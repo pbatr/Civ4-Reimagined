@@ -142,3 +142,71 @@ TEST(peace_with_the_worst_enemy)
 		CHECK(player(1).AI_considerOffer((PlayerTypes)0, &peace, &peace));
 	}
 }
+
+// Only the computer of the human player shows the trade screen. If offers without a result changed the game, it would run out of sync.
+static void talkAboutEverything(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	for (int i = 1; i < 4; i++)
+	{
+		team(0).meet((TeamTypes)i, false);
+		player(i).setGold(500);
+	}
+	const HumanPlayer human(seed);
+	SavedGame before, after;
+	calculateCityRanks();
+	saveGame(before);
+	int offers = 0;
+	for (int i = 1; i < 4; i++)
+	{
+		offers += offerEverything(0, i);
+		for (const TradeData& item : tradeTable(0, i))
+			player(0).getTradeDenial((PlayerTypes)i, item);
+		for (const TradeData& item : tradeTable(i, 0))
+			player(i).getTradeDenial((PlayerTypes)0, item);
+		player(i).AI_isWillingToTalk((PlayerTypes)0);
+	}
+	saveGame(after);
+	checkEqual(before, after, "after talking");
+	CHECK(offers > 0);
+}
+
+TEST(talking_changes_nothing_in_the_renaissance) { talkAboutEverything("ERA_RENAISSANCE", 8, 4); }
+TEST(talking_changes_nothing_in_the_modern_era) { talkAboutEverything("ERA_MODERN", 5, 6); }
+
+// The diplomacy screen shows what a player has twice: in the owner's list, and on the table once it's offered. For the
+// table, it asks the other player for the text.
+TEST(diplomacy_screen_shows_the_same_on_the_table)
+{
+	start(3);
+	gDLL->addText("TXT_KEY_TRADE_RESOURCE", L"%s1 (%d2)", L"", L"");
+	const BonusTypes iron = type<BonusTypes>("BONUS_IRON");
+	player(0).changeBonusImport(iron, 3);
+	player(1).changeBonusImport(iron, 1);
+	int loop;
+	CvCity* city = player(1).firstCity(&loop);
+	while (city && city->isCapital())
+		city = player(1).nextCity(&loop);
+	CHECK(city);
+	const int x = city->getX(), y = city->getY();
+	city->setCulture((PlayerTypes)1, 100000, false, false);
+	player(0).acquireCity(city, false, true, false);
+	city = GC.getMap().plot(x, y)->getPlotCity();
+	CHECK_EQUAL(1, (int)city->getLiberationPlayer(false));
+
+	CvWString listed, offered;
+	CvString icon;
+	const TradeData cityItem = listOf(TRADE_CITIES, city->getID()).head()->m_data, ironItem = listOf(TRADE_RESOURCES, iron).head()->m_data;
+	for (int to = 1; to < 4; to++)
+	{
+		CHECK(player(0).getItemTradeString((PlayerTypes)to, false, false, cityItem, listed, icon));
+		CHECK(player(to).getItemTradeString((PlayerTypes)0, true, false, cityItem, offered, icon));
+		CHECK_EQUAL(to == 1, listed.find(L"TXT_KEY_LIBERATE_CITY") != std::wstring::npos);
+		CHECK(listed == offered);
+		CHECK(player(0).getItemTradeString((PlayerTypes)to, false, false, ironItem, listed, icon));
+		CHECK(player(to).getItemTradeString((PlayerTypes)0, true, false, ironItem, offered, icon));
+		CHECK_EQUAL(player(0).getNumAvailableBonuses(iron), std::stoi(listed.substr(listed.find(L"(") + 1)));
+		CHECK_EQUAL(player(0).getNumAvailableBonuses(iron), std::stoi(offered.substr(offered.find(L"(") + 1)));
+	}
+}

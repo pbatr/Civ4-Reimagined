@@ -952,6 +952,16 @@ bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* 
 				{
 					int iValue = pCity->AI_getBestBuildValue(iI);
 
+					// Civ4 Reimagined: The value is 1 if the plot yields more as it is now. Workers without other work built it anyway, and built the old improvement again soon after.
+					if (iValue <= 1 && pLoopPlot->getImprovementType() != NO_IMPROVEMENT && pCity->AI_getBestBuild(iI) != NO_BUILD)
+					{
+						const ImprovementTypes eNewImprovement = (ImprovementTypes)GC.getBuildInfo(pCity->AI_getBestBuild(iI)).getImprovement();
+						if (eNewImprovement != NO_IMPROVEMENT && GC.getImprovementInfo(eNewImprovement).getHappiness() <= 0 && pCity->getImprovementFreeSpecialists(eNewImprovement) <= 0)
+						{
+							continue;
+						}
+					}
+
 					if (iValue > iBestValue)
 					{
 						BuildTypes eBuild = pCity->AI_getBestBuild(iI);
@@ -1424,6 +1434,7 @@ void CvUnitAI::AI_settleMove()
 	}
 
 	int iAreaBestFoundValue = 0;
+	int iAreaBestFreeValue = 0; // Civ4 Reimagined: without the sites other settlers are heading to
 	int iOtherBestFoundValue = 0;
 
 	for (int iI = 0; iI < kOwner.AI_getNumCitySites(); iI++)
@@ -1469,6 +1480,11 @@ void CvUnitAI::AI_settleMove()
 			}*/
 			// K-Mod end
 			iAreaBestFoundValue = std::max(iAreaBestFoundValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			// Civ4 Reimagined
+			if (kOwner.AI_plotTargetMissionAIs(pCitySitePlot, MISSIONAI_FOUND, getGroup()) == 0)
+			{
+				iAreaBestFreeValue = std::max(iAreaBestFreeValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			}
 
 		}
 		else
@@ -1584,7 +1600,8 @@ void CvUnitAI::AI_settleMove()
 		}
 	}
 
-	if (plot()->getOwnerINLINE() == getOwnerINLINE())
+	// Civ4 Reimagined: If the best site is on this island, the ship would only unload the settler again (see AI_settlerSeaTransport). It has to wait for its escort in the city.
+	if (plot()->getOwnerINLINE() == getOwnerINLINE() && iOtherBestFoundValue >= iAreaBestFreeValue)
 	{
 		if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, NO_UNITAI, -1, -1, -1, 0, iMoveFlags))
 		{
@@ -4518,6 +4535,12 @@ void CvUnitAI::AI_cityDefenseMove()
 			{
 				return;
 			}
+
+			// Civ4 Reimagined: Galleons and Transports have more room, but they don't leave without a defender for the settler either
+			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, -1, 0, MOVE_SAFE_TERRITORY, 1))
+			{
+				return;
+			}
 		}
 	}
 	
@@ -5697,9 +5720,9 @@ bool CvUnitAI::AI_greatPersonMove()
 							int iCost = pLoopCity->getProductionNeeded(eBuilding);
 							int iHurryProduction = getMaxHurryProduction(pLoopCity);
 							int iProgress = pLoopCity->getBuildingProduction(eBuilding);
-							int iProductionMultiplier = pLoopCity->getProductionMultiplier();
+							int iProductionMultiplier = pLoopCity->getBuildingProductionMultiplier(eBuilding);
 
-							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eBuilding), false, 0, iProductionMultiplier) : 0;
+							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eBuilding), false, 0, iProductionMultiplier, NO_UNIT) : 0;
 							// note: currently, it is impossible for a building to be "food production".
 							// also note that iProductionRate will return 0 if the city is in disorder. This may mess up our great person's decision - but it's a non-trivial problem to fix.
 
@@ -5749,9 +5772,9 @@ bool CvUnitAI::AI_greatPersonMove()
 							int iCost = pLoopCity->getProductionNeeded(eProject);
 							int iHurryProduction = getMaxHurryProduction(pLoopCity);
 							int iProgress = pLoopCity->getProjectProduction(eProject);
-							int iProductionMultiplier = pLoopCity->getProductionMultiplier();
+							int iProductionMultiplier = 100;
 
-							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eProject), false, 0, iProductionMultiplier) : 0;
+							int iProductionRate = iCost > iHurryProduction + iProgress ? pLoopCity->getProductionDifference(iCost, iProgress, pLoopCity->getProductionModifier(eProject), false, 0, iProductionMultiplier, NO_UNIT) : 0;
 							// note: currently, it is impossible for a building to be "food production".
 							// also note that iProductionRate will return 0 if the city is in disorder. This may mess up our great person's decision - but it's a non-trivial problem to fix.
 
@@ -11114,7 +11137,7 @@ bool CvUnitAI::AI_omniGroup(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitA
 							&& (pLoopGroup->AI_getMissionAIType() != MISSIONAI_GUARD_CITY || !pLoopGroup->plot()->isCity() || pLoopGroup->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getOwnerINLINE()) > pLoopGroup->plot()->getPlotCity()->AI_minDefenders())
 							)
 						{
-							FAssert(!pPlot->isVisibleEnemyUnit(this))
+							FAssert(isAlwaysHostile(pPlot) || !pPlot->isVisibleEnemyUnit(this)); // Civ4 Reimagined: isAlwaysHostile (our ship can share a plot with units that are only enemies of pirates)
 							if (iOurImpassableCount > 0 || AI_getUnitAIType() == UNITAI_ASSAULT_SEA)
 							{
 								int iTheirImpassableCount = 0;
@@ -11371,7 +11394,7 @@ bool CvUnitAI::AI_load(UnitAITypes eUnitAI, MissionAITypes eMissionAI, UnitAITyp
 									
 									for( int iI = 0; (iI < NUM_DIRECTION_TYPES && !bFoundEnemyPlotInRange); iI++ )
 									{
-										pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), (DirectionTypes)iI);
+										pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), (DirectionTypes)iI); // Civ4 Reimagined: the enemy's coast, not ours
 										if (pAdjacentPlot != NULL)
 										{
 											if( pAdjacentPlot->isWater() )
@@ -19798,8 +19821,24 @@ bool CvUnitAI::AI_searchGoldMines()
 			continue;
 		}
 
+		if (pLoopPlot->isVisibleEnemyUnit(this))
+		{
+			continue;
+		}
+
+		if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_BUILD, getGroup(), 1) > 0)
+		{
+			continue;
+		}
+
+		int iPathTurns;
+		if (!generatePath(pLoopPlot, 0, true, &iPathTurns))
+		{
+			continue;
+		}
+
 		int iValue = 10000;
-		iValue /= 1 + plotDistance(plot()->getX_INLINE(), plot()->getY_INLINE(), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE());
+		iValue /= 1 + iPathTurns;
 
 		if (iValue > iBestValue)
 		{
@@ -22759,7 +22798,7 @@ bool CvUnitAI::AI_exploreAir()
 int CvUnitAI::AI_exploreAirPlotValue( CvPlot* pPlot )
 {
 	int iValue = 0;
-	if (pPlot->isVisible(getTeam(), false))
+	if (!pPlot->isVisible(getTeam(), false)) // Civ4 Reimagined: was the other way around
 	{
 		iValue++;
 
@@ -22810,7 +22849,7 @@ bool CvUnitAI::AI_exploreAir2()
 						for (int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
 						{
 							DirectionTypes eDirection = (DirectionTypes) iI;
-							CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), eDirection);
+							CvPlot* pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), eDirection); // Civ4 Reimagined: not next to the airplane
 							if (pAdjacentPlot != NULL)
 							{
 								if( !pAdjacentPlot->isVisible(getTeam(),false) )
@@ -24444,6 +24483,14 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 	pBestTarget = 0;
 	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
 
+	// Civ4 Reimagined: Only use tactical nukes if we are losing or close to victory, or against somebody who nuked us
+	const bool bFirstStrike = airRange() <= 0 || GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() < -25 || kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) || kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4);
+	bool bRevenge = false;
+	for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS && !bRevenge; i = (PlayerTypes)(i+1))
+	{
+		bRevenge = GET_PLAYER(i).isAlive() && isEnemy(GET_PLAYER(i).getTeam()) && kOwner.AI_getMemoryCount(i, MEMORY_NUKED_US) > 0;
+	}
+
 	for (int iX = -iSearchRange; iX <= iSearchRange; iX++)
 	{
 		for (int iY = -iSearchRange; iY <= iSearchRange; iY++)
@@ -24484,7 +24531,7 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 						FAssert(bEnemy || pLoopPlot->getTeam() == getTeam()); // it is owned, and we aren't allowed to nuke neutrals; so it is either enemy or ours.
 						
 						// Civ4 Reimagined: Don't use nukes lightly (check only for tactical nukes, ICBM check in AI_nuke() )
-						if (airRange() > 0 && (kOwner.AI_getMemoryCount(pLoopPlot->getOwnerINLINE(), MEMORY_NUKED_US) <= 0) && (GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() >= -25) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4))
+						if (bEnemy && !bFirstStrike && kOwner.AI_getMemoryCount(pLoopPlot->getOwnerINLINE(), MEMORY_NUKED_US) <= 0)
 							bValid = false;
 
 						ImprovementTypes eImprovement = pLoopPlot->getRevealedImprovementType(getTeam(), false);
@@ -24516,7 +24563,7 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 					}
 
 					// Civ4 Reimagined: Don't use nukes lightly (check only for tactical nukes, ICBM check in AI_nuke() )
-					if (bValid && airRange() > 0 && (GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() >= -25) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4))
+					if (!bFirstStrike && !bRevenge)
 						bValid = false;
 					
 					// consider military units if the plot is visible. (todo: increase value of military units that we can chase down this turn, maybe.)

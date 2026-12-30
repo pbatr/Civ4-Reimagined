@@ -8484,7 +8484,7 @@ int CvBuildingInfo::getAreaDistanceMaintenanceModifier() const
 // Civ4 Reimagined
 int CvBuildingInfo::getAreaCorporationMaintenanceModifier() const
 {
-	return m_iAreaDistanceMaintenanceModifier;
+	return m_iAreaCorporationMaintenanceModifier;
 }
 
 int CvBuildingInfo::getWarWearinessModifier() const
