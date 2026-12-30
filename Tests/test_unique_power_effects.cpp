@@ -568,6 +568,26 @@ TEST(ottoman_civics_are_cheap)
 	CHECK(abs(theirs - 2 * ours) <= 1);
 }
 
+TEST(ottomans_trade_with_isolated_civilizations)
+{
+	for (const char* civilization : {"CIVILIZATION_OTTOMAN", "CIVILIZATION_CHINA"})
+	{
+		start(civilization);
+		const bool ottoman = std::string(civilization) == "CIVILIZATION_OTTOMAN";
+		found(1, 14, 10);
+		CHECK_EQUAL(0, player(0).AI_countPotentialForeignTradeCities(false, true));
+		team(0).setOpenBorders((TeamTypes)1, true);
+		team(1).setOpenBorders((TeamTypes)0, true);
+		CHECK(player(0).canHaveTradeRoutesWith((PlayerTypes)1));
+		CHECK_EQUAL(2, player(0).AI_countPotentialForeignTradeCities(false, true));
+		player(1).setCivics(type<CivicOptionTypes>("CIVICOPTION_ECONOMY"), type<CivicTypes>("CIVIC_MERCANTILISM"));
+		CHECK(player(1).isNoForeignTrade());
+		CHECK_EQUAL(ottoman, player(0).canHaveTradeRoutesWith((PlayerTypes)1));
+		CHECK_EQUAL(ottoman ? 2 : 0, player(0).AI_countPotentialForeignTradeCities(false, true));
+		CHECK_EQUAL(2, player(0).AI_countPotentialForeignTradeCities(false, false));
+	}
+}
+
 TEST(arabia_and_the_shrine)
 {
 	CvCity* city = start("CIVILIZATION_ARABIA");
