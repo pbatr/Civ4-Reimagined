@@ -4690,7 +4690,8 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				// Civ4 Reimagined
 				if (eSpecialBuilding == (SpecialBuildingTypes)GC.getInfoTypeForString("SPECIALBUILDING_CATHEDRAL") && kBuilding.getReligionType() == kOwner.getStateReligion())
 				{
-					iTempValue += 100 * getGreatEngineerPointsFromCathedrals() * 2 * 4;
+					// The points of the player, because the city itself gets none before it has the cathedral.
+					iTempValue += 100 * kOwner.getGreatEngineerPointsFromCathedrals() * 2 * 4;
 				}
 
 				int iCityRate = getGreatPeopleRate();

@@ -183,6 +183,23 @@ TEST(french_capital_has_no_shortage_and_honours_great_people)
 	CHECK_EQUAL(goldElsewhere, second->getCommerceRateTimes100(COMMERCE_GOLD));
 }
 
+TEST(the_french_ai_wants_cathedrals_for_their_engineers)
+{
+	CvCity* city = start("CIVILIZATION_FRANCE");
+	city->setPopulation(10);
+	adoptReligion(0);
+	const auto value = [&](const char* building)
+	{
+		static_cast<CvCityAI*>(city)->AI_ClearConstructionValueCache(); // It remembers the values for a turn.
+		return static_cast<CvCityAI*>(city)->AI_buildingValue(type<BuildingTypes>(building));
+	};
+	const int cathedral = value("BUILDING_CHRISTIAN_CATHEDRAL"), temple = value("BUILDING_CHRISTIAN_TEMPLE"), other = value("BUILDING_JEWISH_CATHEDRAL");
+	player(0).changeGreatEngineerPointsFromCathedrals(-6);
+	CHECK(cathedral > value("BUILDING_CHRISTIAN_CATHEDRAL") + 20);
+	CHECK_EQUAL(value("BUILDING_CHRISTIAN_TEMPLE"), temple);
+	CHECK_EQUAL(value("BUILDING_JEWISH_CATHEDRAL"), other); // Only the state religion counts.
+}
+
 TEST(germany_and_carthage_pay_less)
 {
 	for (bool germany : {true, false})
