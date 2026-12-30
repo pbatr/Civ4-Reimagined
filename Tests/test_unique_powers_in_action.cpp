@@ -347,7 +347,7 @@ TEST(aztecs_sacrifice_slaves_at_the_altar)
 	CHECK_EQUAL(0, count(0, "UNITCLASS_SLAVE"));
 }
 
-TEST(japan_resists_foreign_culture_and_catches_up)
+TEST(japan_catches_up_in_research)
 {
 	int modifiers[2][2], i = 0;
 	for (const char* civilization : {"CIVILIZATION_JAPAN", "CIVILIZATION_CHINA"})
@@ -360,6 +360,30 @@ TEST(japan_resists_foreign_culture_and_catches_up)
 	}
 	CHECK_EQUAL(modifiers[0][0], modifiers[1][0]);
 	CHECK_EQUAL(modifiers[0][1], modifiers[1][1] * 140 / 100);
+}
+
+// Culture also comes through trade routes: then it spreads from a city of someone else.
+TEST(japan_only_resists_the_culture_of_others)
+{
+	int gained[2][2][2]; // Japan or China, whose city, whose culture
+	for (int i = 0; i < 2; i++)
+		for (int owner = 0; owner < 2; owner++)
+			for (int culture = 0; culture < 2; culture++)
+			{
+				startWar(i ? "CIVILIZATION_CHINA" : "CIVILIZATION_JAPAN", "CIVILIZATION_FRANCE", "ERA_INDUSTRIAL");
+				CvCity* city = player(owner).getCapitalCity();
+				CvPlot* plot = GC.getMap().plot(city->getX(), city->getY() + 1);
+				plot->setOwner((PlayerTypes)0, false, false);
+				const int before = plot->getCulture((PlayerTypes)culture);
+				city->doPlotCultureTimes100(false, (PlayerTypes)culture, 100000, false);
+				gained[i][owner][culture] = plot->getCulture((PlayerTypes)culture) - before;
+				CHECK(gained[i][owner][culture] > 0);
+			}
+	for (int owner = 0; owner < 2; owner++)
+	{
+		CHECK_EQUAL(gained[1][owner][0], gained[0][owner][0]);
+		CHECK_EQUAL(gained[1][owner][1] * 25 / 100, gained[0][owner][1]);
+	}
 }
 
 TEST(great_works_in_korea_bring_gold_with_music)
