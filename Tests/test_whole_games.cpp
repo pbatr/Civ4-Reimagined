@@ -21,8 +21,10 @@ TEST(the_ai_plays_on_islands_from_the_modern_era) { playGame("ERA_MODERN", 20, 8
 
 // Everything that matters must be in the saved game: loading it must not change how the game goes on.
 static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed, MapKind mapKind = ONE_CONTINENT,
-	const TestEngine::GameRules& rules = TestEngine::GameRules())
+	TestEngine::GameRules rules = TestEngine::GameRules())
 {
+	// This option is there to make a loaded game go on differently.
+	rules.options.erase(std::remove(rules.options.begin(), rules.options.end(), GAMEOPTION_NEW_RANDOM_SEED), rules.options.end());
 	SavedGame saved, savedAgain, continued, loaded;
 	startGame(startEra, seed, mapKind, rules);
 	playTurns(turnsBefore);
@@ -146,6 +148,21 @@ static void playWithRandomRules(const char* startEra, int turns, int seed, MapKi
 	playTurns(turns);
 	checkTotals("at the end");
 	showExplanations();
+}
+
+// The human was human again until the next turn. With "always war", the AI then declared war on everybody.
+TEST(the_ai_still_plays_for_the_human_after_loading)
+{
+	startGame("ERA_ANCIENT", 1);
+	CHECK(!GET_PLAYER((PlayerTypes)0).isHuman());
+	SavedGame saved, played;
+	saveGame(saved);
+	loadGame(saved);
+	CHECK(!GET_PLAYER((PlayerTypes)0).isHuman());
+	GC.getGame().setAIAutoPlay(0);
+	saveGame(played);
+	loadGame(played);
+	CHECK(GET_PLAYER((PlayerTypes)0).isHuman());
 }
 
 TEST(the_ai_plays_with_other_rules)

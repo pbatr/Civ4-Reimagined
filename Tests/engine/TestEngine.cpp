@@ -6,6 +6,7 @@
 #include "CvXMLLoadUtility.h"
 #include "TestTexts.h"
 #include "compat/fastar/FAStar.h"
+#include <random>
 #include <stdexcept>
 
 namespace
@@ -247,19 +248,19 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 
 TestEngine::GameRules TestEngine::GameRules::random(int seed)
 {
-	CvRandom random;
-	random.init(seed);
+	std::mt19937 generator(seed); // the game's own generator would give similar rules for similar seeds
+	const auto random = [&](int limit) { return (int)(generator() % limit); };
 	GameRules rules;
-	rules.speed = GC.getGameSpeedInfo((GameSpeedTypes)random.get(GC.getNumGameSpeedInfos())).getType();
-	rules.handicap = GC.getHandicapInfo((HandicapTypes)random.get(GC.getNumHandicapInfos())).getType();
-	rules.worldSize = GC.getWorldInfo((WorldSizeTypes)random.get(GC.getNumWorldInfos())).getType();
-	rules.leader = random.get(3);
-	const int frequency = 2 + random.get(5);
+	rules.speed = GC.getGameSpeedInfo((GameSpeedTypes)random(GC.getNumGameSpeedInfos())).getType();
+	rules.handicap = GC.getHandicapInfo((HandicapTypes)random(GC.getNumHandicapInfos())).getType();
+	rules.worldSize = GC.getWorldInfo((WorldSizeTypes)random(GC.getNumWorldInfos())).getType();
+	rules.leader = random(3);
+	const int frequency = 2 + random(5);
 	for (int i = 0; i < NUM_GAMEOPTION_TYPES; i++)
 	{
 		if (i == GAMEOPTION_ADVANCED_START) // has its own tests
 			continue;
-		if (random.get(frequency) == 0)
+		if (random(frequency) == 0)
 			rules.options.push_back((GameOptionTypes)i);
 	}
 	return rules;
