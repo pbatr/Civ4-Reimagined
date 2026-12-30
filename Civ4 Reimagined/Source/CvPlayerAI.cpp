@@ -15217,7 +15217,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			base_rates.push_back(pLoopCity->getBaseGreatPeopleRate());
 		}
 		int iGpCities = std::min((int)base_rates.size(), 3);
-		std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end());
+		std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end(), std::greater<int>()); // Civ4 Reimagined: the best cities, not the worst
 
 		iTempValue = 0;
 		for (int i = 0; i < iGpCities; i++)
@@ -16709,7 +16709,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 						base_rates.push_back(pLoopCity->getBaseGreatPeopleRate());
 				}
 				int iGpCities = std::min((int)base_rates.size(), 3);
-				std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end());
+				std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end(), std::greater<int>()); // Civ4 Reimagined: the best cities, not the worst
 
 				int iTempValue = 0;
 				for (int i = 0; i < iGpCities; i++)

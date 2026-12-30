@@ -177,3 +177,24 @@ TEST(the_ai_values_a_better_resource_ratio_only_up_to_the_cap)
 		CHECK_EQUAL(two, 0); // Two of them already have the full value.
 	}
 }
+
+// Great people come from the best cities. The AI used the three worst ones.
+TEST(the_ai_looks_at_the_best_cities_for_great_people)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_RENAISSANCE", 40);
+	CvPlayerAI& p = player(0);
+	const ReligionTypes religion = type<ReligionTypes>("RELIGION_CHRISTIANITY");
+	std::vector<CvCity*> cities;
+	for (int i = 0; i < 6; i++)
+	{
+		cities.push_back(p.initCity(5 + 5 * i, 5, false, false));
+		cities.back()->setHasReligion(religion, true, false, false);
+	}
+	const CivicTypes scholasticism = type<CivicTypes>("CIVIC_SCHOLASTICISM"), autocracy = type<CivicTypes>("CIVIC_AUTOCRACY");
+	const int before = p.AI_civicValue(scholasticism), autocracyBefore = p.AI_civicValue(autocracy);
+	cities[4]->changeBaseGreatPeopleRate(40);
+	if (getenv("SHOW_TURNS"))
+		printf("scholasticism %d -> %d, autocracy %d -> %d\n", before, p.AI_civicValue(scholasticism), autocracyBefore, p.AI_civicValue(autocracy));
+	CHECK(p.AI_civicValue(scholasticism) > before + 20); // more great people
+	CHECK(p.AI_civicValue(autocracy) < autocracyBefore - 20); // no great people
+}
