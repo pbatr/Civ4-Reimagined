@@ -267,7 +267,7 @@ void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, 
 		}
 	}
 
-	changeMilitaryHappinessUnits(pPlot->plotCount(PUF_isMilitaryHappiness));
+	changeMilitaryHappinessUnits(pPlot->plotCount(PUF_isMilitaryHappiness, -1, -1, getOwnerINLINE())); // Civ4 Reimagined: Only units you own contribute to happiness.
 
 	for (iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 	{

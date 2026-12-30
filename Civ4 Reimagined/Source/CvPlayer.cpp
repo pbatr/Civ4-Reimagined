@@ -14191,7 +14191,7 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 			{
 				pLoopCity->setLayoutDirty(true);
 				pLoopCity->changeMilitaryHappinessUnits(-pLoopCity->getMilitaryHappinessUnits()); //Civ4 Reimagined
-				pLoopCity->changeMilitaryHappinessUnits(pLoopCity->plot()->plotCount(PUF_isMilitaryHappiness)); //Civ4 Reimagined
+				pLoopCity->changeMilitaryHappinessUnits(pLoopCity->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, getID())); //Civ4 Reimagined
 				pLoopCity->AI_setAssignWorkDirty(true);
 			}
 		}
