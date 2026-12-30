@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --fast] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --fast] [--part=1/4] [only run tests whose name contains this]
 
 --sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
 undefined results, such as a number that gets too big.
 --coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
 The DLL's own checks (FAssert) are on. If one fails, so does the test, unless it's in known_checks.txt.
 --fast lets the compiler optimize, which helps with long simulations.
+--part=1/4 only runs every fourth test, so that several computers can share the work.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
@@ -26,14 +27,17 @@ import check_texts
 
 TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
+OPTIMIZED = ["-fno-optimize-sibling-calls"]  # MemoryStream::compare needs to know who called
 MODES = {
     "normal": [],
-    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
+    "sanitize": ["-O1", "-fno-omit-frame-pointer", *OPTIMIZED,
+                 "-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
                  f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
-    "fast": ["-O2", "-fno-optimize-sibling-calls"], # MemoryStream::compare needs to know who called
+    "fast": ["-O2", *OPTIMIZED],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
+COMPUTER, COMPUTERS = next((map(int, arg.removeprefix("--part=").split("/")) for arg in sys.argv if arg.startswith("--part=")), (1, 1))
 BUILD = TESTS / "build" / MODE
 
 # Not built: the glue code that publishes the DLL's classes to Python
@@ -124,7 +128,7 @@ def run_program(program, only):
     def run(part):
         # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
         env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0:alloc_dealloc_mismatch=1", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
-               "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{part} of {parts}"}
+               "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{(part - 1) * COMPUTERS + COMPUTER} of {parts * COMPUTERS}"}
         return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 
