@@ -7812,6 +7812,13 @@ int CvCity::getMilitaryHappiness() const
 }
 
 
+// Civ4 Reimagined: counts them again. getMilitaryHappinessUnits() can't tell the old number, because civics limit it.
+void CvCity::updateMilitaryHappinessUnits()
+{
+	changeMilitaryHappinessUnits(plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, getOwnerINLINE()) - m_iMilitaryHappinessUnits);
+}
+
+
 void CvCity::changeMilitaryHappinessUnits(int iChange)
 {
 	if (iChange != 0)
@@ -14253,7 +14260,7 @@ void CvCity::setHasReligion(ReligionTypes eIndex, bool bNewValue, bool bAnnounce
 			GC.getGameINLINE().makeReligionFounded(eIndex, getOwnerINLINE());
 
 			// Civ4 Reimagined
-			if (GET_PLAYER(getOwnerINLINE()).getStateReligion() != eIndex)
+			if (GET_PLAYER(getOwnerINLINE()).getStateReligion() != eIndex && !GET_PLAYER(getOwnerINLINE()).isNoReligionInstability())
 			{
 				GET_PLAYER(getOwnerINLINE()).changePoliticalInstabilityProgress(1, "spreading foreign religion");
 			}

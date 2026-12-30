@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Plays whole games and shows which civics the AI uses in each era and which crises it gets.
+
+Usage: python3 Tests/civic_lab.py [--games N] [--first N] [--turns N] [--players N] [--era ERA] [--workers N]
+Build the tests first: python3 Tests/run_tests.py --fast no_such_test
+"""
+import argparse, collections, os, pathlib, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+XML = ROOT / "Civ4 Reimagined/Assets/xml"
+ERAS = ["Ancient", "Classic", "Mediev", "Renais", "Indust", "Modern", "Future"]
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name, value in dict(games=24, first=1, turns=400, players=4, workers=6).items():
+        a.add_argument("--" + name, type=int, default=value)
+    a.add_argument("--era", default="ERA_ANCIENT")
+    o = a.parse_args()
+    total, failed = collections.Counter(), 0
+    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(o.workers) as pool:
+        # A copy, so that somebody can change and build the code meanwhile
+        program = shutil.copy(ROOT / "Tests/build/fast/tests", folder)
+        data = shutil.copytree(XML, folder + "/xml")
+
+        def play(seed):
+            environment = dict(os.environ, CIVIC_LAB=f"{o.era} {seed} {o.turns} {o.players}", PART="1 of 1")
+            return subprocess.run([program, ROOT / "Tests/fixtures/xml", data, "civic_lab"], capture_output=True, text=True, errors="replace", env=environment, cwd=ROOT)
+
+        games = [pool.submit(play, seed) for seed in range(o.first, o.first + o.games)]
+        for number, game in enumerate(as_completed(games), 1):
+            result = game.result()
+            lines = re.findall(r"^LAB (.*) (-?\d+)$", result.stdout, re.M)
+            if not lines:
+                failed += 1
+                print("PROBLEM: a game gave no result:", (result.stdout + result.stderr)[-500:])
+            for name, value in lines:
+                total[name] += int(value)
+            if number % max(1, o.games // 4) == 0:
+                print(f"{number} of {o.games} games", file=sys.stderr, flush=True)
+
+    turns = [total[f"turns {e}"] for e in range(7)]
+    used = [e for e in range(7) if turns[e]]
+    print(f"{o.games - failed} games, {o.players} civs, up to {o.turns} turns from {o.era}\n")
+    print("Share of the turns with each civic, in percent of the turns in which it was possible")
+    print(f"{'':22}" + "".join(f"{ERAS[e]:>9}" for e in used))
+    order = re.findall(r"<Type>CIVIC_(\w+)</Type>", (XML / "GameInfo/CIV4CivicInfos.xml").read_text(encoding="latin1"))
+    for number, civic in enumerate(order):
+        if number % 6 == 0:
+            print()
+        cells = []
+        for e in used:
+            possible = total[f"possible CIVIC_{civic} {e}"]
+            cells.append(f"{100 * total[f'civic CIVIC_{civic} {e}'] / possible:8.0f}%" if possible else f"{'-':>9}")
+        print(f"{civic:22}" + "".join(cells))
+    print()
+    for i, ideology in enumerate(["Authoritarianism", "Liberalism", "Communism"]):
+        print(f"{ideology:22}" + "".join(f"{100 * total[f'ideology {i} {e}'] / turns[e]:8.0f}%" for e in used))
+    print("\nCrises for each civ in 100 turns")
+    for kind in ["political", "economic", "health"]:
+        print(f"{kind:22}" + "".join(f"{100 * total[f'crisis {kind} {e}'] / turns[e]:9.2f}" for e in used))
+    print(f"{'turns in a crisis':22}" + "".join(f"{100 * total[f'in_crisis {e}'] / turns[e]:8.0f}%" for e in used))
+    print("\nCrises that ended: cities and population before and after")
+    for kind in ["political", "economic", "health"]:
+        n = total[f"ended {kind}"]
+        dead = sum(total[f"died_in_crisis {kind} {e}"] for e in range(7))
+        if n or dead:
+            print(f"{kind:22}{n:5} ended, {dead} more civs died in one" + (f"; cities {total[f'cities_before {kind}'] / n:.1f} -> {total[f'cities_after {kind}'] / n:.1f}, "
+                  f"population {total[f'population_before {kind}'] / n:.0f} -> {total[f'population_after {kind}'] / n:.0f}" if n else ""))
+    print("civs that died without a crisis:", sum(total[f"died_otherwise {e}"] for e in range(7)))
+
+
+if __name__ == "__main__":
+    main()

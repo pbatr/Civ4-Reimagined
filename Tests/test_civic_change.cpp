@@ -359,7 +359,7 @@ TEST(losing_ideological_influence_causes_political_instability)
 	player(0).revolution(&civics[0], false, false);
 	const int loss = before - player(0).getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM);
 	CHECK(loss > 0);
-	CHECK_EQUAL(2 * loss, player(0).getPoliticalInstabilityProgress());
+	CHECK_EQUAL(2 * loss * (100 + player(0).getInstabilityModifier(CRISIS_POLITICAL)) / 100, player(0).getPoliticalInstabilityProgress());
 }
 
 TEST(progressive_leaders_can_weaken_their_ideology_without_instability)

@@ -974,6 +974,12 @@
 	<ElementType name="iLiberal" content="textOnly" dt:type="int"/>
 	<ElementType name="iCommunist" content="textOnly" dt:type="int"/>
 	<ElementType name="iSharedCivicAttitude" content="textOnly" dt:type="int"/>
+	<ElementType name="iMilitaryProductionPerEra" content="textOnly" dt:type="int"/>
+	<ElementType name="iMilitaryHappinessPerEra" content="textOnly" dt:type="int"/>
+	<ElementType name="iPoliticalInstabilityModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iEconomicInstabilityModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iHealthInstabilityModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="bNoReligionInstability" content="textOnly" dt:type="boolean"/>
 	<!-- Civ4 Reimagined end -->
 	<ElementType name="CivicInfo" content="eltOnly">
 		<element type="CivicOptionType"/>
@@ -1093,6 +1099,12 @@
 		<element type="iLiberal"/> <!-- Civ4 Reimagined -->
 		<element type="iCommunist"/> <!-- Civ4 Reimagined -->
 		<element type="iSharedCivicAttitude" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iMilitaryProductionPerEra" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iMilitaryHappinessPerEra" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iPoliticalInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iEconomicInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iHealthInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="bNoReligionInstability" minOccurs="0"/> <!-- Civ4 Reimagined -->
 	</ElementType>
 	<ElementType name="CivicInfos" content="eltOnly">
 		<element type="CivicInfo" maxOccurs="*"/>

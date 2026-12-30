@@ -5,7 +5,20 @@
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 static const PlayerTypes BARBARIANS = (PlayerTypes)BARBARIAN_PLAYER;
 
-static void newGame() { TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}); }
+// The civics of both players don't change how fast instability grows.
+static void newGame()
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"});
+	for (int i = 0; i < 2; i++)
+	{
+		for (const char* civic : {"CIVIC_AUTOCRACY", "CIVIC_DIRECT_RULE", "CIVIC_INDIVIDUALISM", "CIVIC_GUILDS", "CIVIC_PANTHEON", "CIVIC_CONSCRIPTION"})
+			player(i).setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>(civic)).getCivicOptionType(), type<CivicTypes>(civic));
+		for (int j = 0; j < NUM_CRISIS_TYPES; j++)
+			CHECK_EQUAL(0, player(i).getCivicInstabilitySum((CrisisTypes)j));
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(i).getIdeology());
+		player(i).resetInstabilityProgress();
+	}
+}
 
 static CvCity* foundCity(int owner, int x, int y, int population = 1)
 {
@@ -312,7 +325,7 @@ TEST(only_liberal_civs_suffer_from_economic_stagnation)
 	makeIdeology(0, IDEOLOGY_LIBERALISM, "TECH_LIBERALISM");
 	player(0).updateEconomyHistory(49, player(0).calculateTotalCommerce());
 	player(0).updateEconomicInstabilityFromLiberalEconomicStagnation();
-	CHECK_EQUAL(12, player(0).getEconomicInstabilityProgress());
+	CHECK_EQUAL(5, player(0).getEconomicInstabilityProgress());
 }
 
 TEST(negative_income_causes_economic_instability)

@@ -43,3 +43,6 @@ CvTeamAI.cpp: FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_
 
 # Harmless: a unit that explores on its own found weapons in a village. The new unit takes its place and the old one is removed right afterwards.
 CvSelectionGroupAI.cpp: FAssert(!pHeadUnit->isDelayedDeath())
+# A player who loses the last city dies at once, even if the game still shows a battle of one of the units. The battle then ends.
+CvUnit.cpp: FAssert(!isFighting())
+CvUnit.cpp: FAssertMsg(getCombatUnit() == NULL, "The current unit instance's combat unit is expected to be NULL")

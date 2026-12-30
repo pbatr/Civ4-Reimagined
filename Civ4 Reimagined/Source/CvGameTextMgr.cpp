@@ -7624,11 +7624,14 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		}
 	}
 
+	// Civ4 Reimagined: shows the current values of the player
+	const int iLaterEras = bPlayerContext ? std::max(0, (int)GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getCurrentEra()) : 0;
+
 	//	Military unit production modifier
 	if (GC.getCivicInfo(eCivic).getMilitaryProductionModifier() != 0)
 	{
 		szHelpText.append(NEWLINE);
-		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_MILITARY_PRODUCTION", GC.getCivicInfo(eCivic).getMilitaryProductionModifier()));
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_MILITARY_PRODUCTION", GC.getCivicInfo(eCivic).getMilitaryProductionModifier() + iLaterEras * GC.getCivicInfo(eCivic).getMilitaryProductionPerEra()));
 	}
 	
 	// Leoreth: domain military production modifier
@@ -7681,7 +7684,7 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 	//	Happiness per military unit
 	if (GC.getCivicInfo(eCivic).getHappyPerMilitaryUnit() != 0)
 	{
-		int iMilitaryHappinessLimit = GC.getCivicInfo(eCivic).getMilitaryHappinessLimit();
+		int iMilitaryHappinessLimit = GC.getCivicInfo(eCivic).getMilitaryHappinessLimit() + iLaterEras * GC.getCivicInfo(eCivic).getMilitaryHappinessPerEra();
 		
 		szHelpText.append(NEWLINE);
 /************************************************************************************************/
@@ -7708,6 +7711,13 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 /************************************************************************************************/
 /* UNOFFICIAL_PATCH                        END                                                  */
 /************************************************************************************************/
+	}
+
+	// Civ4 Reimagined
+	if (GC.getCivicInfo(eCivic).getMilitaryProductionPerEra() != 0 || GC.getCivicInfo(eCivic).getMilitaryHappinessPerEra() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_MILITARY_PER_ERA", GC.getCivicInfo(eCivic).getMilitaryProductionPerEra(), GC.getCivicInfo(eCivic).getMilitaryHappinessPerEra()));
 	}
 
 	//	Military units produced with food
@@ -7810,6 +7820,28 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 			szHelpText.append(NEWLINE);
 			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_EXTRA_WAR_WEARINESS", GC.getCivicInfo(eCivic).getWarWearinessModifier()));
 		}
+	}
+
+	// Civ4 Reimagined
+	if (GC.getCivicInfo(eCivic).getPoliticalInstabilityModifier() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_POLITICAL_INSTABILITY", GC.getCivicInfo(eCivic).getPoliticalInstabilityModifier()));
+	}
+	if (GC.getCivicInfo(eCivic).getEconomicInstabilityModifier() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_ECONOMIC_INSTABILITY", GC.getCivicInfo(eCivic).getEconomicInstabilityModifier()));
+	}
+	if (GC.getCivicInfo(eCivic).getHealthInstabilityModifier() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_HEALTH_INSTABILITY", GC.getCivicInfo(eCivic).getHealthInstabilityModifier()));
+	}
+	if (GC.getCivicInfo(eCivic).isNoReligionInstability())
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_NO_RELIGION_INSTABILITY"));
 	}
 
 	// Civ4 Reimagined

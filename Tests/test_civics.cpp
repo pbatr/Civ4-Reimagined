@@ -78,12 +78,12 @@ static Numbers promiseForCity(const CvCity& city, const CvCivicInfo& civic)
 	for (int i = 0; i < GC.getNumReligionInfos(); i++)
 		if (city.isHasReligion((ReligionTypes)i) && GET_PLAYER(city.getOwner()).getStateReligion() != i)
 			n["bad happiness from religions"] += civic.getNonStateReligionHappiness();
-	const int faith = hasStateReligion(city);
+	const int faith = hasStateReligion(city), soldiers = civic.getMilitaryProductionModifier() + civic.getMilitaryProductionPerEra() * GET_PLAYER(city.getOwner()).getCurrentEra();
 	n["experience on land"] = civic.getFreeExperience() + faith * civic.getStateReligionFreeExperience() + civic.getDomainExperienceModifier(DOMAIN_LAND);
 	n["experience at sea"] = civic.getFreeExperience() + faith * civic.getStateReligionFreeExperience() + civic.getDomainExperienceModifier(DOMAIN_SEA);
 	n["production of workers"] = faith * civic.getStateReligionUnitProductionModifier() + civic.getDomainProductionModifier(DOMAIN_LAND);
-	n["production of soldiers"] = n["production of workers"] + civic.getMilitaryProductionModifier();
-	n["production of ships"] = faith * civic.getStateReligionUnitProductionModifier() + civic.getDomainProductionModifier(DOMAIN_SEA) + civic.getMilitaryProductionModifier();
+	n["production of soldiers"] = n["production of workers"] + soldiers;
+	n["production of ships"] = faith * civic.getStateReligionUnitProductionModifier() + civic.getDomainProductionModifier(DOMAIN_SEA) + soldiers;
 	for (int i = 0; i < NUM_YIELD_TYPES; i++)
 		n[std::string("modifier of ") + GC.getYieldInfo((YieldTypes)i).getType()] = civic.getYieldModifier(i) + (city.isCapital() ? civic.getCapitalYieldModifier(i) : 0);
 	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)

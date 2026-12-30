@@ -76,6 +76,9 @@
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-9</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iMilitaryProductionPerEra>10</iMilitaryProductionPerEra>
+			<iMilitaryHappinessPerEra>1</iMilitaryHappinessPerEra>
+			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -152,6 +155,7 @@
 			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-8</iCommunist>
+			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -230,6 +234,7 @@
 			<iAuthoritarian>2</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-5</iCommunist>
+			<iPoliticalInstabilityModifier>25</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -318,6 +323,7 @@
 			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-8</iCommunist>
+			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -389,6 +395,7 @@
 			<iAuthoritarian>-3</iAuthoritarian>
 			<iLiberal>5</iLiberal>
 			<iCommunist>2</iCommunist>
+			<iPoliticalInstabilityModifier>-25</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -467,6 +474,7 @@
 			<iAuthoritarian>5</iAuthoritarian>
 			<iLiberal>-10</iLiberal>
 			<iCommunist>5</iCommunist>
+			<iPoliticalInstabilityModifier>-10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -720,6 +728,7 @@
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-10</iLiberal>
 			<iCommunist>-10</iCommunist>
+			<iPoliticalInstabilityModifier>20</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -802,6 +811,7 @@
 			<iAuthoritarian>5</iAuthoritarian>
 			<iLiberal>-4</iLiberal>
 			<iCommunist>-3</iCommunist>
+			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -884,6 +894,7 @@
 			<iAuthoritarian>2</iAuthoritarian>
 			<iLiberal>2</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -969,6 +980,7 @@
 			<iLiberal>-15</iLiberal>
 			<iCommunist>0</iCommunist>
 			<iSharedCivicAttitude>3</iSharedCivicAttitude>
+			<iPoliticalInstabilityModifier>-25</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1059,6 +1071,7 @@
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-8</iLiberal>
 			<iCommunist>-2</iCommunist>
+			<iPoliticalInstabilityModifier>25</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1139,6 +1152,7 @@
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-5</iCommunist>
+			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1231,6 +1245,7 @@
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-5</iCommunist>
+			<iHealthInstabilityModifier>-20</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1313,6 +1328,7 @@
 			<iAuthoritarian>-2</iAuthoritarian>
 			<iLiberal>5</iLiberal>
 			<iCommunist>-10</iCommunist>
+			<iEconomicInstabilityModifier>15</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1410,6 +1426,7 @@
 			<iAuthoritarian>-2</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>4</iCommunist>
+			<iEconomicInstabilityModifier>-15</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1498,6 +1515,7 @@
 			<iAuthoritarian>-5</iAuthoritarian>
 			<iLiberal>3</iLiberal>
 			<iCommunist>3</iCommunist>
+			<iHealthInstabilityModifier>-25</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1567,6 +1585,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>-2</iCommunist>
+			<iEconomicInstabilityModifier>-25</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1649,6 +1668,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>-2</iLiberal>
 			<iCommunist>-2</iCommunist>
+			<iHealthInstabilityModifier>-25</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1734,6 +1754,7 @@
 			<iAuthoritarian>1</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>-2</iCommunist>
+			<iEconomicInstabilityModifier>-15</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1815,6 +1836,7 @@
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-3</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1910,6 +1932,7 @@
 			<iAuthoritarian>1</iAuthoritarian>
 			<iLiberal>5</iLiberal>
 			<iCommunist>-7</iCommunist>
+			<iEconomicInstabilityModifier>25</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -2023,6 +2046,8 @@
 			<iAuthoritarian>-5</iAuthoritarian>
 			<iLiberal>-7</iLiberal>
 			<iCommunist>10</iCommunist>
+			<iEconomicInstabilityModifier>-25</iEconomicInstabilityModifier>
+			<iHealthInstabilityModifier>30</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2168,6 +2193,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iHealthInstabilityModifier>-15</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2316,6 +2342,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2390,6 +2417,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<bNoReligionInstability>1</bNoReligionInstability>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2692,6 +2720,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2767,6 +2796,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iEconomicInstabilityModifier>20</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2843,6 +2873,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iHealthInstabilityModifier>15</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2915,6 +2946,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iPoliticalInstabilityModifier>-10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 	</CivicInfos>
 </Civ4CivicInfos>

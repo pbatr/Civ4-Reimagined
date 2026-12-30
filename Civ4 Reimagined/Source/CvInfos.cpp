@@ -5557,6 +5557,12 @@ m_iAuthoritarian(0), // Civ4 Reimagined
 m_iLiberal(0), // Civ4 Reimagined
 m_iCommunist(0), // Civ4 Reimagined
 m_iSharedCivicAttitude(0), // Civ4 Reimagined
+m_iMilitaryProductionPerEra(0), // Civ4 Reimagined
+m_iMilitaryHappinessPerEra(0), // Civ4 Reimagined
+m_iPoliticalInstabilityModifier(0), // Civ4 Reimagined
+m_iEconomicInstabilityModifier(0), // Civ4 Reimagined
+m_iHealthInstabilityModifier(0), // Civ4 Reimagined
+m_bNoReligionInstability(false), // Civ4 Reimagined
 m_piYieldModifier(NULL),
 m_piUnitClassProductionModifiers(NULL), // Civ4 Reimagined
 m_piExtraYield(NULL), // Civ4 Reimagined
@@ -6133,6 +6139,52 @@ int CvCivicInfo::getCommunist() const
 }
 
 // Civ4 Reimagind
+int CvCivicInfo::getMilitaryProductionPerEra() const
+{
+	return m_iMilitaryProductionPerEra;
+}
+
+int CvCivicInfo::getMilitaryHappinessPerEra() const
+{
+	return m_iMilitaryHappinessPerEra;
+}
+
+int CvCivicInfo::getInstabilityModifier(CrisisTypes eCrisis) const
+{
+	switch (eCrisis)
+	{
+	case CRISIS_POLITICAL:
+		return m_iPoliticalInstabilityModifier;
+	case CRISIS_ECONOMIC:
+		return m_iEconomicInstabilityModifier;
+	case CRISIS_HEALTH:
+		return m_iHealthInstabilityModifier;
+	default:
+		FAssert(false);
+		return 0;
+	}
+}
+
+int CvCivicInfo::getPoliticalInstabilityModifier() const
+{
+	return m_iPoliticalInstabilityModifier;
+}
+
+int CvCivicInfo::getEconomicInstabilityModifier() const
+{
+	return m_iEconomicInstabilityModifier;
+}
+
+int CvCivicInfo::getHealthInstabilityModifier() const
+{
+	return m_iHealthInstabilityModifier;
+}
+
+bool CvCivicInfo::isNoReligionInstability() const
+{
+	return m_bNoReligionInstability;
+}
+
 int CvCivicInfo::getSharedCivicAttitude() const						
 {
 	return m_iSharedCivicAttitude;
@@ -6549,6 +6601,12 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_iLiberal); // Civ4 Reimagined
 	stream->Read(&m_iCommunist); // Civ4 Reimagined
 	stream->Read(&m_iSharedCivicAttitude); // Civ4 Reimagined
+	stream->Read(&m_iMilitaryProductionPerEra); // Civ4 Reimagined
+	stream->Read(&m_iMilitaryHappinessPerEra); // Civ4 Reimagined
+	stream->Read(&m_iPoliticalInstabilityModifier); // Civ4 Reimagined
+	stream->Read(&m_iEconomicInstabilityModifier); // Civ4 Reimagined
+	stream->Read(&m_iHealthInstabilityModifier); // Civ4 Reimagined
+	stream->Read(&m_bNoReligionInstability); // Civ4 Reimagined
 
 
 	// Arrays
@@ -6838,6 +6896,12 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	stream->Write(m_iLiberal); //Civ4 Reimagined
 	stream->Write(m_iCommunist); //Civ4 Reimagined
 	stream->Write(m_iSharedCivicAttitude); //Civ4 Reimagined
+	stream->Write(m_iMilitaryProductionPerEra); // Civ4 Reimagined
+	stream->Write(m_iMilitaryHappinessPerEra); // Civ4 Reimagined
+	stream->Write(m_iPoliticalInstabilityModifier); // Civ4 Reimagined
+	stream->Write(m_iEconomicInstabilityModifier); // Civ4 Reimagined
+	stream->Write(m_iHealthInstabilityModifier); // Civ4 Reimagined
+	stream->Write(m_bNoReligionInstability); // Civ4 Reimagined
 
 	// Arrays
 
@@ -6998,6 +7062,12 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_iLiberal, "iLiberal"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iCommunist, "iCommunist"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iSharedCivicAttitude, "iSharedCivicAttitude"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iMilitaryProductionPerEra, "iMilitaryProductionPerEra"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iMilitaryHappinessPerEra, "iMilitaryHappinessPerEra"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iPoliticalInstabilityModifier, "iPoliticalInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iEconomicInstabilityModifier, "iEconomicInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iHealthInstabilityModifier, "iHealthInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_bNoReligionInstability, "bNoReligionInstability"); // Civ4 Reimagined
 
 
 	if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"YieldModifiers"))

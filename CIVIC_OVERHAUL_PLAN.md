@@ -182,7 +182,7 @@ All other effects exist already and only need XML.
 2. Done: merge the two ideologies, with tests.
 3. Done: the relations bonus of Totalitarianism, and the new rules of the Olympiastadion.
 4. Done: new list of 36 civics in XML with existing effects, texts, start civics and favorite civics.
-5. Crisis percentages and the other new rules, with tests.
+5. Done: crisis percentages and the other new rules, with tests.
 6. AI, then simulations: how often each civic is used in each era, which crises come and how often, and whether the historic combinations are played.
 
 ## What to watch in simulations

@@ -432,6 +432,12 @@ void CyInfoPythonInterface1()
 		// Civ4 Reimagined
 		.def("getAuthoritarian", &CvCivicInfo::getAuthoritarian, "int ()")
 		.def("getLiberal", &CvCivicInfo::getLiberal, "int ()")
+		.def("getMilitaryProductionPerEra", &CvCivicInfo::getMilitaryProductionPerEra, "int ()")
+		.def("getMilitaryHappinessPerEra", &CvCivicInfo::getMilitaryHappinessPerEra, "int ()")
+		.def("getPoliticalInstabilityModifier", &CvCivicInfo::getPoliticalInstabilityModifier, "int ()")
+		.def("getEconomicInstabilityModifier", &CvCivicInfo::getEconomicInstabilityModifier, "int ()")
+		.def("getHealthInstabilityModifier", &CvCivicInfo::getHealthInstabilityModifier, "int ()")
+		.def("isNoReligionInstability", &CvCivicInfo::isNoReligionInstability, "bool ()")
 		.def("getCommunist", &CvCivicInfo::getCommunist, "int ()")
 
 		.def("pyGetWeLoveTheKing", &CvCivicInfo::pyGetWeLoveTheKing, "wstring ()")

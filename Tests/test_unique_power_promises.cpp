@@ -42,6 +42,7 @@ static void adoptReligion(int owner, const char* religion)
 TEST(america_builds_world_wonders_and_sends_executives_faster)
 {
 	CvCity* city = start("CIVILIZATION_AMERICA", false, "ERA_RENAISSANCE");
+	adopt(0, "CIVICOPTION_GOVERNMENT", "CIVIC_DYNASTICISM"); // Autocracy also gets stronger in a new era.
 	player(0).setCurrentEra(ERA_RENAISSANCE);
 	std::vector<int> buildings, units;
 	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
@@ -228,6 +229,7 @@ TEST(holy_romans_and_the_pope)
 	for (int early = 0; early < 2; early++)
 	{
 		CvCity* city = start("CIVILIZATION_HOLY_ROMAN");
+		adopt(0, "CIVICOPTION_GOVERNMENT", "CIVIC_DYNASTICISM"); // Autocracy also gets stronger in a new era.
 		CvCity* heretics = found(0, 5, 8);
 		for (int i = 0; i < 2; i++)
 			adoptReligion(i, "RELIGION_CHRISTIANITY");

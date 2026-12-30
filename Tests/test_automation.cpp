@@ -52,7 +52,11 @@ private:
 	static CvPlayerAI& startGameFor(const char* era, int seed, int turnsBefore)
 	{
 		startGame(era, seed, ONE_CONTINENT);
-		::playTurns(turnsBefore);
+		for (int turn = 0; turn < turnsBefore; turn++)
+		{
+			GET_PLAYER((PlayerTypes)0).resetInstabilityProgress(); // A civil war can end the game early.
+			::playTurns(1);
+		}
 		GC.getGame().setAIAutoPlay(0);
 		return GET_PLAYER((PlayerTypes)0);
 	}

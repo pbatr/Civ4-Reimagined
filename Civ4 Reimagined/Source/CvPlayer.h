@@ -15,6 +15,7 @@
 class CvDiploParameters;
 class CvPopupInfo;
 class CvEventTriggerInfo;
+class CvCivicInfo; // Civ4 Reimagined
 class CvPlayerRecord; // K-Mod
 
 typedef std::list<CvTalkingHeadMessage> CvMessageQueue;
@@ -1652,6 +1653,9 @@ public:
 	int getInstabilityThreshold() const;
 	void checkInstabilityProgressThreshold();
 	void resetInstabilityProgress();
+	int getInstabilityModifier(CrisisTypes eCrisis) const; // Civ4 Reimagined: from civics, with a lower limit
+	int getCivicInstabilitySum(CrisisTypes eCrisis) const; // Civ4 Reimagined: without the limit
+	bool isNoReligionInstability() const; // Civ4 Reimagined
 	void doInstability();
 	void updateEconomicInstabilityFromCurrencyDevaluation();
 	void updateEconomicInstabilityFromEconomicGrowth();
@@ -1952,6 +1956,9 @@ protected:
 	int m_iPoliticalInstabilityProgress; // Civ4 Reimagined
 	int m_iEconomicInstabilityProgress; // Civ4 Reimagined
 	int m_iHealthInstabilityProgress; // Civ4 Reimagined
+	int m_aiInstabilityRemainder[NUM_CRISIS_TYPES]; // Civ4 Reimagined: hundredths of a point
+	int getModifiedInstability(CrisisTypes eCrisis, int iChange); // Civ4 Reimagined
+	int getCivicSum(int (CvCivicInfo::*getValue)() const) const; // Civ4 Reimagined
 	
 	uint m_uiStartTime;  // XXX save these?
 

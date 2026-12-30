@@ -5200,16 +5200,28 @@ void CvDLLWidgetData::parseInstabilityProgressBarHelp(CvWidgetDataStruct &widget
 		szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_POLITICAL"));
 		szBuffer.append(L": ");
 		szBuffer.append(CvWString::format(L"%d", iPoliticalInstability));
+		if (kPlayer.getInstabilityModifier(CRISIS_POLITICAL) != 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_FROM_CIVICS", kPlayer.getInstabilityModifier(CRISIS_POLITICAL)));
+		}
 		szBuffer.append(L"\n");
 		
 		szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_ECONOMIC"));
 		szBuffer.append(L": ");
 		szBuffer.append(CvWString::format(L"%d", iEconomicInstability));
+		if (kPlayer.getInstabilityModifier(CRISIS_ECONOMIC) != 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_FROM_CIVICS", kPlayer.getInstabilityModifier(CRISIS_ECONOMIC)));
+		}
 		szBuffer.append(L"\n");
 		
 		szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_HEALTH"));
 		szBuffer.append(L": ");
 		szBuffer.append(CvWString::format(L"%d", iHealthInstability));
+		if (kPlayer.getInstabilityModifier(CRISIS_HEALTH) != 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_FROM_CIVICS", kPlayer.getInstabilityModifier(CRISIS_HEALTH)));
+		}
 		
 		if (iThreshold > 0)
 		{

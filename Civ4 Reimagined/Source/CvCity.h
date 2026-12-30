@@ -447,6 +447,7 @@ public:
 	int getMilitaryHappiness() const;																			// Exposed to Python
 	int getMilitaryHappinessUnits() const;																// Exposed to Python
 	void changeMilitaryHappinessUnits(int iChange);
+	void updateMilitaryHappinessUnits(); // Civ4 Reimagined
 
 	int getBuildingGoodHappiness() const;																	// Exposed to Python 
 	int getBuildingBadHappiness() const;																	// Exposed to Python 

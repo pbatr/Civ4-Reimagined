@@ -1146,6 +1146,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iPoliticalInstabilityProgress = 0; // Civ4 Reimagined
 	m_iEconomicInstabilityProgress = 0; // Civ4 Reimagined
 	m_iHealthInstabilityProgress = 0; // Civ4 Reimagined
+	memset(m_aiInstabilityRemainder, 0, sizeof(m_aiInstabilityRemainder)); // Civ4 Reimagined
 	
 	m_eID = eID;
 	updateTeamType();
@@ -11319,7 +11320,7 @@ void CvPlayer::changeImprovementUpgradeRateModifier(int iChange)
 
 int CvPlayer::getMilitaryProductionModifier() const
 {
-	return m_iMilitaryProductionModifier;
+	return m_iMilitaryProductionModifier + getCivicSum(&CvCivicInfo::getMilitaryProductionPerEra) * std::max(0, (int)getCurrentEra()); // Civ4 Reimagined
 }
 
 
@@ -11781,7 +11782,7 @@ void CvPlayer::changeHappyPerMilitaryUnit(int iChange)
 // Leoreth
 int CvPlayer::getMilitaryHappinessLimit() const
 {
-	return m_iMilitaryHappinessLimit;
+	return m_iMilitaryHappinessLimit + getCivicSum(&CvCivicInfo::getMilitaryHappinessPerEra) * std::max(0, (int)getCurrentEra()); // Civ4 Reimagined
 }
 
 
@@ -14544,8 +14545,7 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 			FAssert(pLoopCity->getOwnerINLINE() == getID()); // K-Mod
 			{
 				pLoopCity->setLayoutDirty(true);
-				pLoopCity->changeMilitaryHappinessUnits(-pLoopCity->getMilitaryHappinessUnits()); //Civ4 Reimagined
-				pLoopCity->changeMilitaryHappinessUnits(pLoopCity->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, getID())); //Civ4 Reimagined
+				pLoopCity->updateMilitaryHappinessUnits(); //Civ4 Reimagined
 				pLoopCity->AI_setAssignWorkDirty(true);
 			}
 		}
@@ -22002,6 +22002,10 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_iPoliticalInstabilityProgress); // Civ4 Reimagined
 	pStream->Read(&m_iEconomicInstabilityProgress); // Civ4 Reimagined
 	pStream->Read(&m_iHealthInstabilityProgress); // Civ4 Reimagined
+	if (uiFlag >= 8)
+	{
+		pStream->Read(NUM_CRISIS_TYPES, m_aiInstabilityRemainder); // Civ4 Reimagined
+	}
 	
 	pStream->Read(&m_bAlive);
 	pStream->Read(&m_bEverAlive);
@@ -22470,7 +22474,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag = 7;
+	uint uiFlag = 8; // Civ4 Reimagined: 7 for crisis rewards, 8 for the instability from civics
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iStartingX);
@@ -22703,6 +22707,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_iPoliticalInstabilityProgress); // Civ4 Reimagined
 	pStream->Write(m_iEconomicInstabilityProgress); // Civ4 Reimagined
 	pStream->Write(m_iHealthInstabilityProgress); // Civ4 Reimagined
+	pStream->Write(NUM_CRISIS_TYPES, m_aiInstabilityRemainder); // Civ4 Reimagined, uiFlag >= 8
 
 	pStream->Write(m_bAlive);
 	pStream->Write(m_bEverAlive);
@@ -25336,6 +25341,75 @@ void CvPlayer::doInstability()
 }
 
 // Civ4 Reimagined
+int CvPlayer::getCivicSum(int (CvCivicInfo::*getValue)() const) const
+{
+	int iSum = 0;
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC)
+		{
+			iSum += (GC.getCivicInfo(eCivic).*getValue)();
+		}
+	}
+
+	return iSum;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getCivicInstabilitySum(CrisisTypes eCrisis) const
+{
+	int iSum = 0;
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC)
+		{
+			iSum += GC.getCivicInfo(eCivic).getInstabilityModifier(eCrisis);
+		}
+	}
+
+	return iSum;
+}
+
+// Civ4 Reimagined: Civics change how fast instability grows, but they can't prevent crises.
+int CvPlayer::getInstabilityModifier(CrisisTypes eCrisis) const
+{
+	return std::max(-GC.getDefineINT("MAX_CIVIC_INSTABILITY_REDUCTION"), getCivicInstabilitySum(eCrisis));
+}
+
+// Civ4 Reimagined: Many sources only add one point, so the rest of the division counts for the next time.
+int CvPlayer::getModifiedInstability(CrisisTypes eCrisis, int iChange)
+{
+	if (iChange <= 0)
+	{
+		return iChange;
+	}
+
+	const int iHundredths = iChange * (100 + getInstabilityModifier(eCrisis)) + m_aiInstabilityRemainder[eCrisis];
+	m_aiInstabilityRemainder[eCrisis] = iHundredths % 100;
+
+	return iHundredths / 100;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isNoReligionInstability() const
+{
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC && GC.getCivicInfo(eCivic).isNoReligionInstability())
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined
 int CvPlayer::getInstabilityProgress() const
 {
 	return m_iInstabilityProgress;
@@ -25373,6 +25447,8 @@ void CvPlayer::changePoliticalInstabilityProgress(int iChange, std::string sLogM
 		return;
 	}
 
+	iChange = getModifiedInstability(CRISIS_POLITICAL, iChange); // Civ4 Reimagined
+
 	if (iChange != 0)
 	{
 		logBBAI("[Player %d] Political Instability from %s: %d", getID(), sLogMessage.c_str(), iChange);
@@ -25401,6 +25477,8 @@ void CvPlayer::changeEconomicInstabilityProgress(int iChange, std::string sLogMe
 		return;
 	}
 
+	iChange = getModifiedInstability(CRISIS_ECONOMIC, iChange); // Civ4 Reimagined
+
 	if (iChange != 0)
 	{
 		logBBAI("[Player %d] Economic Instability from %s: %d", getID(), sLogMessage.c_str(), iChange);
@@ -25428,6 +25506,8 @@ void CvPlayer::changeHealthInstabilityProgress(int iChange, std::string sLogMess
 	{
 		return;
 	}
+
+	iChange = getModifiedInstability(CRISIS_HEALTH, iChange); // Civ4 Reimagined
 
 	if (iChange != 0)
 	{
@@ -25473,6 +25553,7 @@ void CvPlayer::resetInstabilityProgress()
 	m_iPoliticalInstabilityProgress = 0;
 	m_iEconomicInstabilityProgress = 0;
 	m_iHealthInstabilityProgress = 0;
+	memset(m_aiInstabilityRemainder, 0, sizeof(m_aiInstabilityRemainder));
 }
 
 // Civ4 Reimagined
@@ -29256,7 +29337,7 @@ void CvPlayer::updateEconomicInstabilityFromLiberalEconomicStagnation()
 		{
 			if (iCurrentEconomy <= iPreviousEconomy)
 			{
-				changeEconomicInstabilityProgress(12, "Economic Stagnation");
+				changeEconomicInstabilityProgress(5, "Economic Stagnation");
 			}
 		}
 	}

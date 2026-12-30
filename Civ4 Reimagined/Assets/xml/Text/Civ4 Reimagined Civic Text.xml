@@ -415,4 +415,24 @@
 		<Tag>TXT_KEY_CIVIC_REDISTRIBUTION</Tag>
 		<English>Redistribution</English>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_MILITARY_PER_ERA</Tag>
+		<English>[ICON_BULLET]Each later Era adds %D1%% Military Unit Production and %D2 to the Maximum [ICON_HAPPY] from Units</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_POLITICAL_INSTABILITY</Tag>
+		<English>[ICON_BULLET]%D1%% Political [LINK=CONCEPT_INSTABILITY]Instability[\LINK]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_ECONOMIC_INSTABILITY</Tag>
+		<English>[ICON_BULLET]%D1%% Economic [LINK=CONCEPT_INSTABILITY]Instability[\LINK]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_HEALTH_INSTABILITY</Tag>
+		<English>[ICON_BULLET]%D1%% Health [LINK=CONCEPT_INSTABILITY]Instability[\LINK]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_NO_RELIGION_INSTABILITY</Tag>
+		<English>[ICON_BULLET]No [LINK=CONCEPT_INSTABILITY]Instability[\LINK] from spreading Religions</English>
+	</TEXT>
 </Civ4GameText>

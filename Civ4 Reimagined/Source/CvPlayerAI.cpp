@@ -15081,6 +15081,36 @@ CivicTypes CvPlayerAI::AI_bestCivic(CivicOptionTypes eCivicOption, int* piBestVa
 	return eBestCivic;
 }
 
+// Civ4 Reimagined: What the civic saves or costs because crises come later or earlier.
+// A crisis costs a good part of the income for some time, and the kind of instability that grows the fastest matters most.
+int CvPlayerAI::AI_civicInstabilityValue(CivicTypes eCivic) const
+{
+	const CvCivicInfo& kCivic = GC.getCivicInfo(eCivic);
+	const CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)kCivic.getCivicOptionType());
+	const int iOutput = calculateTotalYield(YIELD_COMMERCE) + 2 * calculateTotalYield(YIELD_PRODUCTION);
+	const int aiProgress[NUM_CRISIS_TYPES] = {getPoliticalInstabilityProgress(), getEconomicInstabilityProgress(), getHealthInstabilityProgress()};
+	const int iPrior = getInstabilityThreshold() / 6; // No kind of instability ever stays at 0 for long.
+	const int iTotal = aiProgress[CRISIS_POLITICAL] + aiProgress[CRISIS_ECONOMIC] + aiProgress[CRISIS_HEALTH] + NUM_CRISIS_TYPES * iPrior;
+	int iSlower = 0;
+
+	if (iTotal <= 0)
+	{
+		return 0;
+	}
+
+	for (int iI = 0; iI < NUM_CRISIS_TYPES; iI++)
+	{
+		const int iModifier = kCivic.getInstabilityModifier((CrisisTypes)iI);
+		const int iCurrentModifier = eCurrentCivic != NO_CIVIC ? GC.getCivicInfo(eCurrentCivic).getInstabilityModifier((CrisisTypes)iI) : 0;
+		// All civics together have a limit, so a part of the bonus may be lost.
+		const int iOthers = getCivicInstabilitySum((CrisisTypes)iI) - iCurrentModifier;
+		const int iLimit = -GC.getDefineINT("MAX_CIVIC_INSTABILITY_REDUCTION");
+		iSlower += (std::max(iLimit, iOthers) - std::max(iLimit, iOthers + iModifier)) * (aiProgress[iI] + iPrior) / iTotal;
+	}
+
+	return iOutput * iSlower * GC.getDefineINT("AI_CRISIS_COST_PERCENT") / 10000;
+}
+
 // The bulk of this function has been rewriten for K-Mod. (some original code deleted, some edited by BBAI)
 // Note: the value is roughly in units of commerce per turn.
 // Also, this function could probably be made a bit more accurate and perhaps even faster if it calculated effects on a city-by-city basis,
@@ -15109,6 +15139,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 	int iCities = getNumCities();
 	int iPopulation = getTotalPopulation();
 	int iTargetCities = GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getTargetNumCities() * 3/2;
+	const int iLaterEras = std::max(0, (int)getCurrentEra());
 	
 	CvCity* pCapital = getCapitalCity();
 
@@ -15411,7 +15442,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 	/* original bts code
 	iValue += ((kCivic.getWorkerSpeedModifier() * AI_getNumAIUnits(UNITAI_WORKER)) / 15);
 	iValue += ((kCivic.getImprovementUpgradeRateModifier() * iCities) / 50);
-	iValue += (kCivic.getMilitaryProductionModifier() * iCities * iWarmongerPercent) / (bWarPlan ? 300 : 500 ); 
+	iValue += ((kCivic.getMilitaryProductionModifier() + iLaterEras * kCivic.getMilitaryProductionPerEra()) * iCities * iWarmongerPercent) / (bWarPlan ? 300 : 500 ); 
 	iValue += (kCivic.getBaseFreeUnits() / 2);
 	iValue += (kCivic.getBaseFreeMilitaryUnits() / 2);
 	iValue += ((kCivic.getFreeUnitsPopulationPercent() * getTotalPopulation()) / 200);
@@ -16376,7 +16407,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		
 		if (kCivic.getHappyPerMilitaryUnit() != 0)
 		{
-			iGlobalHappiness += kCivic.getMilitaryHappinessLimit() > 0 ? kCivic.getMilitaryHappinessLimit() : 4;
+			iGlobalHappiness += kCivic.getMilitaryHappinessLimit() > 0 ? kCivic.getMilitaryHappinessLimit() + iLaterEras * kCivic.getMilitaryHappinessPerEra() : 4;
 		}
 
 		// Civ4 Reimagined
@@ -16612,7 +16643,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 	// K-Mod end
 
 	// Civ4 Reimagined. Experience and production modifiers
-	int iMilitaryProductionModifier = kCivic.getMilitaryProductionModifier();
+	int iMilitaryProductionModifier = kCivic.getMilitaryProductionModifier() + iLaterEras * kCivic.getMilitaryProductionPerEra();
 
 	if (kCivic.getStateReligionUnitProductionModifier() != 0 || kCivic.getStateReligionBuildingProductionModifier() != 0 || kCivic.getStateReligionFreeExperience() != 0 
 		|| iMilitaryProductionModifier != 0 || kCivic.getFreeExperience() != 0 || kCivic.isAnyDomainProductionModifier() || kCivic.isAnyDomainExperienceModifier())
@@ -17581,6 +17612,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		case IDEOLOGY_COMMUNISM: iValue += kCivic.getCommunist() * 10; break;
 	}
 	
+	iValue += AI_civicInstabilityValue(eCivic);
+
 	// Civ4 Reimagined
 	bool bEnablesUnitWonder = false;
 	iValue += AI_techUnitValue( NO_TECH, 0, bEnablesUnitWonder, eCivic )/10;
@@ -19577,7 +19610,7 @@ void CvPlayerAI::AI_doCivics()
 			bNoWarWeariness = true;
 		int iTotalReligionCount = countTotalHasReligion();
 
-		aiHappy[iI] = kCurrentCivic.getExtraHappiness() + kCurrentCivic.getMilitaryHappinessLimit();
+		aiHappy[iI] = kCurrentCivic.getExtraHappiness() + kCurrentCivic.getMilitaryHappinessLimit() + kCurrentCivic.getMilitaryHappinessPerEra() * std::max(0, (int)getCurrentEra());
 		
 		if (kCurrentCivic.getLargestCityHappiness() != 0)
 		{

@@ -1438,6 +1438,13 @@ public:
 	int getLiberal() const; //Civ4 Reimagined
 	int getCommunist() const; //Civ4 Reimagined
 	int getSharedCivicAttitude() const; //Civ4 Reimagined
+	int getMilitaryProductionPerEra() const; // Civ4 Reimagined
+	int getMilitaryHappinessPerEra() const; // Civ4 Reimagined
+	int getPoliticalInstabilityModifier() const; // Civ4 Reimagined
+	int getEconomicInstabilityModifier() const; // Civ4 Reimagined
+	int getHealthInstabilityModifier() const; // Civ4 Reimagined
+	int getInstabilityModifier(CrisisTypes eCrisis) const; // Civ4 Reimagined
+	bool isNoReligionInstability() const; // Civ4 Reimagined
 
 	std::wstring pyGetWeLoveTheKing() { return getWeLoveTheKing(); }			// Exposed to Python
 	const wchar* getWeLoveTheKing();
@@ -1590,6 +1597,12 @@ protected:
 	int m_iLiberal; // Civ4 Reimagined
 	int m_iCommunist; // Civ4 Reimagined
 	int m_iSharedCivicAttitude; // Civ4 Reimagined
+	int m_iMilitaryProductionPerEra; // Civ4 Reimagined
+	int m_iMilitaryHappinessPerEra; // Civ4 Reimagined
+	int m_iPoliticalInstabilityModifier; // Civ4 Reimagined
+	int m_iEconomicInstabilityModifier; // Civ4 Reimagined
+	int m_iHealthInstabilityModifier; // Civ4 Reimagined
+	bool m_bNoReligionInstability; // Civ4 Reimagined
 
 	CvWString m_szWeLoveTheKingKey;
 
