@@ -9520,7 +9520,7 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 		setCivics(((CivicOptionTypes)iI), paeNewCivics[iI]);
 	}
 
-	setRevolutionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100) + iAnarchyLength);
+	setRevolutionTimer(getMinTurnsBetweenChanges("MIN_REVOLUTION_TURNS") + iAnarchyLength);
 
 	if (getID() == GC.getGameINLINE().getActivePlayer())
 	{
@@ -9667,7 +9667,7 @@ void CvPlayer::convert(ReligionTypes eReligion)
 
 	setLastStateReligion(eReligion);
 
-	setConversionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_CONVERSION_TURNS")) / 100) + iAnarchyLength);
+	setConversionTimer(getMinTurnsBetweenChanges("MIN_CONVERSION_TURNS") + iAnarchyLength);
 
 	// Civ4 Reimagined
 	updateCommerce();
@@ -9987,6 +9987,16 @@ int CvPlayer::getCivicAnarchyLength(CivicTypes* paeNewCivics) const
 	iAnarchyLength /= 100;
 
 	return range(iAnarchyLength, 1, getMaxAnarchyTurns());
+}
+
+
+// Civ4 Reimagined: turns until civics or the state religion can be changed again, scaled by game speed
+int CvPlayer::getMinTurnsBetweenChanges(const char* szDefine) const
+{
+	int iTurns = GC.getDefineINT(szDefine) * std::max(0, 100 + getAnarchyModifier()) / 100;
+	iTurns = iTurns * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getAnarchyPercent() / 100;
+
+	return std::max(1, iTurns);
 }
 
 
@@ -13053,6 +13063,7 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 		if (pNewCapitalCity != NULL)
 		{
 			pNewCapitalCity->updateCommerce();
+			pNewCapitalCity->checkRailroadBoost(); // Civ4 Reimagined
 
 			pNewCapitalCity->setInfoDirty(true);
 		}
@@ -19398,7 +19409,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 
 			szBuffer = gDLL->getText("TXT_KEY_ESPIONAGE_TARGET_SWITCH_CIVIC", GC.getCivicInfo((CivicTypes) iCivic).getDescription()).GetCString();
 			GET_PLAYER(eTargetPlayer).setCivics((CivicOptionTypes) GC.getCivicInfo((CivicTypes) iCivic).getCivicOptionType(), (CivicTypes) iCivic);
-			GET_PLAYER(eTargetPlayer).setRevolutionTimer(std::max(1, ((100 + GET_PLAYER(eTargetPlayer).getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100));
+			GET_PLAYER(eTargetPlayer).setRevolutionTimer(GET_PLAYER(eTargetPlayer).getMinTurnsBetweenChanges("MIN_REVOLUTION_TURNS"));
 			bSomethingHappened = true;
 		}
 	}
@@ -19414,7 +19425,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 
 			szBuffer = gDLL->getText("TXT_KEY_ESPIONAGE_TARGET_SWITCH_RELIGION", GC.getReligionInfo((ReligionTypes) iReligion).getDescription()).GetCString();
 			GET_PLAYER(eTargetPlayer).setLastStateReligion((ReligionTypes) iReligion);
-			GET_PLAYER(eTargetPlayer).setConversionTimer(std::max(1, ((100 + GET_PLAYER(eTargetPlayer).getAnarchyModifier()) * GC.getDefineINT("MIN_CONVERSION_TURNS")) / 100));
+			GET_PLAYER(eTargetPlayer).setConversionTimer(GET_PLAYER(eTargetPlayer).getMinTurnsBetweenChanges("MIN_CONVERSION_TURNS"));
 			bSomethingHappened = true;
 		}
 	}

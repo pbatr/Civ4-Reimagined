@@ -91,8 +91,17 @@ TEST(undo_buildings)
 	startModernGame();
 	for (int building = 0; building < GC.getNumBuildingInfos(); building++)
 	{
-		CvCity* city = player(building % 4).getCapitalCity();
 		const BuildingTypes type = (BuildingTypes)building;
+		int owner = building % 4;
+		if (GC.getBuildingInfo(type).isStateReligion() && GC.getBuildingInfo(type).getVoteSourceType() != NO_VOTESOURCE)
+		{
+			// Nobody can build the Apostolic Palace without a state religion.
+			for (int i = 0; i < 4 && player(owner).getStateReligion() == NO_RELIGION; i++)
+				owner = i;
+			if (player(owner).getStateReligion() == NO_RELIGION)
+				continue;
+		}
+		CvCity* city = player(owner).getCapitalCity();
 		const int old = city->getNumRealBuilding(type);
 		const bool gift = GC.getBuildingInfo(type).isGoldenAge() || type == findType("BUILDING_TERRACOTTA_ARMY"); // golden age, units
 		if (city->getNumFreeBuilding(type) == 0 && !gift)
