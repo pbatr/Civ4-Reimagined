@@ -141,6 +141,33 @@ TEST(multiplayer_with_a_human_from_the_ancient_era) { playWithHuman("ERA_ANCIENT
 TEST(multiplayer_with_a_human_from_the_renaissance) { playWithHuman("ERA_RENAISSANCE", 8, 60, 4); }
 TEST(multiplayer_with_a_human_from_the_modern_era) { playWithHuman("ERA_MODERN", 6, 80, 6, ISLANDS); }
 
+// The computer of the player notes that it still has to ask for the production of a city. Other computers don't know that.
+TEST(the_governor_ignores_open_questions)
+{
+	unsigned long randomNumbers[2];
+	for (int asks = 0; asks < 2; asks++)
+	{
+		startNetworkGame("ERA_RENAISSANCE", 4, ONE_CONTINENT);
+		CvCityAI* city = (CvCityAI*)GET_PLAYER((PlayerTypes)0).getCapitalCity();
+		CHECK(city->isHuman());
+		BuildingTypes building = NO_BUILDING;
+		for (int i = 0; i < GC.getNumBuildingInfos() && building == NO_BUILDING; i++)
+			if (city->canConstruct((BuildingTypes)i) && city->getProductionNeeded((BuildingTypes)i) > 10 * city->getCurrentProductionDifference(true, false))
+				building = (BuildingTypes)i;
+		CHECK(building != NO_BUILDING);
+		city->clearOrderQueue();
+		city->pushOrder(ORDER_CONSTRUCT, building, -1, false, false, false);
+		city->setProductionAutomated(true, false);
+		city->AI_setChooseProductionDirty(asks == 1);
+		city->doTurn();
+		CHECK_EQUAL(building, city->getProductionBuilding());
+		randomNumbers[asks] = GC.getGame().getSorenRand().getSeed();
+	}
+	CHECK(randomNumbers[0] == randomNumbers[1]);
+	GC.getInitCore().setType(GAME_SP_NEW);
+	GC.getGame().setAIAutoPlay(10000);
+}
+
 TEST(multiplayer_from_the_ancient_era) { playTogether("ERA_ANCIENT", 24, 3); }
 TEST(multiplayer_from_the_renaissance) { playTogether("ERA_RENAISSANCE", 8, 5, ISLANDS); }
 TEST(multiplayer_from_the_modern_era) { playTogether("ERA_MODERN", 5, 7); }

@@ -15890,7 +15890,8 @@ void CvCity::doProduction(bool bAllowNoProduction)
 
 	if (!isHuman() || isProductionAutomated())
 	{
-		if (!isProduction() || isProductionProcess() || AI_isChooseProductionDirty())
+		// Civ4 Reimagined: In human cities, this flag only belongs to the popup and can be different on every computer.
+		if (!isProduction() || isProductionProcess() || (!isHuman() && AI_isChooseProductionDirty()))
 		{
 			AI_chooseProduction();
 		}
