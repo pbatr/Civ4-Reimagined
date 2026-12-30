@@ -7591,17 +7591,24 @@ void CvCity::updatePowerHealth()
 }
 
 
+// Civ4 Reimagined: The sums consist of exact hundredths, but after many changes, 6.5 is saved as 6.4999999.
+static int roundBonusSum(double dSum)
+{
+	const int iTimes100 = (int)(dSum * 100.0 + (dSum < 0.0 ? -0.5 : 0.5));
+	return (iTimes100 + (iTimes100 < 0 ? -50 : 50)) / 100;
+}
+
 // Civ4 Reimagined: Quantifiable Resource System
 int CvCity::getBonusGoodHealth() const
 {
-	return (int)(m_dBonusGoodHealth + 0.5);
+	return roundBonusSum(m_dBonusGoodHealth);
 }
 
 
 // Civ4 Reimagined: Quantifiable Resource System
 int CvCity::getBonusBadHealth() const
 {
-	return (int)(m_dBonusBadHealth - 0.5);
+	return roundBonusSum(m_dBonusBadHealth);
 }
 
 
@@ -8300,13 +8307,13 @@ void CvCity::updateFeatureHappiness()
 // Civ4 Reimagined
 int CvCity::getBonusGoodHappiness() const
 {
-	return (int)(m_dBonusGoodHappiness + 0.5);
+	return roundBonusSum(m_dBonusGoodHappiness);
 }
 
 // Civ4 Reimagined
 int CvCity::getBonusBadHappiness() const
 {
-	return (int)(m_dBonusBadHappiness - 0.5);
+	return roundBonusSum(m_dBonusBadHappiness);
 }
 
 // Civ4 Reimagined

@@ -31,6 +31,10 @@ static void changeSomething(CvPlayerAI& player)
 	}
 	player.setLastStateReligion((ReligionTypes)(upTo(GC.getNumReligionInfos() + 1) - 1));
 	player.setCommercePercent(COMMERCE_CULTURE, 5 * upTo(7));
+	player.setGwPercentAnger(std::max(0, upTo(30) - 15));
+	const TeamTypes other = (TeamTypes)((player.getID() + 1 + upTo(3)) % 4);
+	if (other != player.getTeam() && GET_TEAM(other).isAlive())
+		GET_TEAM(player.getTeam()).setWarWeariness(other, upTo(200) * 100);
 	player.changeExtraHappiness(upTo(5) - 2 - player.getExtraHappiness());
 	player.changeExtraHealth(upTo(5) - 2 - player.getExtraHealth());
 	int loop;
@@ -41,6 +45,12 @@ static void changeSomething(CvPlayerAI& player)
 		city->changeExtraHealth(upTo(7) - 3 - city->getExtraHealth());
 		if (upTo(3) == 0)
 			city->changeHurryAngerTimer(10);
+		if (upTo(3) == 0)
+			city->changeConscriptAngerTimer(10);
+		if (upTo(3) == 0)
+			city->changeDefyResolutionAngerTimer(10);
+		city->changeEspionageHappinessCounter(std::max(0, upTo(6) - 3) - city->getEspionageHappinessCounter());
+		city->setOverflowProduction(upTo(3) * 5);
 		city->setPopulation(1 + upTo(20));
 		for (int i = 0; i < 5; i++)
 		{
@@ -53,6 +63,13 @@ static void changeSomething(CvPlayerAI& player)
 		}
 		city->AI_assignWorkingPlots();
 	}
+}
+
+// With SEED=<number>, other civilizations and rules
+static void startAnyGame(const char* era, int seed, TestEngine::GameRules rules = TestEngine::GameRules())
+{
+	const int other = getenv("SEED") ? atoi(getenv("SEED")) : 0;
+	startGame(era, seed + other, ONE_CONTINENT, other ? TestEngine::GameRules::random(other) : rules);
 }
 
 static int shown = 0;
@@ -96,7 +113,7 @@ static void showBreakdowns(CvCity& city)
 
 static void checkBreakdowns(const char* era, int turns, int seed)
 {
-	startGame(era, seed);
+	startAnyGame(era, seed);
 	playTurns(turns);
 	dice.init(seed);
 	shown = 0;
@@ -187,16 +204,18 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 	const bool changesCommerce = after.values.at(commerce) != before.values.at(commerce);
 	for (const auto& value : before.values)
 	{
-		if (info.getFreeBuildingClass() != NO_BUILDINGCLASS)
+		if (info.isCapital() || info.getFreeTechs() > 0)
+			continue; // moves the capital, or the new technology changes something
+		if (info.getFreeBuildingClass() != NO_BUILDINGCLASS || info.getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
 			continue; // The other building has its own text.
 		if (value.first.find("ppiness") != std::string::npos && (info.getGlobalHappiness() || info.getFreeBonus() != NO_BONUS))
 			continue; // The bonus for the whole civilization and the resource are listed separately.
 		if (value.first.find("health") != std::string::npos && (info.getGlobalHealth() || info.getFreeBonus() != NO_BONUS))
 			continue;
-		if (value.first == "bad health" && info.getNoBonus() != NO_BONUS && city.hasBonus((BonusTypes)info.getNoBonus()))
+		if ((value.first == "bad health" || value.first == "YIELD_PRODUCTION") && info.getNoBonus() != NO_BONUS && city.hasBonus((BonusTypes)info.getNoBonus()))
 			continue; // Without coal, the dirty power plant stops as well.
-		if (changesTrade && value.first == commerce)
-			continue; // The new trade routes are only estimated.
+		if (changesTrade && (value.first == commerce || value.first == "great people"))
+			continue; // The new trade routes are only estimated. Some civilizations get great people from them.
 		if (info.getVoteSourceType() != NO_VOTESOURCE && value.first == commerce)
 			continue; // The Holy Roman Empire trades more as soon as the Apostolic Palace has a religion.
 		if (value.first == commerce && (info.getRiverPlotYieldChange(YIELD_COMMERCE) || info.getSeaPlotYieldChange(YIELD_COMMERCE)))
@@ -205,7 +224,7 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue; // also counts the happiness from resources
 		if (value.first == "COMMERCE_RESEARCH" && after.values.at("YIELD_PRODUCTION") != before.values.at("YIELD_PRODUCTION"))
 			continue; // from culture, which can be produced
-		if (value.first.find("COMMERCE_") == 0 && after.values.at("happiness") != before.values.at("happiness") && city.isCapital())
+		if (value.first.find("COMMERCE_") == 0 && (after.values.at("happiness") != before.values.at("happiness") || after.values.at("unhappiness") != before.values.at("unhappiness")) && city.isCapital())
 			continue; // Some civics give more commerce for every happy citizen in the capital.
 		if (changesCommerce && value.first.find("COMMERCE_") == 0)
 			continue; // The text shows more commerce as commerce, and not as what the player turns it into.
@@ -213,7 +232,8 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue; // The text also counts bonuses that only apply to units or buildings.
 		const int real = after.values.at(value.first) - value.second;
 		if (real != expected[value.first])
-			wrong.emplace(std::string(GC.getBuildingInfo(building).getType()) + " " + value.first, "expected " + std::to_string(expected[value.first]) + ", got " + std::to_string(real));
+			wrong.emplace(std::string(GC.getBuildingInfo(building).getType()) + " " + value.first, "expected " + std::to_string(expected[value.first]) + ", got " + std::to_string(real)
+				+ " (" + GC.getCivilizationInfo(player(city.getOwner()).getCivilizationType()).getType() + ")");
 	}
 }
 
@@ -254,7 +274,7 @@ static void compareSpecialist(CvCity& city, SpecialistTypes specialist, std::map
 static void checkSpecialists(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
 {
 	seed += getenv("SEED") ? atoi(getenv("SEED")) : 0;
-	startGame(era, seed, ONE_CONTINENT, rules);
+	startAnyGame(era, seed, rules);
 	playTurns(turns);
 	dice.init(seed);
 	std::map<std::string, std::string> wrong;
@@ -282,7 +302,7 @@ TEST(specialists_give_what_was_promised_without_espionage) { checkSpecialists("E
 
 static void checkPredictions(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
 {
-	startGame(era, seed, ONE_CONTINENT, rules);
+	startAnyGame(era, seed, rules);
 	playTurns(turns);
 	dice.init(seed);
 	std::map<std::string, std::string> wrong;
@@ -308,7 +328,7 @@ static void checkPredictions(const char* era, int turns, int seed, const TestEng
 		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
 	if (getenv("SHOW_TURNS"))
 		printf("%d buildings compared\n", compared);
-	CHECK(compared > 50);
+	CHECK(compared > (getenv("SEED") ? 0 : 50));
 }
 
 // Hotels and odeons give more for every world wonder in the city, also for the next one.
@@ -398,4 +418,31 @@ TEST(explanations_of_trade_routes_add_up)
 		}
 	}
 	CHECK(routes > 20);
+}
+
+// Resources can give a part of a happy or healthy citizen. The game adds these parts up with every change.
+TEST(parts_of_resources_add_up_after_many_changes)
+{
+	startGame("ERA_RENAISSANCE", 6);
+	playTurns(1);
+	CvCity& city = *player(0).getCapitalCity();
+	for (int part = 1; part < 100; part++)
+	{
+		city.setBonusGoodHealth(0);
+		city.setBonusBadHealth(0);
+		city.setBonusGoodHappiness(0);
+		city.setBonusBadHappiness(0);
+		for (int count = 1; count <= 100; count++)
+		{
+			city.changeBonusGoodHealth(part / 100.0);
+			city.changeBonusBadHealth(-part / 100.0);
+			city.changeBonusGoodHappiness(part / 100.0);
+			city.changeBonusBadHappiness(-part / 100.0);
+			const int rounded = (part * count + 50) / 100;
+			CHECK_EQUAL(rounded, city.getBonusGoodHealth());
+			CHECK_EQUAL(-rounded, city.getBonusBadHealth());
+			CHECK_EQUAL(rounded, city.getBonusGoodHappiness());
+			CHECK_EQUAL(-rounded, city.getBonusBadHappiness());
+		}
+	}
 }
