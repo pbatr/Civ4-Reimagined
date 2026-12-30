@@ -9083,8 +9083,10 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 
 	if (GC.getGameINLINE().isTeamVote(eVote))
 	{
-		// Civ4 Reimagined: Holy Roman does not want to vote for themselves because of UP
-		if (GC.getGameINLINE().isTeamVoteEligible(getTeam(), eVoteSource) && getVoteSourceStateReligionUnitProductionModifier() == 0)
+		// Civ4 Reimagined: Holy Roman wants somebody else to be Pope because of UP. This doesn't matter for victories and in the United Nations.
+		const bool bWantsOtherPope = getVoteSourceStateReligionUnitProductionModifier() > 0 && !GC.getVoteInfo(eVote).isVictory()
+			&& GC.getGameINLINE().getVoteSourceReligion(eVoteSource) != NO_RELIGION;
+		if (GC.getGameINLINE().isTeamVoteEligible(getTeam(), eVoteSource) && !bWantsOtherPope)
 		{
 			return (PlayerVoteTypes)getTeam();
 		}

@@ -1,4 +1,5 @@
 #include "engine/HumanPlayer.h"
+#include "CvDLLButtonPopup.h"
 
 struct Access : CvGame
 {
@@ -258,4 +259,126 @@ TEST(all_resolutions_of_the_apostolic_palace_against_a_rebel)
 TEST(all_resolutions_of_the_apostolic_palace_against_an_outsider)
 {
 	checkPassed(passEverything("BUILDING_APOSTOLIC_PALACE", 19, OUTSIDER), {"VOTE_FORCE_NO_TRADE", "VOTE_FORCE_WAR", "defied"});
+}
+
+// The answers that a player has in the window that asks for a vote
+static std::set<int> answers(int id, int whose)
+{
+	const PlayerTypes active = GC.getGame().getActivePlayer();
+	GC.getInitCore().setActivePlayer((PlayerTypes)whose);
+	CvPopupInfo info(BUTTONPOPUP_DIPLOVOTE, id);
+	int notUsed;
+	TestEngine::userInterface().buttons.clear();
+	CHECK(CvDLLButtonPopup::getInstance().launchButtonPopup((CvPopup*)&notUsed, info));
+	GC.getInitCore().setActivePlayer(active);
+	const std::vector<int>& buttons = TestEngine::userInterface().buttons;
+	return std::set<int>(buttons.begin(), buttons.end());
+}
+
+// The AI may only vote like a human in its place could.
+static void checkAnswers(const char* building, int seed, bool war, bool vassals)
+{
+	start(building, seed);
+	CvGame& game = GC.getGame();
+	VoteSourceTypes source = NO_VOTESOURCE;
+	for (int i = 0; i < GC.getNumVoteSourceInfos(); i++)
+		if (game.isDiploVote((VoteSourceTypes)i))
+			source = (VoteSourceTypes)i;
+	CHECK(source != NO_VOTESOURCE);
+	if (war)
+		team(1).declareWar((TeamTypes)2, true, WARPLAN_TOTAL);
+	if (vassals)
+		for (int master : {0, 1})
+			team(master + 2).setVassal((TeamTypes)master, true, master == 0);
+	std::map<std::string, int> votes;
+	for (int secretary = 0; secretary < 2; secretary++)
+	{
+		game.setSecretaryGeneralTimer(source, secretary ? 10 : 0);
+		game.setVoteTimer(source, 0);
+		for (int vote = 0; vote < GC.getNumVoteInfos(); vote++)
+			for (int other = -1; other < 4; other++)
+			{
+				VoteSelectionSubData option;
+				option.eVote = (VoteTypes)vote;
+				option.iCityId = -1;
+				option.ePlayer = (PlayerTypes)other;
+				option.eOtherPlayer = NO_PLAYER;
+				const CvVoteInfo& info = GC.getVoteInfo((VoteTypes)vote);
+				const bool aboutSomebody = info.isForceWar() || info.isForcePeace() || info.isForceNoTrade();
+				if (!info.isVoteSourceType(source) || info.isAssignCity() || aboutSomebody != (other != -1))
+					continue;
+				if (aboutSomebody && !game.isValidVoteSelection(source, option))
+					continue;
+				const int id = game.addVoteTriggered(source, option)->getID();
+				for (int i = 0; i < 4; i++)
+				{
+					if (!player(i).isVotingMember(source))
+						continue;
+					const std::set<int> possible = answers(id, i);
+					CHECK(!possible.empty());
+					if (!game.isTeamVote((VoteTypes)vote))
+						CHECK(possible.count(PLAYER_VOTE_YES) && possible.count(PLAYER_VOTE_NO));
+					for (int repeat = 0; repeat < 5; repeat++)
+					{
+						const int chosen = player(i).AI_diploVote(option, source, false);
+						votes[info.getType() + std::string(" ") + std::to_string(chosen)]++;
+						if (!possible.count(chosen))
+							printf("%s: player %d votes %d, which a human couldn't\n", info.getType(), i, chosen);
+						CHECK(possible.count(chosen));
+					}
+				}
+				game.deleteVoteTriggered(id);
+			}
+	}
+	if (getenv("SHOW_TURNS"))
+		for (const auto& vote : votes)
+			printf("%s: %d\n", vote.first.c_str(), vote.second);
+	CHECK(votes.size() > 3);
+}
+
+TEST(the_ai_votes_like_humans_could_in_the_united_nations)
+{
+	checkAnswers("BUILDING_UNITED_NATIONS", 6, false, false);
+	checkAnswers("BUILDING_UNITED_NATIONS", 7, true, false);
+	checkAnswers("BUILDING_UNITED_NATIONS", 8, false, true);
+}
+TEST(the_ai_votes_like_humans_could_in_the_apostolic_palace)
+{
+	checkAnswers("BUILDING_APOSTOLIC_PALACE", 10, false, false);
+	checkAnswers("BUILDING_APOSTOLIC_PALACE", 11, true, false);
+	checkAnswers("BUILDING_APOSTOLIC_PALACE", 12, false, true);
+}
+
+// Its power needs a friendly Pope of another civilization. But it still wants to win, and to lead the United Nations.
+TEST(the_holy_roman_empire_votes_for_itself_unless_it_is_about_the_pope)
+{
+	const auto check = [](const char* era, const char* building, const char* vote, bool forItself)
+	{
+		TestEngine::newGame({"CIVILIZATION_HOLY_ROMAN", "CIVILIZATION_CHINA", "CIVILIZATION_INCA"});
+		for (int i = 0; i < 3; i++)
+		{
+			player(i).found(4 + 5 * i, 10);
+			player(i).getCapitalCity()->setHasReligion((ReligionTypes)0, true, false);
+			player(i).setLastStateReligion((ReligionTypes)0);
+			if (!player(i).isStateReligion())
+				player(i).changeStateReligionCount(1);
+			for (int j = 0; j < i; j++)
+				team(i).meet((TeamTypes)j, false);
+		}
+		player(0).setCurrentEra(type<EraTypes>(era));
+		player(0).getCapitalCity()->setPopulation(12);
+		CHECK(player(0).getVoteSourceStateReligionUnitProductionModifier() > 0);
+		player(0).getCapitalCity()->setNumRealBuilding(type<BuildingTypes>(building), 1);
+		const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>(building)).getVoteSourceType();
+		CHECK(GC.getGame().isTeamVoteEligible((TeamTypes)0, source));
+		VoteSelectionSubData option;
+		option.eVote = type<VoteTypes>(vote);
+		option.iCityId = -1;
+		option.ePlayer = option.eOtherPlayer = NO_PLAYER;
+		CHECK_EQUAL(forItself, player(0).AI_diploVote(option, source, false) == 0);
+	};
+	check("ERA_MEDIEVAL", "BUILDING_APOSTOLIC_PALACE", "VOTE_POPE", false);
+	check("ERA_MEDIEVAL", "BUILDING_APOSTOLIC_PALACE", "VOTE_RELIGIOUS_VICTORY", true);
+	check("ERA_MODERN", "BUILDING_UNITED_NATIONS", "VOTE_SECRETARY_GENERAL", true);
+	check("ERA_MODERN", "BUILDING_UNITED_NATIONS", "VOTE_VICTORY", true);
 }
