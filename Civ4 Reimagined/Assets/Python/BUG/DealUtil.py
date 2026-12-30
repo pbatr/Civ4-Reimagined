@@ -209,9 +209,9 @@ class Deal(object):
 		self.deal.kill()
 	
 	def isPeaceDeal(self):
-		return self.eitherHasType(TradeableItems.TRADE_PEACE_TREATY)
+		return self.hasType(TradeableItems.TRADE_PEACE_TREATY)
 	def isVassalDeal(self):
-		return self.eitherHasAnyType(VASSAL_TRADE_ITEMS)
+		return self.hasAnyType(VASSAL_TRADE_ITEMS) or self.otherHasAnyType(VASSAL_TRADE_ITEMS)
 	def isUncancelableVassalDeal(self, eByPlayer):
 		"""
 		Note: Doesn't check if a surrendered vassal is not allowed to revolt.
@@ -244,6 +244,11 @@ class Deal(object):
 		return self.hasAnyType((type,))
 	def hasAnyType(self, types):
 		for trade in self.trades():
+			if trade.ItemType in types:
+				return True
+		return False
+	def otherHasAnyType(self, types):
+		for trade in self.otherTrades():
 			if trade.ItemType in types:
 				return True
 		return False

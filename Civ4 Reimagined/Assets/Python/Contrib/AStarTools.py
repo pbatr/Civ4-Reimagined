@@ -696,7 +696,7 @@ class AStarList:
 	# pPlot : CyPlot
 	# returns AStarPlot if found, else ()
 	def search(self, pPlot):
-		pAPlot = self.makeTPlot(pPlot)
+		pAPlot = self.makeAPlot(pPlot)
 		if self.dList.has_key(pAPlot.getXY()):
 			return self.dList[(pAPlot.getXY())]
 		return ()

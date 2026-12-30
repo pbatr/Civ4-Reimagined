@@ -1868,13 +1868,10 @@ class PLE:
 			fCurrStrength 	= float(pUnit.baseCombatStr())*float(1.0-pUnit.getDamage()*0.01)
 			fMaxStrength 	= float(pUnit.baseCombatStr())
 		if fCurrStrength != fMaxStrength:
-			if float(fMaxStrength*float(mt.getPlotHealFactor(pUnit))*0.01) == 0:
-				iTurnsToHeal = 999
-			else:
-				iTurnsToHeal 		= int((fMaxStrength-fCurrStrength)/float(fMaxStrength*float(mt.getPlotHealFactor(pUnit))*0.01)+0.999) # force to round upwards
+			iTurnsToHeal 		= pUnit.healTurns(pUnit.plot()) # Civ4 Reimagined
 			szCurrStrength 		= u" %.1f" % fCurrStrength
 			szMaxStrength 		= u" / %i" % fMaxStrength
-			if mt.getPlotHealFactor(pUnit) != 0:
+			if iTurnsToHeal < 1000:
 				szTurnsToHeal 		= u" (%i)" % iTurnsToHeal
 			else:
 				szTurnsToHeal = u" (Not Healing)"
