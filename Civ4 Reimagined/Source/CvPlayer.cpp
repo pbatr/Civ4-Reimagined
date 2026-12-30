@@ -7360,19 +7360,25 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 
 	if (!bTestVisible)
 	{
-		if (GC.getGameINLINE().isUnitClassMaxedOut(eUnitClass, (GET_TEAM(getTeam()).getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
+		// Counting the units that the whole team trains is slow, and most units have no limit.
+		if (isLimitedUnitClass(eUnitClass) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
 		{
-			return false;
-		}
+			const int iTeamMaking = GET_TEAM(getTeam()).getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0);
 
-		if (GET_TEAM(getTeam()).isUnitClassMaxedOut(eUnitClass, (GET_TEAM(getTeam()).getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
-		{
-			return false;
-		}
+			if (GC.getGameINLINE().isUnitClassMaxedOut(eUnitClass, iTeamMaking))
+			{
+				return false;
+			}
 
-		if (isUnitClassMaxedOut(eUnitClass, (getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
-		{
-			return false;
+			if (GET_TEAM(getTeam()).isUnitClassMaxedOut(eUnitClass, iTeamMaking))
+			{
+				return false;
+			}
+
+			if (isUnitClassMaxedOut(eUnitClass, (getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))))
+			{
+				return false;
+			}
 		}
 
 		/* original bts code

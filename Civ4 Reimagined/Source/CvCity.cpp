@@ -1880,9 +1880,12 @@ UnitTypes CvCity::allUpgradesAvailable(UnitTypes eUnit, int iUpgradeCount) const
 	bUpgradeAvailable = false;
 	bUpgradeUnavailable = false;
 
-	for (iI = 0; iI < GC.getNumUnitClassInfos(); iI++)
+	const CvUnitInfo& kUnit = GC.getUnitInfo(eUnit);
+	const int iNumUnitClasses = GC.getNumUnitClassInfos();
+
+	for (iI = 0; iI < iNumUnitClasses; iI++)
 	{
-		if (GC.getUnitInfo(eUnit).getUpgradeUnitClass(iI))
+		if (kUnit.getUpgradeUnitClass(iI))
 		{
 			eLoopUnit = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(iI);
 
@@ -1900,6 +1903,11 @@ UnitTypes CvCity::allUpgradesAvailable(UnitTypes eUnit, int iUpgradeCount) const
 				else
 				{
 					bUpgradeUnavailable = true;
+
+					if (iUpgradeCount == 0)
+					{
+						return NO_UNIT; // One missing upgrade is enough, no need to look at the others.
+					}
 				}
 			}
 		}
