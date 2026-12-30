@@ -205,6 +205,31 @@ static void checkIrrigation(const std::string& when)
 		compare(when + text(", irrigation of plot", i), irrigated[i], map.plotByIndex(i)->isIrrigated());
 }
 
+// Connected plots belong to the same trade network. A plot that a player hasn't discovered can be connected in one direction only.
+static void checkTradeNetworks(const std::string& when)
+{
+	CvMap& map = GC.getMap();
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (!player(i).isAlive())
+			continue;
+		const TeamTypes team = player(i).getTeam();
+		for (int j = 0; j < map.numPlots(); j++)
+		{
+			const CvPlot* plot = map.plotByIndex(j);
+			// A plot that belonged to no other keeps its own network when it shouldn't have one anymore. That has no effect.
+			CvPlotGroup* network = plot->getPlotGroup((PlayerTypes)i);
+			CHECK(plot->isTradeNetwork(team) ? network != NULL : network == NULL || network->getLengthPlots() == 1);
+			for (int k = 0; k < NUM_DIRECTION_TYPES && plot->isTradeNetwork(team); k++)
+			{
+				const CvPlot* neighbor = plotDirection(plot->getX(), plot->getY(), (DirectionTypes)k);
+				if (neighbor && neighbor->isTradeNetwork(team) && plot->isTradeNetworkConnected(neighbor, team) && neighbor->isTradeNetworkConnected(plot, team) && plot->getPlotGroup((PlayerTypes)i) != neighbor->getPlotGroup((PlayerTypes)i))
+					failTest(__FILE__, __LINE__, when + text(", player", i) + text(": no trade between plot", j) + text(" and plot", map.plotNum(neighbor->getX(), neighbor->getY())));
+			}
+		}
+	}
+}
+
 // Without blockades and sight, nothing may be left. The game can't go on afterwards.
 static void removeBlockadesAndSight(const std::string& when)
 {
@@ -240,6 +265,7 @@ static void playAndCount(const char* era, int turns, int seed, MapKind map)
 		for (CvArea* area = GC.getMap().firstArea(&loop); area; area = GC.getMap().nextArea(&loop))
 			countArea(area, when);
 		checkIrrigation(when);
+		checkTradeNetworks(when);
 	}
 	removeBlockadesAndSight(era);
 }
