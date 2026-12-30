@@ -68,3 +68,101 @@ TEST(the_ai_expects_no_revolts_in_cities_with_its_own_culture)
 	CHECK_EQUAL(value, own);
 	CHECK(valueOfAutocracy() > own);
 }
+
+struct PlotAccess : CvPlot
+{
+	static void spreadCulture(CvPlot& plot) { (plot.*&PlotAccess::doCulture)(); }
+};
+
+// Every turn until the next revolt. Returns false if nothing happens for a long time.
+static bool waitForRevolt(CvPlot* plot)
+{
+	CvCity* city = plot->getPlotCity();
+	const int revolts = city->getNumRevolts((PlayerTypes)2);
+	city->setOccupationTimer(0);
+	for (int turn = 0; turn < 300; turn++)
+	{
+		PlotAccess::spreadCulture(*plot);
+		if (plot->getOwner() == (PlayerTypes)2 || city->getNumRevolts((PlayerTypes)2) > revolts)
+			return true;
+	}
+	return false;
+}
+
+TEST(cities_change_sides_after_two_warnings)
+{
+	CvCity* city = threatenedCity(10, 5000);
+	CvPlot* plot = city->plot();
+	CvUnit* guard = player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), plot->getX(), plot->getY(), UNITAI_CITY_DEFENSE);
+	for (int warning = 1; warning <= 2; warning++)
+	{
+		const int health = guard->currHitPoints();
+		CHECK(waitForRevolt(plot));
+		CHECK_EQUAL(1, (int)plot->getOwner());
+		CHECK_EQUAL(warning, city->getNumRevolts((PlayerTypes)2));
+		CHECK_EQUAL(1 + warning, city->getOccupationTimer());
+		CHECK_EQUAL(health - health / 2, guard->currHitPoints());
+		// There's no revolt in a city that is still in revolt.
+		for (int i = 0; i < 100; i++)
+			PlotAccess::spreadCulture(*plot);
+		CHECK_EQUAL(warning, city->getNumRevolts((PlayerTypes)2));
+	}
+	const int cities = player(2).getNumCities();
+	CHECK(waitForRevolt(plot));
+	CHECK_EQUAL(2, (int)plot->getOwner());
+	CHECK_EQUAL(2, (int)plot->getPlotCity()->getOwner());
+	CHECK_EQUAL(cities + 1, player(2).getNumCities());
+	CHECK_EQUAL(1, player(1).getNumCities());
+}
+
+TEST(autocracy_war_and_the_rules_of_the_game_keep_cities)
+{
+	for (int reason = 0; reason < 4; reason++)
+	{
+		CvCity* city = threatenedCity(10, 5000);
+		CvPlot* plot = city->plot();
+		if (reason == 0)
+			player(1).setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_AUTOCRACY")).getCivicOptionType(), type<CivicTypes>("CIVIC_AUTOCRACY"));
+		else if (reason == 1)
+			GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_LIMITED);
+		else if (reason == 2)
+			GC.getGame().setOption(GAMEOPTION_NO_CITY_FLIPPING, true);
+		else
+			city->setPreviousOwner((PlayerTypes)2);
+		for (int warning = 1; warning <= 5; warning++)
+		{
+			CHECK(waitForRevolt(plot));
+			CHECK_EQUAL(1, (int)plot->getOwner());
+			CHECK_EQUAL(warning, city->getNumRevolts((PlayerTypes)2));
+		}
+		GC.getGame().setOption(GAMEOPTION_NO_CITY_FLIPPING, false);
+	}
+}
+
+// The city screen shows this probability.
+TEST(revolts_are_as_likely_as_shown)
+{
+	CvCity* city = threatenedCity(1000, 2000);
+	CvPlot* plot = city->plot();
+	const int strength = city->cultureStrength((PlayerTypes)2);
+	while (3 * city->cultureGarrison((PlayerTypes)1) < strength)
+	{
+		CvUnit* guard = player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), plot->getX(), plot->getY(), UNITAI_CITY_DEFENSE);
+		CHECK(guard->getUnitInfo().getCultureGarrisonValue() > 0);
+	}
+	const int garrison = city->cultureGarrison((PlayerTypes)1);
+	const double shown = (double)(strength - garrison) / (strength + 2 * garrison) * city->getRevoltTestProbability()
+		/ GC.getGameSpeedInfo(GC.getGame().getGameSpeedType()).getVictoryDelayPercent();
+	CHECK(shown > 0.02 && shown < 0.12);
+	int revolts = 0;
+	const int turns = 20000;
+	for (int turn = 0; turn < turns; turn++)
+	{
+		PlotAccess::spreadCulture(*plot);
+		revolts += city->isOccupation();
+		city->setOccupationTimer(0);
+		city->changeNumRevolts((PlayerTypes)2, -city->getNumRevolts((PlayerTypes)2));
+	}
+	const double error = sqrt(shown * (1 - shown) / turns);
+	CHECK(fabs((double)revolts / turns - shown) < 5 * error);
+}
