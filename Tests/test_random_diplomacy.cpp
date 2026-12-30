@@ -174,8 +174,8 @@ static std::map<std::string, int> randomDiplomacy(const char* era, int seed, int
 		if (game.getGameState() != GAMESTATE_ON)
 			break;
 	}
-	if (game.getGameState() == GAMESTATE_ON) // somebody can win by conquest or together with an ally
-		playTurns(3);
+	for (int i = 0; i < 3 && game.getGameState() == GAMESTATE_ON; i++) // somebody can win by conquest or together with an ally
+		playTurns(1);
 	if (getenv("SHOW_TURNS"))
 		for (const auto& entry : done)
 			printf("%s: %d\n", entry.first.c_str(), entry.second);

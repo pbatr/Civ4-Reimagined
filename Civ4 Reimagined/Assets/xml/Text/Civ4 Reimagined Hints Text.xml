@@ -63,7 +63,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIV4_REIMAGINED_HINT_16</Tag>
-		<English>State religion can be switched without anarchy, but you need to wait 20 turns before you can switch again!</English>
+		<English>State religion can be switched without anarchy, but you need to wait 4 turns (scaled by game speed) before you can switch again!</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIV4_REIMAGINED_HINT_17</Tag>

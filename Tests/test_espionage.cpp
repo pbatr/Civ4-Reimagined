@@ -1,4 +1,5 @@
 #include "engine/HumanPlayer.h"
+#include "CvGameTextMgr.h"
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
@@ -52,6 +53,16 @@ static CvPlot* improvedPlot(int owner)
 	return NULL;
 }
 
+// The DLL checks itself that the explanation adds up to the real cost.
+static void explainCost(EspionageMissionTypes mission, CvPlot* plot, int data)
+{
+	const PlayerTypes active = GC.getGame().getActivePlayer();
+	GC.getInitCore().setActivePlayer((PlayerTypes)0);
+	CvWStringBuffer buffer;
+	GAMETEXT.setEspionageCostHelp(buffer, mission, (PlayerTypes)1, plot, data, NULL);
+	GC.getInitCore().setActivePlayer(active);
+}
+
 // A mission must cost what the player was told, and change nothing else that is counted.
 static int doMission(EspionageMissionTypes mission, CvPlot* plot, int data)
 {
@@ -63,6 +74,7 @@ static int doMission(EspionageMissionTypes mission, CvPlot* plot, int data)
 	const int points = team(0).getEspionagePointsAgainstTeam((TeamTypes)1);
 	const int gold = spy.getGold() + player(1).getGold();
 	player(0).AI_espionageVal((PlayerTypes)1, mission, plot, data);
+	explainCost(mission, plot, data);
 	if (!spy.doEspionageMission(mission, (PlayerTypes)1, plot, data, NULL))
 		return 0;
 	if (points - cost != team(0).getEspionagePointsAgainstTeam((TeamTypes)1))
@@ -79,6 +91,9 @@ TEST(espionage_missions)
 	CvPlot* city = player(1).getCapitalCity()->plot();
 	CvPlot* field = improvedPlot(1);
 	CHECK(field != NULL);
+	for (int i = 0; i < GC.getNumCivicInfos(); i++) // Spies can only spread civics of their own country.
+		if (GC.getCivicInfo((CivicTypes)i).getCivicOptionType() != type<CivicOptionTypes>("CIVICOPTION_RELIGION") && player(1).canDoCivics((CivicTypes)i) && !player(1).isCivic((CivicTypes)i))
+			player(0).setCivics((CivicOptionTypes)GC.getCivicInfo((CivicTypes)i).getCivicOptionType(), (CivicTypes)i);
 	int number = 0;
 	std::set<std::string> done;
 	for (int i = 0; i < GC.getNumEspionageMissionInfos(); i++)
@@ -86,6 +101,7 @@ TEST(espionage_missions)
 		const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo((EspionageMissionTypes)i);
 		if (info.isPassive())
 			continue;
+		team(0).setEspionagePointsAgainstTeam((TeamTypes)1, 10000);
 		int choices = 1;
 		if (info.getDestroyBuildingCostFactor() > 0) choices = GC.getNumBuildingInfos();
 		if (info.getDestroyProjectCostFactor() > 0) choices = GC.getNumProjectInfos();
@@ -149,4 +165,73 @@ TEST(spies_of_the_ai)
 		playTurns(1);
 		checkTotals("spies, turn " + std::to_string(turn));
 	}
+}
+
+// Everything that makes missions cheaper or more expensive at the same time
+TEST(espionage_costs_with_all_modifiers)
+{
+	start(12);
+	CvCity* city = player(1).getCapitalCity();
+	const CorporationTypes corporation = type<CorporationTypes>("CORPORATION_1");
+	GC.getGame().setHeadquarters(corporation, player(0).getCapitalCity(), false);
+	city->setHasCorporation(corporation, true, false, false);
+	player(0).setLastStateReligion((ReligionTypes)0);
+	for (int holy = 0; holy < 2; holy++)
+	{
+		if (holy)
+			GC.getGame().setHolyCity((ReligionTypes)0, player(0).getCapitalCity(), false);
+		for (int counter = 0; counter < 2; counter++)
+		{
+			if (counter)
+				team(1).changeCounterespionageModAgainstTeam((TeamTypes)0, 100);
+			for (int i = 0; i < GC.getNumEspionageMissionInfos(); i++)
+				if (!GC.getEspionageMissionInfo((EspionageMissionTypes)i).isTwoPhases())
+					explainCost((EspionageMissionTypes)i, city->plot(), -1);
+		}
+	}
+	CHECK(player(0).hasHeadquarters(corporation));
+}
+
+// A city whose production or building was destroyed thinks again if it belongs to the AI, whoever sent the spy.
+TEST(cities_of_the_ai_react_to_sabotage)
+{
+	for (int humanSpy = 0; humanSpy < 2; humanSpy++)
+	{
+		start(13);
+		HumanPlayer human(1);
+		const int owner = humanSpy ? 1 : 0, spy = 1 - owner;
+		CvCity* city = player(owner).getCapitalCity();
+		city->setNumRealBuilding(type<BuildingTypes>("BUILDING_WALLS"), 1);
+		CHECK(player(0).isHuman() && !player(1).isHuman());
+		for (const char* name : {"ESPIONAGEMISSION_DESTROY_PRODUCTION", "ESPIONAGEMISSION_DESTROY_BUILDING"})
+		{
+			city->setProduction(50);
+			city->AI_setChooseProductionDirty(false);
+			const EspionageMissionTypes mission = type<EspionageMissionTypes>(name);
+			const bool done = player(spy).doEspionageMission(mission, (PlayerTypes)owner, city->plot(), GC.getEspionageMissionInfo(mission).isTwoPhases() ? findType("BUILDING_WALLS") : -1, NULL);
+			CHECK(done);
+			CHECK_EQUAL((int)!city->isHuman(), (int)city->AI_isChooseProductionDirty());
+		}
+	}
+}
+
+// How much a destroyed mine hurts depends on the size of its owner's empire, not on the spy's.
+TEST(a_large_empire_does_not_overrate_the_mines_of_others)
+{
+	start(6);
+	CvPlot* field = improvedPlot(1);
+	field->setBonusType(type<BonusTypes>("BONUS_IRON"));
+	team(0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	const EspionageMissionTypes mission = type<EspionageMissionTypes>("ESPIONAGEMISSION_DESTROY_IMPROVEMENT");
+	const int before = player(0).AI_espionageVal((PlayerTypes)1, mission, field, -1);
+	CHECK(before > 0);
+	const int cities = player(0).getNumCities();
+	for (int i = 0; i < GC.getMap().numPlots() && player(0).getNumCities() < cities + 3; i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (!plot->isOwned() && player(0).canFound(plot->getX(), plot->getY()))
+			player(0).initCity(plot->getX(), plot->getY(), true, true);
+	}
+	CHECK_EQUAL(player(0).getNumCities(), cities + 3);
+	CHECK_EQUAL(player(0).AI_espionageVal((PlayerTypes)1, mission, field, -1), before);
 }

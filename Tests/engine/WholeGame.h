@@ -6,7 +6,9 @@ enum MapKind { ONE_CONTINENT, ISLANDS };
 
 // Starts a game of four AI civilizations on a random map. The seed decides which ones.
 // ISLANDS: every civilization has an island of its own, and there are small free islands.
-void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT);
+void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
+// The same with up to 32 civilizations on a larger map
+void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
 void playTurns(int turns);
 
 // The parts of a saved game, so that a difference in one of them doesn't hide the others.
@@ -25,3 +27,6 @@ void checkTotals(const std::string& when);
 
 // Ranks of cities (for example the third largest city) are only calculated when something asks for them.
 void calculateCityRanks();
+
+// Shows every text that explains a number by its parts. The DLL's own checks compare the sum of the parts with the number.
+void showExplanations();

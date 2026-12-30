@@ -914,7 +914,7 @@ void CvArea::changeYieldRateModifier(PlayerTypes eIndex1, YieldTypes eIndex2, in
 		
 		GET_PLAYER(eIndex1).invalidateYieldRankCache(eIndex2);
 
-		if (eIndex2 == YIELD_COMMERCE)
+		if (eIndex2 == YIELD_COMMERCE || eIndex2 == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			GET_PLAYER(eIndex1).updateCommerce();
 		}

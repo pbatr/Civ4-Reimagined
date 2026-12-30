@@ -43,3 +43,267 @@ static void letAllEventsHappen(const char* era, int turns, int seed)
 TEST(events_of_an_ancient_game) { letAllEventsHappen("ERA_ANCIENT", 40, 1); }
 TEST(events_of_a_renaissance_game) { letAllEventsHappen("ERA_RENAISSANCE", 10, 4); }
 TEST(events_of_a_modern_game) { letAllEventsHappen("ERA_MODERN", 6, 6); }
+
+// What the text of an event promises, by the part of the tag after TXT_KEY_EVENT_: the numbers in the text
+typedef std::map<std::string, std::vector<int> > Promises;
+
+static const char* const NUMBERS[] = {"GOLD_GAINED", "GOLD_LOST", "GOLD_FROM_PLAYER", "GOLD_TO_PLAYER", "TECH_GAINED_PERCENT", "HAPPY_CITY", "UNHAPPY_CITY", "HAPPY", "UNHAPPY",
+	"HEALTH_CITY", "UNHEALTH_CITY", "HEALTH", "UNHEALTH", "FOOD_CITY", "FOOD", "REVOLT_TURNS", "PILLAGE_CITY", "POPULATION_CHANGE_CITY", "POPULATION_CHANGE", "CULTURE_CITY", "CULTURE",
+	"FREE_SPECIALIST", "BONUS_UNIT", "FREE_UNIT_SUPPORT", "ESPIONAGE_COST"};
+static const char* const RANGES[] = {"GOLD_RANGE_GAINED", "GOLD_RANGE_LOST", "GOLD_RANGE_FROM_PLAYER", "GOLD_RANGE_TO_PLAYER", "PILLAGE_RANGE_CITY"};
+
+static Promises readPromises(EventTypes event, int trigger, PlayerTypes player)
+{
+	CvWStringBuffer buffer;
+	GAMETEXT.setEventHelp(buffer, event, trigger, player);
+	const std::wstring wide = buffer.getCString();
+	std::string text;
+	for (const wchar_t c : wide)
+		text += (char)c;
+	Promises result;
+	std::istringstream words(text);
+	std::string word;
+	while (words >> word)
+		if (word == "PROMISE")
+		{
+			std::string name;
+			int count, value;
+			words >> name >> count;
+			while (count-- > 0 && words >> value)
+				result[name].push_back(value);
+		}
+	return result;
+}
+
+struct State
+{
+	int gold, population, food, culture, happiness, health, occupation, specialists, units, freeUnits, improvements, points;
+	explicit State(CvPlayer& player, CvCity* city, TeamTypes other)
+	{
+		gold = player.getGold();
+		units = player.getNumUnits();
+		freeUnits = player.getBaseFreeUnits();
+		points = other == NO_TEAM ? 0 : GET_TEAM(player.getTeam()).getEspionagePointsAgainstTeam(other);
+		population = city->getPopulation();
+		food = city->getFood();
+		culture = city->getCulture(city->getOwner());
+		happiness = city->getExtraHappiness() + GET_PLAYER(city->getOwner()).getExtraHappiness();
+		health = city->getExtraHealth() + GET_PLAYER(city->getOwner()).getExtraHealth();
+		occupation = city->getOccupationTimer();
+		specialists = improvements = 0;
+		for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+			specialists += city->getFreeSpecialistCount((SpecialistTypes)i);
+		for (int i = 0; i < NUM_CITY_PLOTS; i++)
+			improvements += city->getCityIndexPlot(i) && city->getCityIndexPlot(i)->getImprovementType() != NO_IMPROVEMENT;
+	}
+};
+
+static int number(Promises& promises, const std::string& name) { return promises.count(name) ? promises[name].at(0) : 0; }
+
+static void compareEvents(const char* era, int turns, int seed)
+{
+	seed += getenv("SEED") ? atoi(getenv("SEED")) : 0;
+	for (const char* name : NUMBERS)
+		gDLL->addText(("TXT_KEY_EVENT_" + std::string(name)).c_str(), std::wstring(name, name + strlen(name)).insert(0, L" PROMISE ").append(L" 1 %d1 ").c_str(), L"", L"");
+	for (const char* name : RANGES)
+		gDLL->addText(("TXT_KEY_EVENT_" + std::string(name)).c_str(), std::wstring(name, name + strlen(name)).insert(0, L" PROMISE ").append(L" 2 %d1 %d2 ").c_str(), L"", L"");
+	startGame(era, seed);
+	playTurns(turns);
+	GC.getInitCore().setGameSpeed(type<GameSpeedTypes>("GAMESPEED_MARATHON"));
+	for (int i = 0; i < GC.getMap().numPlots(); i++) // new borders would bring the rewards of villages
+		if (GC.getMap().plotByIndex(i)->isGoody())
+			GC.getMap().plotByIndex(i)->setImprovementType(NO_IMPROVEMENT);
+	int compared = 0;
+	std::map<std::string, int> kinds;
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+		for (int trigger = 0; trigger < GC.getNumEventTriggerInfos(); trigger++)
+			for (int j = 0; j < GC.getEventTriggerInfo((EventTriggerTypes)trigger).getNumEvents(); j++)
+			{
+				const EventTypes event = (EventTypes)GC.getEventTriggerInfo((EventTriggerTypes)trigger).getEvent(j);
+				const CvEventInfo& info = GC.getEventInfo(event);
+				bool followed = false;
+				for (int k = 0; k < GC.getNumEventInfos(); k++)
+					followed = followed || info.getAdditionalEventChance(k) > 0 || info.getAdditionalEventTime(k) > 0;
+				if (followed || !player.isAlive() || !player.getCapitalCity())
+					continue;
+				player.setGold(100000);
+				for (int k = 0; k < 4; k++) // so that nobody lacks points
+					if (k != i)
+						GET_TEAM((TeamTypes)i).changeEspionagePointsAgainstTeam((TeamTypes)k, 5000);
+				EventTriggeredData* data = player.initTriggeredData((EventTriggerTypes)trigger);
+				if (!data)
+					break;
+				const int id = data->getID();
+				if (!player.canDoEvent(event, *data))
+				{
+					player.deleteEventTriggered(id);
+					continue;
+				}
+				CvCity* city = info.isOtherPlayerCityEffect() && !info.isCityEffect() ? GET_PLAYER(data->m_eOtherPlayer).getCity(data->m_iOtherPlayerCityId) : player.getCity(data->m_iCityId);
+				if (!city)
+					city = player.getCapitalCity();
+				const TeamTypes other = data->m_eOtherPlayer == NO_PLAYER ? NO_TEAM : GET_PLAYER(data->m_eOtherPlayer).getTeam();
+				Promises promises = readPromises(event, id, player.getID());
+				const bool plotChanges = info.getImprovementChange() != 0 || info.getFeatureChange() != 0;
+				const State before(player, city, other);
+				player.applyEvent(event, id);
+				player.deleteEventTriggered(id);
+				const State after(player, city, other);
+				compared++;
+				for (const auto& promise : promises)
+					kinds[promise.first]++;
+				const std::string where = std::string(info.getType()) + ": ";
+				auto compare = [&](const char* what, int promised, int real) {
+					if (promised != real)
+						failTest(__FILE__, __LINE__, where + what + ": promised " + std::to_string(promised) + ", got " + std::to_string(real));
+				};
+				auto within = [&](const char* what, std::vector<int> range, int real) {
+					if (range.size() == 2 && (real < range[0] || real > range[1]))
+						failTest(__FILE__, __LINE__, where + what + ": promised " + std::to_string(range[0]) + " to " + std::to_string(range[1]) + ", got " + std::to_string(real));
+				};
+				const int gold = after.gold - before.gold;
+				if (promises.count("GOLD_RANGE_GAINED") + promises.count("GOLD_RANGE_LOST") + promises.count("GOLD_RANGE_FROM_PLAYER") + promises.count("GOLD_RANGE_TO_PLAYER") == 0)
+					compare("gold", number(promises, "GOLD_GAINED") - number(promises, "GOLD_LOST") + number(promises, "GOLD_FROM_PLAYER") - number(promises, "GOLD_TO_PLAYER"), gold);
+				within("gold", promises["GOLD_RANGE_GAINED"], gold);
+				within("gold", promises["GOLD_RANGE_FROM_PLAYER"], gold);
+				within("lost gold", promises["GOLD_RANGE_LOST"], -gold);
+				within("lost gold", promises["GOLD_RANGE_TO_PLAYER"], -gold);
+				compare("happiness", number(promises, "HAPPY_CITY") - number(promises, "UNHAPPY_CITY") + number(promises, "HAPPY") - number(promises, "UNHAPPY"), promises.count("HAPPY") || other == NO_TEAM ? after.happiness - before.happiness : 0);
+				compare("health", number(promises, "HEALTH_CITY") - number(promises, "UNHEALTH_CITY") + number(promises, "HEALTH") - number(promises, "UNHEALTH"), other == NO_TEAM ? after.health - before.health : 0);
+				compare("population", number(promises, "POPULATION_CHANGE_CITY") + number(promises, "POPULATION_CHANGE"), after.population - before.population);
+				compare("culture", number(promises, "CULTURE_CITY") + number(promises, "CULTURE"), after.culture - before.culture);
+				compare("turns of revolt", number(promises, "REVOLT_TURNS"), after.occupation - before.occupation);
+				int specialists = 0;
+				for (int k = 0; k < GC.getNumSpecialistInfos(); k++)
+					specialists += info.getFreeSpecialistCount(k);
+				compare("specialists", specialists, after.specialists - before.specialists);
+				if (specialists > 0)
+					CHECK(promises.count("FREE_SPECIALIST"));
+				if (info.getFoodPercent() == 0 && info.getPopulationChange() == 0)
+					compare("food", number(promises, "FOOD_CITY") + number(promises, "FOOD"), after.food - before.food);
+				compare("free units", number(promises, "FREE_UNIT_SUPPORT"), after.freeUnits - before.freeUnits);
+				if (!info.isDisbandUnit())
+					compare("units", number(promises, "BONUS_UNIT"), after.units - before.units);
+				if (!plotChanges)
+				{
+					if (promises.count("PILLAGE_RANGE_CITY") == 0)
+						compare("lost improvements", number(promises, "PILLAGE_CITY"), before.improvements - after.improvements);
+					within("lost improvements", promises["PILLAGE_RANGE_CITY"], before.improvements - after.improvements);
+				}
+			}
+	}
+	if (getenv("SHOW_TURNS"))
+		for (const auto& kind : kinds)
+			printf("%s: %d times\n", kind.first.c_str(), kind.second);
+	CHECK(compared > 20);
+}
+
+TEST(events_do_what_they_promise_in_an_ancient_game) { compareEvents("ERA_ANCIENT", 40, 1); }
+TEST(events_do_what_they_promise_in_a_renaissance_game) { compareEvents("ERA_RENAISSANCE", 10, 4); }
+TEST(events_do_what_they_promise_in_a_modern_game) { compareEvents("ERA_MODERN", 6, 6); }
+
+TEST(looters_can_destroy_as_much_as_they_threaten)
+{
+	startGame("ERA_RENAISSANCE", 4);
+	playTurns(5);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	CvCity* city = player.getCapitalCity();
+	const EventTypes looters = type<EventTypes>("EVENT_LOOTERS_2");
+	const CvEventInfo& info = GC.getEventInfo(looters);
+	EventTriggeredData data;
+	data.m_ePlayer = (PlayerTypes)1;
+	data.m_eOtherPlayer = (PlayerTypes)0;
+	data.m_iCityId = data.m_iOtherPlayerCityId = city->getID();
+	std::set<int> destroyed;
+	for (int i = 0; i < 40; i++)
+	{
+		int before = 0, after = 0;
+		for (int j = 1; j < NUM_CITY_PLOTS; j++)
+		{
+			CvPlot* plot = city->getCityIndexPlot(j);
+			if (!plot || plot->isWater() || plot->isCity() || plot->getOwner() != 0)
+				continue;
+			plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FARM"));
+			before++;
+		}
+		city->applyEvent(looters, data, false);
+		for (int j = 1; j < NUM_CITY_PLOTS; j++)
+			after += city->getCityIndexPlot(j) && city->getCityIndexPlot(j)->getOwner() == 0 && city->getCityIndexPlot(j)->getImprovementType() == type<ImprovementTypes>("IMPROVEMENT_FARM");
+		destroyed.insert(before - after);
+	}
+	CHECK_EQUAL(info.getMinPillage(), *destroyed.begin());
+	CHECK_EQUAL(info.getMaxPillage(), *destroyed.rbegin());
+}
+
+// Quests end at the moment that their texts announce
+
+// All technologies that can be learned without one that ends the quest
+static std::set<int> learnableWithout(const std::set<int>& ending)
+{
+	std::set<int> known;
+	for (size_t before = (size_t)-1; before != known.size();)
+	{
+		before = known.size();
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+		{
+			const CvTechInfo& tech = GC.getTechInfo((TechTypes)i);
+			bool possible = !ending.count(i), needsOne = false, hasOne = false;
+			for (int j = 0; j < GC.getNUM_AND_TECH_PREREQS(); j++)
+				possible &= tech.getPrereqAndTechs(j) == NO_TECH || known.count(tech.getPrereqAndTechs(j));
+			for (int j = 0; j < GC.getNUM_OR_TECH_PREREQS(); j++)
+				if (tech.getPrereqOrTechs(j) != NO_TECH)
+				{
+					needsOne = true;
+					hasOne |= known.count(tech.getPrereqOrTechs(j)) > 0;
+				}
+			if (possible && (!needsOne || hasOne))
+				known.insert(i);
+		}
+	}
+	return known;
+}
+
+static std::set<int> technologiesEnding(const std::string& quest)
+{
+	std::set<int> ending;
+	for (const char* part : {"", "_DONE"}) // The first trigger ends a quest that has begun, and without the second one it can't be completed.
+	{
+		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo(type<EventTriggerTypes>(("EVENTTRIGGER_" + quest + part).c_str()));
+		for (int i = 0; i < trigger.getNumObsoleteTechs(); i++)
+			ending.insert(trigger.getObsoleteTech(i));
+	}
+	return ending;
+}
+
+TEST(quests_end_with_the_era_in_their_texts)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"});
+	const std::pair<const char*, const char*> quests[] = {
+		{"WAR_CHARIOTS", "ERA_CLASSICAL"}, {"ELITE_SWORDS", "ERA_MEDIEVAL"}, {"HORSE_WHISPERING", "ERA_RENAISSANCE"}, {"CLASSIC_LITERATURE", "ERA_RENAISSANCE"},
+		{"MASTER_BLACKSMITH", "ERA_RENAISSANCE"}, {"SPORTS_LEAGUE", "ERA_RENAISSANCE"}, {"HARBORMASTER", "ERA_INDUSTRIAL"}};
+	for (const auto& quest : quests)
+	{
+		const int era = type<EraTypes>(quest.second);
+		const std::set<int> ending = technologiesEnding(quest.first);
+		for (int tech : ending)
+			if (GC.getTechInfo((TechTypes)tech).getEra() < era)
+				failTest(__FILE__, __LINE__, std::string(quest.first) + " already ends with " + GC.getTechInfo((TechTypes)tech).getType());
+		for (int tech : learnableWithout(ending))
+			if (GC.getTechInfo((TechTypes)tech).getEra() >= era)
+				failTest(__FILE__, __LINE__, std::string(quest.first) + " doesn't end with " + GC.getTechInfo((TechTypes)tech).getType());
+	}
+}
+
+TEST(quests_end_with_the_technologies_in_their_texts)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"});
+	CHECK(technologiesEnding("WARSHIPS") == std::set<int>({type<TechTypes>("TECH_GUILDS")}));
+	const std::set<int> announced = {type<TechTypes>("TECH_CHEMISTRY"), type<TechTypes>("TECH_ECONOMICS"), type<TechTypes>("TECH_MILITARY_TRADITION")};
+	const std::set<int> known = learnableWithout(announced);
+	for (int tech : technologiesEnding("BEST_DEFENSE"))
+		CHECK(!known.count(tech)); // Further ones are fine if one of the announced ones is needed for them.
+	for (int tech : announced)
+		CHECK(technologiesEnding("BEST_DEFENSE").count(tech));
+}
