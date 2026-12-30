@@ -68,3 +68,45 @@ TEST(airplanes_explore_where_they_see_the_most)
 		CHECK_EQUAL(x, 26);
 	}
 }
+
+struct Soldier : CvUnitAI
+{
+	static bool board(CvUnitAI* unit, int maxTransportTurns)
+	{
+		return (unit->*&Soldier::AI_load)(UNITAI_ASSAULT_SEA, MISSIONAI_LOAD_ASSAULT, NO_UNITAI, -1, -1, -1, -1, 0, 4, maxTransportTurns);
+	}
+};
+
+// A galleon in a city, next to the sea in front of an enemy city (it's along the lower edge of the map), or next to a lake
+static bool boardsToReachAnEnemy(bool lake)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_INDUSTRIAL", 30);
+	if (lake)
+	{
+		for (int x = 9; x <= 11; x++)
+			for (int y = 7; y <= 10; y++)
+			{
+				GC.getMap().plot(x, y)->setPlotType(PLOT_OCEAN, false, false);
+				GC.getMap().plot(x, y)->setTerrainType(type<TerrainTypes>("TERRAIN_COAST"), false, false);
+			}
+		GC.getMap().recalculateAreas();
+	}
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false); // Unknown tiles count as passable.
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)0);
+	CvPlayerAI& enemy = GET_PLAYER((PlayerTypes)1);
+	const int y = lake ? 6 : 1;
+	player.initCity(10, y, true, true);
+	enemy.initCity(17, 1, true, true);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	player.initUnit(type<UnitTypes>("UNIT_GALLEON"), 10, y, UNITAI_ASSAULT_SEA);
+	CvUnitAI* soldier = (CvUnitAI*)player.initUnit(type<UnitTypes>("UNIT_CANNON"), 10, y, UNITAI_ATTACK_CITY);
+	Soldier::board(soldier, 4);
+	return soldier->isCargo();
+}
+
+TEST(soldiers_only_board_ships_that_reach_the_enemy)
+{
+	CHECK(boardsToReachAnEnemy(false));
+	CHECK(!boardsToReachAnEnemy(true));
+}
