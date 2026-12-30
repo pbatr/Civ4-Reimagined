@@ -140,7 +140,7 @@ TEST(greek_governments_bring_four_great_people)
 {
 	start("CIVILIZATION_GREECE");
 	const struct { const char *civic, *unit; } governments[] = {
-		{"CIVIC_TYRANNY", "UNIT_ENGINEER"}, {"CIVIC_AUTOCRACY", "UNIT_GREAT_GENERAL"}, {"CIVIC_CITY_STATES", "UNIT_MERCHANT"},
+		{"CIVIC_AUTOCRACY", "UNIT_GREAT_GENERAL"}, {"CIVIC_ONE_PARTY_STATE", "UNIT_ENGINEER"}, {"CIVIC_CITY_STATES", "UNIT_MERCHANT"},
 		{"CIVIC_DYNASTICISM", "UNIT_ARTIST"}, {"CIVIC_THEOCRACY", "UNIT_PROPHET"}, {"CIVIC_REPUBLIC", "UNIT_SCIENTIST"}};
 	const int turns = 40 * GC.getGameSpeedInfo(GC.getGame().getGameSpeedType()).getResearchPercent() / 100;
 	int born = 0;

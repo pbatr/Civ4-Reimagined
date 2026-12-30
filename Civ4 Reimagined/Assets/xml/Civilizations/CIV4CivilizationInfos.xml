@@ -117,10 +117,10 @@
 			</FreeTechs>
 			<DisableTechs/>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -251,10 +251,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -377,10 +377,10 @@
 			</BonusBiases>
 			<iLakeBias>10</iLakeBias>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -511,10 +511,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -645,10 +645,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -776,10 +776,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -905,10 +905,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1035,10 +1035,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1189,10 +1189,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1315,10 +1315,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1449,10 +1449,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1579,10 +1579,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1730,10 +1730,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -1873,10 +1873,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2007,10 +2007,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2127,10 +2127,10 @@
 				</TerrainBias>
 			</TerrainBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2316,10 +2316,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2451,10 +2451,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2586,10 +2586,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2706,10 +2706,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2834,10 +2834,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -2958,10 +2958,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3077,10 +3077,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3215,10 +3215,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3340,10 +3340,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3456,10 +3456,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3623,10 +3623,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3752,10 +3752,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -3891,10 +3891,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -4027,10 +4027,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -4170,10 +4170,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -4295,10 +4295,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -4418,10 +4418,10 @@
 				</FeatureBias>
 			</FeatureBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -4534,10 +4534,10 @@
 				</BonusBias>
 			</BonusBiases>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -4673,10 +4673,10 @@
 			</FreeTechs>
 			<DisableTechs/>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>
@@ -5403,10 +5403,10 @@
 			<FreeTechs/>
 			<DisableTechs/>
 			<InitialCivics>
-				<CivicType>CIVIC_TYRANNY</CivicType>
+				<CivicType>CIVIC_AUTOCRACY</CivicType>
 				<CivicType>CIVIC_DIRECT_RULE</CivicType>
-				<CivicType>CIVIC_TRIBALISM</CivicType>
-				<CivicType>CIVIC_SELF_SUFFICIENCY</CivicType>
+				<CivicType>CIVIC_SLAVERY</CivicType>
+				<CivicType>CIVIC_RECIPROCITY</CivicType>
 				<CivicType>CIVIC_PANTHEON</CivicType>
 				<CivicType>CIVIC_MILITIA</CivicType>
 			</InitialCivics>

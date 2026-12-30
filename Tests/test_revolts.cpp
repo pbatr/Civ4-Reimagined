@@ -9,6 +9,7 @@ static CvCity* threatenedCity(int ownCulture, int foreignCulture)
 {
 	// The first player is human, so the computer players are 1 and 2.
 	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_RENAISSANCE");
+	player(1).setCivics(type<CivicOptionTypes>("CIVICOPTION_GOVERNMENT"), type<CivicTypes>("CIVIC_DYNASTICISM")); // Everybody starts with Autocracy, which prevents revolts.
 	player(1).initCity(4, 4, true, true);
 	player(2).initCity(13, 10, true, true)->setCulture((PlayerTypes)2, 5000, false, true); // its borders reach the city
 	CvCity* city = player(1).initCity(10, 10, true, true);

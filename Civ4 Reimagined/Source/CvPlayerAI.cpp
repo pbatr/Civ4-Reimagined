@@ -16613,10 +16613,6 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 	// Civ4 Reimagined. Experience and production modifiers
 	int iMilitaryProductionModifier = kCivic.getMilitaryProductionModifier();
-	if (eLegacyCivic == (CivicTypes)GC.getInfoTypeForString("CIVIC_AUTOCRACY"))
-	{
-		iMilitaryProductionModifier += 25;
-	}
 
 	if (kCivic.getStateReligionUnitProductionModifier() != 0 || kCivic.getStateReligionBuildingProductionModifier() != 0 || kCivic.getStateReligionFreeExperience() != 0 
 		|| iMilitaryProductionModifier != 0 || kCivic.getFreeExperience() != 0 || kCivic.isAnyDomainProductionModifier() || kCivic.isAnyDomainExperienceModifier())

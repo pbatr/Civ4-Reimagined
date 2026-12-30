@@ -31,7 +31,8 @@ static void countCity(CvCity* city, const std::string& who, std::map<int, int>& 
 	compare(where + ", world wonders", worldWonders, city->getNumWorldWonders());
 	compare(where + ", national wonders", nationalWonders, city->getNumNationalWonders());
 	compare(where + ", government center", governmentCenters > 0, city->isGovernmentCenter());
-	compare(where + ", units that make it happy", city->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, city->getOwner()), city->getMilitaryHappinessUnits());
+	const int guards = city->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, city->getOwner()), limit = GET_PLAYER(city->getOwner()).getMilitaryHappinessLimit();
+	compare(where + ", units that make it happy", limit > 0 ? std::min(guards, limit) : guards, city->getMilitaryHappinessUnits());
 	for (int i = 0; i < NUM_CITY_PLOTS; i++)
 	{
 		if (!city->isWorkingPlot(i))

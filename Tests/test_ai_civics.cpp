@@ -108,7 +108,7 @@ TEST(comparing_civics_neither_frees_slaves_nor_replaces_workers)
 	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
 	GET_TEAM(rome.getTeam()).setTechBoosted(liberalism, (PlayerTypes)1, false); // The AI usually starts with all of them.
 	const std::vector<int> before = units(rome);
-	for (const char* civic : {"CIVIC_TRIBALISM", "CIVIC_VASSALAGE", "CIVIC_DIRECT_RULE", "CIVIC_AGRARIANISM"})
+	for (const char* civic : {"CIVIC_CASTE_SYSTEM", "CIVIC_VASSALAGE", "CIVIC_DIRECT_RULE", "CIVIC_MANORIALISM"})
 		tryOut(rome, civic);
 	CHECK(before == units(rome));
 	CHECK_EQUAL(777, rome.getNewSlaveThreshold());
@@ -116,7 +116,7 @@ TEST(comparing_civics_neither_frees_slaves_nor_replaces_workers)
 	CHECK_EQUAL(2, rome.getFreeWorkers());
 
 	// If the AI really adopts the civics, the slaves are free and the workers leave.
-	adopt(rome, "CIVIC_TRIBALISM");
+	adopt(rome, "CIVIC_CASTE_SYSTEM");
 	adopt(rome, "CIVIC_DIRECT_RULE");
 	CHECK_EQUAL((int)before.size() - 3, rome.getNumUnits());
 	CHECK(GET_TEAM(rome.getTeam()).isTechBoosted(liberalism));
@@ -132,7 +132,7 @@ TEST(france_has_no_revolution_while_it_compares_civics)
 			for (int i = 0; i < 2; i++)
 				GET_TEAM((TeamTypes)i).setHasTech((TechTypes)tech, true, (PlayerTypes)i, false, false);
 	france.setIsFrenchRevolution(true);
-	for (const char* civic : {"CIVIC_DYNASTICISM", "CIVIC_REPRESENTATION", "CIVIC_TRIBALISM", "CIVIC_FREE_MARKET"})
+	for (const char* civic : {"CIVIC_DYNASTICISM", "CIVIC_REPRESENTATION", "CIVIC_CASTE_SYSTEM", "CIVIC_FREE_MARKET"})
 		adopt(france, civic);
 	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 	const std::vector<int> before = units(france);
@@ -192,13 +192,13 @@ TEST(the_ai_looks_at_the_best_cities_for_great_people)
 		cities.push_back(p.initCity(5 + 5 * i, 5, false, false));
 		cities.back()->setHasReligion(religion, true, false, false);
 	}
-	const CivicTypes scholasticism = type<CivicTypes>("CIVIC_SCHOLASTICISM"), autocracy = type<CivicTypes>("CIVIC_AUTOCRACY");
-	const int before = p.AI_civicValue(scholasticism), autocracyBefore = p.AI_civicValue(autocracy);
+	const CivicTypes scholasticism = type<CivicTypes>("CIVIC_SCHOLASTICISM"), oneParty = type<CivicTypes>("CIVIC_ONE_PARTY_STATE");
+	const int before = p.AI_civicValue(scholasticism), onePartyBefore = p.AI_civicValue(oneParty);
 	cities[4]->changeBaseGreatPeopleRate(40);
 	if (getenv("SHOW_TURNS"))
-		printf("scholasticism %d -> %d, autocracy %d -> %d\n", before, p.AI_civicValue(scholasticism), autocracyBefore, p.AI_civicValue(autocracy));
+		printf("scholasticism %d -> %d, one party %d -> %d\n", before, p.AI_civicValue(scholasticism), onePartyBefore, p.AI_civicValue(oneParty));
 	CHECK(p.AI_civicValue(scholasticism) > before + 20); // more great people
-	CHECK(p.AI_civicValue(autocracy) < autocracyBefore - 20); // no great people
+	CHECK(p.AI_civicValue(oneParty) < onePartyBefore - 10); // half as many great people
 }
 
 TEST(mercenaries_do_not_replace_resources_of_the_future)

@@ -170,7 +170,7 @@ All other effects exist already and only need XML.
 
 - Civics of each civilization at the start, and favorite civics of the leaders
 - Corporations that need a civic to spread
-- Unique powers that name a civic: Greece and Carthage, plus the technology boosts from Secularism and Industrialism
+- Unique powers that name a civic: Greece gets its Great Engineer from One-Party State. For Carthage, Autocracy leaves no legacy anymore, because the starting government never does. Also plus the technology boosts from Secularism and Industrialism
 - Random events that name a civic. `CvRandomEventInterface.py` also uses the key `CIVICOPTION_LABOR`, so that key stays.
 - Civic, strategy and Civilopedia texts, and the text about ideologies
 - Tests and their fixtures
@@ -181,13 +181,16 @@ All other effects exist already and only need XML.
 1. Done on `feature/civic-overhaul`: bring together master, #11, #33 and #43. The branches of these pull requests themselves still need master.
 2. Done: merge the two ideologies, with tests.
 3. Done: the relations bonus of Totalitarianism, and the new rules of the Olympiastadion.
-4. New list of 36 civics in XML with existing effects, texts, start civics and favorite civics.
+4. Done: new list of 36 civics in XML with existing effects, texts, start civics and favorite civics.
 5. Crisis percentages and the other new rules, with tests.
 6. AI, then simulations: how often each civic is used in each era, which crises come and how often, and whether the historic combinations are played.
 
 ## What to watch in simulations
 
 - Is sacrificing population from the first turn too strong?
+- Everybody starts with Slavery, and ending it boosts the Liberalism technology. Is that too easy now?
+- Greece can choose every government after Writing. Is One-Party State too strong that early?
+- Autocracy and Caste System together stop the growth of cottages. Is that too harsh?
 - Is Autocracy still used in the late game, but not by everyone?
 - Do small civs survive a civil war? In a test game, a civ with three cities was wiped out within seven turns.
 - Does the easy way from a monarchy to a modern dictatorship need a higher price?

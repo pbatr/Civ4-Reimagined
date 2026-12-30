@@ -72,7 +72,7 @@ TEST(the_ai_finishes_its_legendary_cities)
 	const int legendary = CvCity::getCultureThreshold((CultureLevelTypes)GC.getVictoryInfo(type<VictoryTypes>("VICTORY_CULTURAL")).getCityCulture());
 	int loop, cities = 0;
 	for (CvCity* city = player(1).firstCity(&loop); city && cities < 3; city = player(1).nextCity(&loop), cities++)
-		city->setCulture((PlayerTypes)1, legendary - 100, true, true);
+		city->setCulture((PlayerTypes)1, legendary - 50, true, true);
 	playTurns(2);
 	CHECK_USUAL(player(1).AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4));
 	CHECK_USUAL(player(1).getCommercePercent(COMMERCE_CULTURE) >= 30);

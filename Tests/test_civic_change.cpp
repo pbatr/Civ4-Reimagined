@@ -45,7 +45,7 @@ static int percent(int value, int percent) { return value * percent / 100; }
 static int baseCost() { return GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST"); }
 static const CvHandicapInfo& difficulty() { return GC.getHandicapInfo(GC.getGame().getHandicapType()); }
 
-static const std::vector<const char*> LIBERAL_CIVICS = {"CIVIC_REPUBLIC", "CIVIC_REPRESENTATION", "CIVIC_CAPITALISM", "CIVIC_FREE_MARKET"};
+static const std::vector<const char*> LIBERAL_CIVICS = {"CIVIC_REPUBLIC", "CIVIC_REPRESENTATION", "CIVIC_INDIVIDUALISM", "CIVIC_FREE_MARKET"};
 
 static void unlockLiberalCivics(CvPlayer& p)
 {
@@ -78,7 +78,7 @@ TEST(losing_influence_of_the_own_ideology_costs_extra)
 TEST(gaining_influence_of_the_own_ideology_costs_nothing_extra)
 {
 	newGame();
-	CHECK(GC.getCivicInfo(type<CivicTypes>("CIVIC_DYNASTICISM")).getAuthoritarian() > GC.getCivicInfo(type<CivicTypes>("CIVIC_TYRANNY")).getAuthoritarian());
+	CHECK(GC.getCivicInfo(type<CivicTypes>("CIVIC_DYNASTICISM")).getAuthoritarian() > GC.getCivicInfo(type<CivicTypes>("CIVIC_AUTOCRACY")).getAuthoritarian());
 	CHECK_EQUAL(percent(baseCost(), difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_DYNASTICISM"}));
 }
 
@@ -252,11 +252,11 @@ TEST(france_gets_its_power_when_a_tech_makes_it_liberal)
 TEST(france_does_not_get_its_power_from_a_momentary_ideology)
 {
 	CvPlayer& france = newFrenchGame();
-	const CvCivicInfo& tyranny = GC.getCivicInfo(type<CivicTypes>("CIVIC_TYRANNY"));
-	CHECK(france.isCivic(type<CivicTypes>("CIVIC_TYRANNY")));
+	const CvCivicInfo& autocracy = GC.getCivicInfo(type<CivicTypes>("CIVIC_AUTOCRACY"));
+	CHECK(france.isCivic(type<CivicTypes>("CIVIC_AUTOCRACY")));
 	const int lead = france.getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM) - france.getIdeologyInfluence(IDEOLOGY_LIBERALISM);
 	france.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, lead - 1);
-	CHECK(tyranny.getAuthoritarian() - tyranny.getLiberal() > 1); // Without Tyranny, France would be liberal
+	CHECK(autocracy.getAuthoritarian() - autocracy.getLiberal() > 1); // Without Autocracy, France would be liberal
 	std::vector<CivicTypes> civics = civicsWith(france, {"CIVIC_DYNASTICISM"});
 	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.computeIdeologyFromCivics(&civics[0]));
 	france.revolution(&civics[0], false, false);
@@ -490,7 +490,7 @@ TEST(totalitarian_civs_with_the_same_ideology_form_a_bloc)
 	adopt(player(1), {"CIVIC_AUTOCRACY"});
 	CHECK_EQUAL(3, attitude(0, 1));
 	giveTechs(player(1), {"TECH_UTOPIA"});
-	adopt(player(1), {"CIVIC_CENTRAL_PLANNING", "CIVIC_INDUSTRIALISM"});
+	adopt(player(1), {"CIVIC_CENTRAL_PLANNING", "CIVIC_COLLECTIVISM"});
 	CHECK_EQUAL(IDEOLOGY_COMMUNISM, player(1).getIdeology());
 	CHECK_EQUAL(-4, attitude(0, 1));
 }
@@ -512,8 +512,8 @@ TEST(modern_dictatorships_stay_authoritarian_without_a_reform)
 	adopt(player(0), {"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_SLAVERY", "CIVIC_MERCANTILISM"});
 	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).getIdeology());
 	const auto ideology = [](const std::vector<const char*>& names) { return player(0).computeIdeologyFromCivics(&civicsWith(player(0), names)[0]); };
-	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, ideology({"CIVIC_AUTOCRACY", "CIVIC_TOTALITARIANISM", "CIVIC_INDUSTRIALISM"}));
-	CHECK_EQUAL(IDEOLOGY_COMMUNISM, ideology({"CIVIC_REPUBLIC", "CIVIC_BUREAUCRACY", "CIVIC_INDUSTRIALISM", "CIVIC_CENTRAL_PLANNING"}));
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, ideology({"CIVIC_AUTOCRACY", "CIVIC_TOTALITARIANISM", "CIVIC_COLLECTIVISM"}));
+	CHECK_EQUAL(IDEOLOGY_COMMUNISM, ideology({"CIVIC_REPUBLIC", "CIVIC_BUREAUCRACY", "CIVIC_COLLECTIVISM", "CIVIC_CENTRAL_PLANNING"}));
 	CHECK_EQUAL(IDEOLOGY_LIBERALISM, ideology(LIBERAL_CIVICS));
 }
 

@@ -532,7 +532,7 @@ TEST(ottomans_draft_conquered_people)
 			CHECK_EQUAL(0, city->getConscriptAngerTimer());
 			int loop;
 			CvUnit* unit = player(0).firstUnit(&loop);
-			while (unit && !unit->at(city->getX(), city->getY()))
+			while (unit && (!unit->at(city->getX(), city->getY()) || !unit->canFight())) // The conquest also brings a slave.
 				unit = player(0).nextUnit(&loop);
 			CHECK(unit != NULL);
 			CHECK_EQUAL(experience, unit->getExperience());
@@ -606,33 +606,32 @@ TEST(carthage_keeps_the_legacy_of_its_first_government)
 {
 	const CivicOptionTypes government = type<CivicOptionTypes>("CIVICOPTION_GOVERNMENT");
 	const SpecialistTypes merchant = type<SpecialistTypes>("SPECIALIST_MERCHANT"), priest = type<SpecialistTypes>("SPECIALIST_PRIEST");
-	const char* names[] = {"CIVIC_DYNASTICISM", "CIVIC_CITY_STATES", "CIVIC_AUTOCRACY", "CIVIC_THEOCRACY", "CIVIC_REPUBLIC"};
+	const char* names[] = {"CIVIC_DYNASTICISM", "CIVIC_CITY_STATES", "CIVIC_THEOCRACY", "CIVIC_REPUBLIC"};
 	for (const char* civilization : {"CIVILIZATION_CARTHAGE", "CIVILIZATION_CHINA"})
-		for (int first = 0; first < 5; first++)
+		for (int first = 0; first < 4; first++)
 		{
 			startWar(civilization, "CIVILIZATION_FRANCE", "ERA_CLASSICAL");
 			const bool carthage = std::string(civilization) == "CIVILIZATION_CARTHAGE";
 			const CivicTypes start = player(0).getCivics(government);
 			for (int round = 0; round < 2; round++) // The legacy doesn't add up.
 			{
-				int before[5], after[5];
+				int before[4], after[4];
 				for (int when = 0; when < 2; when++)
 				{
 					int* values = when ? after : before;
 					values[0] = player(0).getCapitalExtraYieldFromCityPercent(YIELD_FOOD);
 					values[1] = player(0).specialistCommerce(merchant, COMMERCE_GOLD);
-					values[2] = player(0).getMilitaryProductionModifier();
-					values[3] = player(0).specialistYield(priest, YIELD_PRODUCTION);
-					values[4] = player(0).getImprovementUpgradeRateModifier();
+					values[2] = player(0).specialistYield(priest, YIELD_PRODUCTION);
+					values[3] = player(0).getImprovementUpgradeRateModifier();
 					if (when == 0)
 					{
 						player(0).setCivics(government, type<CivicTypes>(names[first]));
-						player(0).setCivics(government, type<CivicTypes>(names[(first + 1) % 5]));
+						player(0).setCivics(government, type<CivicTypes>(names[(first + 1) % 4]));
 						player(0).setCivics(government, start);
 					}
 				}
-				const int legacy[] = {40, 1, 25, 1, 50};
-				for (int i = 0; i < 5; i++)
+				const int legacy[] = {40, 1, 1, 50};
+				for (int i = 0; i < 4; i++)
 					CHECK_EQUAL(before[i] + (carthage && round == 0 && i == first ? legacy[i] : 0), after[i]);
 			}
 		}

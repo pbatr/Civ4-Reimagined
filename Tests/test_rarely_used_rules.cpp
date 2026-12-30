@@ -363,7 +363,8 @@ TEST(slaves_are_free_when_slavery_ends)
 	player(0).found(5, 5);
 	const CivicTypes slavery = type<CivicTypes>("CIVIC_SLAVERY");
 	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(slavery).getCivicOptionType();
-	const CivicTypes before = player(0).getCivics(option);
+	const CivicTypes before = type<CivicTypes>("CIVIC_CASTE_SYSTEM");
+	player(0).setCivics(option, before);
 	player(0).setCivics(option, slavery);
 	CHECK(player(0).hasSlavery());
 	CHECK_EQUAL(GC.getDefineINT("SLAVE_THRESHOLD_START"), player(0).getNewSlaveThreshold());
@@ -379,6 +380,7 @@ TEST(slaves_are_free_when_slavery_ends)
 
 	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
 	const int others = player(0).getNumUnits() - 2;
+	team(0).setTechBoosted(liberalism, (PlayerTypes)0, false);
 	CHECK(!team(0).isTechBoosted(liberalism));
 	player(0).setCivics(option, before);
 	CHECK(!player(0).hasSlavery());

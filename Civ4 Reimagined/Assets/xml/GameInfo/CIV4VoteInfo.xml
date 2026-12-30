@@ -261,7 +261,7 @@
 			<bAssignCity>0</bAssignCity>
 			<ForceCivics>
 				<ForceCivic>
-					<CivicType>CIVIC_PUBLIC_WELFARE</CivicType>
+					<CivicType>CIVIC_EGALITARIANISM</CivicType>
 					<bForce>1</bForce>
 				</ForceCivic>
 			</ForceCivics>

@@ -99,7 +99,8 @@ static Numbers promiseForCity(const CvCity& city, const CvCivicInfo& civic)
 		const int building = GC.getCivilizationInfo(city.getCivilizationType()).getCivilizationBuildings(i);
 		if (building != NO_BUILDING)
 			n[std::string("production of ") + GC.getBuildingInfo((BuildingTypes)building).getType()] =
-				civic.getBuildingProductionModifier(i) + faith * civic.getStateReligionBuildingProductionModifier();
+				civic.getBuildingProductionModifier(i) + faith * civic.getStateReligionBuildingProductionModifier()
+				+ (isWorldWonderClass((BuildingClassTypes)i) ? civic.getWonderProductionBonus() : 0);
 	}
 	return n;
 }

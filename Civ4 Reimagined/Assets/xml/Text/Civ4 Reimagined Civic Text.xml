@@ -8,19 +8,9 @@
 	<!-- Anything else official (that should be capitalized) should be colored COLOR_HIGHLIGHT_TEXT (example: [COLOR_HIGHLIGHT_TEXT]Trade Mission[COLOR_HIGHLIGHT_TEXT] or [COLOR_HIGHLIGHT_TEXT]Islam[COLOR_HIGHLIGHT_TEXT]) -->
 <Civ4GameText xmlns="http://www.firaxis.com">	
 	<TEXT>
-		<Tag>TXT_KEY_CIVIC_CORVEE_SYSTEM</Tag>
-		<English>Corv&#233;e System</English>
-		<French>Corv&#233;es</French>
-	</TEXT>
-	<TEXT>
 		<Tag>TXT_KEY_CIVIC_WE_LOVE_CONSUL</Tag>
 		<English>"We Love the Consul Day"</English>
 		<French>"Journ&#233;e à la gloire du Consul"</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_TYRANNY</Tag>
-		<English>Tyranny</English>
-		<French>Tyrannie</French>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_DYNASTICISM</Tag>
@@ -51,41 +41,6 @@
 		<Tag>TXT_KEY_CIVIC_TOTALITARIANISM</Tag>
 		<English>Totalitarianism</English>
 		<French>Totalitarisme</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_EGALITARIANISM</Tag>
-		<English>Egalitarianism</English>
-		<French>Egalitarisme</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_TRIBALISM</Tag>
-		<English>Tribalism</English>
-		<French>Tribalisme</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_AGRARIANISM</Tag>
-		<English>Agrarianism</English>
-		<French>Agrarisme</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_CAPITALISM</Tag>
-		<English>Capitalism</English>
-		<French>Capitalisme</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_INDUSTRIALISM</Tag>
-		<English>Industrialism</English>
-		<French>Industrialisme</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_PUBLIC_WELFARE</Tag>
-		<English>Public Welfare</English>
-		<French>Aide sociale</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_SELF_SUFFICIENCY</Tag>
-		<English>Self Sufficiency</English>
-		<French>Autosuffisance</French>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_GUILDS</Tag>
@@ -217,11 +172,6 @@
 		<Tag>TXT_KEY_CIVIC_MERCENARIES_HELP</Tag>
 		<English>[ICON_BULLET]Hurried Units Start with the [LINK=literal]Mercenary[\LINK], [LINK=literal]Combat I[\LINK] and [LINK=literal]Combat II[\LINK] promotions, but receive no experience from buildings.</English>
 		<French>[ICON_BULLET]Les unit&#233;s achet&#233;es d&#233;marrent avec les promotions [LINK=literal]Mercenary[\LINK], [LINK=literal]Combat I[\LINK] et [LINK=literal]Combat II[\LINK], mais ne reçoivent aucune exp&#233;rience des bâtiments.</French>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_SELF_SUFFICIENCY_HELP</Tag>
-		<English>[ICON_BULLET]Can spread the [LINK=literal]Silk Road[\LINK]</English>
-		<French>[ICON_BULLET]Peut propager la [LINK=literal]Silk Road[\LINK]</French>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_SLAVERY_HELP</Tag>
@@ -432,5 +382,37 @@
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_UNIT_CLASS_PRODUCTION_MODIFIER</Tag>
 		<English>[SPACE] production</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_ONE_PARTY_STATE</Tag>
+		<English>One-Party State</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_CASTE_SYSTEM</Tag>
+		<English>Caste System</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_MANORIALISM</Tag>
+		<English>Manorialism</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_INDIVIDUALISM</Tag>
+		<English>Individualism</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_COLLECTIVISM</Tag>
+		<English>Collectivism</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_EGALITARIANISM</Tag>
+		<English>Egalitarianism</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_RECIPROCITY</Tag>
+		<English>Reciprocity</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_REDISTRIBUTION</Tag>
+		<English>Redistribution</English>
 	</TEXT>
 </Civ4GameText>

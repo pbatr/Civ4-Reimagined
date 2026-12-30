@@ -17102,7 +17102,7 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 			// Civ4 Reimagined
 			if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_INDUSTRIALISM")))
 			{
-				if (getCivics(eIndex) == (CivicTypes)GC.getInfoTypeForString("CIVIC_INDUSTRIALISM"))
+				if (getCivics(eIndex) == (CivicTypes)GC.getInfoTypeForString("CIVIC_COLLECTIVISM"))
 				{
 					GET_TEAM(getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_INDUSTRIALISM"), getID(), true);
 				}
@@ -30913,7 +30913,7 @@ UnitTypes CvPlayer::getCivicEffectGreatPerson(CivicTypes eIndex) const
 	{
 		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SCIENTIST");
 	}
-	else if (eIndex == (CivicTypes)GC.getInfoTypeForString("CIVIC_TYRANNY"))
+	else if (eIndex == (CivicTypes)GC.getInfoTypeForString("CIVIC_ONE_PARTY_STATE"))
 	{
 		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_ENGINEER");
 	}
@@ -31764,11 +31764,7 @@ void CvPlayer::notifyNativeAmericanBonus(NativeBonusTypes eNativeBonus)
 
 void CvPlayer::processLegacyCivicBonus(int iChange)
 {
-	if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_AUTOCRACY"))
-	{
-		changeMilitaryProductionModifier(25 * iChange);
-	} 
-	else if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_CITY_STATES"))
+	if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_CITY_STATES"))
 	{
 		changeSpecialistCommerceChange((SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_MERCHANT"), COMMERCE_GOLD, iChange);
 	} 

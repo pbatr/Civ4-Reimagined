@@ -5335,7 +5335,7 @@ void CvTeamAI::AI_doWar()
 			CvTeamAI& kOurMaster = GET_TEAM(getMasterTeam());
 			if (!isAtWar(eLoopTeam))
 			{
-				FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_getWarPlan(eLoopTeam) == WARPLAN_LIMITED);
+				FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_LIMITED);
 				if (isHuman() || kOurMaster.isHuman())
 				{
 					if (AI_getWarPlanStateCounter(eLoopTeam) > 20 * iAbandonTimeModifier / 100)

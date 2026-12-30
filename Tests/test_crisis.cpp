@@ -545,7 +545,6 @@ TEST(part_of_the_army_joins_the_rebels)
 	foundCity(1, 10, 10);
 	foundCity(1, 16, 16);
 	giveUnits(1, "UNIT_AXEMAN", 30, 4, 4);
-	const int before = player(1).getNumUnits();
 	const int barbarians = GET_PLAYER(BARBARIANS).getNumUnits();
 	player(1).setGold(10000);
 	player(1).changePoliticalInstabilityProgress(1000, "test");
@@ -563,7 +562,10 @@ TEST(part_of_the_army_joins_the_rebels)
 	}
 	CHECK_EQUAL(34 * 30 / 100, rebels);
 	CHECK_EQUAL(barbarians + rebels, GET_PLAYER(BARBARIANS).getNumUnits());
-	CHECK_EQUAL(before - rebels, player(1).getNumUnits());
+	int loyal = 0;
+	for (CvUnit* unit = player(1).firstUnit(&loop); unit != NULL; unit = player(1).nextUnit(&loop))
+		loyal += unit->getUnitType() == type<UnitTypes>("UNIT_AXEMAN");
+	CHECK_EQUAL(30 - rebels, loyal);
 }
 
 TEST(rebels_keep_their_experience_and_promotions)
