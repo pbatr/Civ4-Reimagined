@@ -9792,7 +9792,7 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					}
 					else
 					{
-						bValid = (bPropose || NO_DENIAL == kOurTeam.AI_declareWarTrade(eWarTeam, eSecretaryGeneral));
+						bValid = (bPropose || (eSecretaryGeneral != NO_TEAM && NO_DENIAL == kOurTeam.AI_declareWarTrade(eWarTeam, eSecretaryGeneral))); // Civ4 Reimagined: check for NO_TEAM
 					}
 
 					if (bValid)

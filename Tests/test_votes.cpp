@@ -127,7 +127,24 @@ static std::vector<VoteSelectionSubData> allOptions(VoteSourceTypes source)
 		else
 			add(i, NO_PLAYER, -1, NO_PLAYER);
 	}
+	// Wars come last, because they prevent others.
+	std::stable_partition(result.begin(), result.end(), [](const VoteSelectionSubData& option) { return !GC.getVoteInfo(option.eVote).isForceWar(); });
 	return result;
+}
+
+// A deal that a resolution can forbid
+static void openBordersByDeal(int first, int second)
+{
+	CvGame& game = GC.getGame();
+	TradeData openBorders;
+	setTradeItem(&openBorders, TRADE_OPEN_BORDERS);
+	CLinkList<TradeData> ours, theirs;
+	ours.insertAtEnd(openBorders);
+	theirs.insertAtEnd(openBorders);
+	game.implementDeal((PlayerTypes)first, (PlayerTypes)second, &ours, &theirs);
+	int loop;
+	for (CvDeal* deal = game.firstDeal(&loop); deal; deal = game.nextDeal(&loop))
+		deal->setInitialGameTurn(game.getGameTurn() - 100); // new deals can't be cancelled yet
 }
 
 enum Relations { PEACE, WAR, REBEL, OUTSIDER };
@@ -148,7 +165,12 @@ static std::set<std::string> passEverything(const char* building, int seed, Rela
 	CHECK_USUAL(game.getSecretaryGeneral(source) != NO_TEAM); // if a candidate gets enough votes
 	if (relations == REBEL)
 	{
-		player(3).setLoyalMember(source, false);
+		// One of them can lose their city, and the other one is still there for the embargo and the war.
+		for (const int rebel : {2, 3})
+		{
+			player(rebel).setLoyalMember(source, false);
+			openBordersByDeal(1, rebel);
+		}
 		player(3).getCapitalCity()->setCulture((PlayerTypes)0, 5000, true, true);
 		player(3).getCapitalCity()->plot()->setCulture((PlayerTypes)0, 5000000, true, true);
 	}
@@ -159,14 +181,7 @@ static std::set<std::string> passEverything(const char* building, int seed, Rela
 			city->setHasReligion(game.getVoteSourceReligion(source), false, false);
 		CHECK(!player(3).isVotingMember(source));
 		team(0).declareWar((TeamTypes)3, true, WARPLAN_TOTAL);
-		TradeData openBorders;
-		setTradeItem(&openBorders, TRADE_OPEN_BORDERS);
-		CLinkList<TradeData> ours, theirs;
-		ours.insertAtEnd(openBorders);
-		theirs.insertAtEnd(openBorders);
-		game.implementDeal((PlayerTypes)1, (PlayerTypes)3, &ours, &theirs); // which can be forbidden
-		for (CvDeal* deal = game.firstDeal(&loop); deal; deal = game.nextDeal(&loop))
-			deal->setInitialGameTurn(game.getGameTurn() - 100); // new deals can't be cancelled yet
+		openBordersByDeal(1, 3);
 	}
 	if (relations == WAR)
 	{
@@ -190,6 +205,8 @@ static std::set<std::string> passEverything(const char* building, int seed, Rela
 		for (const VoteSelectionSubData& option : loaded.aVoteOptions)
 		{
 			const CvVoteInfo& vote = GC.getVoteInfo(option.eVote);
+			if (relations == REBEL && vote.isAssignCity() && option.ePlayer == 2)
+				continue; // keeps the cities, see above
 			// An earlier resolution may have ended the war or given the city away.
 			if (vote.isAssignCity() && !player(option.ePlayer).getCity(option.iCityId))
 				continue;
@@ -244,7 +261,7 @@ TEST(all_resolutions_of_the_united_nations_in_wartime)
 
 TEST(all_resolutions_of_the_united_nations_against_a_rebel)
 {
-	checkPassed(passEverything("BUILDING_UNITED_NATIONS", 15, REBEL), {"VOTE_UN_ASSIGN_CITY", "defied"});
+	checkPassed(passEverything("BUILDING_UNITED_NATIONS", 15, REBEL), {"VOTE_UN_ASSIGN_CITY", "VOTE_UN_FORCE_NO_TRADE", "VOTE_UN_FORCE_WAR", "defied"});
 }
 
 TEST(all_resolutions_of_the_apostolic_palace)
@@ -259,7 +276,7 @@ TEST(all_resolutions_of_the_apostolic_palace_in_wartime)
 
 TEST(all_resolutions_of_the_apostolic_palace_against_a_rebel)
 {
-	checkPassed(passEverything("BUILDING_APOSTOLIC_PALACE", 17, REBEL), {"VOTE_ASSIGN_CITY", "defied"});
+	checkPassed(passEverything("BUILDING_APOSTOLIC_PALACE", 17, REBEL), {"VOTE_ASSIGN_CITY", "VOTE_FORCE_WAR", "defied"});
 }
 
 TEST(all_resolutions_of_the_apostolic_palace_against_an_outsider)
@@ -388,3 +405,102 @@ TEST(the_holy_roman_empire_votes_for_itself_unless_it_is_about_the_pope)
 	check("ERA_MODERN", "BUILDING_UNITED_NATIONS", "VOTE_SECRETARY_GENERAL", true);
 	check("ERA_MODERN", "BUILDING_UNITED_NATIONS", "VOTE_VICTORY", true);
 }
+
+// Everyone votes on everything in many political situations. This only looks for errors and for votes that make no sense.
+static void voteInManySituations(const char* building, int seed, int least)
+{
+	start(building, seed);
+	CvGame& game = GC.getGame();
+	VoteSourceTypes source = NO_VOTESOURCE;
+	for (int i = 0; i < GC.getNumVoteSourceInfos(); i++)
+		if (game.isDiploVote((VoteSourceTypes)i))
+			source = (VoteSourceTypes)i;
+	CHECK(source != NO_VOTESOURCE);
+	CvRandom dice;
+	dice.init(seed);
+	const auto upTo = [&](int count) { return (int)dice.get((unsigned short)count, "situation"); };
+	std::map<std::string, std::set<int>> votes;
+	for (int round = 0; round < 60; round++)
+	{
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& p = player(i);
+			p.setLoyalMember(source, upTo(3) > 0);
+			p.setLastStateReligion((ReligionTypes)(upTo(3) == 0 ? 1 : 0));
+			for (int civic = 0; civic < GC.getNumCivicInfos(); civic++)
+				if (upTo(6) == 0)
+					p.setCivics((CivicOptionTypes)GC.getCivicInfo((CivicTypes)civic).getCivicOptionType(), (CivicTypes)civic);
+			for (int j = 0; j < 4; j++)
+			{
+				if (i == j)
+					continue;
+				p.AI_changeAttitudeExtra((PlayerTypes)j, upTo(31) - 15 - p.AI_getAttitudeExtra((PlayerTypes)j));
+				if (j > i && !team(i).isAVassal() && !team(j).isAVassal())
+				{
+					const bool war = upTo(4) == 0;
+					if (war && !team(i).isAtWar((TeamTypes)j))
+					{
+						team(i).AI_setWarPlan((TeamTypes)j, NO_WARPLAN);
+						team(j).AI_setWarPlan((TeamTypes)i, NO_WARPLAN);
+						team(i).declareWar((TeamTypes)j, false, WARPLAN_TOTAL);
+					}
+					else if (!war && team(i).isAtWar((TeamTypes)j))
+						team(i).makePeace((TeamTypes)j, false);
+					if (!war && upTo(2) == 0 && !team(i).isOpenBorders((TeamTypes)j))
+						openBordersByDeal(i, j);
+				}
+				if (team(i).isAtWar((TeamTypes)j))
+					team(i).AI_changeWarSuccess((TeamTypes)j, upTo(80));
+				else if (upTo(5) == 0)
+					team(i).AI_setWarPlan((TeamTypes)j, upTo(2) ? WARPLAN_PREPARING_LIMITED : NO_WARPLAN);
+			}
+		}
+		for (int i = 0; i < 4; i++)
+			player(i).AI_updateAttitudeCache();
+		game.setSecretaryGeneralTimer(source, upTo(2) ? 10 : 0);
+		game.setVoteTimer(source, 0);
+		for (int vote = 0; vote < GC.getNumVoteInfos(); vote++)
+		{
+			const CvVoteInfo& info = GC.getVoteInfo((VoteTypes)vote);
+			if (!info.isVoteSourceType(source))
+				continue;
+			const bool aboutSomebody = info.isForceWar() || info.isForcePeace() || info.isForceNoTrade() || info.isAssignCity();
+			for (int whom = aboutSomebody ? 0 : -1; whom < (aboutSomebody ? 4 : 0); whom++)
+				for (int newOwner = info.isAssignCity() ? 0 : -1; newOwner < (info.isAssignCity() ? 4 : 0); newOwner++)
+				{
+					VoteSelectionSubData option;
+					option.eVote = (VoteTypes)vote;
+					option.ePlayer = (PlayerTypes)whom;
+					option.eOtherPlayer = (PlayerTypes)newOwner;
+					option.iCityId = info.isAssignCity() && player(whom).getCapitalCity() ? player(whom).getCapitalCity()->getID() : -1;
+					if (info.isAssignCity() && (whom == newOwner || option.iCityId == -1))
+						continue;
+					if (!game.isValidVoteSelection(source, option))
+						continue;
+					for (int i = 0; i < 4; i++)
+						if (player(i).isVotingMember(source))
+							for (const bool propose : {false, true})
+							{
+								const PlayerVoteTypes chosen = player(i).AI_diploVote(option, source, propose);
+								votes[info.getType()].insert(chosen);
+								if (info.isAssignCity() && whom == i && team(i).getID() != game.getSecretaryGeneral(source))
+									CHECK(chosen != PLAYER_VOTE_YES); // nobody gives away their capital
+								if (info.isForceWar() && whom == i)
+									CHECK(chosen != PLAYER_VOTE_YES || team(i).getID() == game.getSecretaryGeneral(source));
+							}
+				}
+		}
+	}
+	if (getenv("SHOW_TURNS"))
+		for (const auto& vote : votes)
+		{
+			printf("%s:", vote.first.c_str());
+			for (const int chosen : vote.second)
+				printf(" %d", chosen);
+			printf("\n");
+		}
+	CHECK_USUAL((int)votes.size() >= least);
+}
+
+TEST(votes_in_many_situations_in_the_united_nations) { voteInManySituations("BUILDING_UNITED_NATIONS", 5, 8); }
+TEST(votes_in_many_situations_in_the_apostolic_palace) { voteInManySituations("BUILDING_APOSTOLIC_PALACE", 6, 8); }

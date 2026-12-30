@@ -26329,6 +26329,18 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 		}
 	}
 
+	// Civ4 Reimagined: Nobody has to be able to fight themselves or to stop trading with themselves.
+	// Otherwise these resolutions were impossible against everyone who can vote, which means against everyone in the United Nations.
+	if (GC.getVoteInfo(kData.eVote).isForceWar() || GC.getVoteInfo(kData.eVote).isForceNoTrade())
+	{
+		FAssert(NO_PLAYER != kData.ePlayer);
+		const TeamTypes eTargetTeam = GET_PLAYER(kData.ePlayer).getTeam();
+		if (getTeam() == eTargetTeam || kOurTeam.isVassal(eTargetTeam))
+		{
+			return true;
+		}
+	}
+
 	if (GC.getVoteInfo(kData.eVote).isOpenBorders())
 	{
 		for (int iTeam2 = 0; iTeam2 < MAX_CIV_TEAMS; ++iTeam2)
