@@ -290,8 +290,27 @@ TEST(slave_companies)
 		if (!GC.getCorporationInfo(company).isSlaves())
 			continue;
 		companies++;
+		// The rules for spreading without executives are in CvCity::doCorporation.
 		start("ERA_RENAISSANCE");
 		CHECK(GC.getCorporationInfo(company).isCoastal());
+		UnitTypes executive = NO_UNIT;
+		for (int j = 0; j < GC.getNumUnitInfos(); j++)
+			if (GC.getUnitInfo((UnitTypes)j).getCorporationSpreads(company) > 0)
+				executive = (UnitTypes)j;
+		CHECK(executive != NO_UNIT);
+		player(0).setGold(10000);
+		GC.getGame().setHeadquarters(company, player(0).getCapitalCity(), false);
+		player(0).found(10, 1);
+		player(0).found(10, 9);
+		for (const int y : {1, 9})
+		{
+			CvCity* city = at(10, y)->getPlotCity();
+			for (int j = 0; j < GC.getNumBonusInfos(); j++)
+				city->changeFreeBonus((BonusTypes)j, 1);
+			CvUnit* unit = player(0).initUnit(executive, 10, y);
+			CHECK_EQUAL(y == 1, unit->canSpreadCorporation(city->plot(), company));
+			CHECK(unit->canSpreadCorporation(city->plot(), company, true)); // The button explains it.
+		}
 	}
 	CHECK_EQUAL(2, companies);
 }

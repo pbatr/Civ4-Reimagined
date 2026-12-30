@@ -1558,4 +1558,8 @@
 		<Tag>TXT_KEY_MISC_HELP_COMMERCE_CULTURE_LEVEL</Tag>
 		<English>[ICON_BULLET]%D1%%%F2 from City Culture</English>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_ACTION_CORPORATION_NEEDS_COAST</Tag>
+		<English>%s1_corporation can only spread to coastal cities</English>
+	</TEXT>
 </Civ4GameText>
