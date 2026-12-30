@@ -8153,6 +8153,12 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		szHelpText.append(NEWLINE);
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_CAPITAL_FOOD_IMPORT", GC.getCivicInfo(eCivic).getCapitalFoodImportPercent() - 100));
 	}
+
+	if (GC.getCivicInfo(eCivic).getCapitalFoodCultureLevelChange() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_CAPITAL_FOOD_CULTURE_LEVEL", GC.getCivicInfo(eCivic).getCapitalFoodCultureLevelChange()));
+	}
 	
 	
 	// Civ4 Reimagined: Specialist Yield Changes
@@ -14947,6 +14953,13 @@ void CvGameTextMgr::setFoodSharingHelp(CvWStringBuffer &szBuffer, const CvCity& 
 		}
 
 		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_LIMIT", city.getFoodImportLimit()));
+
+		const int iModifier = GC.getCultureLevelInfo(kOwner.getFoodCultureLevel(&city)).getFoodImportModifier();
+		if (iModifier != 0)
+		{
+			szBuffer.append(NEWLINE);
+			szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_MODIFIER", iModifier));
+		}
 	}
 	else if (kOwner.getFoodImportPercent(&city) == 0)
 	{
@@ -14990,8 +15003,7 @@ void CvGameTextMgr::setBreadbasketHelp(CvWStringBuffer &szBuffer, const CvCity& 
 	{
 		if (pLoopCity->getFoodImportLimit() > 0 && kOwner.canTransportFood(&city, pLoopCity))
 		{
-			const int iDistance = plotDistance(city.getX_INLINE(), city.getY_INLINE(), pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE());
-			setListHelp(szCenters, L"", CvWString::format(L"%s (%d%%)", pLoopCity->getName().GetCString(), kOwner.getFoodTransportPercent(iDistance)).GetCString(), L", ", bFirst);
+			setListHelp(szCenters, L"", CvWString::format(L"%s (%d%%)", pLoopCity->getName().GetCString(), kOwner.getFoodArrivalPercent(&city, pLoopCity)).GetCString(), L", ", bFirst);
 			bFirst = false;
 		}
 	}

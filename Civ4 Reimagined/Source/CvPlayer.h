@@ -965,10 +965,12 @@ public:
 	// Civ4 Reimagined: Food sharing
 	int getFoodTransportRange() const; // MAX_FOOD_TRANSPORT_RANGE or more: every connected city
 	int getFoodTransportPercent(int iDistance) const;
+	int getFoodArrivalPercent(const CvCity* pFrom, const CvCity* pTo) const;
 	bool canTransportFood(const CvCity* pFrom, const CvCity* pTo) const;
 	bool isFoodCenterInRange(const CvCity* pCity) const;
 	int calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const;
 	int getFoodImportPercent(const CvCity* pCity) const;
+	CultureLevelTypes getFoodCultureLevel(const CvCity* pCity) const;
 
 	int getCapitalExtraYieldFromCityPercent(YieldTypes eIndex) const;
 	void changeCapitalExtraYieldFromCityPercent(YieldTypes eIndex, int iChange);

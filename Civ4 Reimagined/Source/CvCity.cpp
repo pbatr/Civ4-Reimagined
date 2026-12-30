@@ -8824,7 +8824,8 @@ int CvCity::getFoodImportLimit() const
 		return 0;
 	}
 
-	return GC.getCultureLevelInfo(getCultureLevel()).getFoodImport() * GET_PLAYER(getOwnerINLINE()).getFoodImportPercent(this) / 100;
+	const CvPlayer& kOwner = GET_PLAYER(getOwnerINLINE());
+	return GC.getCultureLevelInfo(kOwner.getFoodCultureLevel(this)).getFoodImport() * kOwner.getFoodImportPercent(this) / 100;
 }
 
 

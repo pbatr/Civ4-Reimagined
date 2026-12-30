@@ -118,6 +118,7 @@
 			<iFreeSpecialist>0</iFreeSpecialist>
 			<iTradeRoutes>0</iTradeRoutes>
 			<iCapitalFoodImportPercent>200</iCapitalFoodImportPercent>
+			<iCapitalFoodCultureLevelChange>1</iCapitalFoodCultureLevelChange>
 			<bNoForeignTrade>0</bNoForeignTrade>
 			<bNoCorporations>0</bNoCorporations>
 			<bNoForeignCorporations>0</bNoForeignCorporations>

@@ -18400,6 +18400,17 @@ int CvPlayer::getFoodTransportPercent(int iDistance) const
 }
 
 
+// Civ4 Reimagined: Culture makes more of the food that arrives. Therefore this can be more than 100.
+int CvPlayer::getFoodArrivalPercent(const CvCity* pFrom, const CvCity* pTo) const
+{
+	const int iPercent = getFoodTransportPercent(plotDistance(pFrom->getX_INLINE(), pFrom->getY_INLINE(), pTo->getX_INLINE(), pTo->getY_INLINE()));
+	const CultureLevelTypes eCultureLevel = getFoodCultureLevel(pTo);
+	const int iModifier = eCultureLevel != NO_CULTURELEVEL ? GC.getCultureLevelInfo(eCultureLevel).getFoodImportModifier() : 0;
+
+	return iPercent * (100 + iModifier) / 100;
+}
+
+
 // Civ4 Reimagined
 bool CvPlayer::canTransportFood(const CvCity* pFrom, const CvCity* pTo) const
 {
@@ -18455,6 +18466,32 @@ int CvPlayer::getFoodImportPercent(const CvCity* pCity) const
 }
 
 
+// Civ4 Reimagined: The culture level that decides how much food the city imports. Some civics raise it for the capital, also as a legacy civic.
+CultureLevelTypes CvPlayer::getFoodCultureLevel(const CvCity* pCity) const
+{
+	const CultureLevelTypes eCultureLevel = pCity->getCultureLevel();
+
+	if (eCultureLevel == NO_CULTURELEVEL || !pCity->isCapital() || isNoCapital())
+	{
+		return eCultureLevel;
+	}
+
+	int iChange = getLegacyCivic() != NO_CIVIC ? GC.getCivicInfo(getLegacyCivic()).getCapitalFoodCultureLevelChange() : 0;
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+
+		if (eCivic != NO_CIVIC)
+		{
+			iChange = std::max(iChange, GC.getCivicInfo(eCivic).getCapitalFoodCultureLevelChange());
+		}
+	}
+
+	return (CultureLevelTypes)std::min(eCultureLevel + iChange, GC.getNumCultureLevelInfos() - 1);
+}
+
+
 // Civ4 Reimagined: What the governor of a breadbasket should think food is worth: as much as it is worth for the
 // center that needs it most. 0 if no center in range needs food. The human player has decided that the city should send
 // food, so its governor works for that in any case.
@@ -18467,7 +18504,7 @@ int CvPlayer::calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const
 	{
 		if (pLoopCity->getFoodImportNeed() > 0 && canTransportFood(pBreadbasket, pLoopCity))
 		{
-			const int iPercent = getFoodTransportPercent(plotDistance(pBreadbasket->getX_INLINE(), pBreadbasket->getY_INLINE(), pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE()));
+			const int iPercent = getFoodArrivalPercent(pBreadbasket, pLoopCity);
 
 			if (iPercent > 0)
 			{
@@ -18573,7 +18610,7 @@ void CvPlayer::doFoodSharing()
 				continue;
 			}
 
-			const int iPercent = getFoodTransportPercent(plotDistance(pBreadbasket->getX_INLINE(), pBreadbasket->getY_INLINE(), pCenter->getX_INLINE(), pCenter->getY_INLINE()));
+			const int iPercent = getFoodArrivalPercent(pBreadbasket, pCenter);
 
 			if (iPercent <= 0)
 			{

@@ -80,12 +80,12 @@ TEST(breadbaskets_feed_a_cultural_center)
 	CHECK(breadbasket->isBreadbasket());
 	shareFood();
 	CHECK_EQUAL(2, center->getSharedFood()); // imports grow slowly
-	CHECK_EQUAL(-3, breadbasket->getSharedFood()); // 80% arrive
+	CHECK_EQUAL(-2, breadbasket->getSharedFood()); // 80% arrive, and the culture makes 50% more of it
 	shareFood(3);
 	CHECK_EQUAL(4, center->getSharedFood()); // the limit of a refined city
-	CHECK_EQUAL(-5, breadbasket->getSharedFood());
+	CHECK_EQUAL(-4, breadbasket->getSharedFood());
 	CHECK_EQUAL(1 + 4, center->foodDifference(false, true));
-	CHECK_EQUAL(9 - 5, breadbasket->foodDifference(false, true));
+	CHECK_EQUAL(9 - 4, breadbasket->foodDifference(false, true));
 }
 
 TEST(breadbaskets_only_send_what_they_have)
@@ -97,8 +97,23 @@ TEST(breadbaskets_only_send_what_they_have)
 	makeBreadbasket(breadbasket);
 	shareFood(5);
 	CHECK_EQUAL(-3, breadbasket->getSharedFood());
-	CHECK_EQUAL(2, center->getSharedFood()); // 2.4 rounded
+	CHECK_EQUAL(5, center->getSharedFood()); // 4.8 rounded
 	CHECK_EQUAL(0, breadbasket->foodDifference(false, true));
+}
+
+TEST(more_culture_makes_more_of_the_food)
+{
+	startGame();
+	CvCity* center = foundCity(5, 1);
+	CvCity* breadbasket = foundCity(10, 3);
+	buildRoad(5, 10);
+	CHECK_EQUAL(80, player(0).getFoodArrivalPercent(breadbasket, center));
+	center->setCulture((PlayerTypes)0, REFINED, true, true);
+	CHECK_EQUAL(120, player(0).getFoodArrivalPercent(breadbasket, center));
+	center->setCulture((PlayerTypes)0, INFLUENTIAL, true, true);
+	CHECK_EQUAL(160, player(0).getFoodArrivalPercent(breadbasket, center));
+	center->setCulture((PlayerTypes)0, 100000, false, true);
+	CHECK_EQUAL(200, player(0).getFoodArrivalPercent(breadbasket, center));
 }
 
 TEST(breadbaskets_do_not_grow)
@@ -147,13 +162,13 @@ TEST(the_center_with_the_most_culture_eats_first)
 {
 	startGame();
 	CvCity* small = foundCity(5, 1, REFINED);
-	CvCity* breadbasket = foundCity(9, 7);
+	CvCity* breadbasket = foundCity(9, 4);
 	CvCity* big = foundCity(13, 1, INFLUENTIAL);
 	buildRoad(5, 13);
 	makeBreadbasket(breadbasket);
 	shareFood(6);
-	CHECK_EQUAL(-7, breadbasket->getSharedFood());
-	CHECK_EQUAL(6, big->getSharedFood()); // 5.74 of 7, below its limit of 8
+	CHECK_EQUAL(-4, breadbasket->getSharedFood());
+	CHECK_EQUAL(7, big->getSharedFood()); // 6.56, below its limit of 8
 	CHECK_EQUAL(0, small->getSharedFood());
 }
 
@@ -267,7 +282,7 @@ TEST(breadbaskets_send_food_while_they_build_settlers)
 	breadbasket->pushOrder(ORDER_TRAIN, type<UnitTypes>("UNIT_SETTLER"), -1, false, true, false);
 	shareFood(3);
 	CHECK_EQUAL(4, center->getSharedFood());
-	CHECK_EQUAL(-5, breadbasket->getSharedFood());
+	CHECK_EQUAL(-4, breadbasket->getSharedFood());
 }
 
 TEST(the_role_is_locked_for_some_turns)
@@ -379,13 +394,34 @@ TEST(only_the_capital_imports_food_under_dynasticism)
 	CHECK_EQUAL(4, capital->getFoodImportLimit());
 	CHECK_EQUAL(8, center->getFoodImportLimit());
 	adopt("CIVIC_DYNASTICISM");
-	CHECK_EQUAL(8, capital->getFoodImportLimit());
+	CHECK_EQUAL(16, capital->getFoodImportLimit()); // twice the limit of the next culture level
 	CHECK_EQUAL(0, center->getFoodImportLimit());
 	giveTech("TECH_ENGINEERING");
 	makeBreadbasket(breadbasket);
-	shareFood(5);
-	CHECK_EQUAL(8, capital->getSharedFood());
+	shareFood(8);
+	CHECK_EQUAL(16, capital->getSharedFood());
 	CHECK_EQUAL(0, center->getSharedFood());
+}
+
+TEST(the_capital_imports_food_earlier_under_dynasticism)
+{
+	startGame();
+	CvCity* capital = foundCity(5, 1);
+	CvCity* breadbasket = foundCity(10, 3);
+	buildRoad(5, 10);
+	const auto check = [&](int culture, int limit, int arrival)
+	{
+		capital->setCulture((PlayerTypes)0, culture, false, true);
+		CHECK_EQUAL(limit, capital->getFoodImportLimit());
+		CHECK_EQUAL(arrival, player(0).getFoodArrivalPercent(breadbasket, capital));
+	};
+	check(200, 0, 80); // Developing
+	adopt("CIVIC_DYNASTICISM");
+	check(200, 8, 120);
+	check(0, 0, 80);
+	check(REFINED, 16, 160);
+	check(INFLUENTIAL, 32, 200);
+	check(100000, 32, 200); // there is no higher level
 }
 
 TEST(dynasticism_gives_no_free_food)
@@ -405,7 +441,7 @@ TEST(a_dynastic_legacy_helps_the_capital_without_starving_the_other_centers)
 	CvCity* capital = foundCity(5, 1, REFINED);
 	CvCity* center = foundCity(9, 1, INFLUENTIAL);
 	player(0).setLegacyCivic(type<CivicTypes>("CIVIC_DYNASTICISM"));
-	CHECK_EQUAL(8, capital->getFoodImportLimit());
+	CHECK_EQUAL(16, capital->getFoodImportLimit());
 	CHECK_EQUAL(8, center->getFoodImportLimit());
 }
 
@@ -613,6 +649,26 @@ TEST(the_ai_lets_small_cities_grow_first)
 	CHECK(s.breadbasket->isBreadbasket());
 }
 
+TEST(the_ai_only_uses_cities_that_are_almost_full)
+{
+	Supply s = startAiSupply();
+	const auto setRoom = [&s](int room) { s.breadbasket->changeExtraHappiness(room - s.breadbasket->happyLevel() + s.breadbasket->unhappyLevel()); };
+	setRoom(3);
+	setSurplus(s.breadbasket, 0); // even though it can't grow at the moment
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+	setRoom(2);
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+	setRoom(4); // a little more room doesn't end the role
+	letAiChoose();
+	letAiChoose();
+	CHECK(s.breadbasket->isBreadbasket());
+	setRoom(5);
+	letAiChoose();
+	CHECK(!s.breadbasket->isBreadbasket());
+}
+
 TEST(the_ai_needs_a_center_that_wants_food)
 {
 	Supply s = startAiSupply();
@@ -705,7 +761,7 @@ TEST(the_breadbasket_button_explains_the_role)
 {
 	Supply s = startSupply();
 	s.center->setName(L"Thebes", false);
-	CHECK(has(buttonText(s.breadbasket), L"Thebes (80%)"));
+	CHECK(has(buttonText(s.breadbasket), L"Thebes (120%)"));
 	CHECK(has(buttonText(s.breadbasket), L"final"));
 	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 3);
 	CHECK(has(buttonText(s.breadbasket), L"changed again in 7"));
@@ -727,6 +783,7 @@ TEST(techs_and_civics_explain_their_effect_on_breadbaskets)
 	CvWStringBuffer civic;
 	GAMETEXT.parseCivicInfo(civic, type<CivicTypes>("CIVIC_DYNASTICISM"));
 	CHECK(has(civic.getCString(), L"100% more"));
+	CHECK(has(civic.getCString(), L"as if its culture were 1"));
 	for (const std::string& problem : TestEngine::textProblems())
 		failTest(__FILE__, __LINE__, problem);
 }

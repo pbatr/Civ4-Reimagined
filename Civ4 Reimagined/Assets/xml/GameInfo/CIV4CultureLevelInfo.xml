@@ -124,6 +124,7 @@
 			<iCityDefenseModifier>10</iCityDefenseModifier>
 			<iCommerceModifier>20</iCommerceModifier>
 			<iFoodImport>4</iFoodImport>
+			<iFoodImportModifier>50</iFoodImportModifier>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>
@@ -153,6 +154,7 @@
 			<iCityDefenseModifier>15</iCityDefenseModifier>
 			<iCommerceModifier>30</iCommerceModifier>
 			<iFoodImport>8</iFoodImport>
+			<iFoodImportModifier>100</iFoodImportModifier>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>
@@ -182,6 +184,7 @@
 			<iCityDefenseModifier>20</iCityDefenseModifier>
 			<iCommerceModifier>40</iCommerceModifier>
 			<iFoodImport>16</iFoodImport>
+			<iFoodImportModifier>150</iFoodImportModifier>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>

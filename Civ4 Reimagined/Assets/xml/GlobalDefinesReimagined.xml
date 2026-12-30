@@ -546,7 +546,11 @@
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_MIN_POPULATION</DefineName>
-		<iDefineIntVal>4</iDefineIntVal> <!-- Civ4 Reimagined: Smaller cities of the AI don't become breadbaskets -->
+		<iDefineIntVal>5</iDefineIntVal> <!-- Civ4 Reimagined: Smaller cities of the AI don't become breadbaskets -->
+	</Define>
+	<Define>
+		<DefineName>BREADBASKET_AI_MAX_HAPPINESS_ROOM</DefineName>
+		<iDefineIntVal>2</iDefineIntVal> <!-- Civ4 Reimagined: Cities of the AI that can grow by more than this without angry citizens don't become breadbaskets. They keep the role up to 2 above it. -->
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_MIN_FOOD</DefineName>
@@ -558,7 +562,7 @@
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_FOOD_VALUE_PERCENT</DefineName>
-		<iDefineIntVal>40</iDefineIntVal> <!-- Civ4 Reimagined: How much the citizens of the AI's breadbaskets value food, compared to its value in the center. Less means more production -->
+		<iDefineIntVal>20</iDefineIntVal> <!-- Civ4 Reimagined: How much the citizens of the AI's breadbaskets value food, compared to its value in the center. Less means more production -->
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_WORKER_FOOD_PERCENT</DefineName>

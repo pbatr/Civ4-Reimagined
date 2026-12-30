@@ -5573,6 +5573,7 @@ m_iDomesticTradeModifier(0), // Civ4 Reimagined
 m_iColonyTradeModifier(0), // Civ4 Reimagined
 m_iCapitalTradeModifier(0), // Civ4 Reimagined
 m_iCapitalFoodImportPercent(0), // Civ4 Reimagined
+m_iCapitalFoodCultureLevelChange(0), // Civ4 Reimagined
 m_iUnitUpgradeCostModifier(0), // Civ4 Reimagined
 m_iForeignUnitSupply(0), //Civ4 Reimagined
 m_iPillageGainModifier(0), //Civ4 Reimagined
@@ -6030,6 +6031,12 @@ int CvCivicInfo::getCapitalTradeModifier() const
 int CvCivicInfo::getCapitalFoodImportPercent() const
 {
 	return m_iCapitalFoodImportPercent;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getCapitalFoodCultureLevelChange() const
+{
+	return m_iCapitalFoodCultureLevelChange;
 }
 
 // Civ4 Reimagined
@@ -6562,6 +6569,7 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_iColonyTradeModifier); //Civ4 Reimagined
 	stream->Read(&m_iCapitalTradeModifier); //Civ4 Reimagined
 	stream->Read(&m_iCapitalFoodImportPercent); // Civ4 Reimagined
+	stream->Read(&m_iCapitalFoodCultureLevelChange); // Civ4 Reimagined
 	stream->Read(&m_iUnitUpgradeCostModifier); //Civ4 Reimagined
 	stream->Read(&m_iForeignUnitSupply); //Civ4 Reimagined
 	stream->Read(&m_iPillageGainModifier); //Civ4 Reimagined
@@ -6852,6 +6860,7 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	stream->Write(m_iColonyTradeModifier); //Civ4 Reimagined
 	stream->Write(m_iCapitalTradeModifier); //Civ4 Reimagined
 	stream->Write(m_iCapitalFoodImportPercent); // Civ4 Reimagined
+	stream->Write(m_iCapitalFoodCultureLevelChange); // Civ4 Reimagined
 	stream->Write(m_iUnitUpgradeCostModifier); //Civ4 Reimagined
 	stream->Write(m_iForeignUnitSupply); //Civ4 Reimagined
 	stream->Write(m_iPillageGainModifier); //Civ4 Reimagined
@@ -7012,6 +7021,7 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_iColonyTradeModifier, "iColonyTradeModifier"); //Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iCapitalTradeModifier, "iCapitalTradeModifier"); //Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iCapitalFoodImportPercent, "iCapitalFoodImportPercent"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iCapitalFoodCultureLevelChange, "iCapitalFoodCultureLevelChange"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_bNoForeignTrade, "bNoForeignTrade");
 	pXML->GetChildXmlValByName(&m_bNoCorporations, "bNoCorporations");
 	pXML->GetChildXmlValByName(&m_bNoForeignCorporations, "bNoForeignCorporations");
@@ -21419,6 +21429,7 @@ CvCultureLevelInfo::CvCultureLevelInfo() :
 m_iCityDefenseModifier(0),
 m_iCommerceModifier(0),
 m_iFoodImport(0),
+m_iFoodImportModifier(0),
 m_paiSpeedThreshold(NULL)
 {
 }
@@ -21444,6 +21455,12 @@ int CvCultureLevelInfo::getFoodImport() const
 	return m_iFoodImport;
 }
 
+// Civ4 Reimagined: How much more of the sent food arrives, in percent
+int CvCultureLevelInfo::getFoodImportModifier() const
+{
+	return m_iFoodImportModifier;
+}
+
 int CvCultureLevelInfo::getSpeedThreshold(int i) const
 {
 	FAssert(i < GC.getNumGameSpeedInfos());
@@ -21461,6 +21478,7 @@ bool CvCultureLevelInfo::read(CvXMLLoadUtility* pXml)
 	pXml->GetChildXmlValByName(&m_iCityDefenseModifier, "iCityDefenseModifier");
 	pXml->GetChildXmlValByName(&m_iCommerceModifier, "iCommerceModifier");
 	pXml->GetChildXmlValByName(&m_iFoodImport, "iFoodImport");
+	pXml->GetChildXmlValByName(&m_iFoodImportModifier, "iFoodImportModifier");
 
 	pXml->SetVariableListTagPair(&m_paiSpeedThreshold, "SpeedThresholds", sizeof(GC.getGameSpeedInfo((GameSpeedTypes)0)), GC.getNumGameSpeedInfos());
 

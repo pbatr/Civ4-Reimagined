@@ -337,6 +337,10 @@
 		<English>[ICON_BULLET]Only the Capital imports [ICON_FOOD] from Breadbaskets, up to %d1%% more</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_CAPITAL_FOOD_CULTURE_LEVEL</Tag>
+		<English>[ICON_BULLET]The Capital imports [ICON_FOOD] as if its culture were %d1 [NUM1:level:levels] higher</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_NO_CAPITAL</Tag>
 		<English>[ICON_BULLET]No Effects from Capital</English>
 		<French>[ICON_BULLET]Aucun effet de la capitale</French>

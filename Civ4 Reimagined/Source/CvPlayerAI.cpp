@@ -16786,9 +16786,12 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			const int iImportPercent = std::max(kCivic.getCapitalFoodImportPercent(), eLegacyCivic != NO_CIVIC ? GC.getCivicInfo(eLegacyCivic).getCapitalFoodImportPercent() : 0);
 			if (iImportPercent > 0)
 			{
-				const int iLimit = GC.getCultureLevelInfo(pCapital->getCultureLevel()).getFoodImport();
+				const int iLevelChange = std::max(kCivic.getCapitalFoodCultureLevelChange(), eLegacyCivic != NO_CIVIC ? GC.getCivicInfo(eLegacyCivic).getCapitalFoodCultureLevelChange() : 0);
+				const CvCultureLevelInfo& kLevel = GC.getCultureLevelInfo(pCapital->getCultureLevel());
+				const CvCultureLevelInfo& kCivicLevel = GC.getCultureLevelInfo((CultureLevelTypes)std::min(pCapital->getCultureLevel() + iLevelChange, GC.getNumCultureLevelInfos() - 1));
 				const int iSupply = iCities * 2 / 3;
-				iCapitalFoodImport = std::min(iLimit * iImportPercent / 100, iSupply) - std::min(iLimit, iSupply);
+				iCapitalFoodImport = std::min(kCivicLevel.getFoodImport() * iImportPercent / 100, iSupply * (100 + kCivicLevel.getFoodImportModifier()) / 100)
+					- std::min(kLevel.getFoodImport(), iSupply * (100 + kLevel.getFoodImportModifier()) / 100);
 			}
 		}
 
@@ -19439,10 +19442,14 @@ void CvPlayerAI::AI_updateBreadbaskets()
 			iOwnValue += iGrowthValue * std::max(0, bBreadbasket ? iFood : pCity->foodDifference(false, true));
 		}
 
+		// A city that can still grow is worth more to us when it does.
+		const int iHappinessRoom = pCity->happyLevel() - pCity->unhappyLevel(0) - (bBreadbasket ? 2 : 0);
+
 		const bool bPossible = iCenterValue > 0
+			&& iHappinessRoom <= GC.getDefineINT("BREADBASKET_AI_MAX_HAPPINESS_ROOM")
 			&& !pCity->isCapital()
 			&& !pCity->isDisorder()
-			&& pCity->getPopulation() >= GC.getDefineINT("BREADBASKET_AI_MIN_POPULATION")
+			&& pCity->getPopulation() >= GC.getDefineINT("BREADBASKET_AI_MIN_POPULATION") - (bBreadbasket ? 1 : 0)
 			&& iFood >= GC.getDefineINT("BREADBASKET_AI_MIN_FOOD");
 
 		if (bBreadbasket)
