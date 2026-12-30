@@ -1,4 +1,5 @@
 #include "TestEngine.h"
+#include "DealOrders.h"
 #include "CvArtFileMgr.h"
 #include "CvEventReporter.h"
 #include "CvInfos.h"
@@ -236,6 +237,11 @@ namespace
 			if (user.plays)
 				user.orders.push_back(std::move(order));
 		}
+		void sendImplementDealMessage(PlayerTypes otherPlayer, CLinkList<TradeData>* ourList, CLinkList<TradeData>* theirList) override
+		{
+			sendMessageData(new SignDeal(GC.getGame().getActivePlayer(), otherPlayer, ourList, theirList));
+		}
+		void sendKillDeal(int deal, bool) override { sendMessageData(new CancelDeal(deal)); }
 		bool getGraphicOption(GraphicOptionTypes) override { return true; }
 		int getChtLvl() override { return user.cheats ? 1 : 0; }
 		bool isDiplomacy() override { return user.diplomacy != NO_PLAYER; }
