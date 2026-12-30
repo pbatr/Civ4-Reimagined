@@ -229,3 +229,71 @@ TEST(workers_use_roads_past_enemies)
 	CHECK(path.GeneratePath(target));
 	CHECK_EQUAL(1, path.GetPathTurns());
 }
+
+// The AI keeps the map of the last search while it looks for the best target. A path must not depend on what was searched before.
+// Without an estimate of the remaining distance, the search can't miss the best path.
+static int checkSearches(MapKind map, int seed, const std::vector<const char*>& units)
+{
+	seed += seedOffset();
+	CvRandom dice;
+	createWorld("CIVILIZATION_ROME", "ERA_RENAISSANCE", map, seed, dice);
+	const int owner = numberOf("CIVILIZATION_ROME");
+	GC.getGame().setAIAutoPlay(10000);
+	const auto randomPlot = [&]() { return GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots())); };
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		plot->setRevealed(player(owner).getTeam(), true, false, NO_TEAM, false);
+		if (!plot->isWater() && !plot->isPeak() && !plot->isOwned() && !plot->getNumUnits() && dice.get(40) == 0)
+			player(BARBARIAN_PLAYER).initUnit(type<UnitTypes>("UNIT_WARRIOR"), plot->getX(), plot->getY());
+	}
+	const int flags[] = {0, MOVE_NO_ENEMY_TERRITORY, MOVE_SAFE_TERRITORY, MOVE_AVOID_ENEMY_WEIGHT_3, MOVE_IGNORE_DANGER, MOVE_THROUGH_ENEMY};
+	int paths = 0, reusedDiffers = 0, freshDiffers = 0;
+	for (int attempt = 0; attempt < 60; attempt++)
+	{
+		const UnitTypes unitType = type<UnitTypes>(units[dice.get((unsigned short)units.size())]);
+		const bool ship = GC.getUnitInfo(unitType).getDomainType() == DOMAIN_SEA;
+		CvPlot* from = randomPlot();
+		if (from->isWater() != ship || from->isPeak() || from->getNumUnits() || from->isOwned() || from->isGoody())
+			continue;
+		CvUnit* unit = player(owner).initUnit(unitType, from->getX(), from->getY());
+		if (dice.get(3) == 0)
+			unit->changeMoves(dice.get((unsigned short)unit->maxMoves()));
+		const int flag = flags[dice.get(6)];
+		KmodPathFinder reused;
+		reused.SetSettings(unit->getGroup(), flag);
+		for (int i = 0; i < 25; i++)
+		{
+			CvPlot* to = randomPlot();
+			if (to == from || to->isWater() != ship || to->isPeak())
+				continue;
+			KmodPathFinder fresh, exact;
+			fresh.SetSettings(unit->getGroup(), flag);
+			exact.SetSettings(unit->getGroup(), flag, -1, 0);
+			const auto turns = [&](KmodPathFinder& path) { return path.GeneratePath(to) ? path.GetPathTurns() : -1; };
+			const int best = turns(exact);
+			paths += best >= 0;
+			reusedDiffers += turns(reused) != best;
+			freshDiffers += turns(fresh) != best;
+		}
+		unit->kill(false);
+	}
+	if (getenv("SHOW_TURNS"))
+		printf("%d paths, %d reused and %d fresh searches with another result\n", paths, reusedDiffers, freshDiffers);
+	CHECK_EQUAL(0, reusedDiffers);
+	CHECK_EQUAL(0, freshDiffers);
+	return paths;
+}
+
+TEST(paths_do_not_depend_on_earlier_searches)
+{
+	int paths = 0;
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		const MapKind map = seed % 2 ? ONE_CONTINENT : ISLANDS;
+		paths += checkSearches(map, seed, {"UNIT_WORKER"});
+		paths += checkSearches(map, seed, {"UNIT_WARRIOR", "UNIT_HORSE_ARCHER", "UNIT_SCOUT"});
+		paths += checkSearches(ISLANDS, seed, {"UNIT_GALLEY", "UNIT_CARAVEL", "UNIT_FRIGATE"});
+	}
+	CHECK(paths > 1000);
+}
