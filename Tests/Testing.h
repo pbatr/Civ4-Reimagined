@@ -1,5 +1,6 @@
 #pragma once
 // A test is TEST(name) { ... } with CHECK or CHECK_EQUAL inside. See test_unique_powers.cpp.
+#include <cstdlib>
 #include "engine/TestEngine.h"
 #include <sstream>
 
@@ -13,6 +14,9 @@ void failTest(const char* file, int line, const std::string& message);
 	static void test_##name()
 
 #define CHECK(condition) do { if (!(condition)) failTest(__FILE__, __LINE__, #condition); } while (0)
+
+// For what only has to happen with the usual civilizations and maps. WORLD=<n> plays every test with others.
+#define CHECK_USUAL(condition) do { if (!getenv("WORLD")) CHECK(condition); } while (0)
 
 #define CHECK_EQUAL(expected, actual) do { \
 	const auto expected_ = (expected); const auto actual_ = (actual); \

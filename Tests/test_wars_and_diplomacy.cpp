@@ -21,7 +21,7 @@ static void foundCity(int i, int x, int y)
 		plot->setPlotType(PLOT_LAND, true, true);
 	const int before = player(i).getNumCities();
 	player(i).found(x, y);
-	CHECK_EQUAL(before + 1, player(i).getNumCities());
+	CHECK_USUAL(player(i).getNumCities() == before + 1); // Elsewhere, another city can be too close.
 }
 
 static void start(const char* era = "ERA_MODERN", int seed = 6, MapKind mapKind = ONE_CONTINENT)

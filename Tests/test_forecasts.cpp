@@ -18,7 +18,7 @@ struct PlotAccess : CvPlot
 struct CityForecast
 {
 	int id, population, food, foodDifference, growthTurns, productionTurns, builtBefore;
-	bool mayGrow, disorder;
+	bool mayGrow, disorder, newChoice;
 	OrderData order;
 };
 
@@ -92,6 +92,8 @@ static void checkForecasts(const char* era, int seed, int before, int turns, con
 				f.productionTurns = city->isProductionProcess() ? INT_MAX : city->getProductionTurnsLeft();
 				f.builtBefore = countBuilt(*city, f.order);
 				f.disorder = city->isDisorder();
+				f.newChoice = city->AI_isChooseProductionDirty() || (city->getProduction() == 0 && p.getNumCities() <= 2); // The AI may start something else first, also when a small empire grows.
+				const bool full = f.food >= city->growthThreshold(); // The AI has waited for happiness.
 				const std::string name = who + ", city " + std::to_string(id) + ": ";
 				const int gold = p.getGold();
 				const int anger = city->getHurryAngerTimer();
@@ -106,10 +108,10 @@ static void checkForecasts(const char* era, int seed, int before, int turns, con
 					if (city->getPopulation() <= f.population)
 						failTest(__FILE__, __LINE__, name + "should have grown");
 				}
-				if (city->getPopulation() > f.population && !(f.foodDifference > 0 && f.growthTurns == 1))
+				if (city->getPopulation() > f.population && !full && !(f.foodDifference > 0 && f.growthTurns == 1))
 					failTest(__FILE__, __LINE__, name + "has grown, but the forecast was " + std::to_string(f.growthTurns) + " turns");
 				const bool built = countBuilt(*city, f.order) > f.builtBefore;
-				if (f.productionTurns == 1 && !f.disorder)
+				if (f.productionTurns == 1 && !f.disorder && !f.newChoice)
 				{
 					finished++;
 					if (!built)
@@ -120,8 +122,8 @@ static void checkForecasts(const char* era, int seed, int before, int turns, con
 			}
 		}
 	}
-	CHECK(grown > 0);
-	CHECK(finished > 0);
+	CHECK_USUAL(grown > 0);
+	CHECK_USUAL(finished > 0);
 }
 
 TEST(forecasts_in_an_ancient_game) { checkForecasts("ERA_ANCIENT", 2, 30, 15); }

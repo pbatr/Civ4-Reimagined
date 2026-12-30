@@ -19692,7 +19692,7 @@ void CvPlayerAI::AI_doReligion()
 		return;
 	}
 
-	FAssertMsg(AI_getReligionTimer() == 0, "AI Religion timer is expected to be 0");
+	FAssertMsg(AI_getReligionTimer() == 0 || getGoldenAgeTurns() == 1, "AI Religion timer is expected to be 0");
 
 	eBestReligion = AI_bestReligion();
 

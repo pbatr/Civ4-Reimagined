@@ -74,14 +74,15 @@ static std::set<std::string> holdVotes(const char* building, int seed, int turns
 				resolutions.insert(GC.getVoteInfo(selection->aVoteOptions[choice].eVote).getType());
 				game.setVoteChosen(choice, id);
 			}
+		preventBankruptcy();
 		playTurns(1);
 		checkTotals("after a vote in turn " + std::to_string(turn));
 	}
-	CHECK(held > 0); // which needs somebody who chooses the resolutions
+	CHECK_USUAL(held > 0); // which needs somebody who chooses the resolutions
 	if (getenv("SHOW_TURNS"))
 		for (const std::string& name : resolutions)
 			printf("%s\n", name.c_str());
-	CHECK(resolutions.size() > 1);
+	CHECK_USUAL(resolutions.size() > 1);
 	return resolutions;
 }
 
@@ -138,7 +139,10 @@ static std::set<std::string> passEverything(const char* building, int seed, Rela
 	std::set<std::string> passed;
 	game.setSecretaryGeneralTimer(source, 0);
 	for (int i = 0; i < 8 && game.getSecretaryGeneral(source) == NO_TEAM; i++)
+	{
+		preventBankruptcy();
 		playTurns(1);
+	}
 	CHECK(game.getSecretaryGeneral(source) != NO_TEAM);
 	if (relations == REBEL)
 	{

@@ -84,7 +84,9 @@ private:
 	void compare(CvPlot& plot, ImprovementTypes oldImprovement, FeatureTypes oldFeature)
 	{
 		const ImprovementTypes improvement = plot.getImprovementType();
-		if (oldFeature != NO_FEATURE && plot.getFeatureType() == NO_FEATURE && GC.getFeatureInfo(oldFeature).getYieldChange(YIELD_PRODUCTION) > 0)
+		// Forests on resources may go, because most improvements for resources need the space.
+		if (oldFeature != NO_FEATURE && plot.getFeatureType() == NO_FEATURE && GC.getFeatureInfo(oldFeature).getYieldChange(YIELD_PRODUCTION) > 0
+			&& plot.getBonusType(player.getTeam()) == NO_BONUS)
 			forestsRemoved++;
 		if (improvement == oldImprovement || improvement == NO_IMPROVEMENT)
 			return;

@@ -80,6 +80,8 @@ void createMap(MapKind mapKind)
 
 void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
 {
+	if (getenv("WORLD")) // other civilizations on another map, for every test
+		seed += atoi(getenv("WORLD"));
 	std::vector<const char*> playable, civilizations;
 	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
 		if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable())
@@ -102,6 +104,13 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 void startGame(const char* startEra, int seed, MapKind mapKind, const TestEngine::GameRules& rules)
 {
 	startCrowdedGame(startEra, seed, 4, mapKind, rules);
+}
+
+void preventBankruptcy(int gold)
+{
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+		if (GET_PLAYER((PlayerTypes)i).isAlive())
+			GET_PLAYER((PlayerTypes)i).setGold(std::max(GET_PLAYER((PlayerTypes)i).getGold(), gold));
 }
 
 void playTurns(int turns)

@@ -13,6 +13,7 @@ void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT, 
 // The same with up to 32 civilizations on a larger map
 void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
 void playTurns(int turns);
+void preventBankruptcy(int gold = 500); // Small test empires can't always pay for their cities and units.
 
 // The parts of a saved game, so that a difference in one of them doesn't hide the others.
 struct SavedGame

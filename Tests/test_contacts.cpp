@@ -120,21 +120,23 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 	if (situation == HUMAN_KNOWS_THE_WORLD)
 		for (int i = 0; i < GC.getMap().numPlots(); i++)
 			GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
-	CvCity* gift = NULL;
+	CvPlot* giftPlot = NULL; // The city itself can be conquered, which replaces it by a new one.
 	if (situation == AI_CITY_NEAR_HUMAN)
 	{
 		const CvPlot* home = player(0).getCapitalCity()->plot();
-		for (int i = 0; i < GC.getMap().numPlots() && !gift; i++)
+		for (int i = 0; i < GC.getMap().numPlots() && !giftPlot; i++)
 		{
 			CvPlot* plot = GC.getMap().plotByIndex(i);
 			const int distance = plotDistance(plot->getX(), plot->getY(), home->getX(), home->getY());
-			if (distance == 3 && plot->area() == home->area() && !plot->isPeak() && !plot->isCity())
+			if (distance >= 3 && distance <= 5 && plot->area() == home->area() && !plot->isPeak() && !plot->isCity())
 			{
 				player(1).found(plot->getX(), plot->getY());
-				gift = plot->getPlotCity();
+				giftPlot = plot;
 			}
 		}
-		CHECK(gift != NULL);
+		CHECK_USUAL(giftPlot && giftPlot->isCity());
+		if (!giftPlot)
+			return human.done;
 	}
 	TestEngine::UserInterface& user = TestEngine::userInterface();
 	CvRandom random;
@@ -175,6 +177,7 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 			player(ai).AI_setAttitudeExtra((PlayerTypes)0, attitude);
 			if (situation == ALLIES)
 				team(ai).AI_setDefensivePactCounter((TeamTypes)0, 100);
+			CvCity* gift = giftPlot ? giftPlot->getPlotCity() : NULL;
 			if (gift && ai == 1 && gift->getOwner() == ai)
 			{
 				gift->setGameTurnAcquired(GC.getGame().getGameTurn() - 4);
@@ -229,56 +232,56 @@ static int count(const std::map<std::string, int>& done, const std::string& says
 TEST(contacts_with_ai_that_dislikes_the_human)
 {
 	const auto done = contacts("ERA_RENAISSANCE", 4, -15);
-	CHECK(count(done, "ASK_FOR_HELP") + count(done, "DEMAND_TRIBUTE") > 0);
+	CHECK_USUAL(count(done, "ASK_FOR_HELP") + count(done, "DEMAND_TRIBUTE") > 0);
 }
 
 TEST(contacts_with_neutral_ai)
 {
-	CHECK(count(contacts("ERA_INDUSTRIAL", 6, 0), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 6, 0), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_likes_the_human)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 6, 30), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 6, 30), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_is_ahead)
 {
-	CHECK(count(contacts("ERA_CLASSICAL", 10, 30, AI_IS_AHEAD), "GIVE_HELP") > 0);
+	CHECK_USUAL(count(contacts("ERA_CLASSICAL", 10, 30, AI_IS_AHEAD), "GIVE_HELP") > 0);
 }
 
 TEST(contacts_with_ai_at_war)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 7, 4, WAR_BETWEEN_AI), "JOIN_WAR") > 0);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 7, 4, WAR_BETWEEN_AI), "JOIN_WAR") > 0);
 }
 
 TEST(contacts_with_a_vassal)
 {
-	CHECK(count(contacts("ERA_INDUSTRIAL", 8, 4, AI_IS_VASSAL), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 8, 4, AI_IS_VASSAL), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_the_master)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 9, 0, HUMAN_IS_VASSAL), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 9, 0, HUMAN_IS_VASSAL), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_has_a_rival)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 11, 10, AI_HAS_RIVAL), "STOP_TRADING") > 0);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 11, 10, AI_HAS_RIVAL), "STOP_TRADING") > 0);
 }
 
 TEST(contacts_with_ai_that_wants_an_alliance)
 {
-	CHECK(count(contacts("ERA_INDUSTRIAL", 12, 40, ALLIES), "OFFER_DEAL") > 0);
-	CHECK_EQUAL(2, GET_TEAM(player(0).getTeam()).getNumMembers());
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 12, 40, ALLIES), "OFFER_DEAL") > 0);
+	CHECK_USUAL(GET_TEAM(player(0).getTeam()).getNumMembers() == 2);
 }
 
 TEST(contacts_with_ai_that_wants_maps)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 13, -15, HUMAN_KNOWS_THE_WORLD), "DEMAND_TRIBUTE") > 0);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 13, -15, HUMAN_KNOWS_THE_WORLD), "DEMAND_TRIBUTE") > 0);
 }
 
 TEST(contacts_with_ai_that_gives_a_city)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 14, 10, AI_CITY_NEAR_HUMAN), "OFFER_CITY") > 0);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 14, 10, AI_CITY_NEAR_HUMAN), "OFFER_CITY") > 0);
 }

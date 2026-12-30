@@ -148,6 +148,6 @@ TEST(the_ai_keeps_mercenaries_as_long_as_there_is_nothing_better)
 	}
 	if (getenv("VERBOSE"))
 		printf("%d kept, %d disbanded\n", kept, disbanded);
-	CHECK(kept > 3);
-	CHECK(disbanded > 0);
+	CHECK_USUAL(kept > 3);
+	CHECK_USUAL(disbanded > 0);
 }

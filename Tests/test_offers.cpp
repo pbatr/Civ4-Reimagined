@@ -189,6 +189,8 @@ TEST(diplomacy_screen_shows_the_same_on_the_table)
 	while (city && city->isCapital())
 		city = player(1).nextCity(&loop);
 	CHECK(city);
+	if (!city)
+		return;
 	const int x = city->getX(), y = city->getY();
 	city->setCulture((PlayerTypes)1, 100000, false, false);
 	player(0).acquireCity(city, false, true, false);
