@@ -4242,6 +4242,8 @@ void CvPlayer::doTurn()
 	// Civ4 Reimagined
 	updateBonusRatio(true);
 
+	checkFrenchRevolution(); // Civ4 Reimagined: The ideology can also change because of a tech or another player
+
 	if (getGoldenAgeTurns() > 0)
 	{
 		changeGoldenAgeTurns(-1);
@@ -8222,6 +8224,16 @@ void CvPlayer::processBuilding(BuildingTypes eBuilding, int iChange, CvArea* pAr
 	changeGreatGeneralRateModifier(GC.getBuildingInfo(eBuilding).getGreatGeneralRateModifier() * iChange);
 	changeDomesticGreatGeneralRateModifier(GC.getBuildingInfo(eBuilding).getDomesticGreatGeneralRateModifier() * iChange);
 	changeAnarchyModifier(GC.getBuildingInfo(eBuilding).getAnarchyModifier() * iChange);
+
+	// Civ4 Reimagined: Cristo Redentor makes all civic changes free
+	if (GC.getBuildingInfo(eBuilding).getAnarchyModifier() <= -100)
+	{
+		for (iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		{
+			changeHasNoAnarchyCivicOptionCount((CivicOptionTypes)iI, iChange);
+		}
+	}
+
 	changeGoldenAgeModifier(GC.getBuildingInfo(eBuilding).getGoldenAgeModifier() * iChange);
 	changeHurryModifier(GC.getBuildingInfo(eBuilding).getGlobalHurryModifier() * iChange);
 	changeFreeExperience(GC.getBuildingInfo(eBuilding).getGlobalFreeExperience() * iChange);
@@ -9558,17 +9570,9 @@ bool CvPlayer::canRevolution(CivicTypes* paeNewCivics) const
 			return false;
 		}
 		
-		// Check if the civic change would result in a complete ideology change
-		if (!hasFreeCivicChange())
+		if (!canAdoptIdeology(computeIdeologyFromCivics(paeNewCivics)))
 		{
-			const IdeologyTypes eCurrentIdeology = getIdeology();
-			const IdeologyTypes eNewIdeology = computeIdeologyFromCivics(paeNewCivics);
-			
-			// If ideology would change completely, prevent the civic change
-			if (eNewIdeology != eCurrentIdeology)
-			{
-				return false;
-			}
+			return false;
 		}
 		
 		for (iI = 0; iI < GC.getNumCivicOptionInfos(); ++iI)
@@ -9638,8 +9642,19 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 	const int iIdeologicalInfluenceLoss = iOldIdeologicalInfluence - iNewIdeologicalInfluence;
 	if (iIdeologicalInfluenceLoss > 0 && !bUseFreeCivicChange)
 	{
-		const int iInstability = 2 * iIdeologicalInfluenceLoss;
-		changePoliticalInstabilityProgress(iInstability, "Ideological Influence loss");
+		int iInstability = 2 * iIdeologicalInfluenceLoss;
+		for (iI = 0; iI < GC.getNumTraitInfos(); iI++)
+		{
+			if (hasTrait((TraitTypes)iI))
+			{
+				iInstability = iInstability * std::max(0, 100 + GC.getTraitInfo((TraitTypes)iI).getCivicChangeInstabilityModifier()) / 100;
+			}
+		}
+
+		if (iInstability > 0)
+		{
+			changePoliticalInstabilityProgress(iInstability, "Ideological Influence loss");
+		}
 	}
 
 	if (bUseFreeCivicChange)
@@ -9648,6 +9663,8 @@ void CvPlayer::revolution(CivicTypes* paeNewCivics, bool bForce, bool bAnarchy)
 	}
 
 	setRevolutionTimer(std::max(1, ((100 + getAnarchyModifier()) * GC.getDefineINT("MIN_REVOLUTION_TURNS")) / 100) + iAnarchyLength);
+
+	checkFrenchRevolution(); // Civ4 Reimagined
 
 	if (getID() == GC.getGameINLINE().getActivePlayer())
 	{
@@ -10149,86 +10166,126 @@ int CvPlayer::getReligionAnarchyLength() const
 
 
 /*
- *	Calculate the gold cost for changing civics
- *	Base cost per civic changed, with potential for additional modifiers
+ *	The gold cost for changing civics. A larger population makes every changed civic more expensive,
+ *	and so does losing influence of the current ideology.
  */
 int CvPlayer::getCivicChangeGoldCost(CivicTypes* paeNewCivics) const
 {
-	int iGoldCost = 0;
-	int iCivicsChanged = 0;
-
-	if (paeNewCivics == NULL)
-	{
-		return 0;
-	}
-
-	if (hasFreeCivicChange())
+	if (paeNewCivics == NULL || hasFreeCivicChange())
 	{
 		return 0;
 	}
 
 	const IdeologyTypes eCurrentIdeology = getIdeology();
+	int iPercent = 0;
 
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
 		const CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)iI);
 		const CivicTypes eNewCivic = paeNewCivics[iI];
-		if (eNewCivic != eCurrentCivic)
+		if (eNewCivic == eCurrentCivic || isHasNoAnarchyCivicOption((CivicOptionTypes)iI))
 		{
-			if (!isHasNoAnarchyCivicOption((CivicOptionTypes)iI))
+			continue;
+		}
+
+		iPercent += 100;
+
+		if (!isBarbarian() && eCurrentCivic != NO_CIVIC && eNewCivic != NO_CIVIC)
+		{
+			int iInfluenceChange = 0;
+
+			switch (eCurrentIdeology)
 			{
-				iGoldCost += GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST");
+			case IDEOLOGY_CONSERVATISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getConservative() - GC.getCivicInfo(eCurrentCivic).getConservative();
+				break;
+			case IDEOLOGY_LIBERALISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getLiberal() - GC.getCivicInfo(eCurrentCivic).getLiberal();
+				break;
+			case IDEOLOGY_COMMUNISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getCommunist() - GC.getCivicInfo(eCurrentCivic).getCommunist();
+				break;
+			case IDEOLOGY_FASCISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getFascist() - GC.getCivicInfo(eCurrentCivic).getFascist();
+				break;
+			}
 
-				if (!isBarbarian() && eCurrentCivic != NO_CIVIC && eNewCivic != NO_CIVIC)
-				{
-					int iCurrentInfluenceChange = 0;
-					
-					switch (eCurrentIdeology)
-					{
-					case IDEOLOGY_CONSERVATISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getConservative() - GC.getCivicInfo(eCurrentCivic).getConservative();
-						break;
-					case IDEOLOGY_LIBERALISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getLiberal() - GC.getCivicInfo(eCurrentCivic).getLiberal();
-						break;
-					case IDEOLOGY_COMMUNISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getCommunist() - GC.getCivicInfo(eCurrentCivic).getCommunist();
-						break;
-					case IDEOLOGY_FASCISM:
-						iCurrentInfluenceChange = GC.getCivicInfo(eNewCivic).getFascist() - GC.getCivicInfo(eCurrentCivic).getFascist();
-						break;
-					}
-
-					if (iCurrentInfluenceChange < 0)
-					{
-						iGoldCost += -iCurrentInfluenceChange * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_GOLD_COST");
-					}
-				}
+			if (iInfluenceChange < 0)
+			{
+				iPercent += -iInfluenceChange * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_COST_PERCENT");
 			}
 		}
 	}
 
-	// Apply handicap modifier (different difficulties have different costs)
+	return calculateCivicChangeGold(iPercent);
+}
+
+
+/*
+ *	The price of changing civics. 100 percent is one civic without influence loss of the current ideology.
+ */
+int CvPlayer::calculateCivicChangeGold(int iPercent) const
+{
+	int iGoldCost = GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST") + getTotalPopulation() * GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_PER_POPULATION");
+	iGoldCost = iGoldCost * iPercent / 100;
+
+	// Output per citizen grows quickly from the Industrial Era on
+	iGoldCost = iGoldCost * (100 + std::max(0, getCurrentEra() - ERA_RENAISSANCE) * GC.getDefineINT("CIVIC_CHANGE_GOLD_COST_LATE_ERA_PERCENT")) / 100;
+
+	iGoldCost = iGoldCost * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getAnarchyPercent() / 100;
+
+	// The Holy Roman unique power
+	iGoldCost = iGoldCost * std::max(0, 100 + getAnarchyModifier()) / 100;
+
+	for (int iI = 0; iI < GC.getNumTraitInfos(); iI++)
+	{
+		if (hasTrait((TraitTypes)iI))
+		{
+			iGoldCost = iGoldCost * std::max(0, 100 + GC.getTraitInfo((TraitTypes)iI).getCivicChangeGoldModifier()) / 100;
+		}
+	}
+
 	const HandicapTypes eHandicap = GC.getGameINLINE().getHandicapType();
 	if (eHandicap != NO_HANDICAP)
 	{
-		int iHandicapModifier;
-		if (isHuman())
-		{
-			iHandicapModifier = GC.getHandicapInfo(eHandicap).getCivicChangeGoldModifier();
-		}
-		else
-		{
-			iHandicapModifier = GC.getHandicapInfo(eHandicap).getAICivicChangeGoldModifier();
-		}
-		
+		const int iHandicapModifier = isHuman() ? GC.getHandicapInfo(eHandicap).getCivicChangeGoldModifier() : GC.getHandicapInfo(eHandicap).getAICivicChangeGoldModifier();
 		if (iHandicapModifier > 0)
 		{
-			iGoldCost = (iGoldCost * iHandicapModifier) / 100;
+			iGoldCost = iGoldCost * iHandicapModifier / 100;
 		}
 	}
 
 	return std::max(0, iGoldCost);
+}
+
+
+/*
+ *	Whether the player may choose civics that lead to this ideology.
+ *	Changes that others force on the player (diplomacy, espionage, votes) don't ask for this.
+ */
+bool CvPlayer::canAdoptIdeology(IdeologyTypes eNewIdeology) const
+{
+	if (eNewIdeology == getIdeology() || hasFreeCivicChange())
+	{
+		return true;
+	}
+
+	// French UP: The first change to Liberalism causes a golden age and doesn't need a reform
+	if (isFrenchRevolution() && eNewIdeology == IDEOLOGY_LIBERALISM)
+	{
+		return true;
+	}
+
+	// Cristo Redentor: All civics can be changed freely
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		if (!isHasNoAnarchyCivicOption((CivicOptionTypes)iI))
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 
@@ -10874,25 +10931,6 @@ void CvPlayer::changeAnarchyTurns(int iChange)
 					}
 				}
 				// K-Mod end
-
-				// Civ4 Reimagined: French UP
-				CvCity* pCapitalCity = getCapitalCity();
-				if (isFrenchRevolution() && pCapitalCity != NULL && getIdeology() == IDEOLOGY_LIBERALISM)
-				{
-					const UnitTypes eGeneral = (UnitTypes)GC.getInfoTypeForString("UNIT_GREAT_GENERAL");
-
-					if (isGoldenAge())
-					{
-						pCapitalCity->createGreatPeople(eGeneral, false, false);
-						setIsFrenchRevolution(false);
-					}
-					else
-					{
-						pCapitalCity->createGreatPeople(eGeneral, false, false);
-						changeGoldenAgeTurns(getGoldenAgeLength() + 1);
-						setIsFrenchRevolution(false);
-					}
-				}
 			}
 
 			if (getID() == GC.getGameINLINE().getActivePlayer())
@@ -18379,6 +18417,12 @@ void CvPlayer::doGold()
 	else
 	{
 		setStrike(false);
+
+		// Civ4 Reimagined: Forget old strikes, but only gradually. Otherwise a strike every other turn would cost no units.
+		if (getStrikeTurns() > 0 && GC.getGameINLINE().getGameTurn() % 5 == 0)
+		{
+			changeStrikeTurns(-1);
+		}
 	}
 }
 
@@ -25364,7 +25408,7 @@ void CvPlayer::checkInstabilityProgressThreshold()
 }
 
 
-// TODO: Maybe replace async rands with SorenRands in the end for all civil war functions
+// The random numbers and the order of cities and units must be the same on every computer in a multiplayer game.
 void CvPlayer::doCivilWarCrisis()
 {
 	int iLoop;
@@ -25379,7 +25423,7 @@ void CvPlayer::doCivilWarCrisis()
 		{
 			int iNumRebellingCities = 0;
 
-			std::vector<std::pair<int, CvCity*> > cities;
+			std::vector<std::pair<int, int> > cities;
 			for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
 				if (pLoopCity->isCapital() && getNumCities() > 1)
@@ -25387,20 +25431,20 @@ void CvPlayer::doCivilWarCrisis()
 					continue;
 				}
 
-				const int iCityValue = pLoopCity->angryPopulation() + GC.getASyncRand().get(pLoopCity->isColony() ? 15 : 10, "pick civil war cities for army spawn");
+				const int iCityValue = pLoopCity->angryPopulation() + GC.getGameINLINE().getSorenRandNum(pLoopCity->isColony() ? 15 : 10, "pick civil war cities for army spawn");
 				logBBAI(" civil war cities: %S has value %d", pLoopCity->getName(0).GetCString(), iCityValue );
-				cities.push_back(std::pair<int, CvCity*>(iCityValue, pLoopCity));
+				cities.push_back(std::pair<int, int>(iCityValue, pLoopCity->getID()));
 			}
-			std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, CvCity*> >());
+			std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, int> >());
 
-			for (std::vector<std::pair<int, CvCity*> >::iterator it = cities.begin(); it != cities.end(); ++it)
+			for (std::vector<std::pair<int, int> >::iterator it = cities.begin(); it != cities.end(); ++it)
 			{
 				if (iNumRebellingCities >= iMaxNumRebellingCities)
 				{
 					break;
 				}
 
-				if (spawnInitialCivilWarUnits(it->second, iRebelArmySizePerCity, UNITAI_ATTACK_CITY))
+				if (spawnInitialCivilWarUnits(getCity(it->second), iRebelArmySizePerCity, UNITAI_ATTACK_CITY))
 				{
 					iNumRebellingCities++;
 				}
@@ -25415,7 +25459,7 @@ void CvPlayer::doCivilWarCrisis()
 		}
 	}
 
-	std::vector<std::pair<int, CvCity*> > cities;
+	std::vector<std::pair<int, int> > cities;
 	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 	{
 		if (pLoopCity->isCapital() && getNumCities() > 1)
@@ -25423,18 +25467,19 @@ void CvPlayer::doCivilWarCrisis()
 			continue;
 		}
 
-		const int iCityValue = pLoopCity->angryPopulation() * 2 + GC.getASyncRand().get(pLoopCity->isColony() ? 15 : 10, "pick civil war cities");
+		const int iCityValue = pLoopCity->angryPopulation() * 2 + GC.getGameINLINE().getSorenRandNum(pLoopCity->isColony() ? 15 : 10, "pick civil war cities");
 		logBBAI(" civil war cities: %S has value %d", pLoopCity->getName(0).GetCString(), iCityValue );
-		cities.push_back(std::pair<int, CvCity*>(iCityValue, pLoopCity));
+		cities.push_back(std::pair<int, int>(iCityValue, pLoopCity->getID()));
 	}
-	std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, CvCity*> >());
+	std::sort(cities.begin(), cities.end(), std::greater<std::pair<int, int> >());
 
-	for (std::vector<std::pair<int, CvCity*> >::iterator it = cities.begin(); it != cities.end(); ++it)
+	for (std::vector<std::pair<int, int> >::iterator it = cities.begin(); it != cities.end(); ++it)
 	{
 		if (it->first > 7)
 		{
-			const int iNumUnits = std::max(1, (it->second->getPopulation() + 4*it->second->angryPopulation())/6);
-			spawnCivilWarUnits(it->second, iNumUnits, UNITAI_ATTACK);
+			CvCity* pCity = getCity(it->second);
+			const int iNumUnits = std::max(1, (pCity->getPopulation() + 4*pCity->angryPopulation())/6);
+			spawnCivilWarUnits(pCity, iNumUnits, UNITAI_ATTACK);
 		}
 	}
 }
@@ -25490,7 +25535,7 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 	CvPlot* pLandPlot = NULL;
 	CvPlot* pSeaPlot = NULL;
 
-	int iRandOffset = GC.getASyncRand().get(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
+	int iRandOffset = GC.getGameINLINE().getSorenRandNum(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
 	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
 	{
 		int iPlot = (iI + iRandOffset) % NUM_CITY_PLOTS;
@@ -25524,14 +25569,14 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 		return false;
 	}
 
-	std::vector<std::pair<int, CvUnit*> > units;
+	std::vector<std::pair<int, int> > units;
 	for(CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
 	{
 		if (pLoopUnit->hasCargo() || !pLoopUnit->canAttack() || pLoopUnit->getDomainType() == DOMAIN_AIR) {
 			continue;
 		}
 
-		int iUnitValue = GC.getASyncRand().get(40, "pick civil war units") - pLoopUnit->getExperience();
+		int iUnitValue = GC.getGameINLINE().getSorenRandNum(40, "pick civil war units") - pLoopUnit->getExperience();
 
 		if (pLoopUnit->getDomainType() == DOMAIN_SEA)
 		{
@@ -25545,22 +25590,23 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 			iUnitValue /= 5;
 		}
 
-		units.push_back(std::pair<int, CvUnit*>(iUnitValue, pLoopUnit));
+		units.push_back(std::pair<int, int>(iUnitValue, pLoopUnit->getID()));
 	}
 
-	std::sort(units.begin(), units.end(), std::greater<std::pair<int, CvUnit*> >());
+	std::sort(units.begin(), units.end(), std::greater<std::pair<int, int> >());
 
-	for (std::vector<std::pair<int, CvUnit*> >::iterator it = units.begin(); it != units.end(); ++it)
+	for (std::vector<std::pair<int, int> >::iterator it = units.begin(); it != units.end(); ++it)
 	{
 		if (iRebelArmySize >= iNumberOfUnits) {
 			break;
 		}
 
+		CvUnit* pOldUnit = getUnit(it->second);
 		int iX = pLandPlot->getX_INLINE();
 		int iY = pLandPlot->getY_INLINE();
 		UnitAITypes eBarbUnitAI = eUnitAI;
 
-		if (it->second->getDomainType() == DOMAIN_SEA)
+		if (pOldUnit->getDomainType() == DOMAIN_SEA)
 		{
 			if (pSeaPlot == NULL)
 			{
@@ -25572,19 +25618,19 @@ bool CvPlayer::spawnInitialCivilWarUnits(CvCity* pCity, int iNumberOfUnits, Unit
 			eBarbUnitAI = UNITAI_PIRATE_SEA;
 		}
 
-		CvUnit* pNewUnit = GET_PLAYER(BARBARIAN_PLAYER).initUnit(it->second->getUnitType(), iX, iY, eBarbUnitAI);
+		CvUnit* pNewUnit = GET_PLAYER(BARBARIAN_PLAYER).initUnit(pOldUnit->getUnitType(), iX, iY, eBarbUnitAI);
 
 		for (int iI = 0; iI < GC.getNumPromotionInfos(); iI++) {
-			pNewUnit->setHasPromotion(((PromotionTypes)iI), (it->second->isHasPromotion((PromotionTypes)iI)));
+			pNewUnit->setHasPromotion(((PromotionTypes)iI), (pOldUnit->isHasPromotion((PromotionTypes)iI)));
 		}
 
-		pNewUnit->setExperience(it->second->getExperience());
-		pNewUnit->setLevel(it->second->getLevel());
+		pNewUnit->setExperience(pOldUnit->getExperience());
+		pNewUnit->setLevel(pOldUnit->getLevel());
 		pNewUnit->setImmobileTimer(2);
-		pNewUnit->setName(it->second->getNameNoDesc());
-		pNewUnit->setLeaderUnitType(it->second->getLeaderUnitType());
+		pNewUnit->setName(pOldUnit->getNameNoDesc());
+		pNewUnit->setLeaderUnitType(pOldUnit->getLeaderUnitType());
 
-		it->second->kill(false);
+		pOldUnit->kill(false);
 		iRebelArmySize++;
 	}
 
@@ -25596,7 +25642,7 @@ bool CvPlayer::spawnCivilWarUnits(CvCity* pCity, int iNumberOfUnits, UnitAITypes
 {
 	CvPlot* pLandPlot = NULL;
 
-	int iRandOffset = GC.getASyncRand().get(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
+	int iRandOffset = GC.getGameINLINE().getSorenRandNum(NUM_CITY_PLOTS, "Pick rebel spawn city plot");
 	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
 	{
 		int iPlot = (iI + iRandOffset) % NUM_CITY_PLOTS;
@@ -29158,27 +29204,24 @@ void CvPlayer::updateIdeology()
 		logBBAI("new ideology: %d", (int)eBestIdeology);
 
 		GC.getGameINLINE().checkWarPeaceEurekas();
+	}
+}
 
-		// Civ4 Reimagined: French UP
-		CvCity* pCapitalCity = getCapitalCity();
-		if (isFrenchRevolution() && pCapitalCity != NULL && eBestIdeology == IDEOLOGY_LIBERALISM)
-		{
-			const UnitTypes eGeneral = (UnitTypes)GC.getInfoTypeForString("UNIT_GREAT_GENERAL");
+// French UP. Changing a civic can move the ideology back and forth, so this must not run before the change is complete.
+void CvPlayer::checkFrenchRevolution()
+{
+	CvCity* pCapitalCity = getCapitalCity();
+	if (!isFrenchRevolution() || getIdeology() != IDEOLOGY_LIBERALISM || pCapitalCity == NULL || isAnarchy())
+	{
+		return;
+	}
 
-			if (isGoldenAge())
-			{
-				pCapitalCity->createGreatPeople(eGeneral, false, false);
-				setIsFrenchRevolution(false);
-			}
-			else if (!isAnarchy())
-			{
-				pCapitalCity->createGreatPeople(eGeneral, false, false);
-				changeGoldenAgeTurns(getGoldenAgeLength() + 1);
-				setIsFrenchRevolution(false);
-			}
+	setIsFrenchRevolution(false);
+	pCapitalCity->createGreatPeople((UnitTypes)GC.getInfoTypeForString("UNIT_GREAT_GENERAL"), false, false);
 
-			// otherwise, we wait until anarchy is over
-		}
+	if (!isGoldenAge())
+	{
+		changeGoldenAgeTurns(getGoldenAgeLength() + 1);
 	}
 }
 

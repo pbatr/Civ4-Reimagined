@@ -51,7 +51,8 @@ static int giveEverything(int from, int to)
 			theirs.insertAtEnd(item);
 		GC.getGame().implementDeal((PlayerTypes)from, (PlayerTypes)to, &ours, &theirs);
 		given++;
-		CHECK_EQUAL(gold, player(from).getGold() + player(to).getGold());
+		if (item.m_eItemType != TRADE_CIVIC) // changing a civic costs gold
+			CHECK_EQUAL(gold, player(from).getGold() + player(to).getGold());
 		checkTotals(what);
 		int loop;
 		for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))

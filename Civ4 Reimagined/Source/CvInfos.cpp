@@ -19210,6 +19210,8 @@ m_iBuildingProductionModifier(0), // Civ4 Reimagined
 m_iDistanceMaintenanceModifier(0), // Civ4 Reimagined
 m_iBonusValueModifier(0), // Civ4 Reimagined
 m_iVassalCommerceGain(0), // Civ4 Reimagined
+m_iCivicChangeGoldModifier(0), // Civ4 Reimagined
+m_iCivicChangeInstabilityModifier(0), // Civ4 Reimagined
 m_bIsNoPillage(false), // Civ4 Reimagined
 m_paiExtraYieldThreshold(NULL),
 m_paiTradeYieldModifier(NULL),
@@ -19325,6 +19327,18 @@ int CvTraitInfo::getVassalCommerceGain() const
 }
 
 // Civ4 Reimagined
+int CvTraitInfo::getCivicChangeGoldModifier() const
+{
+	return m_iCivicChangeGoldModifier;
+}
+
+// Civ4 Reimagined
+int CvTraitInfo::getCivicChangeInstabilityModifier() const
+{
+	return m_iCivicChangeInstabilityModifier;
+}
+
+// Civ4 Reimagined
 bool CvTraitInfo::isNoPillage() const	
 {
 	return m_bIsNoPillage; 
@@ -19406,6 +19420,8 @@ bool CvTraitInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_iDistanceMaintenanceModifier, "iDistanceMaintenanceModifier"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iBonusValueModifier, "iBonusValueModifier"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iVassalCommerceGain, "iVassalCommerceGain"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iCivicChangeInstabilityModifier, "iCivicChangeInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iCivicChangeGoldModifier, "iCivicChangeGoldModifier"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_bIsNoPillage, "bIsNoPillage"); // Civ4 Reimagined
 	
 	if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(), "ExtraYieldThresholds"))

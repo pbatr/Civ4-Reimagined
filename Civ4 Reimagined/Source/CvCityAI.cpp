@@ -899,6 +899,12 @@ void CvCityAI::AI_chooseProduction()
 		}
 	}
 
+	// Civ4 Reimagined
+	if (!bDanger && AI_chooseBankruptcyProduction())
+	{
+		return;
+	}
+
 	if( kPlayer.isStrike() )
 	{
 		int iStrikeFlags = 0;
@@ -4464,13 +4470,19 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				iValue += ((kBuilding.getGlobalGreatPeopleRateModifier() * iNumCities) / (kOwner.AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY) ? 2 : 4));
 
 			// Civ4 Reimagined
-			if (GET_PLAYER(getOwnerINLINE()).getMaxAnarchyTurns() > 0)
+			// The gold that we save when civic changes are free. (44 commerce are worth about 1 commerce per turn, see golden age buildings.)
+			for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 			{
-				iValue += (-kBuilding.getAnarchyModifier()) * std::max(3, (GC.getNumEraInfos() - kOwner.getCurrentEra())) / (GC.getNumEraInfos() + 1);
-				if (kBuilding.getNoAnarchyCivicOption() != NO_CIVICOPTION && !GET_PLAYER(getOwnerINLINE()).isHasNoAnarchyCivicOption((CivicOptionTypes)kBuilding.getNoAnarchyCivicOption()))
+				if (kBuilding.getNoAnarchyCivicOption() == iI || kBuilding.getAnarchyModifier() <= -100)
 				{
-					iValue += std::max(15, 30 * (GC.getNumEraInfos() - kOwner.getCurrentEra()) / (GC.getNumEraInfos() + 1));
+					iValue += kOwner.AI_freeCivicOptionValue((CivicOptionTypes)iI) / 11;
 				}
+			}
+
+			// Anarchy only happens when changing the religion.
+			if (kOwner.getMaxAnarchyTurns() > 0)
+			{
+				iValue += -kBuilding.getAnarchyModifier() / 10;
 			}
 
 			iValue += (-(kBuilding.getGlobalHurryModifier()) * 2);
@@ -9341,6 +9353,33 @@ bool CvCityAI::AI_chooseBuilding(int iFocusFlags, int iMaxTurns, int iMinThresho
 
 	return false;
 }
+
+// Civ4 Reimagined: A strike would take new units away.
+bool CvCityAI::AI_chooseBankruptcyProduction()
+{
+	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
+
+	if (!kOwner.AI_isCrisisBankruptcy())
+	{
+		return false;
+	}
+
+	// If wealth can't prevent the strike, it would only be lost.
+	if (!kOwner.AI_isCrisisBankruptcy(kOwner.AI_possibleWealth()) && AI_chooseProcess(COMMERCE_GOLD))
+	{
+		if (gCityLogLevel >= 2) logBBAI("      City %S produces gold to prevent a strike", getName().GetCString());
+		return true;
+	}
+
+	if (AI_chooseBuilding())
+	{
+		if (gCityLogLevel >= 2) logBBAI("      City %S builds no units because of a strike", getName().GetCString());
+		return true;
+	}
+
+	return false;
+}
+
 
 bool CvCityAI::AI_chooseProject()
 {

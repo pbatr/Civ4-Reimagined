@@ -293,11 +293,11 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_UNIQUE_POWER_HOLY_ROMAN</Tag>
-		<English>After entering the Medieval Era: Anarchy takes twice as long and time between civic and religion changes is doubled. Additional progress to Great Spy (+10[ICON_GREATPEOPLE]) in cities with a Fort in City radius. Higher spread chance of Apostolic Palace religion to Holy Roman cities. If Pope has good relations (pleased or friendly) to Holy Romans: Double vote count in Apostolic Palace and +75% unit production in cities with Apostolic Palace religion if it is also state religion.</English>
+		<English>After entering the Medieval Era: Changing civics costs twice as much [ICON_GOLD] and time between civic and religion changes is doubled. Additional progress to Great Spy (+10[ICON_GREATPEOPLE]) in cities with a Fort in City radius. Higher spread chance of Apostolic Palace religion to Holy Roman cities. If Pope has good relations (pleased or friendly) to Holy Romans: Double vote count in Apostolic Palace and +75% unit production in cities with Apostolic Palace religion if it is also state religion.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_UNIQUE_POWER_FRANCE</Tag>
-		<English>No resource shortage malus in capital. State religion Cathedrals give additional progress to Great Engineers (+6[ICON_GREATPEOPLE]). After entering the Medieval Era: Great People in Capital provide +3[ICON_GOLD]. Receive a Great General and trigger a Golden Age (if not already in a Golden Age) when adopting the Liberal Ideology for the first time.</English>
+		<English>No resource shortage malus in capital. State religion Cathedrals give additional progress to Great Engineers (+6[ICON_GREATPEOPLE]). After entering the Medieval Era: Great People in Capital provide +3[ICON_GOLD]. Receive a Great General and trigger a Golden Age (if not already in a Golden Age) when adopting the Liberal Ideology for the first time, which does not require a Reform.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_UNIQUE_POWER_RUSSIA</Tag>

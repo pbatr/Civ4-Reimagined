@@ -6208,6 +6208,18 @@ void CvGameTextMgr::parseTraits(CvWStringBuffer &szHelpString, TraitTypes eTrait
 			szHelpString.append(gDLL->getText("TXT_KEY_TRAIT_VASSAL_COMMERCE_GAIN", GC.getTraitInfo(eTrait).getVassalCommerceGain()));
 		}
 		
+		// iCivicChangeGoldModifier (Civ4 Reimagined)
+		if (GC.getTraitInfo(eTrait).getCivicChangeGoldModifier() != 0)
+		{
+			szHelpString.append(gDLL->getText("TXT_KEY_TRAIT_CIVIC_CHANGE_GOLD_MODIFIER", GC.getTraitInfo(eTrait).getCivicChangeGoldModifier()));
+		}
+
+		// iCivicChangeInstabilityModifier (Civ4 Reimagined)
+		if (GC.getTraitInfo(eTrait).getCivicChangeInstabilityModifier() != 0)
+		{
+			szHelpString.append(gDLL->getText("TXT_KEY_TRAIT_CIVIC_CHANGE_INSTABILITY_MODIFIER", GC.getTraitInfo(eTrait).getCivicChangeInstabilityModifier()));
+		}
+
 		// bNoPillage (Civ4 Reimagined)
 		if (GC.getTraitInfo(eTrait).isNoPillage())
 		{
@@ -10943,7 +10955,7 @@ void CvGameTextMgr::setBuildingHelpActual(CvWStringBuffer &szBuffer, BuildingTyp
 		if (-100 == kBuilding.getAnarchyModifier())
 		{
 			szBuffer.append(NEWLINE);
-			szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_NO_ANARCHY"));
+			szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_FREE_CIVIC_CHANGES"));
 		}
 		else
 		{
@@ -18044,18 +18056,12 @@ void CvGameTextMgr::setRevolutionHelp(CvWStringBuffer& szBuffer, PlayerTypes ePl
 		if (paeNewCivics != NULL)
 		{
 			// Check ideology change first (more fundamental restriction)
-			if (!kPlayer.hasFreeCivicChange())
+			if (!kPlayer.canAdoptIdeology(kPlayer.computeIdeologyFromCivics(paeNewCivics)))
 			{
-				const IdeologyTypes eCurrentIdeology = kPlayer.getIdeology();
-				const IdeologyTypes eNewIdeology = kPlayer.computeIdeologyFromCivics(paeNewCivics);
-				
-				if (eNewIdeology != eCurrentIdeology)
-				{
-					szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
-					szBuffer.append(L" ");
-					szBuffer.append(gDLL->getText("TXT_KEY_MISC_CIVIC_CHANGE_WOULD_CHANGE_IDEOLOGY"));
-					return;
-				}
+				szBuffer.assign(gDLL->getText("TXT_KEY_MISC_CANNOT_CHANGE_CIVICS"));
+				szBuffer.append(L" ");
+				szBuffer.append(gDLL->getText("TXT_KEY_MISC_CIVIC_CHANGE_WOULD_CHANGE_IDEOLOGY"));
+				return;
 			}
 			
 			const int iGoldCost = kPlayer.getCivicChangeGoldCost(paeNewCivics);

@@ -315,7 +315,9 @@ public:
 
 	DllExport int getCivicAnarchyLength(CivicTypes* paeNewCivics) const;	// Exposed to Python
 	int getCivicChangeGoldCost(CivicTypes* paeNewCivics) const;	// Exposed to Python
+	int calculateCivicChangeGold(int iPercent) const;
 	IdeologyTypes computeIdeologyFromCivics(CivicTypes* paeCivics) const;
+	bool canAdoptIdeology(IdeologyTypes eNewIdeology) const;
 	DllExport int getReligionAnarchyLength() const;	// Exposed to Python
 
 	DllExport int unitsRequiredForGoldenAge() const;	// Exposed to Python
@@ -1595,6 +1597,7 @@ public:
 	void changeTechBulbModifier(int iChange); // Civ4 Reimagined
 	bool isFrenchRevolution() const; // Civ4 Reimagined
 	void setIsFrenchRevolution(bool bNewValue); // Civ4 Reimagined
+	void checkFrenchRevolution(); // Civ4 Reimagined
 	int getDomainExperienceGainModifier(DomainTypes eDomainType) const; // Civ4 Reimagined
 	void changeDomainExperienceGainModifier(DomainTypes eDomainType, int iChange); // Civ4 Reimagined
 	//

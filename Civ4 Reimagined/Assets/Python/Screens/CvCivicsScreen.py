@@ -317,7 +317,9 @@ class CvCivicsScreen:
 		if (activePlayer.canRevolution(self.m_paeDisplayCivics)):
 			szText += ", " + localText.getText("TXT_KEY_POPUP_GOLD_COST_FOR_CIVIC_CHANGE", (iGoldCost, ))
 		else:
-			szText += ", " + CyGameTextMgr().setRevolutionHelp(self.iActivePlayer, self.m_paeDisplayCivics)
+			szReason = CyGameTextMgr().setRevolutionHelp(self.iActivePlayer, self.m_paeDisplayCivics)
+			if (szReason):
+				szText += ", " + szReason
 
 		self.calculateIdeologyInfluence()
 

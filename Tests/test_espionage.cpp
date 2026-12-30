@@ -91,7 +91,14 @@ TEST(espionage_missions)
 		if (info.getDestroyProjectCostFactor() > 0) choices = GC.getNumProjectInfos();
 		if (info.getBuyTechCostFactor() > 0) choices = GC.getNumTechInfos();
 		if (info.getSwitchCivicCostFactor() > 0) choices = GC.getNumCivicInfos();
-		if (info.getSwitchReligionCostFactor() > 0) choices = GC.getNumReligionInfos();
+		if (info.getSwitchReligionCostFactor() > 0)
+		{
+			choices = GC.getNumReligionInfos();
+			// Both AIs may have chosen civics without a state religion
+			const CivicTypes civic = type<CivicTypes>("CIVIC_ORGANIZED_RELIGION");
+			for (int j = 0; j < 2; j++)
+				player(j).setCivics((CivicOptionTypes)GC.getCivicInfo(civic).getCivicOptionType(), civic);
+		}
 		for (int data = info.isTwoPhases() ? 0 : -1, end = data + choices; data < end; data++)
 			if (doMission((EspionageMissionTypes)i, info.isDestroyImprovement() ? field : city, data))
 			{

@@ -339,7 +339,12 @@ public:
 
 	int AI_calculateGoldenAgeValue() const;
 	int AI_bestCrisisReward() const; // Civ4 Reimagined
-	void AI_keepIdeology(std::vector<CivicTypes>& aeCivics) const; // Civ4 Reimagined
+	int AI_freeCivicChangeValue() const; // Civ4 Reimagined
+
+	// Civ4 Reimagined
+	int AI_civicChangeTurns() const;
+	int AI_selectCivicChanges(std::vector<CivicTypes>& aeCivics, const std::vector<int>& aiGain, int iMaxGold) const;
+	int AI_freeCivicOptionValue(CivicOptionTypes eCivicOption) const;
 
 	void AI_doCommerce();
 
@@ -380,6 +385,9 @@ public:
 	// K-Mod
 	inline int AI_getGoldToUpgradeAllUnits() const { return m_iUpgradeUnitsCachedGold; }
 	void AI_updateGoldToUpgradeAllUnits();
+	int AI_maxGoldRate() const; // Civ4 Reimagined
+	int AI_possibleWealth() const; // Civ4 Reimagined
+	bool AI_isCrisisBankruptcy(int iExtraIncome = 0) const; // Civ4 Reimagined
 	inline int AI_getAvailableIncome() const { return m_iAvailableIncome; }
 	void AI_updateAvailableIncome();
 	int AI_estimateBreakEvenGoldPercent() const;
@@ -550,9 +558,12 @@ protected:
 	int m_iTurnLastProductionDirty;
 
 	void AI_doCounter();
+	void AI_doCrisis(); // Civ4 Reimagined
 	void AI_doMilitary();
 	void AI_doResearch();
 	void AI_doCivics();
+	bool AI_isWorthCivicChange(CivicTypes eNewCivic, int iCurrentValue, int iNewValue) const; // Civ4 Reimagined
+	int AI_tryCivics(std::vector<CivicTypes>& aeCivics, std::vector<int>& aiGain, const std::vector<bool>& abWait, bool bStateReligion, IdeologyTypes eBestIdeology, bool bReverse); // Civ4 Reimagined
 	void AI_doReligion();
 	void AI_doDiplo();
 	void AI_doSplit();

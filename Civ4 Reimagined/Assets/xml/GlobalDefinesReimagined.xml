@@ -27,11 +27,19 @@
 	</Define>
 	<Define>
 		<DefineName>BASE_CIVIC_CHANGE_GOLD_COST</DefineName>
-		<iDefineIntVal>20</iDefineIntVal> <!-- Base gold cost per civic changed -->
+		<iDefineIntVal>10</iDefineIntVal> <!-- Base gold cost per civic changed -->
 	</Define>
 	<Define>
-		<DefineName>IDEOLOGICAL_INFLUENCE_LOSS_GOLD_COST</DefineName>
-		<iDefineIntVal>5</iDefineIntVal> <!-- Gold cost per ideological influence point lost -->
+		<DefineName>CIVIC_CHANGE_GOLD_COST_PER_POPULATION</DefineName>
+		<iDefineIntVal>2</iDefineIntVal> <!-- Added to the base cost for every population point of the empire -->
+	</Define>
+	<Define>
+		<DefineName>CIVIC_CHANGE_GOLD_COST_LATE_ERA_PERCENT</DefineName>
+		<iDefineIntVal>50</iDefineIntVal> <!-- Raises the cost for every era after the Renaissance -->
+	</Define>
+	<Define>
+		<DefineName>IDEOLOGICAL_INFLUENCE_LOSS_COST_PERCENT</DefineName>
+		<iDefineIntVal>10</iDefineIntVal> <!-- Raises the cost of a changed civic for every point of influence that the current ideology loses -->
 	</Define>
 	<Define>
 		<DefineName>BASE_RELIGION_ANARCHY_LENGTH</DefineName>

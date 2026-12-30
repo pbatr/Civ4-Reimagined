@@ -739,6 +739,253 @@ TEST(starving_cities_shrink_faster_during_a_famine)
 	CHECK_EQUAL(23, city->getPopulation());
 }
 
+// -------- Strikes --------
+
+static CvPlayer& newGameWithUnits()
+{
+	newGame();
+	foundCity(1, 5, 5, 5);
+	giveUnits(1, "UNIT_WARRIOR", 60, 5, 5);
+	return player(1);
+}
+
+struct PlayerAccess : CvPlayer
+{
+	using CvPlayer::doGold;
+};
+
+// How many units are lost in one turn with too little (or enough) gold
+static int unitsLost(CvPlayer& p, bool strike)
+{
+	const int units = p.getNumUnits();
+	p.setGold(0);
+	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? -1000 : 1000);
+	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 1);
+	(p.*&PlayerAccess::doGold)();
+	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? 1000 : -1000);
+	CHECK(p.isStrike() == strike);
+	return units - p.getNumUnits();
+}
+
+TEST(a_strike_takes_more_units_each_turn)
+{
+	CvPlayer& p = newGameWithUnits();
+	for (const int lost : {0, 1, 1, 2, 2, 3})
+		CHECK_EQUAL(lost, unitsLost(p, true));
+}
+
+TEST(old_strikes_are_forgotten)
+{
+	CvPlayer& p = newGameWithUnits();
+	for (int i = 0; i < 6; i++)
+		unitsLost(p, true);
+	for (int i = 0; i < 15; i++)
+		CHECK_EQUAL(0, unitsLost(p, false));
+	CHECK_EQUAL(3, p.getStrikeTurns());
+	for (int i = 0; i < 50; i++)
+		CHECK_EQUAL(0, unitsLost(p, false));
+	CHECK_EQUAL(0, p.getStrikeTurns());
+	for (const int lost : {0, 1, 1, 2})
+		CHECK_EQUAL(lost, unitsLost(p, true));
+}
+
+TEST(a_strike_every_other_turn_still_costs_units)
+{
+	CvPlayer& p = newGameWithUnits();
+	int lost = 0;
+	for (int i = 0; i < 10; i++)
+		lost += unitsLost(p, true) + unitsLost(p, false);
+	CHECK(lost >= 5);
+}
+
+// -------- Multiplayer --------
+
+// Where the rebels of a civil war appear, and which units they are
+static std::vector<std::vector<int>> rebelsOf(unsigned long localSeed)
+{
+	newGame();
+	for (int i = 0; i < 4; i++)
+		foundCity(1, 4 + 5 * i, 4 + 5 * i, 12);
+	giveUnits(1, "UNIT_AXEMAN", 15, 4, 4);
+	giveUnits(1, "UNIT_ARCHER", 15, 4, 4);
+	player(1).setGold(10000);
+	GC.getASyncRand().reseed(localSeed);
+	GC.getGame().getSorenRand().reseed(1);
+	player(1).changePoliticalInstabilityProgress(1000, "test");
+	player(1).doTurn();
+
+	std::vector<std::vector<int>> rebels;
+	int loop;
+	for (CvUnit* unit = GET_PLAYER(BARBARIANS).firstUnit(&loop); unit != NULL; unit = GET_PLAYER(BARBARIANS).nextUnit(&loop))
+		rebels.push_back({unit->getX(), unit->getY(), unit->getUnitType()});
+	return rebels;
+}
+
+TEST(rebels_are_the_same_on_every_computer)
+{
+	const auto rebels = rebelsOf(1);
+	CHECK(rebels.size() > 5);
+	for (unsigned long seed = 2; seed < 6; seed++)
+		CHECK(rebels == rebelsOf(seed));
+}
+
+// -------- The AI --------
+
+static CvPlayerAI& newAIGame(int population = 10)
+{
+	newGame();
+	CHECK(!player(1).isHuman());
+	foundCity(1, 5, 5, population);
+	giveTech(1, "TECH_CURRENCY");
+	giveUnits(1, "UNIT_ARCHER", 6, 5, 5);
+	GC.getGame().setGameTurn(200);
+	return player(1);
+}
+
+static void startInflation(CvPlayerAI& ai, int gold)
+{
+	ai.setIsInflationCrisis(true);
+	ai.changeCrisisTurns(1);
+	ai.updateInflationRate();
+	ai.setGold(gold);
+}
+
+TEST(the_ai_values_happiness_twice_during_a_civil_war)
+{
+	CvPlayerAI& ai = newAIGame(20);
+	CHECK(ai.getCapitalCity()->happyLevel() + 3 < ai.getCapitalCity()->unhappyLevel());
+	const int gain = ai.AI_getHappinessWeight(1, 0);
+	const int loss = ai.AI_getHappinessWeight(-1, 0);
+	CHECK(gain > 0);
+	CHECK(loss < 0);
+	ai.setIsCivilWarCrisis(true);
+	CHECK_EQUAL(2 * gain, ai.AI_getHappinessWeight(1, 0));
+	CHECK_EQUAL(2 * loss, ai.AI_getHappinessWeight(-1, 0));
+}
+
+// How much culture the AI chooses if the capital and another city have this many angry citizens
+static int culturePercent(int angryInCapital, int angryInOtherCity, bool civilWar)
+{
+	CvPlayerAI& ai = newAIGame(3);
+	giveTech(1, "TECH_DRAMA");
+	for (int i = 0; i < 3; i++)
+		foundCity(1, 9 + 4 * i, 9, 12);
+	ai.setGold(10000);
+	ai.setIsCivilWarCrisis(civilWar);
+	CvCity* capital = ai.getCapitalCity();
+	CvCity* other = NULL;
+	int loop;
+	for (CvCity* city = ai.firstCity(&loop); city != NULL; city = ai.nextCity(&loop))
+	{
+		city->setNumRealBuilding(type<BuildingTypes>("BUILDING_THEATRE"), 1);
+		if (city != capital)
+			other = city;
+		city->changeExtraHappiness(city->unhappyLevel() - city->happyLevel());
+	}
+	capital->changeExtraHappiness(-angryInCapital);
+	other->changeExtraHappiness(-angryInOtherCity);
+	CHECK_EQUAL(angryInCapital, capital->angryPopulation());
+	CHECK_EQUAL(angryInOtherCity, other->angryPopulation());
+	ai.AI_doCommerce();
+	CHECK(!civilWar || angryInOtherCity > 6 || other->angryPopulation() == 0);
+	return ai.getCommercePercent(COMMERCE_CULTURE);
+}
+
+TEST(the_ai_calms_every_city_with_culture_during_a_civil_war)
+{
+	CHECK_EQUAL(0, culturePercent(0, 1, false));
+	CHECK_EQUAL(10, culturePercent(0, 1, true)); // 17 happiness at 100%
+	CHECK_EQUAL(20, culturePercent(0, 2, true));
+	CHECK_EQUAL(30, culturePercent(0, 5, true));
+	CHECK_EQUAL(40, culturePercent(0, 9, true)); // the limit
+	CHECK_EQUAL(0, culturePercent(0, 0, true));
+	CHECK_EQUAL(0, culturePercent(1, 0, true)); // no rebels at the capital
+}
+
+TEST(the_ai_knows_when_inflation_will_cause_a_strike)
+{
+	CvPlayerAI& ai = newAIGame();
+	ai.changeGoldPerTurnByPlayer((PlayerTypes)0, -100);
+	ai.setGold(0);
+	CHECK(!ai.AI_isCrisisBankruptcy()); // only during a crisis
+	startInflation(ai, 0);
+	const int turns = GC.getGame().getCrisisLength();
+	const int rate = ai.AI_maxGoldRate();
+	CHECK(rate < 0);
+	CHECK(ai.AI_isCrisisBankruptcy());
+	CHECK(!ai.AI_isCrisisBankruptcy(-rate));
+	ai.setGold(-rate * turns);
+	CHECK(!ai.AI_isCrisisBankruptcy());
+	ai.changeGold(-1);
+	CHECK(ai.AI_isCrisisBankruptcy());
+	ai.changeCrisisTurns(1);
+	CHECK(!ai.AI_isCrisisBankruptcy());
+}
+
+TEST(the_ai_counts_the_gold_it_gets_without_research)
+{
+	CvPlayerAI& ai = newAIGame();
+	ai.getCapitalCity()->changeBaseYieldRate(YIELD_COMMERCE, 40);
+	ai.setCommercePercent(COMMERCE_GOLD, 0);
+	const int estimate = ai.AI_maxGoldRate();
+	CHECK(estimate > ai.calculateGoldRate());
+	ai.setCommercePercent(COMMERCE_GOLD, 100);
+	CHECK(abs(estimate - ai.calculateGoldRate()) <= 2);
+	CHECK_EQUAL(ai.calculateGoldRate(), ai.AI_maxGoldRate());
+}
+
+TEST(the_ai_produces_wealth_only_if_this_prevents_a_strike)
+{
+	const auto produces = [](int missingGold)
+	{
+		CvPlayerAI& ai = newAIGame();
+		CvCity* city = ai.getCapitalCity();
+		city->changeBaseYieldRate(YIELD_PRODUCTION, 40);
+		ai.changeGoldPerTurnByPlayer((PlayerTypes)0, -100);
+		startInflation(ai, 0);
+		CHECK(ai.AI_possibleWealth() >= 20);
+		ai.setGold(-ai.AI_maxGoldRate() * GC.getGame().getCrisisLength() - missingGold);
+		city->AI_chooseProduction();
+		CHECK(!city->isProductionUnit());
+		return city->getProductionProcess() == type<ProcessTypes>("PROCESS_WEALTH");
+	};
+	CHECK(produces(1));
+	CHECK(produces(200));
+	CHECK(!produces(1000)); // too late: a building is more useful
+}
+
+TEST(wealth_counts_only_once)
+{
+	CvPlayerAI& ai = newAIGame();
+	CvCity* city = ai.getCapitalCity();
+	city->changeBaseYieldRate(YIELD_PRODUCTION, 40);
+	const int wealth = ai.AI_possibleWealth();
+	CHECK_EQUAL(city->getYieldRate(YIELD_PRODUCTION) / 2, wealth);
+	const int rate = ai.calculateGoldRate();
+	city->pushOrder(ORDER_MAINTAIN, type<ProcessTypes>("PROCESS_WEALTH"));
+	CHECK_EQUAL(0, ai.AI_possibleWealth());
+	CHECK(ai.calculateGoldRate() >= rate + wealth);
+}
+
+TEST(the_ai_scraps_no_units_during_inflation_if_this_does_not_prevent_a_strike)
+{
+	for (const int deficit : {0, -1000})
+	{
+		CvPlayerAI& ai = newAIGame();
+		giveUnits(1, "UNIT_WARRIOR", 40, 6, 6);
+		ai.AI_updateAvailableIncome();
+		CHECK(deficit == 0 || ai.AI_isFinancialTrouble());
+		if (deficit != 0)
+			ai.changeGoldPerTurnByPlayer((PlayerTypes)0, deficit);
+		startInflation(ai, deficit == 0 ? 100000 : 0);
+		CHECK(ai.calculateUnitCost() > 0);
+		CHECK(ai.AI_isCrisisBankruptcy() == (deficit != 0));
+		const int units = ai.getNumUnits();
+		ai.AI_doTurnPre();
+		CHECK_EQUAL(units, ai.getNumUnits());
+	}
+}
+
 // -------- Saved games --------
 
 TEST(a_crisis_survives_saving_and_loading)

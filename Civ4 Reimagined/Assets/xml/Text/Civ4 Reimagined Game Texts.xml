@@ -407,8 +407,8 @@
 	</TEXT>
 	<TEXT>
 		<Tag>USER_DIPLO_REVOLUTION_1</Tag>
-		<English>But of course... we now see the error of our ways. (Change Civic without anarchy)</English>
-		<French>Mais bien sûr... nous comprenons maintenant notre erreur. (changer de doctrine sans anarchie)</French>
+		<English>But of course... we now see the error of our ways. (Change Civic)</English>
+		<French>Mais bien sûr... nous comprenons maintenant notre erreur. (changer de doctrine)</French>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_REQUIRES_HILL</Tag>
@@ -935,8 +935,8 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_CIVIC_OPTION_NO_ANARCHY</Tag>
-		<English>[ICON_BULLET]No Anarchy for Switching [COLOR_BUILDING_TEXT]%s1[COLOR_REVERT] Civics</English>
-		<French>[ICON_BULLET]Aucune anarchie au changement de doctrines de [COLOR_BUILDING_TEXT]%s1[COLOR_REVERT]</French>
+		<English>[ICON_BULLET]Changing [COLOR_BUILDING_TEXT]%s1[COLOR_REVERT] Civics Costs No [ICON_GOLD]</English>
+		<French>[ICON_BULLET]Changer de doctrines de [COLOR_BUILDING_TEXT]%s1[COLOR_REVERT] ne co&#251;te pas d'[ICON_GOLD]</French>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_HAPPY_CIVIC</Tag>
@@ -1548,6 +1548,18 @@
 	<TEXT>
 		<Tag>TXT_KEY_MISC_HELP_COMMERCE_CULTURE_LEVEL</Tag>
 		<English>[ICON_BULLET]%D1%%%F2 from City Culture</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TRAIT_CIVIC_CHANGE_GOLD_MODIFIER</Tag>
+		<English>[NEWLINE][SPACE][SPACE][ICON_BULLET]%D1%% [ICON_GOLD] Cost for Changing Civics</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TRAIT_CIVIC_CHANGE_INSTABILITY_MODIFIER</Tag>
+		<English>[NEWLINE][SPACE][SPACE][ICON_BULLET]%D1%% Instability from Civic Changes that Weaken your Ideology</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUILDING_FREE_CIVIC_CHANGES</Tag>
+		<English>[ICON_BULLET]Changing Civics Costs No [ICON_GOLD][NEWLINE][ICON_BULLET]Ideology Can Be Changed Without a Reform[NEWLINE][ICON_BULLET]Shorter Wait Between Civic and Religion Changes</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_POPUP_GOLD_COST_FOR_CIVIC_CHANGE</Tag>
