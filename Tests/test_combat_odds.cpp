@@ -99,6 +99,19 @@ static int addPercentages(const std::wstring& text)
 	return sum;
 }
 
+// What the combat log lists (combatDetailMessageBuilder in CvUtil.py)
+static int addLogged(const CombatDetails& d)
+{
+	return d.iExtraCombatPercent + d.iExtraCombatPercentAgainstWoodenShips
+		+ d.iAnimalCombatModifierTA + d.iAIAnimalCombatModifierTA + d.iAnimalCombatModifierAA + d.iAIAnimalCombatModifierAA
+		+ d.iBarbarianCombatModifierTB + d.iAIBarbarianCombatModifierTB + d.iBarbarianCombatModifierAB + d.iAIBarbarianCombatModifierAB
+		+ d.iPlotDefenseModifier + d.iFortifyModifier + d.iCityDefenseModifier + d.iFaithModifier + d.iHomeAreaOwnBordersModifier + d.iAgainstInjuredModifier + d.iRangedCombatModifier
+		+ d.iHillsAttackModifier + d.iHillsDefenseModifier + d.iFeatureAttackModifier + d.iFeatureDefenseModifier + d.iTerrainAttackModifier + d.iTerrainDefenseModifier
+		+ d.iCityAttackModifier + d.iDomainDefenseModifier + d.iCityBarbarianDefenseModifier + d.iClassDefenseModifier + d.iClassAttackModifier
+		+ d.iCombatModifierT + d.iCombatModifierA + d.iDomainModifierA + d.iDomainModifierT + d.iAnimalCombatModifierA + d.iAnimalCombatModifierT
+		+ d.iRiverAttackModifier + d.iAmphibAttackModifier + d.iKamikazeModifier;
+}
+
 // All percentages that the player sees below "Defense modifiers" have to add up to the modifier that the fight really uses.
 static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 {
@@ -182,6 +195,8 @@ static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 				}
 				CombatDetails details;
 				defender->maxCombatStr(to, attacker, &details);
+				if (addLogged(details) != details.iModifierTotal && seen.size() < 12 && seen.insert("log").second)
+					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the combat log adds up to " + std::to_string(addLogged(details)) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
 				compared++;
 				inCities += to->isCity();
 				if (shown != details.iModifierTotal && seen.size() < 12)
@@ -208,3 +223,24 @@ static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 TEST(all_modifiers_of_a_fight_on_land_are_shown) { compareModifiers(DOMAIN_LAND, 6, true); }
 TEST(all_modifiers_of_a_fight_at_sea_are_shown) { compareModifiers(DOMAIN_SEA, 7, true); }
 TEST(all_modifiers_of_a_fight_are_shown_without_advanced_odds) { compareModifiers(DOMAIN_LAND, 8, false); }
+
+// A bonus for attacks on the ocean must also help when it isn't known yet who defends there.
+TEST(terrain_bonuses_help_against_unknown_defenders)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
+	CvPlot* plot = GC.getMap().plot(8, 8);
+	plot->setPlotType(PLOT_OCEAN, true, true);
+	CvUnit* submarine = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_SUBMARINE"), 8, 8);
+	int tested = 0;
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+	{
+		const TerrainTypes terrain = (TerrainTypes)i;
+		if (!GC.getTerrainInfo(terrain).isWater())
+			continue;
+		plot->setTerrainType(terrain, true, true);
+		const int bonus = submarine->terrainAttackModifier(terrain);
+		CHECK_EQUAL(submarine->maxCombatStr(plot, submarine), submarine->baseCombatStr() * (100 + submarine->getExtraCombatPercent() + bonus));
+		tested += bonus > 0;
+	}
+	CHECK(tested > 0);
+}

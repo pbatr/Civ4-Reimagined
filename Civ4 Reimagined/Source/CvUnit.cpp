@@ -8940,6 +8940,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 		pCombatDetails->iTerrainAttackModifier = 0;
 		pCombatDetails->iTerrainDefenseModifier = 0;
 		pCombatDetails->iAgainstInjuredModifier = 0; // Civ4 Reimagined
+		pCombatDetails->iRangedCombatModifier = 0; // Civ4 Reimagined
 		pCombatDetails->iHomeAreaOwnBordersModifier = 0; // Civ4 Reimagined
 		pCombatDetails->iCityAttackModifier = 0;
 		pCombatDetails->iDomainDefenseModifier = 0;
@@ -9267,7 +9268,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 		else
 		{
 			iExtraModifier = -pAttacker->terrainAttackModifier(pAttackedPlot->getTerrainType());
-			iModifier += iExtraModifier;
+			iTempModifier += iExtraModifier;
 			if (pCombatDetails != NULL)
 			{
 				pCombatDetails->iTerrainAttackModifier = iExtraModifier;
@@ -9296,17 +9297,20 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 
 			iExtraModifier = unitClassDefenseModifier(pAttacker->getUnitClassType());
 			iTempModifier += iExtraModifier;
-			
-			// Civ4 Reimagined: Ranged Combat for collateral units
-			
-			if (pAttacker->collateralDamage() > 0 && ((GC.getUnitInfo(pAttacker->getUnitType())).getFirstStrikes() > GC.getUnitInfo(getUnitType()).getFirstStrikes()))
-			{
-				iTempModifier -= 500;
-			}
-			
 			if (pCombatDetails != NULL)
 			{
 				pCombatDetails->iClassDefenseModifier = iExtraModifier;
+			}
+
+			// Civ4 Reimagined: Ranged Combat for collateral units
+			if (pAttacker->collateralDamage() > 0 && ((GC.getUnitInfo(pAttacker->getUnitType())).getFirstStrikes() > GC.getUnitInfo(getUnitType()).getFirstStrikes()))
+			{
+				iExtraModifier = -500;
+				iTempModifier += iExtraModifier;
+				if (pCombatDetails != NULL)
+				{
+					pCombatDetails->iRangedCombatModifier = iExtraModifier;
+				}
 			}
 
 			iExtraModifier = -pAttacker->unitClassAttackModifier(getUnitClassType());
@@ -9342,7 +9346,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 				iModifier += iExtraModifier;
 				if (pCombatDetails != NULL)
 				{
-					pCombatDetails->iAgainstInjuredModifier = iExtraModifier;
+					pCombatDetails->iAgainstInjuredModifier += iExtraModifier; // both units can be hurt
 				}
 			}
 			if (isHurt())
@@ -9351,7 +9355,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 				iModifier += iExtraModifier;
 				if (pCombatDetails != NULL)
 				{
-					pCombatDetails->iAgainstInjuredModifier = iExtraModifier;
+					pCombatDetails->iAgainstInjuredModifier += iExtraModifier; // both units can be hurt
 				}
 			}
 

@@ -17,6 +17,7 @@ import BugCore
 PleOpt = BugCore.game.PLE
 
 import BugUnitPlot
+import PlayerUtil
 
 # globals
 gc = CyGlobalContext()
@@ -1715,8 +1716,7 @@ class PLE:
 		elif mt.bAlt():
 			pActPlayer = gc.getActivePlayer()
 			iCompUnitType = pUnit.getUnitType()
-			for i in range(pActPlayer.getNumUnits()):
-				pLoopUnit = pActPlayer.getUnit(i)
+			for pLoopUnit in PlayerUtil.getPlayerUnits(pActPlayer):
 				if (pLoopUnit.getUnitType() == iCompUnitType):
 					pLoopUnit.doCommand(CommandTypes.COMMAND_UPGRADE, iUnitType, 0)
 		else:

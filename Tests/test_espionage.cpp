@@ -210,3 +210,24 @@ TEST(cities_of_the_ai_react_to_sabotage)
 		}
 	}
 }
+
+// How much a destroyed mine hurts depends on the size of its owner's empire, not on the spy's.
+TEST(a_large_empire_does_not_overrate_the_mines_of_others)
+{
+	start(6);
+	CvPlot* field = improvedPlot(1);
+	field->setBonusType(type<BonusTypes>("BONUS_IRON"));
+	team(0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	const EspionageMissionTypes mission = type<EspionageMissionTypes>("ESPIONAGEMISSION_DESTROY_IMPROVEMENT");
+	const int before = player(0).AI_espionageVal((PlayerTypes)1, mission, field, -1);
+	CHECK(before > 0);
+	const int cities = player(0).getNumCities();
+	for (int i = 0; i < GC.getMap().numPlots() && player(0).getNumCities() < cities + 3; i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (!plot->isOwned() && player(0).canFound(plot->getX(), plot->getY()))
+			player(0).initCity(plot->getX(), plot->getY(), true, true);
+	}
+	CHECK_EQUAL(player(0).getNumCities(), cities + 3);
+	CHECK_EQUAL(player(0).AI_espionageVal((PlayerTypes)1, mission, field, -1), before);
+}

@@ -4,6 +4,9 @@ that the Python functions of the random events exist.
 
 A wrong call stops the screen or event that makes it, but only once the game gets there. Only checks calls where the type
 of the object is clear, such as gc.getPlayer(iPlayer).getCity(iCity) or pPlayer = gc.getPlayer(iPlayer).
+
+Two more mistakes don't stop anything, but give wrong results: comparing an object such as a CyTeam with a number, and using
+positions in a list as numbers of cities, units or groups, which leaves out some as soon as others are gone.
 """
 import bisect
 import pathlib
@@ -89,10 +92,20 @@ def find_function(published, bases, owner, name):
     return None
 
 
+def end_of_call(code, position):
+    """position: behind the opening bracket"""
+    depth = 1
+    while depth and position < len(code):
+        depth += (code[position] in "([{") - (code[position] in ")]}")
+        position += 1
+    return position
+
+
 class Checker:
     def __init__(self):
         self.published, self.bases, problems = load_published()
         self.checked = 0
+        self.returned = {}  # (module, function) -> class of the object that a Python function returns
         self.problems = {("Source", 0, problem) for problem in problems}
 
     def follow(self, code, position, owner, where):
@@ -113,10 +126,7 @@ class Checker:
             count = 0 if arguments == [""] else len([a for a in arguments if a])
             if function[0] is not None and function[0] != count and not any(a.startswith("*") for a in arguments):
                 self.problems.add((*where(call.start(1)), f"{owner}.{call[1]} needs {function[0]} arguments, not {count}"))
-            depth, position = 1, call.end()
-            while depth and position < len(code):
-                depth += (code[position] in "([{") - (code[position] in ")]}")
-                position += 1
+            position = end_of_call(code, call.end())
             owner = function[1] if function[1] in self.published else None
         return None
 
@@ -141,6 +151,9 @@ class Checker:
             known = {}
 
             def type_at(position):
+                call = re.compile(rf"(?:({NAME})\s*\.\s*)?({NAME})\s*\(").match(code, position)
+                if call and (call[1] or file.stem, call[2]) in self.returned:
+                    return self.returned[call[1] or file.stem, call[2]], end_of_call(code, call.end())
                 m = re.compile(rf"({NAME})(\(\))?").match(code, position)
                 if not m:
                     return None, position
@@ -154,10 +167,32 @@ class Checker:
                         found.add(self.quiet_follow(code, after, owner) if owner else None)
                     if len(found) == 1 and None not in found and name not in START_TYPES:
                         known[name] = found.pop()
-            for m in re.finditer(rf"(?<![\w.]){NAME}(?:\(\))?(?=\s*\.)", code[start:end]):
+            def type_of(position):
+                owner, after = type_at(position)
+                return self.quiet_follow(code, after, owner) if owner else None
+
+            function = re.compile(rf"def\s+({NAME})").match(code, start)
+            if function:
+                results = [(start + m.start(1), m[1].strip()) for m in re.finditer(r"\breturn\b[ \t]*([^\n]*)", code[start:end])]
+                results = {None if re.search(r"\b(and|or|if)\b", text) or len(split_arguments(text + ")")) > 1 else type_of(position)
+                           for position, text in results if text != "None"}
+                if len(results) == 1 and None not in results:
+                    self.returned[file.stem, function[1]] = results.pop()
+
+            for m in re.finditer(rf"(?<![\w.]){NAME}\b(?=\s*[.(])", code[start:end]):
                 owner, after = type_at(start + m.start())
                 if owner:
                     self.follow(code, after, owner, where)
+            for m in re.finditer(rf"(?:(?<![\w.])({NAME})\s*)?[=!]=\s*(?=({NAME})\b)", code[start:end]):
+                owner = known.get(m[1]) or type_of(start + m.end())
+                if owner and "None" not in (m[1], m[2]):
+                    self.problems.add((*where(start + m.start()), f"compares a {owner} instead of its number"))
+            positions = set(re.findall(rf"\bfor\s+({NAME})\s+in\s+x?range\b", code[start:end]))
+            for m in re.finditer(rf"\.\s*(getCity|getUnit|getSelectionGroup)\s*\(\s*({NAME})\s*\)", code[start:end]):
+                line = code.rfind("\n", 0, start + m.start()) + 1
+                for name in re.finditer(rf"(?<![\w.]){NAME}", code[line:start + m.start()]):
+                    if m[2] in positions and self.quiet_follow(code[:start + m.start()] + " ", *reversed(type_at(line + name.start()))) == "CyPlayer":
+                        self.problems.add((*where(start + m.start()), f"{m[1]} needs a number, not a position in a list"))
 
     def quiet_follow(self, code, position, owner):
         before = self.checked, set(self.problems)
@@ -182,8 +217,11 @@ def check_events():
 def main():
     checker = Checker()
     checker.problems.update(check_events())
-    for file in sorted((MOD / "Assets/Python").rglob("*.py")):
-        checker.check_file(file)
+    files = sorted((MOD / "Assets/Python").rglob("*.py"))
+    for _ in range(2):  # The second time, the results of all Python functions are known.
+        checker.checked = 0
+        for file in files:
+            checker.check_file(file)
     for file, line, problem in sorted(checker.problems):
         print(f"{file}:{line}: {problem}")
     print(f"{checker.checked} calls from Python to the DLL checked, {len(checker.problems)} wrong")

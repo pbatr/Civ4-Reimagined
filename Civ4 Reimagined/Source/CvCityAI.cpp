@@ -4321,7 +4321,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 			// Civ4 Reimagined
 			if (kBuilding.getGreatGeneralRateModifier() != 0)
 			{
-				int iGreatGeneralValue = (kBuilding.getDomesticGreatGeneralRateModifier() / (bWarPlan ? 2 : 5));
+				int iGreatGeneralValue = (kBuilding.getGreatGeneralRateModifier() / (bWarPlan ? 2 : 5));
 
 				// Civ4 Reimagined
 				if (GET_PLAYER(getOwnerINLINE()).getGreatGeneralGoldenAgeLength() > 0)
@@ -4374,7 +4374,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 			// Civ4 Reimagined
 			if (kBuilding.getAreaCorporationMaintenanceModifier() != 0)
 			{
-				iValue += iNumCitiesInArea / iNumCities * kOwner.countTotalHasCorporation() * (-kBuilding.getAreaCorporationMaintenanceModifier()) / 2;
+				iValue += iNumCitiesInArea * kOwner.countTotalHasCorporation() * (-kBuilding.getAreaCorporationMaintenanceModifier()) / (2 * iNumCities);
 			}
 
 			if (kBuilding.isMapCentering())
