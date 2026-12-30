@@ -30,6 +30,7 @@ static void changeSomething(CvPlayerAI& player)
 			player.setCivics((CivicOptionTypes)i, civic);
 	}
 	player.setLastStateReligion((ReligionTypes)(upTo(GC.getNumReligionInfos() + 1) - 1));
+	player.setCommercePercent(COMMERCE_CULTURE, 5 * upTo(7));
 	player.changeExtraHappiness(upTo(5) - 2 - player.getExtraHappiness());
 	player.changeExtraHealth(upTo(5) - 2 - player.getExtraHealth());
 	int loop;
@@ -194,6 +195,8 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue;
 		if (changesTrade && value.first == commerce)
 			continue; // The new trade routes are only estimated.
+		if (info.getVoteSourceType() != NO_VOTESOURCE && value.first == commerce)
+			continue; // The Holy Roman Empire trades more as soon as the Apostolic Palace has a religion.
 		if (value.first == commerce && (info.getRiverPlotYieldChange(YIELD_COMMERCE) || info.getSeaPlotYieldChange(YIELD_COMMERCE)))
 			continue; // Some civilizations get even more from plots with a lot of commerce.
 		if (value.first == "COMMERCE_GOLD" && player(city.getOwner()).getGoldPerHappinessBonus() != 0)

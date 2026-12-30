@@ -7915,7 +7915,9 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	// Commerce
 	for (iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 	{
-		addGoodOrBad(kBuilding.getCommerceHappiness(iI) * GET_PLAYER(getOwnerINLINE()).getCommercePercent((CommerceTypes)iI) / 100, iGood, iBad);
+		// Civ4 Reimagined: rounded together with the other buildings, as in getCommerceHappinessByType
+		const int iNewHappinessPer = getCommerceHappinessPer((CommerceTypes)iI) + kBuilding.getCommerceHappiness(iI);
+		addGoodOrBad(iNewHappinessPer * GET_PLAYER(getOwnerINLINE()).getCommercePercent((CommerceTypes)iI) / 100 - getCommerceHappinessByType((CommerceTypes)iI), iGood, iBad);
 	}
 
 	// War Weariness Modifier
