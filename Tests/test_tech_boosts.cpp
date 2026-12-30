@@ -475,6 +475,25 @@ TEST(tech_boosts_from_trade_and_resources)
 	check("TECH_RAILROAD", 2, [&]() { city->changeNumBonuses(coal, 1); });
 	city->changeNumBonuses(coal, -2);
 
+	// Only the capital counts, also when it moves.
+	int l;
+	CvCity* other = us().firstCity(&l);
+	while (other && other->isCapital())
+		other = us().nextCity(&l);
+	CHECK(other != NULL);
+	if (other)
+	{
+		city->changeNumBonuses(coal, -city->getNumBonuses(coal));
+		other->changeNumBonuses(coal, -other->getNumBonuses(coal));
+		forget("TECH_RAILROAD");
+		other->changeNumBonuses(coal, 2);
+		CHECK(!boosted("TECH_RAILROAD"));
+		us().setCapitalCity(other);
+		CHECK(boosted("TECH_RAILROAD"));
+		us().setCapitalCity(city);
+		other->changeNumBonuses(coal, -2);
+	}
+
 	while (city->isPower())
 		city->changePowerCount(-1, false);
 	check("TECH_REFRIGERATION", 1, [&]() { city->changePowerCount(1, false); });

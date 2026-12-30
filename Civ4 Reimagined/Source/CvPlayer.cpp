@@ -13063,6 +13063,7 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 		if (pNewCapitalCity != NULL)
 		{
 			pNewCapitalCity->updateCommerce();
+			pNewCapitalCity->checkRailroadBoost(); // Civ4 Reimagined
 
 			pNewCapitalCity->setInfoDirty(true);
 		}
