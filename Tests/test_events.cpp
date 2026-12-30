@@ -613,3 +613,58 @@ TEST(events_about_somebody_spread_the_religion_only_to_them)
 	CHECK(citiesWith(religion, 2, 2) > theirs);
 	checkTotals("after the event");
 }
+
+// An effect on a city needs a trigger that finds one. Otherwise nobody can ever choose it.
+TEST(events_about_a_city_have_a_city)
+{
+	for (int i = 0; i < GC.getNumEventTriggerInfos(); i++)
+	{
+		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo((EventTriggerTypes)i);
+		if (trigger.isPickCity() || isPlotEventTrigger((EventTriggerTypes)i) || !CvString(trigger.getPythonCanDo()).empty()) // Python can choose the city, too.
+			continue;
+		if (trigger.getType() == std::string("EVENTTRIGGER_GREAT_DEPRESSION"))
+			continue; // still impossible
+		for (int j = 0; j < trigger.getNumEvents(); j++)
+			if (GC.getEventInfo((EventTypes)trigger.getEvent(j)).isCityEffect())
+				failTest(__FILE__, __LINE__, std::string(trigger.getType()) + " doesn't choose a city for " + GC.getEventInfo((EventTypes)trigger.getEvent(j)).getType());
+	}
+}
+
+TEST(events_about_a_city_happen_there)
+{
+	const std::pair<const char*, const char*> EVENTS[] = {{"EVENTTRIGGER_MEDIEVAL_FORENSICS", "EVENT_MEDIEVAL_FORENSICS"},
+		{"EVENTTRIGGER_DEAD_ARTIST", "EVENT_DEAD_ARTIST"}, {"EVENTTRIGGER_LOCAL_HERO_1", "EVENT_LOCAL_HERO_1"}, {"EVENTTRIGGER_LOCAL_HERO_1", "EVENT_LOCAL_HERO_2"}};
+	for (const auto& names : EVENTS)
+	{
+		startGame("ERA_CLASSICAL", 7);
+		playTurns(2);
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+		player.setGold(1000);
+		const EventTypes event = type<EventTypes>(names.second);
+		const CvEventInfo& info = GC.getEventInfo(event);
+		EventTriggeredData* data = player.initTriggeredData(type<EventTriggerTypes>(names.first));
+		CHECK(data != NULL);
+		if (!data)
+			continue;
+		CvCity* city = player.getCity(data->m_iCityId);
+		CHECK(city != NULL);
+		if (!city)
+			continue;
+		CHECK(data->m_szText.find(L"%s2_city") == std::wstring::npos);
+		if (names.first == std::string("EVENTTRIGGER_MEDIEVAL_FORENSICS"))
+			CHECK(city->isCapital());
+		if (names.second == std::string("EVENT_LOCAL_HERO_2"))
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+				if (GC.getBuildingInfo((BuildingTypes)i).getBuildingClassType() == info.getBuildingClass())
+					city->setNumRealBuilding((BuildingTypes)i, 0); // needs the space for the monument
+		const int culture = city->getCultureTimes100(player.getID()), spies = city->getCommerceRateTimes100(COMMERCE_ESPIONAGE);
+		CHECK(player.canDoEvent(event, *data));
+		player.applyEvent(event, data->getID());
+		CHECK_EQUAL(culture + 100 * info.getCulture(), city->getCultureTimes100(player.getID()));
+		if (names.first == std::string("EVENTTRIGGER_MEDIEVAL_FORENSICS"))
+			CHECK(city->getCommerceRateTimes100(COMMERCE_ESPIONAGE) >= spies + 200);
+		if (info.getBuildingChange() > 0)
+			CHECK_EQUAL(1, city->getNumRealBuilding((BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(info.getBuildingClass())));
+		checkTotals(names.second);
+	}
+}
