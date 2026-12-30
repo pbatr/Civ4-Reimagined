@@ -25,6 +25,8 @@ static CvUnit* randomUnit(int player, CvPlot* plot, DomainTypes domain, bool att
 			if (unit->canAcquirePromotion(promotion))
 				unit->setHasPromotion(promotion, true);
 		}
+		if (domain == DOMAIN_SEA && random.get(3) == 0) // which units only get from a building
+			unit->setHasPromotion(::type<PromotionTypes>("PROMOTION_GREEK_FIRE"), true);
 		unit->setDamage(random.get(2) ? 10 * random.get(8) : 0, NO_PLAYER);
 		return unit;
 	}
