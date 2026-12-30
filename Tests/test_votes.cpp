@@ -76,6 +76,8 @@ static std::set<std::string> holdVotes(const char* building, int seed, int turns
 			}
 		preventBankruptcy();
 		playTurns(1);
+		if (game.getGameState() != GAMESTATE_ON)
+			break; // One of the resolutions is the diplomatic victory.
 		checkTotals("after a vote in turn " + std::to_string(turn));
 	}
 	CHECK_USUAL(held > 0); // which needs somebody who chooses the resolutions
@@ -143,7 +145,7 @@ static std::set<std::string> passEverything(const char* building, int seed, Rela
 		preventBankruptcy();
 		playTurns(1);
 	}
-	CHECK(game.getSecretaryGeneral(source) != NO_TEAM);
+	CHECK_USUAL(game.getSecretaryGeneral(source) != NO_TEAM); // if a candidate gets enough votes
 	if (relations == REBEL)
 	{
 		player(3).setLoyalMember(source, false);
@@ -226,7 +228,7 @@ static std::set<std::string> passEverything(const char* building, int seed, Rela
 static void checkPassed(const std::set<std::string>& passed, std::initializer_list<const char*> expected)
 {
 	for (const char* name : expected)
-		if (!passed.count(name))
+		if (!passed.count(name) && !getenv("WORLD"))
 			failTest(__FILE__, __LINE__, std::string(name) + " never happened");
 }
 

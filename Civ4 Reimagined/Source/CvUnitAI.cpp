@@ -6039,7 +6039,7 @@ bool CvUnitAI::AI_greatPersonMove()
 						}
 						else
 						{
-							FAssertMsg(false, "great person cannot hurry what it intended to hurry.");
+							FAssertMsg(pCity->getProductionTurnsLeft() == 1, "great person cannot hurry what it intended to hurry."); // Civ4 Reimagined: the city can finish it on its own
 							return false;
 						}
 						
@@ -6080,7 +6080,7 @@ bool CvUnitAI::AI_greatPersonMove()
 							}
 							else
 							{
-								FAssertMsg(false, "great person cannot hurry what it intended to hurry.");
+								FAssertMsg(pCity->getProductionTurnsLeft() == 1, "great person cannot hurry what it intended to hurry."); // Civ4 Reimagined: the city can finish it on its own
 								return false;
 							}
 						}

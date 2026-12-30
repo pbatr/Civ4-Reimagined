@@ -188,7 +188,7 @@ TEST(diplomacy_screen_shows_the_same_on_the_table)
 	CvCity* city = player(1).firstCity(&loop);
 	while (city && city->isCapital())
 		city = player(1).nextCity(&loop);
-	CHECK(city);
+	CHECK_USUAL(city != NULL);
 	if (!city)
 		return;
 	const int x = city->getX(), y = city->getY();

@@ -82,6 +82,7 @@ static void checkForecasts(const char* era, int seed, int before, int turns, con
 				CvCity* city = p.getCity(id);
 				if (!city || !city->headOrderQueueNode())
 					continue;
+				city->AI_doTurn(); // An AI may move its citizens before its city grows.
 				CityForecast f;
 				f.population = city->getPopulation();
 				f.food = city->getFood();

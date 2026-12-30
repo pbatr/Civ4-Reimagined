@@ -154,7 +154,8 @@ void playTurns(int turns)
 			printf("\n");
 		}
 	}
-	CHECK_EQUAL(end, game.getGameTurn());
+	if (game.getGameState() == GAMESTATE_ON || !getenv("WORLD")) // Somebody may win in other worlds.
+		CHECK_EQUAL(end, game.getGameTurn());
 }
 
 // The game remembers how often it was loaded, which is the only wanted difference.
