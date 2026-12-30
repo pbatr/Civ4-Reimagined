@@ -23578,6 +23578,38 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 }
 
 
+// Civ4 Reimagined: The cities of others to which an event can spread its religion.
+// An event that isn't about a certain player means the cities of all others. In the original game, such an event was never possible.
+static void getOtherCitiesToConvert(const CvEventInfo& kEvent, const EventTriggeredData& kTriggeredData, std::vector<CvCity*>& apCities)
+{
+	if (NO_RELIGION == kTriggeredData.m_eReligion)
+	{
+		return;
+	}
+
+	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	{
+		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
+		if (NO_PLAYER != kTriggeredData.m_eOtherPlayer ? iPlayer != kTriggeredData.m_eOtherPlayer : (iPlayer == kTriggeredData.m_ePlayer || !kLoopPlayer.isAlive() || kLoopPlayer.isMinorCiv()))
+		{
+			continue;
+		}
+
+		int iLoop;
+		for (CvCity* pLoopCity = kLoopPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kLoopPlayer.nextCity(&iLoop))
+		{
+			if (!pLoopCity->isHasReligion(kTriggeredData.m_eReligion))
+			{
+				if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
+				{
+					apCities.push_back(pLoopCity);
+				}
+			}
+		}
+	}
+}
+
+
 bool CvPlayer::canDoEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredData) const
 {
 	if (eEvent == NO_EVENT)
@@ -23779,28 +23811,10 @@ bool CvPlayer::canDoEvent(EventTypes eEvent, const EventTriggeredData& kTriggere
 
 	if (kEvent.getConvertOtherCities() > 0)
 	{
-		bool bFoundValid = false;
-
-		if (NO_RELIGION != kTriggeredData.m_eReligion)
-		{
-			if (NO_PLAYER != kTriggeredData.m_eOtherPlayer)
-			{
-				int iLoop;
-				for (CvCity* pLoopCity = GET_PLAYER(kTriggeredData.m_eOtherPlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(kTriggeredData.m_eOtherPlayer).nextCity(&iLoop))
-				{
-					if (!pLoopCity->isHasReligion(kTriggeredData.m_eReligion))
-					{
-						if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
-						{
-							bFoundValid = true;
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		if (!bFoundValid)
+		// Civ4 Reimagined
+		std::vector<CvCity*> apCities;
+		getOtherCitiesToConvert(kEvent, kTriggeredData, apCities);
+		if (apCities.empty())
 		{
 			return false;
 		}
@@ -24395,23 +24409,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 
 	if (kEvent.getConvertOtherCities() > 0)
 	{
-		if (NO_RELIGION != pTriggeredData->m_eReligion)
-		{
-			if (NO_PLAYER != pTriggeredData->m_eOtherPlayer)
-			{
-				int iLoop;
-				for (CvCity* pLoopCity = GET_PLAYER(pTriggeredData->m_eOtherPlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(pTriggeredData->m_eOtherPlayer).nextCity(&iLoop))
-				{
-					if (!pLoopCity->isHasReligion(pTriggeredData->m_eReligion))
-					{
-						if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
-						{
-							apSpreadReligionCities.push_back(pLoopCity);
-						}
-					}
-				}
-			}
-		}
+		getOtherCitiesToConvert(kEvent, *pTriggeredData, apSpreadReligionCities); // Civ4 Reimagined
 	}
 
 	while ((int)apSpreadReligionCities.size() > kEvent.getConvertOtherCities())

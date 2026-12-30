@@ -13,6 +13,7 @@
 namespace
 {
 	TestEngine::UserInterface user;
+	std::set<std::string> conditions;
 
 	class TestInterface : public StubInterface
 	{
@@ -114,9 +115,10 @@ namespace
 				*result = score((int)(intptr_t)arguments[0], arguments[1] != NULL, arguments[2] != NULL);
 			if (function == "doCityCaptureGold")
 				*result = captureGold(*(CyCity*)arguments[0]);
-			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
-				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
+			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate")
 				*result = 0;
+			if (moduleName && std::string(moduleName) == PYRandomEventModule)
+				*result = conditions.count(function);
 			// These are the answers of BugGameUtils.py.
 			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
 				*result = 1;
@@ -298,6 +300,7 @@ int findType(const char* name)
 }
 
 TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+std::set<std::string>& TestEngine::fulfilledConditions() { return conditions; }
 
 void TestEngine::selectSomething()
 {
@@ -391,6 +394,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	}
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
+	conditions.clear();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
 	for (int i = 0; i < MAX_TEAMS; i++)

@@ -397,6 +397,8 @@ TEST(every_event_can_happen)
 	for (const char* era : {"ERA_CLASSICAL", "ERA_INDUSTRIAL"})
 	{
 		startGame(era, 3 + variant);
+		for (int i = 0; i < GC.getNumEventInfos(); i++)
+			TestEngine::fulfilledConditions().insert(GC.getEventInfo((EventTypes)i).getPythonCanDo());
 		playTurns(12);
 		for (int i = 0; i < 4; i++)
 			for (int j = 0; j < i; j++)
@@ -449,5 +451,165 @@ TEST(every_event_can_happen)
 		printf("%d of %d events happened\n", (int)happened.size(), (int)all.size());
 	for (const std::string& problem : TestEngine::textProblems())
 		failTest(__FILE__, __LINE__, problem);
-	CHECK(happened.size() * 10 > all.size() * 8);
+	CHECK(happened.size() * 10 > all.size() * 9);
+}
+
+// Roads everywhere, and everybody knows the whole world and each other
+static void connectEverybody()
+{
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+		{
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+			if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
+				GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
+		}
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (!plot->isWater() && !plot->isPeak())
+			plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+		for (int j = 0; j < 4; j++)
+			plot->setRevealed((TeamTypes)j, true, false, NO_TEAM, true);
+	}
+}
+
+static EventTriggeredData* aboutPlayers(const char* trigger, CvPlayerAI& player, PlayerTypes other)
+{
+	EventTriggeredData* data = player.addEventTriggered();
+	data->m_eTrigger = type<EventTriggerTypes>(trigger);
+	data->m_ePlayer = player.getID();
+	data->m_iTurn = GC.getGame().getGameTurn();
+	data->m_eOtherPlayer = other;
+	return data;
+}
+
+TEST(brothers_in_need_get_the_resource_of_the_event)
+{
+	startGame("ERA_CLASSICAL", 3);
+	playTurns(3);
+	connectEverybody();
+	CvPlayerAI& giver = GET_PLAYER((PlayerTypes)1);
+	CvPlayerAI& receiver = GET_PLAYER((PlayerTypes)2);
+	CHECK(giver.canTradeNetworkWith(receiver.getID()));
+	int gifts = 0;
+	const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo(type<EventTriggerTypes>("EVENTTRIGGER_BROTHERS_IN_NEED"));
+	for (int i = 0; i < trigger.getNumEvents(); i++)
+	{
+		const EventTypes event = (EventTypes)trigger.getEvent(i);
+		const BonusTypes bonus = (BonusTypes)GC.getEventInfo(event).getBonusGift();
+		if (bonus == NO_BONUS)
+			continue;
+		if (receiver.getNumAvailableBonuses(bonus) > 0)
+			continue; // no need
+		const int before = giver.getNumTradeableBonuses(bonus);
+		if (before < 2) // nobody gives away the only one
+		{
+			EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID());
+			CHECK(!giver.canDoEvent(event, *data));
+			giver.deleteEventTriggered(data->getID());
+			giver.getCapitalCity()->changeFreeBonus(bonus, 2 - before);
+		}
+		const int own = giver.getNumAvailableBonuses(bonus), deals = GC.getGame().getNumDeals();
+		EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID());
+		CHECK(giver.canDoEvent(event, *data));
+		giver.applyEvent(event, data->getID());
+		CHECK_EQUAL(deals + 1, GC.getGame().getNumDeals());
+		CHECK_EQUAL(1, receiver.getNumAvailableBonuses(bonus));
+		CHECK_EQUAL(own - 1, giver.getNumAvailableBonuses(bonus));
+		CHECK(!giver.canDoEvent(event, *aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID())));
+		gifts++;
+	}
+	CHECK_USUAL(gifts >= 4);
+	checkTotals("after the gifts");
+	playTurns(3);
+	checkTotals("later");
+}
+
+TEST(a_discovered_spy_can_cause_a_war)
+{
+	startGame("ERA_INDUSTRIAL", 4);
+	playTurns(2);
+	connectEverybody();
+	CvPlayerAI& spying = GET_PLAYER((PlayerTypes)1);
+	const EventTypes event = type<EventTypes>("EVENT_SPY_DISCOVERED_3");
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_SPY_DISCOVERED", spying, (PlayerTypes)2);
+	CHECK(!GET_TEAM((TeamTypes)1).isAtWar((TeamTypes)2));
+	CHECK(!spying.canDoEvent(event, *data)); // needs four cities, says Python
+	TestEngine::fulfilledConditions().insert("canDoSpyDiscovered3");
+	CHECK(spying.canDoEvent(event, *data));
+	const int freeUnits = spying.getBaseFreeUnits(), happyTurns = spying.getCapitalCity()->getHappinessTimer();
+	spying.applyEvent(event, data->getID());
+	CHECK(GET_TEAM((TeamTypes)1).isAtWar((TeamTypes)2));
+	CHECK_EQUAL(WARPLAN_LIMITED, GET_TEAM((TeamTypes)2).AI_getWarPlan((TeamTypes)1));
+	CHECK_EQUAL(freeUnits + GC.getEventInfo(event).getFreeUnitSupport(), spying.getBaseFreeUnits());
+	CHECK_EQUAL(happyTurns + GC.getEventInfo(event).getHappyTurns(), spying.getCapitalCity()->getHappinessTimer());
+	CHECK(!spying.canDoEvent(event, *aboutPlayers("EVENTTRIGGER_SPY_DISCOVERED", spying, (PlayerTypes)2))); // They already fight.
+	checkTotals("after the declaration of war");
+	playTurns(5);
+	checkTotals("later");
+}
+
+static int citiesWith(ReligionTypes religion, int first, int last)
+{
+	int result = 0;
+	for (int i = first; i <= last; i++)
+		result += GET_PLAYER((PlayerTypes)i).getHasReligionCount(religion);
+	return result;
+}
+
+// Nobody is named in these events, so the cities of all others count.
+TEST(events_about_nobody_spread_the_religion_to_all_others)
+{
+	const std::pair<const char*, const char*> EVENTS[] = {{"EVENTTRIGGER_PACIFIST_SAINT", "EVENT_PACIFIST_SAINT"},
+		{"EVENTTRIGGER_BLESSED_SEA_DONE", "EVENT_BLESSED_SEA_DONE_1"}, {"EVENTTRIGGER_NOBLE_KNIGHTS_DONE", "EVENT_NOBLE_KNIGHTS_DONE_2"}};
+	for (const auto& names : EVENTS)
+	{
+		startGame("ERA_MEDIEVAL", 5);
+		playTurns(2);
+		TestEngine::fulfilledConditions().insert("canApplyNobleKnightsDone2");
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+		const ReligionTypes religion = type<ReligionTypes>("RELIGION_JUDAISM");
+		int loop, own = 0, others = 0;
+		for (int i = 0; i < 4; i++)
+			for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			{
+				if (city->isHasReligion(religion))
+					city->setHasReligion(religion, false, false);
+				(i == 1 ? own : others) += !city->isHasReligion(religion);
+			}
+		const EventTypes event = type<EventTypes>(names.second);
+		const CvEventInfo& info = GC.getEventInfo(event);
+		const int ownBefore = citiesWith(religion, 1, 1), allBefore = citiesWith(religion, 0, 3);
+		EventTriggeredData* data = aboutPlayers(names.first, player, NO_PLAYER);
+		data->m_eReligion = religion;
+		CHECK(player.canDoEvent(event, *data));
+		player.applyEvent(event, data->getID());
+		const int ownNew = citiesWith(religion, 1, 1) - ownBefore, allNew = citiesWith(religion, 0, 3) - allBefore;
+		CHECK_EQUAL(std::min(own, info.getConvertOwnCities()), ownNew);
+		CHECK_EQUAL(std::min(others, info.getConvertOtherCities()), allNew - ownNew);
+		checkTotals(names.second);
+	}
+}
+
+TEST(events_about_somebody_spread_the_religion_only_to_them)
+{
+	startGame("ERA_MEDIEVAL", 6);
+	playTurns(2);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	const ReligionTypes religion = type<ReligionTypes>("RELIGION_JUDAISM");
+	int loop;
+	for (int i = 0; i < 4; i++)
+		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			if (city->isHasReligion(religion))
+				city->setHasReligion(religion, false, false);
+	const int before = citiesWith(religion, 0, 0) + citiesWith(religion, 3, 3), theirs = citiesWith(religion, 2, 2);
+	const EventTypes event = type<EventTypes>("EVENT_RABBI_1");
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_RABBI", player, (PlayerTypes)2);
+	data->m_eReligion = religion;
+	CHECK(player.canDoEvent(event, *data));
+	player.applyEvent(event, data->getID());
+	CHECK_EQUAL(before, citiesWith(religion, 0, 0) + citiesWith(religion, 3, 3));
+	CHECK(citiesWith(religion, 2, 2) > theirs);
+	checkTotals("after the event");
 }

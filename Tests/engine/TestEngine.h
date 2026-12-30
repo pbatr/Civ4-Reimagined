@@ -12,6 +12,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <set>
 
 namespace TestEngine
 {
@@ -64,6 +65,8 @@ namespace TestEngine
 		std::vector<std::wstring> news; // messages at the top of the screen
 	};
 	UserInterface& userInterface();
+	// The Python functions for random events that answer yes. All others answer no. A new game empties the list.
+	std::set<std::string>& fulfilledConditions();
 	// Selects a unit and a city of the active player, another one each turn. In a real game, something is always selected.
 	void selectSomething();
 
