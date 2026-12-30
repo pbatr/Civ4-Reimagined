@@ -65,6 +65,8 @@ def load_published():
             published[owner][m[2]] = known
             if m[4] and m[4] not in (m[2], "py" + m[2][0].upper() + m[2][1:]) and (m[3], m[2]) in methods:
                 problems.append(f"{m[2]} is published as {m[3]}::{m[4]}, not as {m[3]}::{m[2]}")
+            if m[4] and m[3] not in (owner, *bases.get(owner, [])):
+                problems.append(f"{m[2]} is published for {owner}, but belongs to {m[3]}")
 
     for file in (MOD / "Source").glob("*.cpp"):
         source = read_cpp(file)

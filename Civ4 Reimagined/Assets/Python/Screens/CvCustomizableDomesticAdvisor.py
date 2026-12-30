@@ -1747,6 +1747,20 @@ class CvCustomizableDomesticAdvisor:
 		else:
 			return self.objectNotPossible
 
+	def formatHundredths (self, iValue, szGoodIcon, szBadIcon):
+		"""Civ4 Reimagined: Resources give happiness and health in hundredths"""
+		if (iValue == 0):
+			return u""
+		szIcon = szGoodIcon
+		if (iValue < 0):
+			iValue = -iValue
+			szIcon = szBadIcon
+		if (iValue == 100):
+			return u"%s " % (szIcon)
+		if (iValue % 100 == 0):
+			return u"%d%s " % (iValue / 100, szIcon)
+		return u"%d.%02d%s " % (iValue / 100, iValue % 100, szIcon)
+
 	def calculateBonus (self, city, szKey, arg):
 		
 		# Determine the effects of the given bonus (health, happiness, commerce)
@@ -1754,21 +1768,8 @@ class CvCustomizableDomesticAdvisor:
 			return self.objectNotPossible
 		
 		szEffects = u""
-		iEffect = city.getBonusHappiness(arg)
-		if (iEffect == 1):
-			szEffects += u"%s " % (self.happyIcon)
-		elif (iEffect > 1):
-			szEffects += u"%d%s " % (iEffect, self.happyIcon)
-		elif (iEffect < 0):
-			szEffects += u"%d%s " % (-iEffect, self.unhappyIcon)
-		
-		iEffect = city.getBonusHealth(arg)
-		if (iEffect == 1):
-			szEffects += u"%s " % (self.healthIcon)
-		elif (iEffect > 1):
-			szEffects += u"%d%s " % (iEffect, self.healthIcon)
-		elif (iEffect < 0):
-			szEffects += u"%d%s " % (-iEffect, self.sickIcon)
+		szEffects += self.formatHundredths(city.getBonusHappiness(arg), self.happyIcon, self.unhappyIcon)
+		szEffects += self.formatHundredths(city.getBonusHealth(arg), self.healthIcon, self.sickIcon)
 		
 		for eYieldType in range(YieldTypes.NUM_YIELD_TYPES):
 			iEffect = city.getBonusYieldRateModifier(eYieldType, arg)
@@ -1778,6 +1779,8 @@ class CvCustomizableDomesticAdvisor:
 #				szEffects += u"%d%s " % (iEffect, self.yieldIcons[eYieldType])
 		
 		iNumBonuses = city.getNumBonuses(arg)
+		# Civ4 Reimagined: Corporations get less from resources that are rare in the empire
+		iBonusValue = city.getBonusValueTimes100(1)
 		if (self.bonusCorpYields.has_key(arg)):
 			yields = self.bonusCorpYields[arg]
 			for eYield in range(YieldTypes.NUM_YIELD_TYPES):
@@ -1785,7 +1788,7 @@ class CvCustomizableDomesticAdvisor:
 					iEffect = 0
 					for eCorp, iValue in yields[eYield].iteritems():
 						if (city.isActiveCorporation(eCorp)):
-							iEffect += iValue * iNumBonuses * self.corpMaintPercent / 100
+							iEffect += iValue * iNumBonuses * iBonusValue * self.corpMaintPercent / 10000
 					iEffect = (iEffect + 99) / 100
 					if (iEffect == 1):
 						szEffects += u"%s " % self.yieldIcons[eYield]
@@ -1799,7 +1802,7 @@ class CvCustomizableDomesticAdvisor:
 					iEffect = 0
 					for eCorp, iValue in commerces[eCommerce].iteritems():
 						if (city.isActiveCorporation(eCorp)):
-							iEffect += iValue * iNumBonuses * self.corpMaintPercent / 100
+							iEffect += iValue * iNumBonuses * iBonusValue * self.corpMaintPercent / 10000
 					iEffect = (iEffect + 99) / 100
 					if (iEffect == 1):
 						szEffects += u"%s " % self.commerceIcons[eCommerce]

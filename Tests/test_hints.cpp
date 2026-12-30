@@ -339,3 +339,72 @@ TEST(conscription_allows_two_drafts)
 	setCivic(0, "CIVIC_CONSCRIPTION");
 	CHECK_EQUAL(2, player(0).getMaxConscript() - before);
 }
+
+// "Production penalties for resource shortages are halved compared to health and happiness penalties."
+TEST(shortages_slow_production_half_as_much)
+{
+	start("ERA_CLASSICAL", "CIVILIZATION_CHINA");
+	CvCity* city = player(0).getCapitalCity();
+	const BonusTypes horse = type<BonusTypes>("BONUS_HORSE");
+	const UnitTypes chariot = type<UnitTypes>("UNIT_CHARIOT");
+	CHECK_EQUAL(0, city->getUnitProductionMultiplier(chariot));
+	city->changeFreeBonus(horse, 1);
+	int shortages = 0;
+	for (int population = 5; population <= 60; population += 5)
+	{
+		city->setPopulation(population);
+		player(0).updateBonusRatio(true);
+		const int value = city->getBonusValueTimes100(1);
+		shortages += value < 100;
+		CHECK_EQUAL((value + 100) / 2, city->getUnitProductionMultiplier(chariot));
+	}
+	CHECK(shortages > 0);
+}
+
+// "Cities with enough culture cannot be razed."
+TEST(cities_with_our_culture_cannot_be_razed)
+{
+	start();
+	player(1).found(14, 12);
+	CvCity* city = at(14, 12)->getPlotCity();
+	city->setPopulation(4);
+	player(0).acquireCity(city, true, false, true);
+	city = at(14, 12)->getPlotCity();
+	CHECK(city != NULL && city->getOwner() == player(0).getID());
+	city->setPopulation(3);
+	city->setCulture((PlayerTypes)1, 1000, false, false);
+	city->setCulture((PlayerTypes)0, 100, false, false);
+	CHECK(player(0).canRaze(city));
+	city->setPopulation(5); // too big
+	CHECK(!player(0).canRaze(city));
+	city->setPopulation(3);
+	city->setCulture((PlayerTypes)0, 1000, false, false);
+	CHECK(!player(0).canRaze(city));
+}
+
+struct Fighter : CvUnit
+{
+	static void strike(CvUnit* unit, CvPlot* plot) { (unit->*&Fighter::airStrike)(plot); }
+};
+
+// "Fighters and Jet Fighters can destroy units!"
+TEST(fighters_destroy_units)
+{
+	for (const char* name : {"UNIT_FIGHTER", "UNIT_JET_FIGHTER"})
+	{
+		start("ERA_MODERN");
+		team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+		CvUnit* target = unit(1, "UNIT_FRIGATE", 8, 0);
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+			GC.getMap().plotByIndex(i)->changeVisibilityCount((TeamTypes)0, 1, NO_INVISIBLE, true);
+		int strikes = 0;
+		while (!target->isDead() && strikes < 20)
+		{
+			CvUnit* fighter = unit(0, name, 5, 5);
+			CHECK(fighter->canMoveInto(at(8, 0), true));
+			Fighter::strike(fighter, at(8, 0));
+			strikes++;
+		}
+		CHECK(target->isDead());
+	}
+}
