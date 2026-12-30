@@ -59,6 +59,7 @@ public:
 	bool canAirPatrol(CyPlot* pPlot);
 	bool canSeaPatrol(CyPlot* pPlot);
 	bool canHeal(CyPlot* pPlot);
+	int healTurns(CyPlot* pPlot); // Civ4 Reimagined
 	bool canSentry(CyPlot* pPlot);
 
 	bool canAirlift(CyPlot* pPlot);

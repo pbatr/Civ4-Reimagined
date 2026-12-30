@@ -18,6 +18,8 @@ import re
 import subprocess
 import sys
 
+import check_calls
+import check_names
 import check_python
 import check_strategies
 import check_texts
@@ -154,7 +156,7 @@ def main():
         if link.returncode != 0:
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
-    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_strategies.main()])
+    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_names.main(), check_calls.main(), check_strategies.main()])
     passed = run_program(program, only)
     if MODE == "coverage":
         write_coverage_report(program)

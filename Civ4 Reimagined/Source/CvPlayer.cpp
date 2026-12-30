@@ -13053,6 +13053,7 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 		if (pNewCapitalCity != NULL)
 		{
 			pNewCapitalCity->updateCommerce();
+			pNewCapitalCity->checkRailroadBoost(); // Civ4 Reimagined
 
 			pNewCapitalCity->setInfoDirty(true);
 		}
@@ -14333,6 +14334,12 @@ PlayerTypes CvPlayer::getParent() const
 void CvPlayer::setParent(PlayerTypes eParent)
 {
 	m_eParent = eParent;
+}
+
+// Civ4 Reimagined: helps a colony after its independence, see splitEmpire()
+int CvPlayer::getFormerColonyCommerceModifier() const
+{
+	return (getParent() != NO_PLAYER) ? 100 : 0;
 }
 
 TeamTypes CvPlayer::getTeam() const
@@ -18542,7 +18549,7 @@ int CvPlayer::getEspionageMissionBaseCost(EspionageMissionTypes eMission, Player
 					int iCurrent = GET_PLAYER(eTargetPlayer).getHasReligionCount(eCurrentReligion);
 					int iNew = GET_PLAYER(eTargetPlayer).getHasReligionCount(eReligion);
 					int iCitiesTarget = GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getTargetNumCities();
-					FAssert(iCurrent > 0 && iNew > 0);
+					// Civ4 Reimagined: both can be 0, if the last city with it is lost or only an ally has it
 					iMissionCost *= std::max(iCurrent, iNew) + iCitiesTarget;
 					iMissionCost /= iNew + iCitiesTarget;
 				}
@@ -25682,7 +25689,7 @@ bool CvPlayer::splitEmpire(int iAreaId)
 		
 		for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 		{
-			GET_PLAYER(eNewPlayer).changeCommerceRateModifier((CommerceTypes)iI, 100);
+			GET_PLAYER(eNewPlayer).changeCommerceRateModifier((CommerceTypes)iI, GET_PLAYER(eNewPlayer).getFormerColonyCommerceModifier());
 		}
 
 		GET_TEAM(getTeam()).assignVassal(GET_PLAYER(eNewPlayer).getTeam(), false);
@@ -27202,7 +27209,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 	case TRADE_RESOURCES:
 		if (bOffer)
 		{	
-			int iNumResources = GET_PLAYER(eOtherPlayer).getNumTradeableBonuses((BonusTypes)zTradeData.m_iData) + getBonusImport((BonusTypes)zTradeData.m_iData); // Civ4 Reimagined
+			int iNumResources = GET_PLAYER(eOtherPlayer).getNumAvailableBonuses((BonusTypes)zTradeData.m_iData); // Civ4 Reimagined: with the imported ones
 			if (bShowingCurrent)
 			{
 				++iNumResources;
@@ -27230,7 +27237,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 			}
 			if (NULL != pCity)
 			{
-				if (pCity->getLiberationPlayer(false) == eOtherPlayer)
+				if (pCity->getLiberationPlayer(false) == (bOffer ? getID() : eOtherPlayer)) // Civ4 Reimagined
 				{
 					szString.Format(L"%s (%s)", pCity->getName().GetCString(), gDLL->getText("TXT_KEY_LIBERATE_CITY").GetCString());
 				}
@@ -28661,7 +28668,7 @@ void CvPlayer::checkWarPeaceEurekas()
 		const ReligionTypes ourStateReligion = getStateReligion();
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			if (!GET_PLAYER((PlayerTypes)iI).isBarbarian())
+			if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 			{
 				if (GET_TEAM(getTeam()).isAtWar(GET_PLAYER((PlayerTypes)iI).getTeam()))
 				{
@@ -28682,7 +28689,7 @@ void CvPlayer::checkWarPeaceEurekas()
 		const IdeologyTypes ourIdeology = getIdeology();
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			if (!GET_PLAYER((PlayerTypes)iI).isBarbarian())
+			if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 			{
 				if (GET_TEAM(getTeam()).isAtWar(GET_PLAYER((PlayerTypes)iI).getTeam()))
 				{

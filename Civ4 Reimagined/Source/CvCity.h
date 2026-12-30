@@ -164,6 +164,7 @@ public:
 	int getFeatureCommerce(CommerceTypes eIndex) const; // Civ4 Reimagined
 	
 	//Civ4 Reimagined
+	void checkRailroadBoost(); // Civ4 Reimagined
 	void processBonus(BonusTypes eBonus, int iChange, bool bChangeValue = true, bool YieldModifier = true);
 	void processBuilding(BuildingTypes eBuilding, int iChange, bool bObsolete = false);
 	void processProcess(ProcessTypes eProcess, int iChange);
@@ -808,7 +809,7 @@ public:
 	int getAdditionalCommerceBySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;				// Exposed to Python
 	int getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;		// Exposed to Python
 	int getAdditionalBaseCommerceRateBySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;		// Exposed to Python
-	int getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;
+	int getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1, bool bFree = false) const;
 // BUG - Specialist Additional Commerce - end
 
 	int getReligionCommerce(CommerceTypes eIndex) const;																				// Exposed to Python
@@ -820,6 +821,8 @@ public:
 	int getCorporationCommerce(CommerceTypes eIndex) const;																				// Exposed to Python
 	int getCorporationCommerceByCorporation(CommerceTypes eIndex, CorporationTypes eCorporation) const;			// Exposed to Python
 	int getCorporationYield(YieldTypes eIndex) const;																				// Exposed to Python
+	int countCorporationBonuses(CorporationTypes eCorporation, bool bHeadquarters) const; // Civ4 Reimagined
+	int calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const; // Civ4 Reimagined
 	int getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const;			// Exposed to Python
 	void updateCorporation();
 	void updateCorporationCommerce(CommerceTypes eIndex);

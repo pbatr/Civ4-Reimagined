@@ -149,8 +149,24 @@ static std::string changeSomething()
 	const std::vector<CvCity*> cities = allCities();
 	CvCity* city = cities[upTo((int)cities.size())];
 	CvPlayerAI& p = player(cities[upTo((int)cities.size())]->getOwner());
-	switch (upTo(46))
+	switch (upTo(47))
 	{
+	case 46:
+	{
+		const VoteSourceTypes source = type<VoteSourceTypes>("DIPLOVOTE_POPE");
+		if (p.getStateReligion() == NO_RELIGION)
+			return "nothing";
+		GC.getGame().setVoteSourceReligion(source, p.getStateReligion(), false);
+		for (int i = 0; i < GC.getNumVoteInfos(); i++)
+			if (GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source) && GC.getVoteInfo((VoteTypes)i).isSecretaryGeneral())
+			{
+				VoteTriggeredData election = VoteTriggeredData();
+				election.eVoteSource = source;
+				election.kVoteOption.eVote = (VoteTypes)i;
+				GC.getGame().setVoteOutcome(election, (PlayerVoteTypes)p.getTeam());
+			}
+		return "new Pope";
+	}
 	case 36: case 37: case 38:
 	{
 		if (!p.canSplitEmpire())
@@ -465,6 +481,8 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes,
 	recalculate("", NULL);
 	for (int i = 0; i < changes; i++)
 	{
+		if (i % 5 == 4)
+			showExplanations();
 		const std::string change = changeSomething();
 		if (getenv("SHOW_TURNS"))
 		{
@@ -491,6 +509,8 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes,
 	GC.getGame().setAIAutoPlay(10000); // isn't saved
 	for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		GC.getGame().setVictoryValid((VictoryTypes)i, false);
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+		player(i).changeGold(1000); // Some of them would go bankrupt.
 	playTurns(5);
 	checkSight("some turns later");
 	checkTotals("some turns later");

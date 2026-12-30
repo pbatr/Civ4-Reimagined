@@ -179,6 +179,12 @@ bool CyUnit::canSeaPatrol(CyPlot* pPlot)
 	return m_pUnit ? m_pUnit->canSeaPatrol(pPlot->getPlot()) : false;
 }
 
+// Civ4 Reimagined
+int CyUnit::healTurns(CyPlot* pPlot)
+{
+	return (m_pUnit && pPlot && pPlot->getPlot()) ? m_pUnit->healTurns(pPlot->getPlot()) : 0;
+}
+
 bool CyUnit::canHeal(CyPlot* pPlot)
 {
 	return m_pUnit ? m_pUnit->canHeal(pPlot->getPlot()) : false;

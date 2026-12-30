@@ -6998,7 +6998,7 @@ void CvGameTextMgr::parseFreeSpecialistHelp(CvWStringBuffer &szHelpString, const
 
 			for (int iI = 0; iI < NUM_COMMERCE_TYPES; ++iI)
 			{
-				aiCommerces[iI] = iNumSpecialists * GET_PLAYER(kCity.getOwnerINLINE()).specialistCommerce(eSpecialist, ((CommerceTypes)iI));
+				aiCommerces[iI] = kCity.getAdditionalBaseCommerceRateBySpecialistImpl((CommerceTypes)iI, eSpecialist, iNumSpecialists, true); // Civ4 Reimagined
 			}
 
 			CvWStringBuffer szCommerceString;
@@ -7021,7 +7021,7 @@ void CvGameTextMgr::parseFreeSpecialistHelp(CvWStringBuffer &szHelpString, const
 			}
 
 			// Civ4 Reimagined
-			const int iHappiness = GET_PLAYER(kCity.getOwnerINLINE()).getExtraSpecialistHappiness(eSpecialist);
+			const int iHappiness = GC.getSpecialistInfo(eSpecialist).getHappiness() + GET_PLAYER(kCity.getOwnerINLINE()).getExtraSpecialistHappiness(eSpecialist);
 			if (iHappiness > 0)
 			{
 				if (!szYield.isEmpty() || !szCommerceString.isEmpty())
@@ -8528,6 +8528,14 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 			szHelpText.append(NEWLINE);
 			// Use absolute value with unhappy face
 			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_IMPROVEMENT_RADIUS_HAPPINESS", abs(iHappiness), ((iHappiness > 0) ? gDLL->getSymbolID(HAPPY_CHAR) : gDLL->getSymbolID(UNHAPPY_CHAR)), GC.getImprovementInfo((ImprovementTypes)iI).getDescription()));
+		}
+
+		// Culture for the plot of the improvement
+		const int iCulture = GC.getCivicInfo(eCivic).getRadiusImprovementCommerceChanges(iI, COMMERCE_CULTURE);
+		if (iCulture != 0)
+		{
+			szHelpText.append(NEWLINE);
+			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_IMPROVEMENT_PLOT_CULTURE", iCulture, GC.getCommerceInfo(COMMERCE_CULTURE).getChar(), GC.getImprovementInfo((ImprovementTypes)iI).getDescription()));
 		}
 	}
 
@@ -10634,7 +10642,7 @@ void CvGameTextMgr::setBuildingHelpActual(CvWStringBuffer &szBuffer, BuildingTyp
 
 		if (kBuilding.getGreatPeopleRateChange() != 0)
 		{
-			szTempBuffer.Format(L", %s%d%c", ((kBuilding.getGreatPeopleRateChange() > 0) ? "+" : ""), kBuilding.getGreatPeopleRateChange(), gDLL->getSymbolID(GREAT_PEOPLE_CHAR));
+			szTempBuffer.Format(L", %s%d%c", ((kBuilding.getGreatPeopleRateChange() > 0) ? L"+" : L""), kBuilding.getGreatPeopleRateChange(), gDLL->getSymbolID(GREAT_PEOPLE_CHAR));
 			szBuffer.append(szTempBuffer);
 
 			if (kBuilding.getGreatPeopleUnitClass() != NO_UNITCLASS)
@@ -12384,7 +12392,7 @@ void CvGameTextMgr::buildBuildingRequiresString(CvWStringBuffer& szBuffer, Build
 		// Civ4 Reimagined
 		if (kBuilding.getPlotTypeFatCross() == (TerrainTypes)GC.getInfoTypeForString("TERRAIN_PEAK"))
 		{
-			if ((pCity == NULL) || (pCity->getNumPlotTypesInFatCross(PLOT_PEAK) < 1))
+			if ((pCity == NULL) || (pCity->getNumPlotTypesInFatCross(PLOT_PEAK, false) < 1))
 			{
 				szBuffer.append(NEWLINE);
 				szBuffer.append(gDLL->getText("TXT_KEY_BUILDING_REQUIRES_PEAK_IN_FATCROSS"));
@@ -14350,7 +14358,7 @@ void CvGameTextMgr::setReligionHelpCity(CvWStringBuffer &szBuffer, ReligionTypes
 				szBuffer.append(L", ");
 			}
 
-			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? "+" : "", iYield, GC.getYieldInfo((YieldTypes)iI).getChar());
+			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? L"+" : L"", iYield, GC.getYieldInfo((YieldTypes)iI).getChar());
 			szBuffer.append(szTempBuffer);
 			bHandled = true;
 		}
@@ -14708,39 +14716,16 @@ void CvGameTextMgr::setCorporationHelpCity(CvWStringBuffer &szBuffer, Corporatio
 		}
 	}
 
-	int iNumResources = 0;
-	for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-	{
-		BonusTypes eBonus = (BonusTypes)kCorporation.getPrereqBonus(i);
-		if (NO_BONUS != eBonus)
-		{
-			iNumResources += pCity->getNumBonuses(eBonus);
-		}
-	}
-	
-	// Civ4 Reimagined
-	if (kCorporation.isSlaves())
-	{
-		iNumResources += GET_PLAYER(pCity->getOwnerINLINE()).getNumSlaveUnits();
-	}
-
-	// Civ4 Reimagined
-	if (GET_PLAYER(pCity->getOwnerINLINE()).hasHeadquarters(eCorporation) || (bForceCorporation && iNumResources > 0))
-	{
-		iNumResources += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-	}
+	// Civ4 Reimagined: the same as in the city. A corporation that isn't founded yet would get its headquarters here.
+	const bool bHeadquarters = GET_PLAYER(pCity->getOwnerINLINE()).hasHeadquarters(eCorporation) || (bForceCorporation && !GC.getGameINLINE().isCorporationFounded(eCorporation));
+	const int iNumResources = pCity->countCorporationBonuses(eCorporation, bHeadquarters);
 
 	bool bActive = (pCity->isActiveCorporation(eCorporation) || (bForceCorporation && iNumResources > 0));
-	
+
 	bool bHandled = false;
 	for (int i = 0; i < NUM_YIELD_TYPES; ++i)
 	{
-		int iYield = 0;
-
-		if (bActive)
-		{
-			iYield += (kCorporation.getYieldProduced(i) * iNumResources * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 100;
-		}
+		const int iYield = bActive ? pCity->calculateCorporationOutput(kCorporation.getYieldProduced(i), iNumResources) : 0;
 
 		if (iYield != 0)
 		{
@@ -14750,22 +14735,15 @@ void CvGameTextMgr::setCorporationHelpCity(CvWStringBuffer &szBuffer, Corporatio
 			}
 
 			CvWString szTempBuffer;
-			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? "+" : "", (iYield + 99) / 100, GC.getYieldInfo((YieldTypes)i).getChar());
+			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? L"+" : L"", iYield, GC.getYieldInfo((YieldTypes)i).getChar());
 			szBuffer.append(szTempBuffer);
 			bHandled = true;
 		}
 	}
 
-	bHandled = false;
 	for (int i = 0; i < NUM_COMMERCE_TYPES; ++i)
 	{
-		int iCommerce = 0;
-		
-		if (bActive)
-		{
-			const int iNormalizedCountTimes100 = GET_PLAYER(pCity->getOwnerINLINE()).getBonusValueTimes100(1) * iNumResources;
-			iCommerce += (kCorporation.getCommerceProduced(i) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
-		}
+		const int iCommerce = bActive ? pCity->calculateCorporationOutput(kCorporation.getCommerceProduced(i), iNumResources) : 0;
 
 		if (iCommerce != 0)
 		{
@@ -14775,7 +14753,7 @@ void CvGameTextMgr::setCorporationHelpCity(CvWStringBuffer &szBuffer, Corporatio
 			}
 
 			CvWString szTempBuffer;
-			szTempBuffer.Format(L"%s%d%c", iCommerce > 0 ? "+" : "", (iCommerce + 99) / 100, GC.getCommerceInfo((CommerceTypes)i).getChar());
+			szTempBuffer.Format(L"%s%d%c", iCommerce > 0 ? L"+" : L"", iCommerce, GC.getCommerceInfo((CommerceTypes)i).getChar());
 			szBuffer.append(szTempBuffer);
 			bHandled = true;
 		}
@@ -17634,7 +17612,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	// Civ4 Reimagined
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
-		iSpecialistCommerce += city.getSpecialistCount((SpecialistTypes)iI) * owner.getSpecialistCommerceChange((SpecialistTypes)iI, eCommerceType);
+		iSpecialistCommerce += (city.getSpecialistCount((SpecialistTypes)iI) + city.getFreeSpecialistCount((SpecialistTypes)iI)) * owner.getSpecialistCommerceChange((SpecialistTypes)iI, eCommerceType);
 	}
 
 	if (0 != iSpecialistCommerce)
@@ -17671,7 +17649,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	}
 	
 	// Civ4 Reimagined: Gold for happiness resource
-	int iGoldForHappinessBonus = city.getGoldForHappinessBonus();
+	int iGoldForHappinessBonus = (city.isCapital() && !owner.isNoCapital()) ? city.getGoldForHappinessBonus() : 0;
 	if (eCommerceType == COMMERCE_GOLD && iGoldForHappinessBonus != 0)
 	{
 		CvWString szTechValueString = CvWString::format(L"%d.%02d", iGoldForHappinessBonus/100, iGoldForHappinessBonus%100);
@@ -17756,7 +17734,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	int iFatcrossPeakCulture = owner.getFatcrossPeakCulture();
 	if (eCommerceType == COMMERCE_CULTURE && iFatcrossPeakCulture > 0)
 	{
-		if (city.getNumPlotTypesInFatCross(PLOT_PEAK) > 0)
+		if (city.getNumPlotTypesInFatCross(PLOT_PEAK, false) > 0)
 		{
 			CvWString szRate = CvWString::format(L"%d.%02d", iFatcrossPeakCulture/100, iFatcrossPeakCulture%100);
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_UNIQUE_POWER_COMMERCE", szRate.GetCString(), info.getChar()));
@@ -17905,6 +17883,15 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 		iModifier += iUniquePowerMod;
 	}
 	
+	// Civ4 Reimagined: Former colonies
+	int iFormerColonyMod = owner.getFormerColonyCommerceModifier();
+	if (0 != iFormerColonyMod)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_COMMERCE_FORMER_COLONY", iFormerColonyMod, info.getChar()));
+		szBuffer.append(NEWLINE);
+		iModifier += iFormerColonyMod;
+	}
+
 	int iModYield = (iModifier * iBaseCommerceRate) / 100;
 
 	int iProductionToCommerce = city.getProductionToCommerceModifier(eCommerceType) * city.getYieldRate(YIELD_PRODUCTION);
@@ -18585,7 +18572,7 @@ void CvGameTextMgr::buildCityBillboardIconString( CvWStringBuffer& szBuffer, CvC
 
 			if (iDefenseModifier != 0)
 			{
-				szBuffer.append(CvWString::format(L" %c:%s%d%%", gDLL->getSymbolID(DEFENSE_CHAR), ((iDefenseModifier > 0) ? "+" : ""), iDefenseModifier));
+				szBuffer.append(CvWString::format(L" %c:%s%d%%", gDLL->getSymbolID(DEFENSE_CHAR), ((iDefenseModifier > 0) ? L"+" : L""), iDefenseModifier));
 			}
 		}
 	}
@@ -19735,7 +19722,7 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 					{
 						iNewMod += (GET_PLAYER(pCity->getOwnerINLINE())).getColonyTradeModifier();
 					}
-					else
+					else if (GET_TEAM(pOtherCity->getTeam()).isVassal(pCity->getTeam())) // Civ4 Reimagined
 					{
 						iNewMod += (GET_PLAYER(pCity->getOwnerINLINE())).getLiberatedColonyTradeRouteModifier();
 					}

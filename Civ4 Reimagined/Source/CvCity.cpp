@@ -4236,6 +4236,17 @@ int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) cons
 }
 
 
+// Civ4 Reimagined: 2 coal in the capital boost Railroad
+void CvCity::checkRailroadBoost()
+{
+	const TechTypes eRailroad = (TechTypes)GC.getInfoTypeForString("TECH_RAILROAD");
+	if (isCapital() && !GET_TEAM(getTeam()).isTechBoosted(eRailroad) && getNumBonuses((BonusTypes)GC.getInfoTypeForString("BONUS_COAL")) > 1)
+	{
+		GET_TEAM(getTeam()).setTechBoosted(eRailroad, getOwnerINLINE(), true);
+	}
+}
+
+
 // Civ4 Reimagined: Quantifiable Resource System
 void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, bool bYieldModifier)
 {
@@ -4254,12 +4265,9 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, boo
 	}
 
 	// Civ4 Reimagined
-	if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_RAILROAD")))
+	if (eBonus == GC.getInfoTypeForString("BONUS_COAL"))
 	{
-		if (eBonus == GC.getInfoTypeForString("BONUS_COAL") && iNewCount > 1)
-		{
-			GET_TEAM(getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_RAILROAD"), getOwnerINLINE(), true);
-		}
+		checkRailroadBoost();
 	}
 	
 	if (bChangeValue)
@@ -6605,7 +6613,13 @@ int CvCity::getAdditionalGreatPeopleRateModifierByBuilding(BuildingTypes eBuildi
  */
 int CvCity::getAdditionalGreatPeopleRateBySpecialist(SpecialistTypes eSpecialist, int iChange) const
 {
-	int iRate = getBaseGreatPeopleRate();
+	// Civ4 Reimagined
+	if (GET_PLAYER(getOwnerINLINE()).isNoGreatPeople())
+	{
+		return 0;
+	}
+
+	int iRate = getGreatPeopleRateWithoutModifier(); // Civ4 Reimagined: with the points from unique powers
 	int iModifier = getTotalGreatPeopleRateModifier();
 	int iExtraRate = GET_PLAYER(getOwnerINLINE()).getAdditionalBaseGreatPeopleRateBySpecialist(eSpecialist, iChange);
 
@@ -10054,7 +10068,8 @@ int CvCity::getAdditionalBaseYieldRateBySpecialist(YieldTypes eIndex, Specialist
 	FAssertMsg(eSpecialist < GC.getNumSpecialistInfos(), "eSpecialist expected to be < GC.getNumSpecialistInfos()");
 	
 	CvSpecialistInfo& kSpecialist = GC.getSpecialistInfo(eSpecialist);
-	return iChange * (kSpecialist.getYieldChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYield(eSpecialist, eIndex));
+	return iChange * (kSpecialist.getYieldChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYield(eSpecialist, eIndex))
+		+ getExtraSpecialistThresholdYield(eIndex, 0, iChange) - getExtraSpecialistThresholdYield(eIndex); // Civ4 Reimagined
 }
 // BUG - Specialist Additional Yield - end
 
@@ -10862,7 +10877,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	// Civ4 Reimagined
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
-		iBaseCommerceRate += 100 * (getSpecialistCount((SpecialistTypes)iI) * GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange((SpecialistTypes)iI, eIndex));
+		iBaseCommerceRate += 100 * ((getSpecialistCount((SpecialistTypes)iI) + getFreeSpecialistCount((SpecialistTypes)iI)) * GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange((SpecialistTypes)iI, eIndex));
 	}
 	
 	// Civ4 Reimagined: Research per culture
@@ -11294,7 +11309,7 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
 		{
 			if (kBuilding.getFreeSpecialistCount((SpecialistTypes)iI) != 0)
 			{
-				iExtraRate += getAdditionalBaseCommerceRateBySpecialistImpl(eIndex, (SpecialistTypes)iI, kBuilding.getFreeSpecialistCount((SpecialistTypes)iI));
+				iExtraRate += getAdditionalBaseCommerceRateBySpecialistImpl(eIndex, (SpecialistTypes)iI, kBuilding.getFreeSpecialistCount((SpecialistTypes)iI), true);
 			}
 		}
 	}
@@ -11405,15 +11420,22 @@ int CvCity::getAdditionalCommerceBySpecialist(CommerceTypes eIndex, SpecialistTy
  */
 int CvCity::getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
 {
-	int iExtraRate = getAdditionalBaseCommerceRateBySpecialist(eIndex, eSpecialist, iChange);
-	if (iExtraRate == 0)
+	int iExtraRateTimes100 = 100 * getAdditionalBaseCommerceRateBySpecialist(eIndex, eSpecialist, iChange);
+	// Civ4 Reimagined: More culture can also mean more research
+	const int iResearchPerCulture = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
+	if (eIndex == COMMERCE_RESEARCH && iResearchPerCulture != 0)
+	{
+		const int iCultureTimes100 = getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE) / 100;
+		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100BySpecialist(COMMERCE_CULTURE, eSpecialist, iChange)) / 100 - iCultureTimes100 / 100);
+	}
+	if (iExtraRateTimes100 == 0)
 	{
 		return 0;
 	}
 
 	int iRateTimes100 = getBaseCommerceRateTimes100(eIndex);
 	int iModifier = getTotalCommerceRateModifier(eIndex);
-	int iExtraTimes100 = (iModifier * (100 * iExtraRate + iRateTimes100) / 100) - (iModifier * iRateTimes100 / 100);
+	int iExtraTimes100 = (iModifier * (iExtraRateTimes100 + iRateTimes100) / 100) - (iModifier * iRateTimes100 / 100);
 
 	return iExtraTimes100;
 }
@@ -11442,7 +11464,7 @@ int CvCity::getAdditionalBaseCommerceRateBySpecialist(CommerceTypes eIndex, Spec
 /*
  * Returns the additional base commerce rate that changing the number of given specialists will provide/remove.
  */
-int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
+int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange, bool bFree) const
 {
 	FAssertMsg(eIndex >= 0, "eIndex expected to be >= 0");
 	FAssertMsg(eIndex < NUM_COMMERCE_TYPES, "eIndex expected to be < NUM_COMMERCE_TYPES");
@@ -11451,7 +11473,15 @@ int CvCity::getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, 
 
 	CvSpecialistInfo& kSpecialist = GC.getSpecialistInfo(eSpecialist);
 
-	return iChange * (kSpecialist.getCommerceChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraCommerce(eIndex));
+	int iCommerce = kSpecialist.getCommerceChange(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistExtraCommerce(eIndex) + GET_PLAYER(getOwnerINLINE()).getSpecialistCommerceChange(eSpecialist, eIndex);
+
+	// Civ4 Reimagined: great people and free specialists
+	if ((bFree || !kSpecialist.isVisible()) && isCapital())
+	{
+		iCommerce += GET_PLAYER(getOwnerINLINE()).getGreatPeopleExtraCommerceInCapital(eIndex);
+	}
+
+	return iChange * iCommerce;
 }
 // BUG - Specialist Additional Commerce - end
 
@@ -11563,6 +11593,47 @@ int CvCity::getCorporationCommerce(CommerceTypes eIndex) const
 }
 
 
+// Civ4 Reimagined: 0 if the corporation has nothing to work with in this city
+int CvCity::countCorporationBonuses(CorporationTypes eCorporation, bool bHeadquarters) const
+{
+	const CvCorporationInfo& kCorporation = GC.getCorporationInfo(eCorporation);
+	int iBonusCount = 0;
+	for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
+	{
+		const BonusTypes eBonus = (BonusTypes)kCorporation.getPrereqBonus(i);
+		if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
+		{
+			iBonusCount += getNumBonuses(eBonus);
+		}
+	}
+
+	if (iBonusCount == 0)
+	{
+		return 0;
+	}
+
+	if (kCorporation.isSlaves())
+	{
+		iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
+	}
+
+	if (bHeadquarters)
+	{
+		iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
+	}
+
+	return iBonusCount;
+}
+
+// Civ4 Reimagined: yield or commerce of a corporation, rounded up. Every resource counts with the value of a single one.
+int CvCity::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const
+{
+	const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
+	const int iOutput = (iProducedPerBonusTimes100 * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+
+	return (iOutput + 99) / 100;
+}
+
 int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const
 {
 	FAssertMsg(eIndex >= 0, "eIndex expected to be >= 0");
@@ -11570,38 +11641,12 @@ int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes
 	FAssertMsg(eCorporation >= 0, "eCorporation expected to be >= 0");
 	FAssertMsg(eCorporation < GC.getNumCorporationInfos(), "GC.getNumCorporationInfos expected to be >= 0");
 
-	int iYield = 0;
-
-	if (isActiveCorporation(eCorporation) && !isDisorder())
+	if (!isActiveCorporation(eCorporation) || isDisorder())
 	{
-		int iBonusCount = 0; // Civ4 Reimagined
-		for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-		{
-			BonusTypes eBonus = (BonusTypes)GC.getCorporationInfo(eCorporation).getPrereqBonus(i);
-			if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
-			{
-				iBonusCount += getNumBonuses(eBonus);
-			}
-		}
-		
-		// Civ4 Reimagined
-		if (GC.getCorporationInfo(eCorporation).isSlaves())
-		{
-			iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
-		}
-
-		// Civ4 Reimagined
-		if (GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation))
-		{
-			iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-		}
-
-		const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
-		
-		iYield += (GC.getCorporationInfo(eCorporation).getYieldProduced(eIndex) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+		return 0;
 	}
 
-	return (iYield + 99) / 100;
+	return calculateCorporationOutput(GC.getCorporationInfo(eCorporation).getYieldProduced(eIndex), countCorporationBonuses(eCorporation, GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation)));
 }
 
 int CvCity::getCorporationCommerceByCorporation(CommerceTypes eIndex, CorporationTypes eCorporation) const
@@ -11611,38 +11656,12 @@ int CvCity::getCorporationCommerceByCorporation(CommerceTypes eIndex, Corporatio
 	FAssertMsg(eCorporation >= 0, "eCorporation expected to be >= 0");
 	FAssertMsg(eCorporation < GC.getNumCorporationInfos(), "GC.getNumCorporationInfos expected to be >= 0");
 
-	int iCommerce = 0;
-
-	if (isActiveCorporation(eCorporation) && !isDisorder())
+	if (!isActiveCorporation(eCorporation) || isDisorder())
 	{
-		int iBonusCount = 0; // Civ4 Reimagined
-		for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-		{
-			BonusTypes eBonus = (BonusTypes)GC.getCorporationInfo(eCorporation).getPrereqBonus(i);
-			if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
-			{
-				iBonusCount += getNumBonuses(eBonus);
-			}
-		}
-		
-		// Civ4 Reimagined
-		if (GC.getCorporationInfo(eCorporation).isSlaves())
-		{
-			iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
-		}
-
-		// Civ4 Reimagined
-		if (GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation))
-		{
-			iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-		}
-
-		const int iNormalizedCountTimes100 = getBonusValueTimes100(iBonusCount) * iBonusCount;
-		
-		iCommerce += (GC.getCorporationInfo(eCorporation).getCommerceProduced(eIndex) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+		return 0;
 	}
 
-	return (iCommerce + 99) / 100;
+	return calculateCorporationOutput(GC.getCorporationInfo(eCorporation).getCommerceProduced(eIndex), countCorporationBonuses(eCorporation, GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation)));
 }
 
 void CvCity::updateCorporationCommerce(CommerceTypes eIndex)

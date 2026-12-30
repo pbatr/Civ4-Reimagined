@@ -9420,6 +9420,16 @@ void CvPlot::doCulture()
 	int iGarrison;
 	int iCityStrength;
 
+	// Civ4 Reimagined: culture for the plots of some improvements (forts with Vassalage)
+	if (isOwned() && getImprovementType() != NO_IMPROVEMENT)
+	{
+		const int iImprovementCulture = GET_PLAYER(getOwnerINLINE()).getRadiusImprovementCommerceChange(getImprovementType(), COMMERCE_CULTURE);
+		if (iImprovementCulture != 0)
+		{
+			changeCulture(getOwnerINLINE(), iImprovementCulture, false); // updateCulture follows below
+		}
+	}
+
 	pCity = getPlotCity();
 
 	if (pCity != NULL)
@@ -10317,28 +10327,30 @@ bool CvPlot::shouldUsePlotBuilder()
 
 int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade) const
 {
-	int iYield = 0;
+	return calculateYieldWithBuild(eBuild, eYield, getOwnerINLINE(), bWithUpgrade);
+}
 
-	bool bIgnoreFeature = false;
-	if (getFeatureType() != NO_FEATURE)
-	{
-		if (GC.getBuildInfo(eBuild).isFeatureRemove(getFeatureType()))
-		{
-			bIgnoreFeature = true;
-		}
-	}
+// Civ4 Reimagined: the yield for this player after a build, or the yield now if there is no build.
+// It matches calculateYield(), except for the additional yield of golden ages and cities.
+int CvPlot::calculateYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, PlayerTypes ePlayer, bool bWithUpgrade) const
+{
+	const bool bRemoveFeature = (eBuild != NO_BUILD && getFeatureType() != NO_FEATURE && GC.getBuildInfo(eBuild).isFeatureRemove(getFeatureType()));
 
-	iYield += calculateNatureYield(eYield, getOwnerINLINE(), bIgnoreFeature);
+	int iYield = calculateNatureYield(eYield, ePlayer, bRemoveFeature);
 
-	ImprovementTypes eImprovement = (ImprovementTypes)GC.getBuildInfo(eBuild).getImprovement();
+	ImprovementTypes eImprovement = (eBuild != NO_BUILD) ? (ImprovementTypes)GC.getBuildInfo(eBuild).getImprovement() : NO_IMPROVEMENT;
 	// K-Mod. if the build doesn't have its own improvement - use the existing one!
 	if (eImprovement == NO_IMPROVEMENT)
 	{
 		eImprovement = getImprovementType();
-		// note: unfortunately this won't account for the fact that some builds will destroy the existing improvement without creating a new one.
-		// eg. chopping a forest which has a lumbermill. I'm sorry about that. I may correct it later.
 	}
 	// K-Mod end
+
+	// Civ4 Reimagined: a forest preserve disappears with its forest
+	if (eImprovement != NO_IMPROVEMENT && bRemoveFeature && GC.getImprovementInfo(eImprovement).isRequiresFeature())
+	{
+		eImprovement = NO_IMPROVEMENT;
+	}
 
 	if (eImprovement != NO_IMPROVEMENT)
 	{
@@ -10346,54 +10358,74 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 		{
 			//in the case that improvements upgrade, use 2 upgrade levels higher for the
 			//yield calculations.
-			ImprovementTypes eUpgradeImprovement = (ImprovementTypes)GC.getImprovementInfo(eImprovement).getImprovementUpgrade();
-			if (eUpgradeImprovement != NO_IMPROVEMENT)
+			for (int iI = 0; iI < 2; iI++)
 			{
-				//unless it's commerce on a low food tile, in which case only use 1 level higher
-				// K-Mod, stuff that. Just use 2 levels.
-				//if ((eYield != YIELD_COMMERCE) || (getYield(YIELD_FOOD) >= GC.getFOOD_CONSUMPTION_PER_POPULATION()))
+				const ImprovementTypes eUpgradeImprovement = (ImprovementTypes)GC.getImprovementInfo(eImprovement).getImprovementUpgrade();
+				if (eUpgradeImprovement != NO_IMPROVEMENT)
 				{
-					ImprovementTypes eUpgradeImprovement2 = (ImprovementTypes)GC.getImprovementInfo(eUpgradeImprovement).getImprovementUpgrade();
-					if (eUpgradeImprovement2 != NO_IMPROVEMENT)
-					{
-						eUpgradeImprovement = eUpgradeImprovement2;				
-					}
+					eImprovement = eUpgradeImprovement;
 				}
 			}
-			
-			if ((eUpgradeImprovement != NO_IMPROVEMENT) && (eUpgradeImprovement != eImprovement))
-			{
-				eImprovement = eUpgradeImprovement;
-			}
 		}
-		
-		iYield += calculateImprovementYieldChange(eImprovement, eYield, getOwnerINLINE(), false);
+
+		iYield += calculateImprovementYieldChange(eImprovement, eYield, ePlayer, false);
 	}
-	
-	RouteTypes eRoute = (RouteTypes)GC.getBuildInfo(eBuild).getRoute();
+
+	const RouteTypes eNewRoute = (eBuild != NO_BUILD) ? (RouteTypes)GC.getBuildInfo(eBuild).getRoute() : NO_ROUTE;
+	const RouteTypes eRoute = (eNewRoute != NO_ROUTE) ? eNewRoute : getRouteType();
 	if (eRoute != NO_ROUTE)
 	{
-		//eImprovement = getImprovementType(); // disabled by K-Mod
-		if (eImprovement != NO_IMPROVEMENT)
+		iYield += GC.getRouteInfo(eRoute).getYieldChange(eYield);
+	}
+
+	if (eImprovement != NO_IMPROVEMENT && eRoute != getRouteType())
+	{
+		iYield += GC.getImprovementInfo(eImprovement).getRouteYieldChanges(eRoute, eYield);
+		if (getRouteType() != NO_ROUTE)
 		{
-			for (int iI = 0; iI < NUM_YIELD_TYPES; iI++)
-			{
-				iYield += GC.getImprovementInfo(eImprovement).getRouteYieldChanges(eRoute, iI);
-				if (getRouteType() != NO_ROUTE)
-				{
-					iYield -= GC.getImprovementInfo(eImprovement).getRouteYieldChanges(getRouteType(), iI);
-				}
-			}
+			iYield -= GC.getImprovementInfo(eImprovement).getRouteYieldChanges(getRouteType(), eYield);
 		}
 	}
 
+	if (ePlayer != NO_PLAYER && !isImpassable())
+	{
+		const CvCity* pWorkingCity = getWorkingCity();
+
+		if (isWater())
+		{
+			if (isLake())
+			{
+				iYield += GET_PLAYER(ePlayer).getLakePlotYield(eYield);
+			}
+			else
+			{
+				iYield += GET_PLAYER(ePlayer).getSeaPlotYield(eYield);
+				if (pWorkingCity != NULL)
+				{
+					iYield += pWorkingCity->getSeaPlotYield(eYield);
+				}
+			}
+		}
+
+		if (isRiver() && pWorkingCity != NULL)
+		{
+			iYield += pWorkingCity->getRiverPlotYield(eYield);
+		}
+	}
+
+	iYield += GC.getGameINLINE().getPlotExtraYield(m_iX, m_iY, eYield);
+
 	// K-Mod. Count the 'extra yield' for financial civs. (Don't bother with golden-age bonuses.)
-	int iThreshold = GET_PLAYER(getOwnerINLINE()).getExtraYieldThreshold(eYield);
-	if (iThreshold > 0 && iYield >= iThreshold)
-		iYield += GC.getEXTRA_YIELD();
+	if (ePlayer != NO_PLAYER)
+	{
+		const int iThreshold = GET_PLAYER(ePlayer).getExtraYieldThreshold(eYield);
+		if (iThreshold > 0 && iYield >= iThreshold)
+		{
+			iYield += GC.getEXTRA_YIELD();
+		}
+	}
 	// K-Mod end
 
-	//return iYield;
 	return std::max(0, iYield); // K-Mod - so that it matches calculateYield()
 }
 

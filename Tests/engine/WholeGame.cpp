@@ -1,5 +1,6 @@
 #include "WholeGame.h"
 #include "CvEventReporter.h"
+#include "CvGameTextMgr.h"
 #include "CvMapGenerator.h"
 
 static bool isIsland(int x, int y)
@@ -298,5 +299,69 @@ void calculateCityRanks()
 			for (int j = 0; j < NUM_COMMERCE_TYPES; j++)
 				c->findCommerceRateRank((CommerceTypes)j);
 		}
+	}
+}
+
+static void explainCity(CvCity& city)
+{
+	CvGameTextMgr& t = GAMETEXT;
+	CvWStringBuffer text;
+	t.setGoodHealthHelp(text, city);
+	t.setBadHealthHelp(text, city);
+	t.setHappyHelp(text, city);
+	t.setAngerHelp(text, city);
+	t.setProductionHelp(text, city);
+	t.parseGreatPeopleHelp(text, city);
+	t.parseFreeSpecialistHelp(text, city);
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		t.setYieldHelp(text, city, (YieldTypes)i);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		t.setCommerceHelp(text, city, (CommerceTypes)i);
+	for (int i = 0; i < city.getTradeRoutes(); i++)
+		t.setTradeRouteHelp(text, i, &city);
+	for (int i = 0; i < GC.getNumReligionInfos(); i++)
+		t.setReligionHelpCity(text, (ReligionTypes)i, &city, true, true);
+	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+		t.setCorporationHelpCity(text, (CorporationTypes)i, &city, true, true);
+}
+
+static void explainEspionage(PlayerTypes target)
+{
+	CvWStringBuffer text;
+	const CvPlayer& us = GET_PLAYER(GC.getGame().getActivePlayer());
+	int loop;
+	for (CvCity* city = GET_PLAYER(target).firstCity(&loop); city; city = GET_PLAYER(target).nextCity(&loop))
+		for (int i = 0; i < GC.getNumEspionageMissionInfos(); i++)
+		{
+			const EspionageMissionTypes mission = (EspionageMissionTypes)i;
+			const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo(mission);
+			const int choices = info.getBuyTechCostFactor() > 0 ? GC.getNumTechInfos() : info.getSwitchCivicCostFactor() > 0 ? GC.getNumCivicInfos()
+				: info.getSwitchReligionCostFactor() > 0 ? GC.getNumReligionInfos() : info.getDestroyBuildingCostFactor() > 0 ? GC.getNumBuildingInfos()
+				: info.getDestroyUnitCostFactor() > 0 || info.getBuyUnitCostFactor() > 0 ? GC.getNumSpecialistInfos() : info.getDestroyProjectCostFactor() > 0 ? GC.getNumProjectInfos() : 1;
+			for (int choice = 0; choice < choices; choice++)
+				if (us.canDoEspionageMission(mission, target, city->plot(), choice, NULL))
+					GAMETEXT.setEspionageCostHelp(text, mission, target, city->plot(), choice, NULL);
+		}
+}
+
+void showExplanations()
+{
+	CvWStringBuffer text;
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		CvPlayer& p = GET_PLAYER((PlayerTypes)i);
+		if (!p.isAlive())
+			continue;
+		int loop;
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+			explainCity(*city);
+		if (p.getTeam() != GC.getGame().getActiveTeam())
+			explainEspionage(p.getID());
+		GAMETEXT.buildFinanceInflationString(text, p.getID());
+		GAMETEXT.buildFinanceUnitCostString(text, p.getID());
+		GAMETEXT.buildFinanceAwaySupplyString(text, p.getID());
+		GAMETEXT.buildFinanceCityMaintString(text, p.getID());
+		GAMETEXT.buildFinanceCivicUpkeepString(text, p.getID());
+		GAMETEXT.buildFinanceForeignIncomeString(text, p.getID());
 	}
 }
