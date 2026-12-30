@@ -3107,6 +3107,7 @@ def getNumPartisanUnits(plot, iPlayer):
 	return 0
 
 def getHelpPartisans1(argsList):
+	szHelp = ""
 	iEvent = argsList[0]
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
@@ -3163,6 +3164,7 @@ def applyPartisans1(argsList):
 				player.initUnit(capital.getConscriptUnit(), listPlots[iPlot].getX(), listPlots[iPlot].getY(), UnitAITypes.UNITAI_ATTACK, DirectionTypes.DIRECTION_SOUTH)
 
 def getHelpPartisans2(argsList):
+	szHelp = ""
 	iEvent = argsList[0]
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
@@ -3322,6 +3324,7 @@ def getGreedUnit(player, plot):
 	
 
 def getHelpGreedDone1(argsList):
+	szHelp = ""
 	iEvent = argsList[0]
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
