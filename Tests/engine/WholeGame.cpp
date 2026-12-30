@@ -101,8 +101,34 @@ struct LoadCounter : CvGame
 	void forget() { clearReplayMessageMap(); m_iNumSessions = 0; }
 };
 
+// Deals and orders are saved with the unused bytes at the end of their data, which have random values.
+template <class T> static void clearUnusedBytes(CLLNode<T>* node, bool T::* last)
+{
+	const CLinkList<T> list;
+	for (; node; node = list.next(node))
+	{
+		char* const begin = (char*)&node->m_data;
+		char* const unused = (char*)&(node->m_data.*last) + sizeof(bool);
+		memset(unused, 0, begin + sizeof(T) - unused);
+	}
+}
+
+static void clearUnusedBytes()
+{
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+	{
+		clearUnusedBytes(deal->headFirstTradesNode(), &TradeData::m_bHidden);
+		clearUnusedBytes(deal->headSecondTradesNode(), &TradeData::m_bHidden);
+	}
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			clearUnusedBytes(city->headOrderQueueNode(), &OrderData::bSave);
+}
+
 void saveGame(SavedGame& saved)
 {
+	clearUnusedBytes();
 	static_cast<LoadCounter&>(static_cast<CvGame&>(GC.getGame())).forget();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		if (GC.getInitCore().getSlotClaim((PlayerTypes)i) == SLOTCLAIM_ASSIGNED)
