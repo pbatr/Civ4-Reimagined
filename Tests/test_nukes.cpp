@@ -54,7 +54,7 @@ TEST(rockets_destroy_and_everybody_remembers)
 		CHECK(!unit->canNukeAt(unit->plot(), unit->getX(), unit->getY()));
 		const int exploded = GC.getGame().getNukesExploded(), victim = player(1).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_US);
 		fly(unit, target);
-		CHECK_EQUAL(GC.getGame().getNukesExploded(), exploded + 1);
+		CHECK_EQUAL(exploded + 1, GC.getGame().getNukesExploded());
 		CHECK(player(1).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_US) > victim);
 		CHECK(target->getPopulation() < 12 && target->getPopulation() > 0);
 		CHECK(fallout() > 0);
@@ -118,12 +118,12 @@ TEST(nuclear_plants_can_have_accidents)
 		Access::test(*city);
 		if (city->getNumRealBuilding(plant) == 0)
 			accidents++;
-		CHECK_EQUAL(city->getPopulation(), people);
-		CHECK_EQUAL(city->plot()->getNumUnits(), units);
+		CHECK_EQUAL(people, city->getPopulation());
+		CHECK_EQUAL(units, city->plot()->getNumUnits());
 	}
 	CHECK(accidents >= 4 && accidents <= 24);
 	CHECK(fallout() > 0);
-	CHECK_EQUAL(GC.getGame().getNukesExploded(), exploded);
+	CHECK_EQUAL(exploded, GC.getGame().getNukesExploded());
 	checkTotals("after accidents");
 }
 
