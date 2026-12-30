@@ -11,6 +11,7 @@ struct Computer
 	PlayerTypes activePlayer;
 	unsigned long localRandomNumbers;
 	bool looksAround; // The player looks at texts and city screens, and uses all options of the BUG mod.
+	bool selects; // A unit and a city are selected while the game calculates.
 };
 
 static TestEngine::GameRules rules;
@@ -73,7 +74,10 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 	{
 		if (computer.looksAround && turn % 2 == 0)
 			lookAround(turn / 2);
+		if (computer.selects)
+			TestEngine::selectSomething();
 		playTurns(1);
+		TestEngine::userInterface() = TestEngine::UserInterface();
 		randomNumbers.push_back(GC.getGame().getSorenRand().getSeed());
 	}
 	saveAsFirstPlayer(result);
@@ -83,8 +87,8 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 static void playTogether(const char* era, int turns, int seed, MapKind map = ONE_CONTINENT)
 {
 	SavedGame host;
-	const std::vector<unsigned long> randomNumbers = playOnComputer({(PlayerTypes)0, 1, false}, era, turns, seed, map, host);
-	const std::pair<const char*, Computer> guests[] = {{"other active player", {(PlayerTypes)2, 1, false}}, {"other local random numbers", {(PlayerTypes)0, 2, false}}, {"looks around", {(PlayerTypes)0, 1, true}}};
+	const std::vector<unsigned long> randomNumbers = playOnComputer({(PlayerTypes)0, 1, false, false}, era, turns, seed, map, host);
+	const std::pair<const char*, Computer> guests[] = {{"other active player and selection", {(PlayerTypes)2, 1, false, true}}, {"other local random numbers", {(PlayerTypes)0, 2, false, false}}, {"looks around", {(PlayerTypes)0, 1, true, false}}};
 	for (const auto& guest : guests)
 	{
 		SavedGame saved;
