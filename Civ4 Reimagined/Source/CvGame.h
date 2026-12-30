@@ -51,6 +51,7 @@ public:
 
 	DllExport void updatePlotGroups();
 	DllExport void updateBuildingCommerce();
+	void updateMaintenance(); // Civ4 Reimagined
 	DllExport void updateCitySight(bool bIncrement);
 	DllExport void updateTradeRoutes();
 	void updateGwPercentAnger(); // K-Mod

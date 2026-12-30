@@ -38,6 +38,7 @@ public:
 
 	void addTeam(TeamTypes eTeam);																								// Exposed to Python
 	void shareItems(TeamTypes eTeam);
+	void shareUniquePowers(TeamTypes eTeam); // Civ4 Reimagined
 	void shareCounters(TeamTypes eTeam);
 	void processBuilding(BuildingTypes eBuilding, int iChange);
 

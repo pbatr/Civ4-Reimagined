@@ -140,3 +140,17 @@ TEST(carthage_keeps_the_effect_of_its_first_government)
 	CHECK_EQUAL(before, bonus(autocracy));
 	CHECK_EQUAL(autocracy, player(0).getLegacyCivic());
 }
+
+TEST(colonies_become_more_expensive_when_other_civilizations_enter_a_new_era)
+{
+	startWithTwoContinents("CIVILIZATION_CHINA", "ERA_CLASSICAL");
+	foundCity(5, 17);
+	const int before = player(0).getTotalMaintenance();
+	player(1).setCurrentEra(type<EraTypes>("ERA_RENAISSANCE"));
+	checkMaintenance("after the other civilization has entered a new era");
+	CHECK(player(0).getTotalMaintenance() > before);
+	player(1).getCapitalCity()->kill(true);
+	player(1).setAlive(false);
+	checkMaintenance("after the other civilization has died");
+	CHECK(player(0).getTotalMaintenance() < before + 1);
+}

@@ -325,3 +325,86 @@ TEST(dates)
 			}
 		}
 }
+
+// Protective leaders can't be pillaged, but they may remove their own improvements.
+TEST(protective_leaders_can_pillage_their_own_land)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_CHINA"});
+	GET_PLAYER((PlayerTypes)0).found(5, 5);
+	CHECK(GET_PLAYER((PlayerTypes)0).isNoPillage());
+	CvPlot* plot = GC.getMap().plot(6, 5);
+	plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FARM"));
+	CvUnit* unit = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 6, 5);
+	CHECK(unit->canPillage(plot));
+	CHECK(unit->pillage());
+	CHECK_EQUAL(NO_IMPROVEMENT, plot->getImprovementType());
+
+	CvPlot* foreign = GC.getMap().plot(5, 6);
+	foreign->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FARM"));
+	GET_TEAM((TeamTypes)1).meet((TeamTypes)0, false);
+	GET_TEAM((TeamTypes)1).declareWar((TeamTypes)0, false, WARPLAN_TOTAL);
+	CvUnit* enemy = GET_PLAYER((PlayerTypes)1).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 6);
+	CHECK(!enemy->canPillage(foreign));
+	CHECK(!enemy->pillage());
+}
+
+static int countUnits(int owner, const char* unitClass)
+{
+	return player(owner).getUnitClassCount(type<UnitClassTypes>(unitClass));
+}
+
+TEST(slaves_are_free_when_slavery_ends)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_CHINA"});
+	player(0).found(5, 5);
+	const CivicTypes slavery = type<CivicTypes>("CIVIC_SLAVERY");
+	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(slavery).getCivicOptionType();
+	const CivicTypes before = player(0).getCivics(option);
+	player(0).setCivics(option, slavery);
+	CHECK(player(0).hasSlavery());
+	CHECK_EQUAL(GC.getDefineINT("SLAVE_THRESHOLD_START"), player(0).getNewSlaveThreshold());
+
+	// Enough points give one slave, and the next one is more expensive.
+	player(0).gainSlavePoints(player(0).getNewSlaveThreshold() + 1, NULL);
+	CHECK_EQUAL(1, countUnits(0, "UNITCLASS_SLAVE"));
+	CHECK_EQUAL(1, player(0).getNumSlaveUnits());
+	CHECK_EQUAL(1, player(0).getSlavePoints());
+	CHECK(player(0).getNewSlaveThreshold() > GC.getDefineINT("SLAVE_THRESHOLD_START"));
+	player(0).initSlave(player(0).getCapitalCity(), false);
+	CHECK_EQUAL(2, player(0).getNumSlaveUnits());
+
+	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
+	const int others = player(0).getNumUnits() - 2;
+	CHECK(!team(0).isTechBoosted(liberalism));
+	player(0).setCivics(option, before);
+	CHECK(!player(0).hasSlavery());
+	CHECK_EQUAL(0, countUnits(0, "UNITCLASS_SLAVE"));
+	CHECK_EQUAL(0, player(0).getNumSlaveUnits());
+	CHECK_EQUAL(others, player(0).getNumUnits());
+	CHECK(team(0).isTechBoosted(liberalism));
+}
+
+TEST(the_communist_manifesto_gives_everybody_a_tech)
+{
+	startGame("ERA_INDUSTRIAL", 3);
+	playTurns(1);
+	const ProjectTypes manifesto = type<ProjectTypes>("PROJECT_COMMUNIST_MANIFESTO");
+	const TechTypes utopia = (TechTypes)GC.getProjectInfo(manifesto).getEveryoneTechnology();
+	CHECK(utopia != NO_TECH);
+	for (int i = 0; i < 4; i++)
+		CHECK(!team(i).isHasTech(utopia));
+	team(0).changeProjectCount(manifesto, 1);
+	for (int i = 0; i < 4; i++)
+		CHECK(team(i).isHasTech(utopia));
+}
+
+TEST(the_terracotta_army_comes_with_a_general)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME"});
+	player(0).found(5, 5);
+	const int before = countUnits(0, "UNITCLASS_GREAT_GENERAL");
+	const int threshold = player(0).greatPeopleThreshold(false);
+	player(0).getCapitalCity()->setNumRealBuilding(type<BuildingTypes>("BUILDING_TERRACOTTA_ARMY"), 1);
+	CHECK_EQUAL(before + 1, countUnits(0, "UNITCLASS_GREAT_GENERAL"));
+	CHECK_EQUAL(threshold, player(0).greatPeopleThreshold(false)); // a gift doesn't make the next one more expensive
+}

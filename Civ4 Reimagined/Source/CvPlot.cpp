@@ -5999,6 +5999,26 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 			}
 		}
 
+		// Civ4 Reimagined: an event can create an oasis
+		if (((eOldFeature != NO_FEATURE) && GC.getFeatureInfo(eOldFeature).isAddsFreshWater()) !=
+			  ((getFeatureType() != NO_FEATURE) && GC.getFeatureInfo(getFeatureType()).isAddsFreshWater()))
+		{
+			for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+			{
+				pLoopPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
+
+				if (pLoopPlot != NULL)
+				{
+					pLoopPlot->updateIrrigated();
+
+					if (pLoopPlot->isCity())
+					{
+						pLoopPlot->getPlotCity()->updateFreshWaterHealth();
+					}
+				}
+			}
+		}
+
 		if (getFeatureType() == NO_FEATURE)
 		{
 			if (getImprovementType() != NO_IMPROVEMENT)
@@ -7347,7 +7367,8 @@ void CvPlot::changeCulture(PlayerTypes eIndex, int iChange, bool bUpdate)
 {
 	if (0 != iChange)
 	{
-		setCulture(eIndex, (getCulture(eIndex) + iChange), bUpdate, true);
+		// Civ4 Reimagined: the culture of a plot decays, so events can take more than there is
+		setCulture(eIndex, std::max(0, getCulture(eIndex) + iChange), bUpdate, true);
 	}
 }
 

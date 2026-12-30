@@ -65,7 +65,7 @@ static const std::vector<Recalculation>& recalculations()
 static std::vector<CvCity*> allCities()
 {
 	std::vector<CvCity*> cities;
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++) // more than four when an empire splits
 	{
 		int loop;
 		for (CvCity* city = player(i).firstCity(&loop); city; city = player(i).nextCity(&loop))
@@ -146,11 +146,73 @@ static void recalculatePlots(const std::string& change, std::map<std::string, st
 
 static std::string changeSomething()
 {
-	CvPlayerAI& p = player(upTo(4));
 	const std::vector<CvCity*> cities = allCities();
 	CvCity* city = cities[upTo((int)cities.size())];
-	switch (upTo(31))
+	CvPlayerAI& p = player(cities[upTo((int)cities.size())]->getOwner());
+	switch (upTo(46))
 	{
+	case 36: case 37: case 38:
+	{
+		if (!p.canSplitEmpire())
+			return "nothing";
+		int loop;
+		for (CvArea* area = GC.getMap().firstArea(&loop); area; area = GC.getMap().nextArea(&loop))
+			if (p.canSplitArea(area->getID()))
+			{
+				const std::string name = GC.getCivilizationInfo(p.getCivilizationType()).getType();
+				CHECK(p.splitEmpire(area->getID()));
+				return "split of " + name;
+			}
+		return "nothing";
+	}
+	case 39:
+	{
+		const ProjectTypes project = (ProjectTypes)upTo(GC.getNumProjectInfos());
+		if (GC.getGame().isProjectMaxedOut(project) || GET_TEAM(p.getTeam()).isProjectMaxedOut(project))
+			return "nothing";
+		GET_TEAM(p.getTeam()).changeProjectCount(project, 1);
+		return std::string("project ") + GC.getProjectInfo(project).getType();
+	}
+	case 40: case 41:
+	{
+		// The garrison leaves, or a new one arrives.
+		CvPlayer& owner = GET_PLAYER(city->getOwner());
+		if (city->plot()->getNumUnits() == 0)
+		{
+			owner.initUnit((UnitTypes)GC.getCivilizationInfo(owner.getCivilizationType()).getCivilizationUnits(type<UnitClassTypes>("UNITCLASS_ARCHER")), city->getX(), city->getY());
+			return "new garrison";
+		}
+		std::vector<CvUnit*> units;
+		for (int i = 0; i < city->plot()->getNumUnits(); i++)
+			units.push_back(city->plot()->getUnitByIndex(i));
+		for (CvUnit* unit : units)
+			if (!unit->isCargo())
+				unit->kill(false);
+		return "lost garrison";
+	}
+	case 42:
+		city->changeOccupationTimer(city->getOccupationTimer() ? -city->getOccupationTimer() : 3);
+		return "occupation";
+	case 43:
+		switch (upTo(5))
+		{
+		case 0: city->changeHurryAngerTimer(10); return "anger about slavery";
+		case 1: city->changeConscriptAngerTimer(10); return "anger about the draft";
+		case 2: city->changeDefyResolutionAngerTimer(10); return "anger about a resolution";
+		case 3: city->changeHappinessTimer(10); return "celebration";
+		default: city->changeEspionageHappinessCounter(5); city->changeEspionageHealthCounter(5); return "spies";
+		}
+	case 44:
+	{
+		const TeamTypes other = GET_PLAYER(city->getOwner()).getTeam();
+		if (other == p.getTeam() || upTo(4) || GET_TEAM(other).isAVassal() || GET_TEAM(p.getTeam()).isAVassal() || GET_TEAM(p.getTeam()).isAtWar(other))
+			return "nothing";
+		GET_TEAM(p.getTeam()).addTeam(other);
+		return "alliance";
+	}
+	case 45:
+		p.setCombatExperience(p.greatPeopleThreshold(true));
+		return "great general";
 	case 0:
 	{
 		const CivicTypes civic = (CivicTypes)upTo(GC.getNumCivicInfos());
@@ -172,7 +234,7 @@ static std::string changeSomething()
 	case 4: case 5: case 6: case 7:
 	{
 		const BuildingTypes building = (BuildingTypes)GC.getCivilizationInfo(GET_PLAYER(city->getOwner()).getCivilizationType()).getCivilizationBuildings(upTo(GC.getNumBuildingClassInfos()));
-		if (building == NO_BUILDING || GC.getBuildingInfo(building).isCapital())
+		if (building == NO_BUILDING || GC.getBuildingInfo(building).isCapital() || GET_PLAYER(city->getOwner()).isAnarchy())
 			return "nothing";
 		if (!city->getNumRealBuilding(building) && GC.getGame().isBuildingClassMaxedOut((BuildingClassTypes)GC.getBuildingInfo(building).getBuildingClassType()))
 			return "nothing"; // The wonder exists already.
@@ -202,7 +264,7 @@ static std::string changeSomething()
 	case 11: case 12:
 	{
 		const TechTypes tech = (TechTypes)upTo(GC.getNumTechInfos());
-		if (GET_TEAM(p.getTeam()).isHasTech(tech))
+		if (GET_TEAM(p.getTeam()).isHasTech(tech) || GC.getTechInfo(tech).isRepeat()) // alliances don't share the number of future techs
 			return "nothing";
 		GET_TEAM(p.getTeam()).setHasTech(tech, true, p.getID(), false, false);
 		return std::string("tech ") + GC.getTechInfo(tech).getType();
@@ -317,6 +379,24 @@ static std::string changeSomething()
 			city->pushOrder(ORDER_MAINTAIN, process, -1, false, false, false, true);
 		return std::string("process ") + GC.getProcessInfo(process).getType();
 	}
+	case 30: case 31: case 32: case 33: case 34:
+		// Few events are possible at a time.
+		for (int i = 0; i < 100; i++)
+		{
+			const EventTriggerTypes trigger = (EventTriggerTypes)upTo(GC.getNumEventTriggerInfos());
+			const EventTriggeredData* data = GC.getEventTriggerInfo(trigger).getNumEvents() > 0 ? p.initTriggeredData(trigger) : NULL;
+			if (!data)
+				continue;
+			const int id = data->getID();
+			const EventTypes event = (EventTypes)GC.getEventTriggerInfo(trigger).getEvent(upTo(GC.getEventTriggerInfo(trigger).getNumEvents()));
+			const bool possible = p.canDoEvent(event, *data);
+			if (possible)
+				p.applyEvent(event, id);
+			p.deleteEventTriggered(id);
+			if (possible)
+				return std::string("event ") + GC.getEventInfo(event).getType();
+		}
+		return "nothing";
 	case 18:
 		p.changeAnarchyTurns(p.isAnarchy() ? -p.getAnarchyTurns() : 1);
 		return "anarchy";
@@ -336,7 +416,7 @@ static void checkSight(const std::string& when)
 	map.updateSight(false);
 	for (int i = 0; i < map.numPlots(); i++)
 		for (int team = 0; team < MAX_TEAMS; team++)
-			if (map.plotByIndex(i)->getVisibilityCount((TeamTypes)team) != 0)
+			if (GET_TEAM((TeamTypes)team).isAlive() && map.plotByIndex(i)->getVisibilityCount((TeamTypes)team) != 0)
 			{
 				failTest(__FILE__, __LINE__, when + ", team " + std::to_string(team) + " still sees a plot: " + std::to_string(map.plotByIndex(i)->getVisibilityCount((TeamTypes)team)));
 				i = map.numPlots() - 1;
@@ -345,13 +425,38 @@ static void checkSight(const std::string& when)
 	map.updateSight(true);
 }
 
+static const int CHANGES = getenv("CHANGES") ? atoi(getenv("CHANGES")) : 50;
 static int seedOffset() { return getenv("SEED") ? atoi(getenv("SEED")) : 0; }
 
-static void checkStoredValues(const char* era, int turns, int seed, int changes)
+// Every civilization gets two cities on a small island, so that they can become independent.
+static void foundColonies()
+{
+	CvMap& map = GC.getMap();
+	int loop, next = 0;
+	for (CvArea* area = map.firstArea(&loop); area && next < 4; area = map.nextArea(&loop))
+	{
+		if (area->isWater() || area->getNumCities() > 0)
+			continue;
+		const int before = player(next).getNumCities();
+		for (int i = 0; i < map.numPlots() && player(next).getNumCities() < before + 2; i++)
+		{
+			CvPlot* plot = map.plotByIndex(i);
+			if (plot->getArea() == area->getID() && player(next).canFound(plot->getX(), plot->getY()))
+				player(next).found(plot->getX(), plot->getY());
+		}
+		if (player(next).getNumCities() > before)
+			next++;
+	}
+	CHECK(next > 0);
+}
+
+static void checkStoredValues(const char* era, int turns, int seed, int changes, MapKind map = ONE_CONTINENT)
 {
 	seed += seedOffset();
-	startGame(era, seed);
+	startGame(era, seed, map);
 	playTurns(turns);
+	if (map == ISLANDS)
+		foundColonies();
 	dice.init(seed);
 	checkSight("after the turns");
 	std::map<std::string, std::string> outdated;
@@ -361,6 +466,12 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes)
 	for (int i = 0; i < changes; i++)
 	{
 		const std::string change = changeSomething();
+		if (getenv("SHOW_TURNS"))
+		{
+			printf("%s\n", change.c_str());
+			checkTotals(change);
+			checkSight(change);
+		}
 		const size_t known = outdated.size();
 		recalculatePlots(change, &outdated);
 		recalculate(change, &outdated);
@@ -373,9 +484,10 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes)
 		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
 }
 
-TEST(stored_values_in_an_ancient_game) { checkStoredValues("ERA_ANCIENT", 60, 3, 50); }
-TEST(stored_values_in_a_renaissance_game) { checkStoredValues("ERA_RENAISSANCE", 10, 6, 50); }
-TEST(stored_values_in_a_modern_game) { checkStoredValues("ERA_MODERN", 5, 9, 50); }
+TEST(stored_values_in_an_ancient_game) { checkStoredValues("ERA_ANCIENT", 60, 3, CHANGES); }
+TEST(stored_values_in_a_renaissance_game) { checkStoredValues("ERA_RENAISSANCE", 10, 6, CHANGES); }
+TEST(stored_values_in_a_modern_game) { checkStoredValues("ERA_MODERN", 5, 9, CHANGES); }
+TEST(stored_values_with_colonies) { checkStoredValues("ERA_RENAISSANCE", 5, 4, CHANGES, ISLANDS); }
 
 static CvCity* startWithTwoCities(const char* civilization)
 {
@@ -516,4 +628,34 @@ TEST(cities_that_build_wealth_use_a_new_factory_immediately)
 	build(city, "BUILDING_FACTORY");
 	CHECK(city->getYieldRate(YIELD_PRODUCTION) > production);
 	CHECK(city->getCommerceRateTimes100(COMMERCE_GOLD) > gold);
+}
+
+// Resources are worth less in a large empire, and corporations then earn less.
+TEST(corporations_earn_less_when_the_empire_grows)
+{
+	CvCity* city = startWithTwoCities("CIVILIZATION_CHINA");
+	int loop;
+	CvCity* other = player(0).firstCity(&loop);
+	if (other == city)
+		other = player(0).nextCity(&loop);
+	CorporationTypes corporation = NO_CORPORATION;
+	for (int i = 0; i < GC.getNumCorporationInfos() && corporation == NO_CORPORATION; i++)
+		if (GC.getCorporationInfo((CorporationTypes)i).getCommerceProduced(COMMERCE_GOLD) > 0)
+			corporation = (CorporationTypes)i;
+	CHECK(corporation != NO_CORPORATION);
+	const BonusTypes bonus = (BonusTypes)GC.getCorporationInfo(corporation).getPrereqBonus(0);
+	const CivicTypes civic = type<CivicTypes>("CIVIC_FREE_MARKET"); // the first civics forbid corporations
+	player(0).setCivics((CivicOptionTypes)GC.getCivicInfo(civic).getCivicOptionType(), civic);
+	CHECK(player(0).isActiveCorporation(corporation));
+	player(0).changeTechValue(200);
+	player(0).updateBonusRatio(true);
+	city->changeFreeBonus(bonus, 5);
+	city->setHasCorporation(corporation, true, false, false);
+	const int before = city->getCorporationCommerce(COMMERCE_GOLD);
+	CHECK(before > 0);
+	other->setPopulation(20);
+	const int after = city->getCorporationCommerce(COMMERCE_GOLD);
+	CHECK(after < before);
+	city->updateCorporation();
+	CHECK_EQUAL(city->getCorporationCommerce(COMMERCE_GOLD), after);
 }

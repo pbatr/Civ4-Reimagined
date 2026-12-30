@@ -6285,6 +6285,12 @@ void CvCity::setPopulation(int iNewValue)
 			GET_PLAYER(getOwnerINLINE()).updateExtraSpecialistYield();
 		}
 
+		// Civ4 Reimagined: the largest cities are happier, and the income of the capital can depend on its happiness
+		if (GET_PLAYER(getOwnerINLINE()).getCapitalCity() != NULL)
+		{
+			GET_PLAYER(getOwnerINLINE()).getCapitalCity()->updateHappinessCommerce();
+		}
+
 		if (((iOldPopulation == 1) && (getPopulation() > 1)) ||
 			  ((getPopulation() == 1) && (iOldPopulation > 1))
 			  || ((getPopulation() > iOldPopulation) && (GET_PLAYER(getOwnerINLINE()).getNumCities() <= 2)))
@@ -7246,6 +7252,9 @@ void CvCity::changeEspionageHappinessCounter(int iChange)
 	if (iChange != 0)
 	{
 		m_iEspionageHappinessCounter += iChange;
+
+		// Civ4 Reimagined
+		updateHappinessCommerce();
 	}
 }
 

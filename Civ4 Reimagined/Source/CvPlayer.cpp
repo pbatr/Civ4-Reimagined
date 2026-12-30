@@ -13520,6 +13520,8 @@ void CvPlayer::setAlive(bool bNewValue)
 			}
 		}
 
+		GC.getGameINLINE().updateMaintenance(); // Civ4 Reimagined: the average era has changed
+
 		GC.getGameINLINE().setScoreDirty(true);
 	}
 }
@@ -14214,6 +14216,8 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 				}
 			}
 		}
+
+		GC.getGameINLINE().updateMaintenance(); // Civ4 Reimagined: colonies are more expensive in later eras
 	}
 }
 
@@ -28153,6 +28157,11 @@ void CvPlayer::updateBonusRatio(bool bAlwaysUpdate)
 		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			pLoopCity->updateResources();
+
+			if (pLoopCity->getCorporationCount() > 0)
+			{
+				pLoopCity->updateCorporation();
+			}
 
 			if (pLoopCity->isCapital())
 			{

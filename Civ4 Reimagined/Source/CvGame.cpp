@@ -2759,6 +2759,19 @@ void CvGame::updatePlotGroups()
 }
 
 
+// Civ4 Reimagined
+void CvGame::updateMaintenance()
+{
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		if (GET_PLAYER((PlayerTypes)iI).isAlive())
+		{
+			GET_PLAYER((PlayerTypes)iI).updateMaintenance();
+		}
+	}
+}
+
+
 void CvGame::updateBuildingCommerce()
 {
 	int iI;
@@ -6912,7 +6925,8 @@ void CvGame::doGlobalWarming()
 				if (bChanged)
 				{
 					// only destroy the improvement if the new terrain cannot support it
-					if (!pPlot->canHaveImprovement(pPlot->getImprovementType()))
+					// Civ4 Reimagined: some improvements are only possible with the unique power of the owner
+					if (!pPlot->canHaveImprovement(pPlot->getImprovementType()) && !pPlot->canHaveImprovement(pPlot->getImprovementType(), pPlot->getOwnerINLINE()))
 						pPlot->setImprovementType(NO_IMPROVEMENT);
 
 					CvCity* pCity = GC.getMapINLINE().findCity(pPlot->getX_INLINE(), pPlot->getY_INLINE(), NO_PLAYER, NO_TEAM, false);
