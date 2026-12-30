@@ -144,7 +144,7 @@ static void recalculatePlots(const std::string& change, std::map<std::string, st
 		}
 }
 
-static std::string changeSomething()
+static std::string changeSomething(bool events = true)
 {
 	const std::vector<CvCity*> cities = allCities();
 	CvCity* city = cities[upTo((int)cities.size())];
@@ -396,6 +396,8 @@ static std::string changeSomething()
 		return std::string("process ") + GC.getProcessInfo(process).getType();
 	}
 	case 30: case 31: case 32: case 33: case 34:
+		if (!events)
+			return "nothing";
 		// Few events are possible at a time.
 		for (int i = 0; i < 100; i++)
 		{
@@ -523,6 +525,98 @@ TEST(stored_values_in_a_renaissance_game) { checkStoredValues("ERA_RENAISSANCE",
 TEST(stored_values_in_a_modern_game) { checkStoredValues("ERA_MODERN", 5, 9, CHANGES); }
 TEST(stored_values_with_colonies) { checkStoredValues("ERA_RENAISSANCE", 5, 4, CHANGES, ISLANDS); }
 
+// Sums that the buildings, specialists, religions and resources of a city add up to
+struct Sums : CvCity
+{
+	static std::map<std::string, int> of(const CvCity* city)
+	{
+		std::map<std::string, int> sums;
+#define SUM(member) sums[#member] = city->*&Sums::member
+		SUM(m_iBaseGreatPeopleRate); SUM(m_iGreatPeopleRateModifier); SUM(m_iGreatPeopleRatePerWorldWonder); SUM(m_iNumGreatPeople); SUM(m_iSpecialistPopulation);
+		SUM(m_iNumWorldWonders); SUM(m_iNumTeamWonders); SUM(m_iNumNationalWonders); SUM(m_iNumBuildings); SUM(m_iGovernmentCenterCount);
+		SUM(m_iMaintenanceModifier); SUM(m_iWarWearinessModifier); SUM(m_iHurryAngerModifier); SUM(m_iHealRate); SUM(m_iEspionageDefenseModifier);
+		SUM(m_iBuildingGoodHealth); SUM(m_iBuildingBadHealth); SUM(m_iPowerGoodHealth); SUM(m_iPowerBadHealth); SUM(m_iExtraBuildingGoodHealth); SUM(m_iExtraBuildingBadHealth);
+		SUM(m_iBuildingGoodHappiness); SUM(m_iBuildingBadHappiness); SUM(m_iExtraBuildingGoodHappiness); SUM(m_iExtraBuildingBadHappiness);
+		SUM(m_iReligionGoodHappiness); SUM(m_iReligionBadHappiness); SUM(m_iNoUnhappinessCount); SUM(m_iUnhealthyPopulationModifier); SUM(m_iBuildingOnlyHealthyCount);
+		SUM(m_iMaxFoodKeptPercent); SUM(m_iMilitaryProductionModifier); SUM(m_iBuildingProductionModifier); SUM(m_iNuclearProductionModifier); SUM(m_iSpaceProductionModifier);
+		SUM(m_iExtraTradeRoutes); SUM(m_iTradeRouteModifier); SUM(m_iForeignTradeRouteModifier); SUM(m_iOverseaTradeRouteModifier);
+		SUM(m_iBuildingDefense); SUM(m_iBuildingBombardDefense); SUM(m_iFreeExperience); SUM(m_iSpecialistFreeExperience); SUM(m_iMaxAirlift); SUM(m_iAirModifier); SUM(m_iAirUnitCapacity);
+		SUM(m_iNukeModifier); SUM(m_iFreeSpecialist); SUM(m_iPowerCount); SUM(m_iDirtyPowerCount); SUM(m_iVoteSourceStateReligionUnitProductionModifier);
+#undef SUM
+#define SUM(member, count) for (int i = 0; i < count; i++) sums[std::string(#member) + " " + std::to_string(i)] = (city->*&Sums::member)[i]
+		SUM(m_aiSeaPlotYield, NUM_YIELD_TYPES); SUM(m_aiRiverPlotYield, NUM_YIELD_TYPES); SUM(m_aiYieldRateModifier, NUM_YIELD_TYPES); SUM(m_aiPowerYieldRateModifier, NUM_YIELD_TYPES);
+		SUM(m_aiBonusYieldRateModifier, NUM_YIELD_TYPES); SUM(m_aiTechYieldRateModifier, NUM_YIELD_TYPES); SUM(m_aiCorporationYield, NUM_YIELD_TYPES); SUM(m_aiExtraSpecialistYield, NUM_YIELD_TYPES);
+		SUM(m_aiFarmAdjacencyBonus, NUM_YIELD_TYPES); SUM(m_aiTechCommerceRateModifier, NUM_COMMERCE_TYPES); SUM(m_aiBuildingCommerce, NUM_COMMERCE_TYPES);
+		SUM(m_aiSpecialistCommerce, NUM_COMMERCE_TYPES); SUM(m_aiReligionCommerce, NUM_COMMERCE_TYPES); SUM(m_aiCorporationCommerce, NUM_COMMERCE_TYPES);
+		SUM(m_aiCommerceRateModifier, NUM_COMMERCE_TYPES); SUM(m_aiCommerceHappinessPer, NUM_COMMERCE_TYPES); SUM(m_aiDomainFreeExperience, NUM_DOMAIN_TYPES); SUM(m_aiDomainProductionModifier, NUM_DOMAIN_TYPES);
+		SUM(m_paiNoBonus, GC.getNumBonusInfos()); SUM(m_paiFreeBonus, GC.getNumBonusInfos()); SUM(m_paiNumCorpProducedBonuses, GC.getNumBonusInfos());
+		SUM(m_paiGreatPeopleUnitRate, GC.getNumUnitInfos()); SUM(m_paiMaxSpecialistCount, GC.getNumSpecialistInfos()); SUM(m_paiImprovementFreeSpecialists, GC.getNumImprovementInfos());
+		SUM(m_paiReligionInfluence, GC.getNumReligionInfos()); SUM(m_paiStateReligionHappiness, GC.getNumReligionInfos()); SUM(m_paiUnitCombatFreeExperience, GC.getNumUnitCombatInfos());
+		SUM(m_paiFreePromotionCount, GC.getNumPromotionInfos()); SUM(m_paiBonusUnitProductionModifier, GC.getNumBonusInfos()); SUM(m_paiBonusBuildingProductionModifier, GC.getNumBonusInfos());
+#undef SUM
+		return sums;
+	}
+};
+
+// Everything in a city adds to such sums, and takes its part away again when it goes. If a rule has changed in between, it
+// must not take away more or less than it has added.
+static void emptyCitiesAndCheck(const std::string& when);
+
+static void checkEmptyCities(const char* era, int turns, int seed)
+{
+	seed += seedOffset();
+	startGame(era, seed);
+	playTurns(turns);
+	dice.init(seed);
+	for (int i = 0; i < CHANGES; i++)
+	{
+		const std::string change = changeSomething(false);
+		if (getenv("SHOW_TURNS"))
+			printf("%s\n", change.c_str());
+	}
+	emptyCitiesAndCheck("");
+}
+
+static void emptyCitiesAndCheck(const std::string& when)
+{
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+		if (player(i).isAnarchy())
+			player(i).changeAnarchyTurns(-player(i).getAnarchyTurns());
+	const std::vector<CvCity*> cities = allCities();
+	for (CvCity* city : cities)
+	{
+		for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+			city->setNumRealBuilding((BuildingTypes)i, 0);
+		for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+			city->setHasCorporation((CorporationTypes)i, false, false, false);
+		for (int i = 0; i < GC.getNumReligionInfos(); i++)
+			city->setHasReligion((ReligionTypes)i, false, false, false);
+		for (int i = 0; i < GC.getNumBonusInfos(); i++)
+			city->changeFreeBonus((BonusTypes)i, -city->getFreeBonus((BonusTypes)i));
+	}
+	for (CvCity* city : cities)
+		for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+		{
+			city->setSpecialistCount((SpecialistTypes)i, 0);
+			city->changeFreeSpecialistCount((SpecialistTypes)i, -city->getFreeSpecialistCount((SpecialistTypes)i));
+		}
+	Values expected; // what a new city has
+	expected["m_iAirUnitCapacity"] = GC.getDefineINT("CITY_AIR_UNIT_CAPACITY");
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		expected["m_aiCommerceHappinessPer " + std::to_string(i)] = GC.getCommerceInfo((CommerceTypes)i).getInitialHappiness();
+	std::map<std::string, std::string> left;
+	for (CvCity* city : cities)
+		for (const auto& sum : Sums::of(city))
+			if (sum.second != expected[sum.first] && !(city->isHolyCity() && sum.first.find("m_paiReligionInfluence") == 0))
+				left[sum.first] = std::to_string(sum.second) + " in a city of " + GC.getCivilizationInfo(city->getCivilizationType()).getType();
+	for (const auto& entry : left)
+		failTest(__FILE__, __LINE__, when + entry.first + ": " + entry.second);
+}
+
+TEST(nothing_is_left_in_empty_cities_of_an_ancient_game) { checkEmptyCities("ERA_ANCIENT", 60, 12); }
+TEST(nothing_is_left_in_empty_cities_of_a_medieval_game) { checkEmptyCities("ERA_MEDIEVAL", 10, 15); }
+TEST(nothing_is_left_in_empty_cities_of_a_modern_game) { checkEmptyCities("ERA_MODERN", 5, 18); }
+
 static CvCity* startWithTwoCities(const char* civilization)
 {
 	TestEngine::newGame({civilization, "CIVILIZATION_FRANCE"}, "ERA_ANCIENT", 24);
@@ -535,6 +629,39 @@ static CvCity* startWithTwoCities(const char* civilization)
 }
 
 static void build(CvCity* city, const char* building) { city->setNumRealBuilding(type<BuildingTypes>(building), 1); }
+
+TEST(nothing_is_left_in_empty_cities_after_all_rules_have_changed)
+{
+	for (int c = 0; c < GC.getNumCivilizationInfos(); c++)
+	{
+		if (!GC.getCivilizationInfo((CivilizationTypes)c).isPlayable())
+			continue;
+		CvCity* city = startWithTwoCities(GC.getCivilizationInfo((CivilizationTypes)c).getType());
+		CvPlayerAI& owner = player(0);
+		for (int i = 0; i < 3; i++)
+			city->setHasReligion((ReligionTypes)i, true, false, false);
+		owner.setCivics(type<CivicOptionTypes>("CIVICOPTION_RELIGION"), type<CivicTypes>("CIVIC_ORGANIZED_RELIGION"));
+		owner.setLastStateReligion((ReligionTypes)0);
+		for (int i = 0; i < GC.getNumBonusInfos(); i++)
+			city->changeFreeBonus((BonusTypes)i, 2);
+		for (int i = 0; i < GC.getNumBuildingClassInfos(); i++)
+		{
+			const BuildingTypes building = (BuildingTypes)GC.getCivilizationInfo(owner.getCivilizationType()).getCivilizationBuildings(i);
+			if (building != NO_BUILDING && !GC.getBuildingInfo(building).isCapital())
+				city->setNumRealBuilding(building, 1);
+		}
+		for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+			city->changeFreeSpecialistCount((SpecialistTypes)i, 1);
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+			if (!GC.getTechInfo((TechTypes)i).isRepeat())
+				GET_TEAM(owner.getTeam()).setHasTech((TechTypes)i, true, (PlayerTypes)0, false, false);
+		owner.setCurrentEra((EraTypes)(GC.getNumEraInfos() - 1));
+		for (int i = 0; i < GC.getNumCivicInfos(); i++) // The last ones stay.
+			owner.setCivics((CivicOptionTypes)GC.getCivicInfo((CivicTypes)i).getCivicOptionType(), (CivicTypes)i);
+		owner.setLastStateReligion((ReligionTypes)1);
+		emptyCitiesAndCheck(std::string(GC.getCivilizationInfo((CivilizationTypes)c).getType()) + " ");
+	}
+}
 
 TEST(the_great_wall_lowers_maintenance_immediately)
 {

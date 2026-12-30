@@ -6951,7 +6951,8 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 			if (iBonusYield > 0 && GET_PLAYER(ePlayer).getStrategicBonusYieldModifier() != 0)
 			{
 				CvBonusInfo& kBonusInfo = GC.getBonusInfo(eBonus);
-				if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0)
+				CvCity* pCapitalCity = GET_PLAYER(ePlayer).getCapitalCity();
+				if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0 && pCapitalCity != NULL && getArea() == pCapitalCity->getArea()) // only on the home continent
 				{
 					iBonusYield *= 100 + GET_PLAYER(ePlayer).getStrategicBonusYieldModifier();
 					iBonusYield /= 100;

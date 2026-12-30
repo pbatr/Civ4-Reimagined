@@ -5824,10 +5824,11 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 											if (kImprovementInfo.getImprovementBonusYield(eBonus, k) > 0 && GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getStrategicBonusYieldModifier() != 0)
 											{
 												CvBonusInfo& kBonusInfo = GC.getBonusInfo(eBonus);
-												if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0)
+												CvCity* pCapitalCity = GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getCapitalCity();
+												if (kBonusInfo.getHappiness() == 0 && kBonusInfo.getHealth() == 0 && pCapitalCity != NULL && pPlot->getArea() == pCapitalCity->getArea())
 												{
-													iYieldChange *= 100 + GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getStrategicBonusYieldModifier();
-													iYieldChange /= 100;
+													// Only the part that comes from the resource
+													iYieldChange += kImprovementInfo.getImprovementBonusYield(eBonus, k) * GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getStrategicBonusYieldModifier() / 100;
 												}
 											}
 
@@ -18844,12 +18845,12 @@ void CvGameTextMgr::setEventHelp(CvWStringBuffer& szBuffer, EventTypes eEvent, i
 				if (kEvent.isCityEffect() || kEvent.isOtherPlayerCityEffect())
 				{
 					szBuffer.append(NEWLINE);
-					szBuffer.append(gDLL->getText("TXT_KEY_EVENT_UNHEALTH", -kEvent.getHealth(), szCity.GetCString()));
+					szBuffer.append(gDLL->getText("TXT_KEY_EVENT_UNHEALTH_CITY", -kEvent.getHealth(), szCity.GetCString()));
 				}
 				else
 				{
 					szBuffer.append(NEWLINE);
-					szBuffer.append(gDLL->getText("TXT_KEY_EVENT_UNHEALTH_CITY", -kEvent.getHealth()));
+					szBuffer.append(gDLL->getText("TXT_KEY_EVENT_UNHEALTH", -kEvent.getHealth()));
 				}
 			}
 		}
@@ -18916,7 +18917,7 @@ void CvGameTextMgr::setEventHelp(CvWStringBuffer& szBuffer, EventTypes eEvent, i
 		if (kEvent.isCityEffect() || kEvent.isOtherPlayerCityEffect())
 		{
 			szBuffer.append(NEWLINE);
-			szBuffer.append(gDLL->getText("TXT_KEY_EVENT_REVOLT_TURNS", kEvent.getRevoltTurns(), szCity.GetCString()));
+			szBuffer.append(gDLL->getText("TXT_KEY_EVENT_REVOLT_TURNS", GC.getGameINLINE().getEventRevoltTurns(eEvent), szCity.GetCString()));
 		}
 	}
 
@@ -18964,15 +18965,23 @@ void CvGameTextMgr::setEventHelp(CvWStringBuffer& szBuffer, EventTypes eEvent, i
 		}
 	}
 
+	// Civ4 Reimagined: without a city effect they come to the city of the event or to the capital, as in CvPlayer::applyEvent
+	CvWString szSpecialistCity = szCity;
+	if (!kEvent.isCityEffect() && !kEvent.isOtherPlayerCityEffect())
+	{
+		const CvCity* pSpecialistCity = (NULL != pCity) ? pCity : kActivePlayer.getCapitalCity();
+		if (NULL != pSpecialistCity)
+		{
+			szSpecialistCity = pSpecialistCity->getNameKey();
+		}
+	}
+
 	for (int i = 0; i < GC.getNumSpecialistInfos(); ++i)
 	{
 		if (kEvent.getFreeSpecialistCount(i) > 0)
 		{
-			if (kEvent.isCityEffect() || kEvent.isOtherPlayerCityEffect())
-			{
-				szBuffer.append(NEWLINE);
-				szBuffer.append(gDLL->getText("TXT_KEY_EVENT_FREE_SPECIALIST", kEvent.getFreeSpecialistCount(i), GC.getSpecialistInfo((SpecialistTypes)i).getTextKeyWide(), szCity.GetCString()));
-			}
+			szBuffer.append(NEWLINE);
+			szBuffer.append(gDLL->getText("TXT_KEY_EVENT_FREE_SPECIALIST", kEvent.getFreeSpecialistCount(i), GC.getSpecialistInfo((SpecialistTypes)i).getTextKeyWide(), szSpecialistCity.GetCString()));
 		}
 	}
 
@@ -19564,7 +19573,7 @@ void CvGameTextMgr::eventGoldHelp(CvWStringBuffer& szBuffer, EventTypes eEvent, 
 				else
 				{
 					szBuffer.append(NEWLINE);
-					szBuffer.append(gDLL->getText("TXT_KEY_EVENT_GOLD_RANGE_LOST", -iGold1, iGold2));
+					szBuffer.append(gDLL->getText("TXT_KEY_EVENT_GOLD_RANGE_LOST", -iGold1, -iGold2));
 				}
 			}
 		}
@@ -19939,7 +19948,7 @@ void CvGameTextMgr::setEspionageCostHelp(CvWStringBuffer &szBuffer, EspionageMis
 				iCultureAmount /= 10000;
 				iCultureAmount = std::max(1, iCultureAmount);
 
-				szBuffer.append(gDLL->getText("TXT_KEY_ESPIONAGE_HELP_INSERT_CULTURE", pCity->getNameKey(), iCultureAmount, kMission.getCityInsertCultureAmountFactor()));
+				szBuffer.append(gDLL->getText("TXT_KEY_ESPIONAGE_HELP_INSERT_CULTURE", pCity->getNameKey(), iCultureAmount, 2 * kMission.getCityInsertCultureAmountFactor())); // Civ4 Reimagined: twice as much
 				szBuffer.append(NEWLINE);
 			}
 		}

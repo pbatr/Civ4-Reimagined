@@ -3870,6 +3870,12 @@ int CvGame::victoryDelay(VictoryTypes eVictory) const
 
 
 
+// Civ4 Reimagined: turns that an event stops a city, for the rule and its text
+int CvGame::getEventRevoltTurns(EventTypes eEvent) const
+{
+	return std::max(1, (GC.getEventInfo(eEvent).getRevoltTurns() * GC.getGameSpeedInfo(getGameSpeedType()).getOccupyLengthPercent()) / 100);
+}
+
 int CvGame::getImprovementUpgradeTime(ImprovementTypes eImprovement) const
 {
 	int iTime;

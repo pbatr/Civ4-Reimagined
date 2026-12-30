@@ -14828,6 +14828,8 @@ void CvPlayer::changeTownAdjacencyBonus(YieldTypes eIndex, int iChange)
 	{
 		m_aiTownAdjacencyBonus[eIndex] = (m_aiTownAdjacencyBonus[eIndex] + iChange);
 
+		updateYield(); // Towns that are already there
+
 		invalidateYieldRankCache(eIndex);
 		
 		if (eIndex == YIELD_COMMERCE)
@@ -16516,7 +16518,31 @@ void CvPlayer::changeGreatPeopleRateChangeModifier(SpecialistTypes eIndex, int i
 	if (iChange != 0)
 	{
 		FAssertMsg(m_paiGreatPeopleRateChangeModifier != NULL, "m_paiGreatPeopleRateChangeModifier is not expected to be equal with NULL");
+		const int iOldRate = getAdditionalBaseGreatPeopleRateBySpecialist(eIndex, 1);
 		m_paiGreatPeopleRateChangeModifier[eIndex] = (m_paiGreatPeopleRateChangeModifier[eIndex] + iChange);
+		const int iRateChange = getAdditionalBaseGreatPeopleRateBySpecialist(eIndex, 1) - iOldRate;
+
+		// Specialists that are already at work. Otherwise, a city would lose more with them than it got.
+		const UnitClassTypes eUnitClass = (UnitClassTypes)GC.getSpecialistInfo(eIndex).getGreatPeopleUnitClass();
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			const int iCityChange = iRateChange * (pLoopCity->getSpecialistCount(eIndex) + pLoopCity->getFreeSpecialistCount(eIndex));
+
+			if (iCityChange != 0)
+			{
+				if (eUnitClass != NO_UNITCLASS)
+				{
+					const UnitTypes eUnit = (UnitTypes)GC.getCivilizationInfo(pLoopCity->getCivilizationType()).getCivilizationUnits(eUnitClass);
+					if (eUnit != NO_UNIT)
+					{
+						pLoopCity->changeGreatPeopleUnitRate(eUnit, iCityChange);
+					}
+				}
+
+				pLoopCity->changeBaseGreatPeopleRate(iCityChange);
+			}
+		}
 	}
 }
 
@@ -19056,7 +19082,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 				bSomethingHappened = true;
 				bShowExplosion = true;
 				// K-Mod
-				if (!isHuman() || pCity->isProductionAutomated())
+				if (!pCity->isHuman() || pCity->isProductionAutomated()) // Civ4 Reimagined: the owner of the city, not of the spy
 					pCity->AI_setChooseProductionDirty(true);
 				// K-Mod end
 			}
@@ -19102,7 +19128,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 				bSomethingHappened = true;
 				bShowExplosion = true;
 				// K-Mod
-				if (!isHuman()) // not for automated cities
+				if (!pCity->isHuman()) // not for automated cities. Civ4 Reimagined: the owner of the city, not of the spy
 					pCity->AI_setChooseProductionDirty(true);
 				// K-Mod end
 			}
@@ -24136,7 +24162,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 		if (kEvent.getMaxPillage() > 0)
 		{
 			FAssert(kEvent.getMaxPillage() >= kEvent.getMinPillage());
-			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage(), "Pick number of event pillaged plots");
+			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage() + 1, "Pick number of event pillaged plots");
 
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
@@ -24146,7 +24172,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 				{
 					int iPlot = (j + iRandOffset) % GC.getMapINLINE().numPlotsINLINE();
 					CvPlot* pPlot = GC.getMapINLINE().plotByIndexINLINE(iPlot);
-					if (NULL != pPlot && pPlot->getOwnerINLINE() == getID() && pPlot->isCity())
+					if (NULL != pPlot && pPlot->getOwnerINLINE() == getID() && !pPlot->isCity()) // Civ4 Reimagined: cities have no improvements
 					{
 						if (NO_IMPROVEMENT != pPlot->getImprovementType() && !GC.getImprovementInfo(pPlot->getImprovementType()).isPermanent())
 						{
@@ -24209,6 +24235,19 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 				if (pLoopCity->getCultureTimes100(pLoopCity->getOwnerINLINE()) + 100 * kEvent.getCulture() > 0)
 				{
 					pLoopCity->changeCulture(pLoopCity->getOwnerINLINE(), kEvent.getCulture(), true, true);
+				}
+			}
+		}
+
+		// Civ4 Reimagined: like units, free specialists come to the city of the event or to the capital
+		CvCity* pSpecialistCity = (NULL != pCity) ? pCity : getCapitalCity();
+		if (NULL != pSpecialistCity)
+		{
+			for (int i = 0; i < GC.getNumSpecialistInfos(); ++i)
+			{
+				if (kEvent.getFreeSpecialistCount(i) > 0)
+				{
+					pSpecialistCity->changeFreeSpecialistCount((SpecialistTypes)i, kEvent.getFreeSpecialistCount(i));
 				}
 			}
 		}

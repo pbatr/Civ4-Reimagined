@@ -3294,8 +3294,8 @@ int CvCity::getProductionTurnsLeft(UnitTypes eUnit, int iNum) const
 
 	return getProductionTurnsLeft(iProductionNeeded, 
 								  iProduction, 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), (iNum == 0), iProductionMultiplier), 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), false, iProductionMultiplier));
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), (iNum == 0), iProductionMultiplier, eUnit), 
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), false, iProductionMultiplier, eUnit));
 }
 
 
@@ -3317,8 +3317,8 @@ int CvCity::getProductionTurnsLeft(BuildingTypes eBuilding, int iNum) const
 
 	return getProductionTurnsLeft(iProductionNeeded, 
 								  iProduction, 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), iProductionMultiplier), 
-								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, iProductionMultiplier));
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), iProductionMultiplier, NO_UNIT), 
+								  getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, iProductionMultiplier, NO_UNIT));
 }
 
 
@@ -3338,8 +3338,8 @@ int CvCity::getProductionTurnsLeft(ProjectTypes eProject, int iNum) const
 
 	return getProductionTurnsLeft(iProductionNeeded, 
 							      iProduction, 
-							      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), 100), 
-		   					      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, 100));
+							      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0), 100, NO_UNIT), 
+		   					      getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false, 100, NO_UNIT));
 }
 
 
@@ -3581,7 +3581,8 @@ int CvCity::getProductionModifier(ProjectTypes eProject) const
 }
 
 // Civ4 Reimagined: Added unit specific feature production bonus
-int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, bool bFoodProduction, bool bOverflow, int iProductionMultiplier) const
+// eUnit is the unit that the numbers belong to, or NO_UNIT for buildings and projects. The city may produce something else now.
+int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, bool bFoodProduction, bool bOverflow, int iProductionMultiplier, UnitTypes eUnit) const
 {
 	if (isDisorder())
 	{
@@ -3594,11 +3595,10 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	int iBonusProduction = 0;
 	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) : 0;
 
-	const UnitTypes eUnit = getProductionUnit();
 	if (eUnit != NO_UNIT)
 	{
 		const int iFeatureProductionModifier = GC.getUnitInfo(eUnit).getFeatureProductionModifier();
-		if (iFeatureProductionModifier != 0)
+		if (iFeatureProductionModifier != 0 && bOverflow)
 		{
 			iBonusProduction = iFeatureProduction * iFeatureProductionModifier / 100;
 			iFeatureProduction += iBonusProduction;
@@ -3617,7 +3617,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	int iResult = std::max(1, (ROUND_DIVIDE((getBaseYieldRate(YIELD_PRODUCTION) + iOverflow) * iProductionModfiers, 10000) + iFoodProduction));
 	
 	// Civ4 Reimagined: Don't transfer unit specific feature production bonus to overflow
-	const int iProductionLeft = getProductionNeeded() - getProduction();
+	const int iProductionLeft = iProductionNeeded - iProduction;
 	const int iNewOverflow = iResult - iProductionLeft;
 
 	if (iNewOverflow > 0 && iBonusProduction > 0)
@@ -3631,7 +3631,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 
 int CvCity::getCurrentProductionDifference(bool bIgnoreFood, bool bOverflow) const
 {
-	return getProductionDifference(getProductionNeeded(), getProduction(), getProductionModifier(), (!bIgnoreFood && isFoodProduction()), bOverflow, getProductionMultiplier());
+	return getProductionDifference(getProductionNeeded(), getProduction(), getProductionModifier(), (!bIgnoreFood && isFoodProduction()), bOverflow, getProductionMultiplier(), getProductionUnit());
 }
 
 
@@ -7138,7 +7138,7 @@ int CvCity::calculateCorporationMaintenanceTimes100(CorporationTypes eCorporatio
 	if (iTechValue < iPopulation)
 	{
 		iMaintenance *= iPopulation;
-		iMaintenance /= iTechValue;
+		iMaintenance /= std::max(1, iTechValue); // 0 without techs (World Builder)
 	}
 	
 	iMaintenance *= GC.getHandicapInfo(getHandicapType()).getCorporationMaintenancePercent();
@@ -17547,7 +17547,7 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 		if (kEvent.getRevoltTurns() > 0)
 		{
 			changeCultureUpdateTimer(kEvent.getRevoltTurns());
-			changeOccupationTimer(std::max(1, (kEvent.getRevoltTurns() * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getOccupyLengthPercent()) / 100)); // Civ4 Reimagined: Added gamespeed modifier
+			changeOccupationTimer(GC.getGameINLINE().getEventRevoltTurns(eEvent)); // Civ4 Reimagined: Added gamespeed modifier
 		}
 
 		if (0 != kEvent.getSpaceProductionModifier())
@@ -17558,7 +17558,7 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 		if (kEvent.getMaxPillage() > 0)
 		{
 			FAssert(kEvent.getMaxPillage() >= kEvent.getMinPillage());
-			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage(), "Pick number of event pillaged plots");
+			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage() + 1, "Pick number of event pillaged plots");
 
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
