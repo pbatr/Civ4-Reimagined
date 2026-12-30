@@ -149,8 +149,24 @@ static std::string changeSomething()
 	const std::vector<CvCity*> cities = allCities();
 	CvCity* city = cities[upTo((int)cities.size())];
 	CvPlayerAI& p = player(cities[upTo((int)cities.size())]->getOwner());
-	switch (upTo(46))
+	switch (upTo(47))
 	{
+	case 46:
+	{
+		const VoteSourceTypes source = type<VoteSourceTypes>("DIPLOVOTE_POPE");
+		if (p.getStateReligion() == NO_RELIGION)
+			return "nothing";
+		GC.getGame().setVoteSourceReligion(source, p.getStateReligion(), false);
+		for (int i = 0; i < GC.getNumVoteInfos(); i++)
+			if (GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source) && GC.getVoteInfo((VoteTypes)i).isSecretaryGeneral())
+			{
+				VoteTriggeredData election = VoteTriggeredData();
+				election.eVoteSource = source;
+				election.kVoteOption.eVote = (VoteTypes)i;
+				GC.getGame().setVoteOutcome(election, (PlayerVoteTypes)p.getTeam());
+			}
+		return "new Pope";
+	}
 	case 36: case 37: case 38:
 	{
 		if (!p.canSplitEmpire())

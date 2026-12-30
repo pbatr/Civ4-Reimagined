@@ -120,9 +120,9 @@ class Module:
             self.names |= stored_names(node)
 
 
-def main():
-    warnings.simplefilter("ignore")
-    modules, problems, checked = {}, [], 0
+def load_modules():
+    """name -> Module, and the files that can't be read"""
+    modules, problems = {}, []
     for file in sorted([*(MOD / "Assets/Python").rglob("*.py"), *(MOD / "PublicMaps").glob("*.py")]):
         if file.stem in UNUSED | OTHER:
             continue
@@ -130,6 +130,13 @@ def main():
             modules[file.stem] = Module(file, ast.parse(to_python_3(read(file) + "\n")))
         except SyntaxError as error:
             problems.append(f"{file.relative_to(MOD)}:{error.lineno}: can't be read: {error.msg}")
+    return modules, problems
+
+
+def main():
+    warnings.simplefilter("ignore")
+    modules, problems = load_modules()
+    checked = 0
 
     published = set(GAME)
     for file in (MOD / "Source").glob("*.cpp"):

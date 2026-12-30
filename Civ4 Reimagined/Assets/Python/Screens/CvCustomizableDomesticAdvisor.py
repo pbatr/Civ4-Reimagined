@@ -2444,7 +2444,7 @@ class CvCustomizableDomesticAdvisor:
 	def updateScreen(self):
 		""" Updates the screen."""
 
-		self.drawContents()
+		self.drawContents(self.currentPage)
 
 		return
 
