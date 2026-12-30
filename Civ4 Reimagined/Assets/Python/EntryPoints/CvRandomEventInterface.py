@@ -2620,7 +2620,7 @@ def getHelpMasterBlacksmith1(argsList):
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
 	
-	szHelp = localText.getText("TXT_KEY_EVENT_MASTER_BLACKSMITH_HELP_1", ())
+	szHelp = localText.getText("TXT_KEY_EVENT_MASTER_BLACKSMITH_HELP_1", (player.getCity(kTriggeredData.iCityId).getNameKey(), ))
 
 	return szHelp
 

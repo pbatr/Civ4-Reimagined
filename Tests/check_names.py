@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Checks that the names used in the mod's Python files exist: variables, functions of other files (CityUtil.getX) and
-functions of the own class (self.x).
+functions of the own class (self.x). Also checks the names from the XML files that Python and the DLL ask for.
 
 A name that doesn't exist only stops the game's Python code once it gets there, for example when the mouse points at a
-wounded unit.
+wounded unit. A name that isn't in the XML files just gives -1.
 """
 import ast
 import builtins
+import pathlib
 import re
 import sys
 import warnings
 
-from check_python import MOD, read, read_cpp
+from check_python import MOD, blank, read, read_cpp
 
 PYTHON_2 = {"unicode", "xrange", "raw_input", "long", "basestring", "reduce", "cmp", "unichr", "file", "reload", "apply",
             "execfile", "buffer", "intern", "coerce", "__file__", "__name__", "WindowsError"}
@@ -27,6 +28,24 @@ OTHER = {"configobj"}  # written by others, and complicated
 NEVER_CALLED = {("Totestra", "GetIndex")}
 # An example for writers of map scripts, that's never called
 EXAMPLE = {"regiononeNorthLat", "regiononeSouthLat", "regiononeGrain", "archGrain"}
+
+FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures/xml"  # files that the mod doesn't replace
+NOT_IN_XML = {"NO_IMPROVEMENT"}
+
+
+def check_types():
+    """Returns the number of checked names and the problems"""
+    types, checked, problems = set(NOT_IN_XML), 0, []
+    for file in [*(MOD / "Assets/xml").rglob("*.xml"), *FIXTURES.rglob("*.xml")]:
+        types |= set(re.findall(r"<Type>\s*(\w+)\s*</Type>", re.sub(r"<!--.*?-->", "", read(file), flags=re.S)))
+    for file in sorted([*(MOD / "Source").glob("*.cpp"), *(MOD / "Assets/Python").rglob("*.py"), *(MOD / "PublicMaps").glob("*.py")]):
+        comments = r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*' if file.suffix == ".cpp" else r"#[^\n]*"
+        source = re.sub(comments, lambda m: m[0] if m[0][0] == '"' else blank(m[0]), read(file), flags=re.S)
+        for m in re.finditer(r"""\b(?:getInfoTypeForString\(|findInfoTypeNum\([^"'\n]*,)\s*["'](\w+)["']\s*[,)]""", source):
+            checked += 1
+            if m[1] not in types:
+                problems.append(f"{file.relative_to(MOD)}:{source.count(chr(10), 0, m.start()) + 1}: {m[1]} isn't in the XML files")
+    return checked, problems
 
 
 def to_python_3(text):
@@ -195,9 +214,11 @@ def main():
 
         visit(module.tree, set(), None)
 
+    checked_types, wrong_types = check_types()
+    problems += wrong_types
     for problem in problems:
         print(problem)
-    print(f"{checked} names in Python files checked, {len(problems)} problems")
+    print(f"{checked} names in Python files and {checked_types} names of the XML files checked, {len(problems)} problems")
     return len(problems) > 0
 
 

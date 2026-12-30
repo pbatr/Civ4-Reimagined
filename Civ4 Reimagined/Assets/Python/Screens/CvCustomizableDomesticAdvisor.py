@@ -72,6 +72,7 @@ import BugConfigTracker
 import BugCore
 import BugPath
 import BugUtil
+import CityUtil
 import FontUtil
 import GameUtil
 
@@ -405,8 +406,6 @@ class CvCustomizableDomesticAdvisor:
 		if(self.runtimeInitDone):
 			return
 		
-		self.HURRY_TYPE_POP = gc.getInfoTypeForString("HURRY_POPULATION")
-		self.HURRY_TYPE_GOLD = gc.getInfoTypeForString("HURRY_GOLD")
 		
 		self.angryIcon = u"%c" % CyGame().getSymbolID(FontSymbols.ANGRY_POP_CHAR)
 		self.commerceIcon = u"%c" %(gc.getYieldInfo(YieldTypes.YIELD_COMMERCE).getChar())
@@ -615,6 +614,7 @@ class CvCustomizableDomesticAdvisor:
 				self.COLUMNS_LIST.append((key, 22, "bldg", None, None, 0, self.calculateBuilding, i, "u\"%s\"" % desc))
 
 		# Hurry types
+		hurryTypes = {} # Civ4 Reimagined: units and buildings have different types, but share a column
 		for i in range(gc.getNumHurryInfos()):
 			header = "self.hammerIcon"
 			name = "CAN_HURRY_"
@@ -629,7 +629,11 @@ class CvCustomizableDomesticAdvisor:
 				header += " + self.happyIcon"
 				name += "VOLUNTEERS"
 
-			self.COLUMNS_LIST.append((name, 50, "text", None, None, 0, self.canHurry, i, header))
+			if name in hurryTypes:
+				hurryTypes[name].append(i)
+			else:
+				hurryTypes[name] = [i]
+				self.COLUMNS_LIST.append((name, 50, "text", None, None, 0, self.canHurry, hurryTypes[name], header))
 
 		# Resources ("bonuses") -- presence
 		for i in range(gc.getNumBonusInfos()):
@@ -1456,8 +1460,8 @@ class CvCustomizableDomesticAdvisor:
 
 	def calculateWhipPopulation (self, city, szKey, arg):
 		
-		if (city.canHurry(self.HURRY_TYPE_POP, False)):
-			return unicode(city.hurryPopulation(self.HURRY_TYPE_POP))
+		if (city.canHurry(CityUtil.getHurryType(city, "POPULATION"), False)):
+			return unicode(city.hurryPopulation(CityUtil.getHurryType(city, "POPULATION")))
 		else:
 			return self.objectNotPossible
 
@@ -1471,8 +1475,8 @@ class CvCustomizableDomesticAdvisor:
 
 	def calculateWhipOverflow (self, city, szKey, arg):
 		
-		if (city.canHurry(self.HURRY_TYPE_POP, False)):
-			iOverflow = city.hurryProduction(self.HURRY_TYPE_POP) - city.productionLeft()
+		if (city.canHurry(CityUtil.getHurryType(city, "POPULATION"), False)):
+			iOverflow = city.hurryProduction(CityUtil.getHurryType(city, "POPULATION")) - city.productionLeft()
 			if CityScreenOpt.isWhipAssistOverflowCountCurrentProduction():
 				iOverflow = iOverflow + city.getCurrentProductionDifference(True, False)
 			iMaxOverflow = min(city.getProductionNeeded(), iOverflow)
@@ -1485,15 +1489,15 @@ class CvCustomizableDomesticAdvisor:
 	def calculateWhipAnger (self, city, szKey, arg):
 		
 		iAnger = city.getHurryAngerTimer()
-		if (iAnger > 0 or city.canHurry(self.HURRY_TYPE_POP, False)):
+		if (iAnger > 0 or city.canHurry(CityUtil.getHurryType(city, "POPULATION"), False)):
 			return iAnger
 		else:
 			return self.objectNotPossible
 
 	def calculateHurryGoldCost (self, city, szKey, arg):
 		
-		if (city.canHurry(self.HURRY_TYPE_GOLD, False)):
-			return unicode(city.hurryGold(self.HURRY_TYPE_GOLD))
+		if (city.canHurry(CityUtil.getHurryType(city, "GOLD"), False)):
+			return unicode(city.hurryGold(CityUtil.getHurryType(city, "GOLD")))
 		else:
 			return self.objectNotPossible
 
@@ -1628,10 +1632,10 @@ class CvCustomizableDomesticAdvisor:
 
 	def canHurry (self, city, szKey, arg):
 
-		if city.canHurry(arg, False):
-			return self.objectHave
-		else:
-			return self.objectNotPossible
+		for eHurry in arg:
+			if city.canHurry(eHurry, False):
+				return self.objectHave
+		return self.objectNotPossible
 
 	def canLiberate (self, city, szKey, arg):
 
