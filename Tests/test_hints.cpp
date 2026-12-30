@@ -129,29 +129,45 @@ TEST(techs_of_founded_religions_are_cheaper)
 	}
 }
 
-// "State religion can be switched without anarchy, but you need to wait 4 turns before you can switch again!"
+// "State religion can be switched without anarchy, but you need to wait 4 turns (scaled by game speed) before you can switch again!"
 TEST(the_state_religion_can_be_changed_every_4_turns)
 {
-	start();
-	const CivicTypes civic = type<CivicTypes>("CIVIC_ORGANIZED_RELIGION");
-	team(0).setHasTech((TechTypes)GC.getCivicInfo(civic).getTechPrereq(), true, (PlayerTypes)0, false, false);
-	setCivic(0, "CIVIC_ORGANIZED_RELIGION");
-	for (int i = 0; i < 2; i++)
+	const struct { const char* speed; int turns; } speeds[] = {{"GAMESPEED_NORMAL", 4}, {"GAMESPEED_MARATHON", 8}, {"GAMESPEED_EPIC", 6}, {"GAMESPEED_QUICK", 3}, {"GAMESPEED_ONLINE", 2}};
+	for (const auto& entry : speeds)
 	{
-		GC.getGame().setHolyCity((ReligionTypes)i, player(i).getCapitalCity(), false);
-		player(0).getCapitalCity()->setHasReligion((ReligionTypes)i, true, false, false);
+		start();
+		GC.getInitCore().setGameSpeed(type<GameSpeedTypes>(entry.speed));
+		const CivicTypes civic = type<CivicTypes>("CIVIC_ORGANIZED_RELIGION");
+		team(0).setHasTech((TechTypes)GC.getCivicInfo(civic).getTechPrereq(), true, (PlayerTypes)0, false, false);
+		setCivic(0, "CIVIC_ORGANIZED_RELIGION");
+		for (int i = 0; i < 2; i++)
+		{
+			GC.getGame().setHolyCity((ReligionTypes)i, player(i).getCapitalCity(), false);
+			player(0).getCapitalCity()->setHasReligion((ReligionTypes)i, true, false, false);
+		}
+		CHECK(player(0).canConvert((ReligionTypes)0));
+		player(0).convert((ReligionTypes)0);
+		CHECK_EQUAL(0, (int)player(0).getStateReligion());
+		CHECK(!player(0).isAnarchy());
+		int turns = 0;
+		while (!player(0).canConvert((ReligionTypes)1) && turns < 100)
+		{
+			player(0).doTurn();
+			turns++;
+		}
+		CHECK_EQUAL(entry.turns, turns);
+
+		// The same goes for civics.
+		player(0).setRevolutionTimer(0);
+		std::vector<CivicTypes> civics;
+		for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+			civics.push_back(player(0).getCivics((CivicOptionTypes)i));
+		const CivicTypes vassalage = type<CivicTypes>("CIVIC_VASSALAGE");
+		team(0).setHasTech((TechTypes)GC.getCivicInfo(vassalage).getTechPrereq(), true, (PlayerTypes)0, false, false);
+		civics[GC.getCivicInfo(vassalage).getCivicOptionType()] = vassalage;
+		player(0).revolution(&civics[0], true);
+		CHECK_EQUAL(entry.turns + player(0).getAnarchyTurns(), player(0).getRevolutionTimer());
 	}
-	CHECK(player(0).canConvert((ReligionTypes)0));
-	player(0).convert((ReligionTypes)0);
-	CHECK_EQUAL(0, (int)player(0).getStateReligion());
-	CHECK(!player(0).isAnarchy());
-	int turns = 0;
-	while (!player(0).canConvert((ReligionTypes)1) && turns < 100)
-	{
-		player(0).doTurn();
-		turns++;
-	}
-	CHECK_EQUAL(4, turns);
 }
 
 // "You need Sailing to connect river resources without roads."
