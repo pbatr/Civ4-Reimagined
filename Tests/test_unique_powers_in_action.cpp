@@ -488,3 +488,103 @@ TEST(others_do_not_raid_the_coast)
 	foreignTown(11, 1);
 	CHECK(!ship->canCoastalRaidAt(ship->plot(), 11, 1));
 }
+
+TEST(ottomans_draft_conquered_people)
+{
+	for (const char* civilization : {"CIVILIZATION_OTTOMAN", "CIVILIZATION_CHINA"})
+		for (const bool gunpowder : {false, true})
+		{
+			const bool power = gunpowder && std::string(civilization) == "CIVILIZATION_OTTOMAN";
+			startWar(civilization, "CIVILIZATION_FRANCE", "ERA_MEDIEVAL");
+			learnAncientTechs();
+			if (gunpowder)
+				team(0).setHasTech(type<TechTypes>("TECH_GUNPOWDER"), true, (PlayerTypes)0, false, false);
+			secondCity()->plot()->setCulture((PlayerTypes)1, 10000, false, false);
+			player(0).acquireCity(secondCity(), true, false, true);
+			CvCity* city = secondCity();
+			CHECK_EQUAL(0, (int)city->getOwner());
+			CHECK_EQUAL(power, city->getOccupationTimer() == 0);
+			city->setOccupationTimer(0);
+			CHECK_EQUAL(0, player(0).getMaxConscript());
+			CHECK_EQUAL(power, city->canConscript());
+			CHECK(!player(0).getCapitalCity()->canConscript());
+			if (!power)
+				continue;
+			city->setNumRealBuilding(type<BuildingTypes>("BUILDING_BARRACKS"), 1);
+			const int population = city->getPopulation(), units = player(0).getNumUnits(), experience = city->getProductionExperience(city->getConscriptUnit());
+			CHECK(experience > 0);
+			city->conscript();
+			CHECK_EQUAL(units + 1, player(0).getNumUnits());
+			CHECK(city->getPopulation() < population);
+			CHECK_EQUAL(0, city->getConscriptAngerTimer());
+			int loop;
+			CvUnit* unit = player(0).firstUnit(&loop);
+			while (unit && !unit->at(city->getX(), city->getY()))
+				unit = player(0).nextUnit(&loop);
+			CHECK(unit != NULL);
+			CHECK_EQUAL(experience, unit->getExperience());
+			CHECK(!city->canConscript()); // only once per turn
+		}
+}
+
+TEST(malians_find_gold_in_the_desert)
+{
+	const BonusTypes gold = type<BonusTypes>("BONUS_GOLD");
+	const ImprovementTypes mine = type<ImprovementTypes>("IMPROVEMENT_MINE");
+	for (const char* civilization : {"CIVILIZATION_MALI", "CIVILIZATION_CHINA"})
+	{
+		startWar(civilization, "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+		CvPlot* plots[] = {GC.getMap().plot(5, 7), GC.getMap().plot(6, 7), GC.getMap().plot(3, 5), GC.getMap().plot(5, 3)};
+		for (CvPlot* plot : plots)
+		{
+			plot->setBonusType(NO_BONUS);
+			plot->setFeatureType(NO_FEATURE);
+			plot->setTerrainType(type<TerrainTypes>("TERRAIN_DESERT"));
+			plot->setPlotType(PLOT_HILLS);
+			plot->setOwner((PlayerTypes)0, false, false);
+		}
+		plots[0]->setImprovementType(mine);
+		CHECK_EQUAL(NO_BONUS, plots[0]->getBonusType()); // too early
+		plots[0]->setImprovementType(NO_IMPROVEMENT);
+		player(0).setCurrentEra(ERA_CLASSICAL);
+		const BonusTypes found = std::string(civilization) == "CIVILIZATION_MALI" ? gold : NO_BONUS;
+		plots[0]->setImprovementType(mine);
+		CHECK_EQUAL(found, plots[0]->getBonusType());
+		plots[1]->setImprovementType(mine);
+		CHECK_EQUAL(NO_BONUS, plots[1]->getBonusType()); // next to the first gold
+		plots[2]->setImprovementType(mine);
+		CHECK_EQUAL(found, plots[2]->getBonusType());
+		plots[3]->setTerrainType(type<TerrainTypes>("TERRAIN_PLAINS"));
+		plots[3]->setImprovementType(mine);
+		CHECK_EQUAL(NO_BONUS, plots[3]->getBonusType());
+	}
+}
+
+TEST(portuguese_ships_and_merchants)
+{
+	int gold[2][3], i = 0;
+	for (const char* civilization : {"CIVILIZATION_PORTUGAL", "CIVILIZATION_CHINA"})
+	{
+		startWar(civilization, "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+		team(0).makePeace((TeamTypes)1, false);
+		CvUnit* galley = create(0, "UNIT_GALLEY", 9, 0);
+		CvPlot* water = GC.getMap().plot(10, 0);
+		CHECK(water->getTerrainType() == type<TerrainTypes>("TERRAIN_COAST"));
+		CHECK_EQUAL(GC.getMOVE_DENOMINATOR() * (i ? 100 : 75) / 100, water->movementCost(galley, galley->plot()));
+		player(0).setCurrentEra(ERA_MEDIEVAL);
+		CvUnit* merchant = create(0, "UNIT_MERCHANT", 10, 14);
+		for (int instances = 0; instances < 3; instances++)
+		{
+			if (instances)
+				GC.getMap().plot(10 + instances, 14)->setBonusType(type<BonusTypes>("BONUS_GEMS"));
+			gold[i][instances] = merchant->getTradeGold(secondCity()->plot());
+		}
+		i++;
+	}
+	CHECK(gold[1][0] > 0);
+	CHECK_EQUAL(gold[1][0], gold[0][0]);
+	CHECK_EQUAL(gold[1][0], gold[1][2]);
+	const int perResource = gold[0][1] - gold[0][0]; // 50% of the price before the bonus of up to 100% for a large and distant city
+	CHECK(perResource >= gold[0][0] / 4 && perResource <= gold[0][0] / 2);
+	CHECK(abs(gold[0][2] - gold[0][1] - perResource) <= 1);
+}
