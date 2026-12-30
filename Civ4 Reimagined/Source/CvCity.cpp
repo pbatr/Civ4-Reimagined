@@ -5925,13 +5925,20 @@ int CvCity::getNumActiveBuilding(BuildingTypes eIndex) const
 {
 	FAssertMsg(eIndex != NO_BUILDING, "BuildingType eIndex is expected to not be NO_BUILDING");
 
+	// Most buildings aren't in the city, and comparing civics is slow.
+	const int iNumBuilding = getNumBuilding(eIndex);
+	if (iNumBuilding == 0)
+	{
+		return 0;
+	}
+
 	// Civ4 Reimagined: Added wrong civic case
 	if (GET_TEAM(getTeam()).isObsoleteBuilding(eIndex) || (GET_PLAYER(getOwnerINLINE()).isWrongCivicBuilding(eIndex)))
 	{
 		return 0;
 	}
 
-	return (getNumBuilding(eIndex));
+	return iNumBuilding;
 }
 
 
