@@ -618,7 +618,17 @@ void CvPlayerAI::AI_doTurnUnitsPost()
                     // Civ4 Reimagined
 					TechTypes eUnitTech = (TechTypes)(pLoopUnit->getUnitInfo().getPrereqAndTech());
 					int iUnitEra = eUnitTech != NO_TECH ? GC.getTechInfo(eUnitTech).getEra() : 0;
-					if (pLoopUnit->isHasPromotion(pMerc) && (getCurrentEra() > iUnitEra + 1))
+					bool bOutdated = pLoopUnit->isHasPromotion(pMerc) && getCurrentEra() > iUnitEra + 1;
+					if (bOutdated)
+					{
+						// As long as a city can still train it, there is nothing better. Otherwise units would be disbanded right after they were bought.
+						int iCityLoop;
+						for (CvCity* pLoopCity = firstCity(&iCityLoop); pLoopCity != NULL && bOutdated; pLoopCity = nextCity(&iCityLoop))
+						{
+							bOutdated = !pLoopCity->canTrain(pLoopUnit->getUnitType());
+						}
+					}
+					if (bOutdated)
 					{
 						if (gUnitLogLevel > 2)
 							logBBAI("    %S scraps Merc %S", getCivilizationDescription(0), pLoopUnit->getName(0).GetCString());
