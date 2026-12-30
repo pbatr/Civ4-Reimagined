@@ -13822,6 +13822,7 @@ int CvPlayerAI::AI_maxUnitCostPerMil(CvArea* pArea, int iBuildProb) const
 
 	// Civ4 Reimagined: changed 2nd value from 20 to 25
 	int iMaxUnitSpending = (bAggressiveAI ? 30 : 25) + iBuildProb*4/3;
+	iMaxUnitSpending = iMaxUnitSpending * 180 / 100; // with a larger army the AI conquers more cities in simulated games
 
 	if (AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4))
 	{

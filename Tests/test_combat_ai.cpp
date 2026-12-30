@@ -417,3 +417,27 @@ TEST(strong_armies_conquer_the_next_city)
 		CHECK(campaign(d.army, d.defenders, 15, show, d.era) > 0);
 	}
 }
+
+// Reaches the protected functions
+struct CityProbe : CvCityAI
+{
+	static int unitProbability(CvCityAI& city) { return (city.*&CityProbe::AI_buildUnitProb)(); }
+	static int normalProbability(CvCityAI& city)
+	{
+		const int probability = GC.getLeaderHeadInfo(city.getPersonalityType()).getBuildUnitProb() + (city.*&CityProbe::AI_experienceWeight)() + 8;
+		return !city.isBarbarian() && player(city.getOwner()).AI_isFinancialTrouble() ? probability / 2 : probability;
+	}
+};
+
+TEST(the_military_budget_is_large)
+{
+	startWar();
+	GET_TEAM((TeamTypes)1).makePeace((TeamTypes)2);
+	CHECK_EQUAL((25 + 40) * 180 / 100, player(1).AI_maxUnitCostPerMil(NULL, 30));
+
+	CvCityAI& city = *(CvCityAI*)player(1).initCity(5, 5, true, true);
+	CHECK_EQUAL(std::min(100, CityProbe::normalProbability(city) * 180 / 100), CityProbe::unitProbability(city));
+
+	CvCityAI& barbarians = *(CvCityAI*)player(BARBARIAN_PLAYER).initCity(15, 15, true, true);
+	CHECK(CityProbe::unitProbability(barbarians) <= CityProbe::normalProbability(barbarians));
+}

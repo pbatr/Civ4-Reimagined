@@ -11125,6 +11125,8 @@ int CvCityAI::AI_buildUnitProb()
 
 	iProb *= (100 + 2*getMilitaryProductionModifier());
 	iProb /= 100;
+	if (!isBarbarian())
+		iProb = iProb * 180 / 100; // cf. CvPlayerAI::AI_maxUnitCostPerMil
 	//return iProb;
 	return std::min(100, iProb); // experimental (K-Mod)
 }
