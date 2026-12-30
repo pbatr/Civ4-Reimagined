@@ -4770,14 +4770,14 @@ int CvPlot::getUpgradeTimeLeft(ImprovementTypes eImprovement, PlayerTypes ePlaye
 
 	if (ePlayer == NO_PLAYER)
 	{
-		return iUpgradeLeft;
+		return (iUpgradeLeft + 99) / 100; // Civ4 Reimagined: turns at the usual rate
 	}
 
 	iUpgradeRate = GET_PLAYER(ePlayer).getImprovementUpgradeRate();
 
 	if (iUpgradeRate == 0)
 	{
-		return iUpgradeLeft;
+		return (iUpgradeLeft + 99) / 100; // Civ4 Reimagined: turns at the usual rate
 	}
 
 	iTurnsLeft = (iUpgradeLeft / iUpgradeRate);

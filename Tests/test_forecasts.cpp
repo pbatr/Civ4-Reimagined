@@ -10,6 +10,11 @@ struct Access : CvPlayer
 	static void gold(CvPlayer& p) { (p.*&Access::doGold)(); }
 };
 
+struct PlotAccess : CvPlot
+{
+	static void grow(CvPlot& plot) { (plot.*&PlotAccess::doImprovementUpgrade)(); }
+};
+
 struct CityForecast
 {
 	int id, population, food, foodDifference, growthTurns, productionTurns, builtBefore;
@@ -120,3 +125,38 @@ static void checkForecasts(const char* era, int seed, int before, int turns)
 TEST(forecasts_in_an_ancient_game) { checkForecasts("ERA_ANCIENT", 2, 30, 15); }
 TEST(forecasts_in_a_medieval_game) { checkForecasts("ERA_MEDIEVAL", 5, 3, 15); }
 TEST(forecasts_in_a_modern_game) { checkForecasts("ERA_MODERN", 8, 2, 8); }
+
+// A cottage says how many turns it needs to become a hamlet, also after nobody owns the land anymore.
+TEST(growing_improvements_need_the_announced_turns)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
+	CvPlayerAI& china = player(0);
+	CvCity* city = china.initCity(8, 8, true, true);
+	CvPlot* plot = GC.getMap().plot(9, 8);
+	for (int modifier : {0, 50, -50, 33})
+	{
+		china.changeImprovementUpgradeRateModifier(modifier);
+		plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_COTTAGE"));
+		city->setWorkingPlot(plot, true);
+		CHECK(plot->isBeingWorked());
+		while (GC.getImprovementInfo(plot->getImprovementType()).getImprovementUpgrade() != NO_IMPROVEMENT)
+		{
+			const ImprovementTypes before = plot->getImprovementType();
+			for (int turns = plot->getUpgradeTimeLeft(before, china.getID()); turns > 0; turns--)
+			{
+				CHECK_EQUAL(plot->getUpgradeTimeLeft(before, china.getID()), turns);
+				CHECK(plot->getImprovementType() == before);
+				PlotAccess::grow(*plot);
+			}
+			CHECK(plot->getImprovementType() == GC.getImprovementInfo(before).getImprovementUpgrade());
+		}
+		china.changeImprovementUpgradeRateModifier(-modifier);
+	}
+
+	const ImprovementTypes cottage = type<ImprovementTypes>("IMPROVEMENT_COTTAGE");
+	plot->setImprovementType(cottage);
+	for (int turn = 0; turn < 5; turn++)
+		PlotAccess::grow(*plot);
+	CHECK_EQUAL(plot->getUpgradeTimeLeft(cottage, china.getID()), GC.getGame().getImprovementUpgradeTime(cottage) - 5);
+	CHECK_EQUAL(plot->getUpgradeTimeLeft(cottage, NO_PLAYER), GC.getGame().getImprovementUpgradeTime(cottage) - 5);
+}
