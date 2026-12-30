@@ -19055,7 +19055,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 				bSomethingHappened = true;
 				bShowExplosion = true;
 				// K-Mod
-				if (!isHuman() || pCity->isProductionAutomated())
+				if (!pCity->isHuman() || pCity->isProductionAutomated()) // Civ4 Reimagined: the owner of the city, not of the spy
 					pCity->AI_setChooseProductionDirty(true);
 				// K-Mod end
 			}
@@ -19101,7 +19101,7 @@ bool CvPlayer::doEspionageMission(EspionageMissionTypes eMission, PlayerTypes eT
 				bSomethingHappened = true;
 				bShowExplosion = true;
 				// K-Mod
-				if (!isHuman()) // not for automated cities
+				if (!pCity->isHuman()) // not for automated cities. Civ4 Reimagined: the owner of the city, not of the spy
 					pCity->AI_setChooseProductionDirty(true);
 				// K-Mod end
 			}

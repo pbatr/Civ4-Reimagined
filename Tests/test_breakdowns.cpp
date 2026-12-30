@@ -284,3 +284,61 @@ static void checkPredictions(const char* era, int turns, int seed)
 TEST(buildings_give_what_was_promised_in_an_ancient_game) { checkPredictions("ERA_ANCIENT", 40, 3); }
 TEST(buildings_give_what_was_promised_in_a_renaissance_game) { checkPredictions("ERA_RENAISSANCE", 5, 6); }
 TEST(buildings_give_what_was_promised_in_a_modern_game) { checkPredictions("ERA_MODERN", 3, 12); }
+
+// Every bonus for trade routes at the same time. The DLL checks itself that the explanation adds up to the real income.
+TEST(explanations_of_trade_routes_add_up)
+{
+	startGame("ERA_RENAISSANCE", 8, ISLANDS);
+	playTurns(25);
+	int routes = 0;
+	for (int step = 0; step < 2; step++)
+	{
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			{
+				city->updateTradeRoutes();
+				for (int route = 0; route < GC.getDefineINT("MAX_TRADE_ROUTES"); route++)
+				{
+					CvWStringBuffer buffer;
+					GAMETEXT.setTradeRouteHelp(buffer, route, city);
+					routes += city->getTradeCity(route) != NULL;
+				}
+			}
+			if (step > 0 || !player.getCapitalCity())
+				continue;
+			player.changeTradeRoutes(3);
+			player.changeDomesticTradeModifier(11);
+			player.changeColonyTradeModifier(12);
+			player.changeCapitalTradeModifier(13);
+			player.changeTradeYieldModifier(YIELD_COMMERCE, 14);
+			player.changeCoastalTradeRouteModifier(15);
+			player.setSpecialTradeRoutePerPlayer(true);
+			player.changeLiberatedColonyTradeRouteModifier(16);
+			player.changeCorporationTraderouteModifier(17);
+			player.changeOverseaTradeRouteModifier(18);
+			for (int j = 0; j < GC.getNumIdeologyInfos(); j++)
+				player.changeForeignTradeIdeologyModifier((IdeologyTypes)j, 19);
+			player.getCapitalCity()->area()->changeTradeYieldModifier(player.getID(), YIELD_COMMERCE, 20);
+			player.getCapitalCity()->changeForeignTradeRouteModifier(21);
+			player.getCapitalCity()->changeOverseaTradeRouteModifier(22);
+			GC.getGame().setHeadquarters((CorporationTypes)i, player.getCapitalCity(), false);
+			for (int j = 0; j < 4; j++)
+			{
+				if (GET_PLAYER((PlayerTypes)j).getCapitalCity())
+					GET_PLAYER((PlayerTypes)j).getCapitalCity()->setHasCorporation((CorporationTypes)i, true, false, false);
+				if (j < i)
+				{
+					GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+					GET_TEAM((TeamTypes)i).setOpenBorders((TeamTypes)j, true);
+					GET_TEAM((TeamTypes)j).setOpenBorders((TeamTypes)i, true);
+				}
+			}
+			for (int j = 0; j < GC.getNumTechInfos(); j++)
+				GET_TEAM(player.getTeam()).setHasTech((TechTypes)j, true, player.getID(), false, false);
+		}
+	}
+	CHECK(routes > 20);
+}
