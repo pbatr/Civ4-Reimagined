@@ -3028,7 +3028,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 				iBadTile += 2;
 			}
 			// K-Mod (original code deleted)
-			else if (!pLoopPlot->isFreshWater() && !pLoopPlot->isHills() &&
+			else if (!pLoopPlot->isHills() && !pLoopPlot->isFreshWater() &&
 				(pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) == 0 || pLoopPlot->calculateTotalBestNatureYield(getID(), kSet.bStartingLoc) <= 1))
 			{
 				iBadTile += 2;
@@ -3245,15 +3245,15 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 			// Civ4 Reimagined
 			if (eImprovement == NO_IMPROVEMENT && pLoopPlot->canHaveImprovement(IMPROVEMENT_MINE, getID(), true))
 			{
-				eImprovement = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE");
+				eImprovement = IMPROVEMENT_MINE;
 			}
 			if (eImprovement == NO_IMPROVEMENT && pLoopPlot->isFreshWater() && pLoopPlot->canHaveImprovement(IMPROVEMENT_FARM, getID(), true))
 			{
-				eImprovement = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
+				eImprovement = IMPROVEMENT_FARM;
 			}
 			if (eImprovement == NO_IMPROVEMENT && eBonus == NO_BONUS && pLoopPlot->canHaveImprovement(IMPROVEMENT_HAMLET, getID(), true))
 			{
-				eImprovement = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_HAMLET");
+				eImprovement = IMPROVEMENT_HAMLET;
 			}
 
 			int aiYield[NUM_YIELD_TYPES];
