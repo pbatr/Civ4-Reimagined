@@ -215,6 +215,13 @@ TEST(multiplayer_with_other_rules)
 	rules = TestEngine::GameRules();
 }
 
+TEST(multiplayer_with_teams)
+{
+	rules.playersPerTeam = 2;
+	playWithHuman("ERA_MEDIEVAL", 6, 60, 3);
+	rules = TestEngine::GameRules();
+}
+
 // For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands); RANDOM_RULES=1
 TEST(multiplayer_on_demand)
 {
