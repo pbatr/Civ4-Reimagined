@@ -81,8 +81,9 @@ TEST(map_markers_of_a_blockade)
 	for (int i = 0; i < GC.getMap().numPlots(); i++)
 	{
 		CvPlot* plot = GC.getMap().plotByIndex(i);
-		if (!plot->isWater() || !plot->isRevealed((TeamTypes)0, false))
+		if (!plot->isWater() || plot->isLake())
 			continue;
+		plot->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
 		CvUnit* ship = player.initUnit(type<UnitTypes>("UNIT_PRIVATEER"), plot->getX(), plot->getY());
 		ship->setBlockading(true);
 		CHECK(ship->isBlockading());

@@ -11255,6 +11255,15 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
 		iExtraRate += kBuilding.getCommercePerCultureLevel(eIndex) * getCultureLevel();
 		iExtraRate += kBuilding.getCommercePerWorldWonder(eIndex) * getNumWorldWonders();
 
+		// Another world wonder also helps the buildings that are already here.
+		if (isWorldWonderClass((BuildingClassTypes)kBuilding.getBuildingClassType()))
+		{
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+			{
+				iExtraRate += GC.getBuildingInfo((BuildingTypes)iI).getCommercePerWorldWonder(eIndex) * getNumActiveBuilding((BuildingTypes)iI);
+			}
+		}
+
 		// Civ4 Reimagind
 		if (isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 		{

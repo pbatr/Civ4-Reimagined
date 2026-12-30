@@ -193,6 +193,8 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue; // The bonus for the whole civilization and the resource are listed separately.
 		if (value.first.find("health") != std::string::npos && (info.getGlobalHealth() || info.getFreeBonus() != NO_BONUS))
 			continue;
+		if (value.first == "bad health" && info.getNoBonus() != NO_BONUS && city.hasBonus((BonusTypes)info.getNoBonus()))
+			continue; // Without coal, the dirty power plant stops as well.
 		if (changesTrade && value.first == commerce)
 			continue; // The new trade routes are only estimated.
 		if (info.getVoteSourceType() != NO_VOTESOURCE && value.first == commerce)
@@ -307,6 +309,30 @@ static void checkPredictions(const char* era, int turns, int seed, const TestEng
 	if (getenv("SHOW_TURNS"))
 		printf("%d buildings compared\n", compared);
 	CHECK(compared > 50);
+}
+
+// Hotels and odeons give more for every world wonder in the city, also for the next one.
+TEST(the_forecast_of_a_wonder_includes_the_hotel)
+{
+	startGame("ERA_MODERN", 12, ONE_CONTINENT);
+	playTurns(3);
+	std::map<std::string, std::string> wrong;
+	int wonders = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		CvCity& city = *GET_PLAYER((PlayerTypes)i).getCapitalCity();
+		for (const char* name : {"BUILDING_HOTEL", "BUILDING_GREEK_ODEON"})
+			city.setNumRealBuilding(type<BuildingTypes>(name), 1);
+		for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+			if (isWorldWonderClass((BuildingClassTypes)GC.getBuildingInfo((BuildingTypes)j).getBuildingClassType()) && city.canConstruct((BuildingTypes)j))
+			{
+				comparePredictions(city, (BuildingTypes)j, wrong);
+				wonders++;
+			}
+	}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+	CHECK(wonders > 0);
 }
 
 TEST(buildings_give_what_was_promised_in_an_ancient_game) { checkPredictions("ERA_ANCIENT", 40, 3); }
