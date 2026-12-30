@@ -1,0 +1,131 @@
+#include "engine/WholeGame.h"
+#include "KmodPathFinder.h"
+
+// The map shows how many turns a unit needs to a plot.
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+// Orders are only carried out in the player's turn.
+struct Turn : CvPlayer { static void start(CvPlayer& player) { player.*&Turn::m_bTurnActive = true; } };
+static int seedOffset() { return getenv("SEED") ? atoi(getenv("SEED")) : 0; }
+
+// A random world with forests, hills, rivers, roads and railroads. The first civilization is the given one.
+static void createWorld(const char* civilization, const char* era, MapKind map, int seed, CvRandom& dice)
+{
+	const int index = type<CivilizationTypes>(civilization);
+	std::vector<int> playable;
+	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
+		if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable())
+			playable.push_back(i);
+	const int position = (int)(std::find(playable.begin(), playable.end(), index) - playable.begin());
+	// startGame takes four civilizations in a row. The number of the player is the rest.
+	startGame(era, position / 4, map);
+	dice.init(seed);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (!plot->isWater() && !plot->isPeak() && dice.get(3) == 0)
+			plot->setRouteType(type<RouteTypes>(dice.get(4) ? "ROUTE_ROAD" : "ROUTE_RAILROAD"), true);
+	}
+}
+
+static int numberOf(const char* civilization)
+{
+	for (int i = 0; i < 4; i++)
+		if (player(i).getCivilizationType() == type<CivilizationTypes>(civilization))
+			return i;
+	return -1;
+}
+
+static void checkMovement(const char* civilization, const char* era, MapKind map, int seed, const std::vector<const char*>& units)
+{
+	seed += seedOffset();
+	CvRandom dice;
+	createWorld(civilization, era, map, seed, dice);
+	const int owner = numberOf(civilization);
+	CHECK(owner >= 0);
+	Turn::start(player(owner));
+	const TeamTypes team = player(owner).getTeam();
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		GC.getMap().plotByIndex(i)->setRevealed(team, true, false, NO_TEAM, false);
+	int moves = 0, longer = 0, late = 0;
+	for (int attempt = 0; attempt < 600 && moves < 60; attempt++)
+	{
+		const UnitTypes unitType = type<UnitTypes>(units[dice.get((unsigned short)units.size())]);
+		CvPlot* from = GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots()));
+		CvPlot* to = GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots()));
+		const bool ship = GC.getUnitInfo(unitType).getDomainType() == DOMAIN_SEA;
+		if (from == to || from->isWater() != ship || to->isWater() != ship || from->isPeak() || to->isPeak() || from->getNumUnits() || to->getNumUnits() || from->isOwned() || to->isGoody())
+			continue;
+		CvUnit* unit = player(owner).initUnit(unitType, from->getX(), from->getY());
+		// Two different units together move as the slower one on each plot.
+		if (!ship && dice.get(3) == 0)
+			player(owner).initUnit(type<UnitTypes>(units[dice.get((unsigned short)units.size())]), from->getX(), from->getY())->joinGroup(unit->getGroup());
+		CvSelectionGroup* group = unit->getGroup();
+		KmodPathFinder shown, exhaustive;
+		shown.SetSettings(group, 0);
+		exhaustive.SetSettings(group, 0, -1, 0); // without an estimate of the distance that is left
+		if (shown.GeneratePath(to))
+		{
+			moves++;
+			CHECK(exhaustive.GeneratePath(to));
+			const std::string way = std::string(civilization) + ", " + GC.getUnitInfo(unitType).getType() + " from " + std::to_string(from->getX()) + "/" + std::to_string(from->getY()) + " to " + std::to_string(to->getX()) + "/" + std::to_string(to->getY());
+			if (shown.GetEndNode()->m_iKnownCost > exhaustive.GetEndNode()->m_iKnownCost)
+				longer++;
+			if (shown.GetPathTurns() > exhaustive.GetPathTurns())
+				failTest(__FILE__, __LINE__, way + ": " + std::to_string(shown.GetPathTurns()) + " turns, but there is a way of " + std::to_string(exhaustive.GetPathTurns()));
+			const int expected = shown.GetPathTurns();
+			int turns = 1;
+			while (!group->at(to->getX(), to->getY()) && turns <= expected + 1)
+			{
+				if (group->canAllMove())
+				{
+					group->setMissionTimer(0); // The animation is over.
+					group->clearMissionQueue();
+					const CvPlot* before = group->plot();
+					group->pushMission(MISSION_MOVE_TO, to->getX(), to->getY());
+					if (getenv("SHOW_TURNS") && group->plot() != to && shown.GeneratePath(to))
+						printf("%s: turn %d at %d/%d, %d moves left, still %d turns\n", way.c_str(), turns, group->getX(), group->getY(), group->movesLeft(), shown.GetPathTurns());
+					if (group->plot() == before)
+					{
+						failTest(__FILE__, __LINE__, way + ": stays at " + std::to_string(before->getX()) + "/" + std::to_string(before->getY()) + " in turn " + std::to_string(turns) + ", units: " + std::to_string(group->getNumUnits()) + ", next: " + std::to_string(shown.GetPathFirstPlot()->getX()) + "/" + std::to_string(shown.GetPathFirstPlot()->getY()) + ", moves " + std::to_string(group->movesLeft()));
+						break;
+					}
+					continue;
+				}
+				turns++;
+				for (int i = 0; i < group->getNumUnits(); i++)
+					group->getUnitAt(i)->setMoves(0);
+			}
+			if (turns > expected + 1) // The way is planned again after every step, which very rarely costs a turn. It may also be faster.
+				failTest(__FILE__, __LINE__, way + ": much more than " + std::to_string(expected) + " turns");
+			late += turns > expected;
+		}
+		for (int i = group->getNumUnits() - 1; i >= 0; i--)
+			group->getUnitAt(i)->kill(false);
+	}
+	CHECK(moves > 20);
+	CHECK(late <= 1);
+	if (longer && getenv("SHOW_TURNS"))
+		printf("%s: %d of %d ways aren't the best ones\n", civilization, longer, moves);
+}
+
+static const std::vector<const char*> LAND_UNITS = {"UNIT_WARRIOR", "UNIT_HORSE_ARCHER", "UNIT_CANNON", "UNIT_EXPLORER", "UNIT_WORKER", "UNIT_CAVALRY", "UNIT_TANK"};
+static const std::vector<const char*> SHIPS = {"UNIT_GALLEY", "UNIT_CARAVEL", "UNIT_FRIGATE", "UNIT_DESTROYER"};
+
+TEST(units_arrive_in_the_shown_number_of_turns)
+{
+	for (const char* era : {"ERA_ANCIENT", "ERA_RENAISSANCE", "ERA_MODERN"})
+		checkMovement("CIVILIZATION_FRANCE", era, ONE_CONTINENT, 1, LAND_UNITS);
+}
+
+TEST(roman_units_arrive_in_the_shown_number_of_turns)
+{
+	for (const char* era : {"ERA_ANCIENT", "ERA_CLASSICAL", "ERA_RENAISSANCE"})
+		checkMovement("CIVILIZATION_ROME", era, ONE_CONTINENT, 2, LAND_UNITS);
+}
+
+TEST(ships_arrive_in_the_shown_number_of_turns)
+{
+	for (const char* civilization : {"CIVILIZATION_ENGLAND", "CIVILIZATION_PORTUGAL"})
+		checkMovement(civilization, "ERA_RENAISSANCE", ISLANDS, 3, SHIPS);
+}

@@ -7130,7 +7130,7 @@ int CvCity::calculateCorporationMaintenanceTimes100(CorporationTypes eCorporatio
 	if (iTechValue < iPopulation)
 	{
 		iMaintenance *= iPopulation;
-		iMaintenance /= iTechValue;
+		iMaintenance /= std::max(1, iTechValue); // 0 without techs (World Builder)
 	}
 	
 	iMaintenance *= GC.getHandicapInfo(getHandicapType()).getCorporationMaintenancePercent();

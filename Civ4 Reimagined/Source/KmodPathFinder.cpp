@@ -249,7 +249,14 @@ void KmodPathFinder::SetSettings(const CvPathSettings& new_settings)
 			if (settings.pGroup->getDomainType() == DOMAIN_SEA)
 			{
 				// this assume there are no sea-roads, or promotions to reduce sea movement cost.
-				settings.iHeuristicWeight = GC.getMOVE_DENOMINATOR();
+				// Civ4 Reimagined: Portugal UP reduces the cost of some terrains. If the estimate is higher than the real cost, the pathfinder misses the best path.
+				int iModifier = 0;
+				for (int iI = 0; iI < GC.getNumTerrainInfos(); iI++)
+				{
+					if (GC.getTerrainInfo((TerrainTypes)iI).isWater())
+						iModifier = std::min(iModifier, GET_PLAYER(settings.pGroup->getOwnerINLINE()).getTerrainMovementCostModifier((TerrainTypes)iI));
+				}
+				settings.iHeuristicWeight = std::max(1, GC.getMOVE_DENOMINATOR() * (100 + iModifier) / 100);
 			}
 			else
 			{
