@@ -134,13 +134,13 @@ TEST(france_has_no_revolution_while_it_compares_civics)
 	france.setIsFrenchRevolution(true);
 	for (const char* civic : {"CIVIC_DYNASTICISM", "CIVIC_REPRESENTATION", "CIVIC_TRIBALISM", "CIVIC_FREE_MARKET"})
 		adopt(france, civic);
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 	const std::vector<int> before = units(france);
 	tryOut(france, "CIVIC_REPUBLIC");
 	CHECK(before == units(france));
 	CHECK(!france.isGoldenAge());
 	CHECK(france.isFrenchRevolution());
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 
 	adopt(france, "CIVIC_REPUBLIC");
 	france.checkFrenchRevolution(); // happens after the whole change of civics

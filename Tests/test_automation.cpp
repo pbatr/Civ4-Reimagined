@@ -111,10 +111,14 @@ private:
 TEST(automated_workers_rarely_undo_their_work)
 {
 	int built = 0, broughtBack = 0;
-	for (int seed : {3, 20, 27})
+	for (int seed : {7, 14, 15, 16, 17})
 	{
 		LazyPlayer player("ERA_MODERN", seed, 20, false);
-		player.playTurns(40);
+		for (int turn = 0; turn < 40; turn++)
+		{
+			GET_PLAYER((PlayerTypes)0).resetInstabilityProgress(); // A civil war would end the game too early.
+			player.playTurns(1);
+		}
 		built += player.improvementsBuilt;
 		broughtBack += player.improvementsBroughtBack;
 	}

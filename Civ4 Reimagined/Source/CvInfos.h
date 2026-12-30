@@ -1434,10 +1434,10 @@ public:
 	bool isNoForeignCultureUnhappiness() const; //Civ4 Reimagined
 	bool isNoCityResistance() const; //Civ4 Reimagined
 
-	int getConservative() const; //Civ4 Reimagined
+	int getAuthoritarian() const; //Civ4 Reimagined
 	int getLiberal() const; //Civ4 Reimagined
 	int getCommunist() const; //Civ4 Reimagined
-	int getFascist() const; //Civ4 Reimagined
+	int getSharedCivicAttitude() const; //Civ4 Reimagined
 
 	std::wstring pyGetWeLoveTheKing() { return getWeLoveTheKing(); }			// Exposed to Python
 	const wchar* getWeLoveTheKing();
@@ -1586,10 +1586,10 @@ protected:
 	bool m_bNoCityResistance; // Civ4 Reimagined
 	bool m_bAnyDomainProductionModifier; // Civ4 Reimagined
 	bool m_bAnyDomainExperienceModifier;
-	int m_iConservative; // Civ4 Reimagined
+	int m_iAuthoritarian; // Civ4 Reimagined
 	int m_iLiberal; // Civ4 Reimagined
 	int m_iCommunist; // Civ4 Reimagined
-	int m_iFascist; // Civ4 Reimagined
+	int m_iSharedCivicAttitude; // Civ4 Reimagined
 
 	CvWString m_szWeLoveTheKingKey;
 

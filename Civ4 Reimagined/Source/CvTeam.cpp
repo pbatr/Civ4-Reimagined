@@ -5857,7 +5857,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 				{
 					if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 					{
-						if (GET_PLAYER((PlayerTypes)iI).getIdeology() == IDEOLOGY_CONSERVATISM || GET_PLAYER((PlayerTypes)iI).getIdeology() == IDEOLOGY_FASCISM)
+						if (GET_PLAYER((PlayerTypes)iI).getIdeology() == IDEOLOGY_AUTHORITARIANISM)
 						{
 							GET_PLAYER((PlayerTypes)iI).changePoliticalInstabilityProgress(iInstability, "Technology Advance");
 						}

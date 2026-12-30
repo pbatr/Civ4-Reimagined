@@ -970,10 +970,10 @@
 	<!-- Leoreth end -->
 	<ElementType name="WeLoveTheKing" content="textOnly"/>
 	<!-- Civ4 Reimagined start -->
-	<ElementType name="iConservative" content="textOnly" dt:type="int"/>
+	<ElementType name="iAuthoritarian" content="textOnly" dt:type="int"/>
 	<ElementType name="iLiberal" content="textOnly" dt:type="int"/>
 	<ElementType name="iCommunist" content="textOnly" dt:type="int"/>
-	<ElementType name="iFascist" content="textOnly" dt:type="int"/>
+	<ElementType name="iSharedCivicAttitude" content="textOnly" dt:type="int"/>
 	<!-- Civ4 Reimagined end -->
 	<ElementType name="CivicInfo" content="eltOnly">
 		<element type="CivicOptionType"/>
@@ -1089,10 +1089,10 @@
 		<element type="DomainProductionModifiers" minOccurs="0"/> <!-- Leoreth -->
 		<element type="DomainExperienceModifiers" minOccurs="0"/> <!-- Leoreth -->
 		<element type="WeLoveTheKing"/>
-		<element type="iConservative"/> <!-- Civ4 Reimagined -->
+		<element type="iAuthoritarian"/> <!-- Civ4 Reimagined -->
 		<element type="iLiberal"/> <!-- Civ4 Reimagined -->
 		<element type="iCommunist"/> <!-- Civ4 Reimagined -->
-		<element type="iFascist"/> <!-- Civ4 Reimagined -->
+		<element type="iSharedCivicAttitude" minOccurs="0"/> <!-- Civ4 Reimagined -->
 	</ElementType>
 	<ElementType name="CivicInfos" content="eltOnly">
 		<element type="CivicInfo" maxOccurs="*"/>

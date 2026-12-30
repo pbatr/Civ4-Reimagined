@@ -9067,10 +9067,19 @@ int CvPlayerAI::AI_getSameIdeologyAttitude(PlayerTypes ePlayer) const
 		return 0;
 	}
 
-	// Conservatives do net get relation bonus towards each other
-	if (getIdeology() == IDEOLOGY_CONSERVATISM)
+	// Everybody starts with this ideology, so it's no reason to like each other. But some civics, such as Totalitarianism, create alliances.
+	if (getIdeology() == IDEOLOGY_AUTHORITARIANISM)
 	{
-		return 0;
+		int iAttitude = 0;
+		for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+		{
+			const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+			if (eCivic != NO_CIVIC && GET_PLAYER(ePlayer).getCivics((CivicOptionTypes)iI) == eCivic)
+			{
+				iAttitude += GC.getCivicInfo(eCivic).getSharedCivicAttitude();
+			}
+		}
+		return iAttitude;
 	}
 
 	return 2;
@@ -17568,18 +17577,12 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		iValue += kCivic.getCommunist() * 10;
 	}
 
-	if (getIdeologyCombatExperienceModifier(IDEOLOGY_FASCISM) > 0)
-	{
-		iValue += kCivic.getFascist() * 10;
-	}
-
 	switch(eBestIdeology)
 	{
 		case NO_IDEOLOGY: break;
-		case IDEOLOGY_CONSERVATISM: iValue += kCivic.getConservative() * 10; break;
+		case IDEOLOGY_AUTHORITARIANISM: iValue += kCivic.getAuthoritarian() * 10; break;
 		case IDEOLOGY_LIBERALISM: iValue += kCivic.getLiberal() * 10; break;
 		case IDEOLOGY_COMMUNISM: iValue += kCivic.getCommunist() * 10; break;
-		case IDEOLOGY_FASCISM: iValue += kCivic.getFascist() * 10; break;
 	}
 	
 	// Civ4 Reimagined
@@ -28071,24 +28074,21 @@ IdeologyTypes CvPlayerAI::AI_bestIdeology(CivicTypes* paeCivics) const
 		return GET_PLAYER(GET_TEAM(eMasterTeam).getLeaderID()).getIdeology();
 	}
 
-	int iConservative = 0;
+	int iAuthoritarian = 0;
 	int iLiberal = 0;
 	int iCommunist = 0;
-	int iFascist = 0;
 
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); ++iI)
 	{
-		iConservative += GC.getCivicInfo(paeCivics[iI]).getConservative();
+		iAuthoritarian += GC.getCivicInfo(paeCivics[iI]).getAuthoritarian();
 		iLiberal += GC.getCivicInfo(paeCivics[iI]).getLiberal();
 		iCommunist += GC.getCivicInfo(paeCivics[iI]).getCommunist();
-		iFascist += GC.getCivicInfo(paeCivics[iI]).getFascist();
 	}
 
 	std::vector<std::pair<int, IdeologyTypes> > ideologyInfluence;
-	ideologyInfluence.push_back(std::make_pair(iConservative, IDEOLOGY_CONSERVATISM));
+	ideologyInfluence.push_back(std::make_pair(iAuthoritarian, IDEOLOGY_AUTHORITARIANISM));
 	ideologyInfluence.push_back(std::make_pair(iLiberal, IDEOLOGY_LIBERALISM));
 	ideologyInfluence.push_back(std::make_pair(iCommunist, IDEOLOGY_COMMUNISM));
-	ideologyInfluence.push_back(std::make_pair(iFascist, IDEOLOGY_FASCISM));
 
 	std::sort(ideologyInfluence.begin(), ideologyInfluence.end(), std::greater<std::pair<int, IdeologyTypes> >());
 

@@ -7812,6 +7812,13 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		}
 	}
 
+	// Civ4 Reimagined
+	if (GC.getCivicInfo(eCivic).getSharedCivicAttitude() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_SHARED_CIVIC_ATTITUDE", GC.getCivicInfo(eCivic).getSharedCivicAttitude(), GC.getIdeologyInfo(IDEOLOGY_AUTHORITARIANISM).getAdjectiveKey()));
+	}
+
 	//	Free specialists
 	if (GC.getCivicInfo(eCivic).getFreeSpecialist() != 0)
 	{

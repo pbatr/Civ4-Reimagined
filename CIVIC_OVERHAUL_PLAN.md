@@ -82,6 +82,8 @@ All numbers are starting values. They get adjusted after simulations and real ga
 
 Conservatism and Fascism merge into **Authoritarianism**. It is the default ideology. The Fascism technology stays.
 
+With #33, only the Reform after a crisis allows a change to another ideology. A golden age no longer does.
+
 | Ideology | Source of instability | Crisis |
 |---|---|---|
 | Authoritarianism | Each new technology: 3 political in the Ancient Era, +2 per later era | Civil war |
@@ -176,9 +178,9 @@ All other effects exist already and only need XML.
 
 ## Order of work
 
-1. Merge master into `feature/crisis`, then into `feature/civic-gold-cost` (#11), `feature/crisis-rewards` (#33) and `feature/national-food-sharing` (#43).
-2. Bring #33 and #43 together. The civic overhaul starts from there.
-3. Merge the two ideologies, with tests.
+1. Done on `feature/civic-overhaul`: bring together master, #11, #33 and #43. The branches of these pull requests themselves still need master.
+2. Done: merge the two ideologies, with tests.
+3. Done: the relations bonus of Totalitarianism, and the new rules of the Olympiastadion.
 4. New list of 36 civics in XML with existing effects, texts, start civics and favorite civics.
 5. Crisis percentages and the other new rules, with tests.
 6. AI, then simulations: how often each civic is used in each era, which crises come and how often, and whether the historic combinations are played.
@@ -187,6 +189,7 @@ All other effects exist already and only need XML.
 
 - Is sacrificing population from the first turn too strong?
 - Is Autocracy still used in the late game, but not by everyone?
+- Do small civs survive a civil war? In a test game, a civ with three cities was wiped out within seven turns.
 - Does the easy way from a monarchy to a modern dictatorship need a higher price?
 - Is Individualism worth it with two effects?
 - Does Totalitarianism create blocs that fight together?

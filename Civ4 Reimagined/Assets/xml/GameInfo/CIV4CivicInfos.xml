@@ -71,10 +71,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_DESPOT</WeLoveTheKing>
-			<iConservative>3</iConservative>
+			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-9</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>2</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -148,10 +147,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_MONARCH</WeLoveTheKing>
-			<iConservative>7</iConservative>
+			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-8</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -225,10 +223,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_DICTATOR</WeLoveTheKing>
-			<iConservative>4</iConservative>
+			<iAuthoritarian>4</iAuthoritarian>
 			<iLiberal>-11</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>3</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -304,10 +301,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_CONSUL</WeLoveTheKing>
-			<iConservative>2</iConservative>
+			<iAuthoritarian>2</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-5</iCommunist>
-			<iFascist>-5</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -393,10 +389,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_MONARCH</WeLoveTheKing>
-			<iConservative>7</iConservative>
+			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-8</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -465,10 +460,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_PRESIDENT</WeLoveTheKing>
-			<iConservative>-5</iConservative>
+			<iAuthoritarian>-3</iAuthoritarian>
 			<iLiberal>5</iLiberal>
 			<iCommunist>2</iCommunist>
-			<iFascist>-3</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -545,10 +539,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>5</iConservative>
+			<iAuthoritarian>5</iAuthoritarian>
 			<iLiberal>-3</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -618,10 +611,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>3</iConservative>
+			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -721,10 +713,9 @@
 				</DomainExperienceModifier>
 			</DomainExperienceModifiers>
 			<WeLoveTheKing/>
-			<iConservative>3</iConservative>
+			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-10</iLiberal>
 			<iCommunist>-10</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -804,10 +795,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>5</iConservative>
+			<iAuthoritarian>5</iAuthoritarian>
 			<iLiberal>-4</iLiberal>
 			<iCommunist>-3</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -887,10 +877,9 @@
 				</ImprovementYieldChange>
 			</ImprovementYieldChanges>
 			<WeLoveTheKing/>
-			<iConservative>2</iConservative>
+			<iAuthoritarian>2</iAuthoritarian>
 			<iLiberal>2</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ORGANIZATION</CivicOptionType>
@@ -972,10 +961,10 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>-2</iConservative>
+			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-15</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>7</iFascist>
+			<iSharedCivicAttitude>3</iSharedCivicAttitude>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1043,10 +1032,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1130,10 +1118,9 @@
 				</ImprovementYieldChange>
 			</ImprovementYieldChanges>
 			<WeLoveTheKing/>
-			<iConservative>3</iConservative>
+			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-8</iLiberal>
 			<iCommunist>-2</iCommunist>
-			<iFascist>2</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1223,10 +1210,9 @@
 				</ImprovementYieldChange>
 			</ImprovementYieldChanges>
 			<WeLoveTheKing/>
-			<iConservative>2</iConservative>
+			<iAuthoritarian>2</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>2</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1320,10 +1306,9 @@
 				</ImprovementYieldChange>
 			</ImprovementYieldChanges>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>3</iLiberal>
 			<iCommunist>-15</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1422,10 +1407,9 @@
 				</ImprovementYieldChange>
 			</ImprovementYieldChanges>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>-1</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -1511,10 +1495,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>-7</iConservative>
+			<iAuthoritarian>-6</iAuthoritarian>
 			<iLiberal>3</iLiberal>
 			<iCommunist>1</iCommunist>
-			<iFascist>-6</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1581,10 +1564,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>-2</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1663,10 +1645,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>-2</iLiberal>
 			<iCommunist>-2</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1749,10 +1730,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>1</iConservative>
+			<iAuthoritarian>1</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>-2</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1839,10 +1819,9 @@
 				</DomainProductionModifier>
 			</DomainProductionModifiers>
 			<WeLoveTheKing/>
-			<iConservative>3</iConservative>
+			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-3</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -1921,10 +1900,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>1</iConservative>
+			<iAuthoritarian>1</iAuthoritarian>
 			<iLiberal>5</iLiberal>
 			<iCommunist>-7</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_ECONOMY</CivicOptionType>
@@ -2035,10 +2013,9 @@
 			</ImprovementYieldChanges>
 			<DomainProductionModifiers/>
 			<WeLoveTheKing/>
-			<iConservative>-3</iConservative>
+			<iAuthoritarian>-5</iAuthoritarian>
 			<iLiberal>-7</iLiberal>
 			<iCommunist>10</iCommunist>
-			<iFascist>-2</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2106,10 +2083,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2182,10 +2158,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2262,10 +2237,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2332,10 +2306,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2407,10 +2380,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>
@@ -2483,10 +2455,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>		
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2559,10 +2530,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2630,10 +2600,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2713,10 +2682,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2789,10 +2757,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2866,10 +2833,9 @@
 			<FeatureHappinessChanges/>
 			<ImprovementYieldChanges/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>
@@ -2939,10 +2905,9 @@
 			<DomainProductionModifiers/>
 			<DomainExperienceModifiers/>
 			<WeLoveTheKing/>
-			<iConservative>0</iConservative>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
-			<iFascist>0</iFascist>
 		</CivicInfo>
 	</CivicInfos>
 </Civ4CivicInfos>

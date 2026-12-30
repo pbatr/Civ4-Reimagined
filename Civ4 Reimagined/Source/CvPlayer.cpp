@@ -1104,7 +1104,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iAdditionalMineBonusCommerce = 0; // Civ4 Reimagined
 	m_iPillageHeal = 0; // Civ4 Reimagined
 	m_iGreatPeopleRatePerReligionModifier = 0; // Civ4 Reimagined
-	m_eIdeology = IDEOLOGY_CONSERVATISM; // Civ4 Reimagined
+	m_eIdeology = IDEOLOGY_AUTHORITARIANISM; // Civ4 Reimagined
 	m_eUniquePowerBuilding = NO_BUILDING; // Civ4 Reimagined
 	m_eUniquePowerPromotion = NO_PROMOTION; // Civ4 Reimagined
 	m_bAlwaysFreshWater = false; // Civ4 Reimagined
@@ -10243,17 +10243,14 @@ int CvPlayer::getCivicChangeGoldCost(CivicTypes* paeNewCivics) const
 
 			switch (eCurrentIdeology)
 			{
-			case IDEOLOGY_CONSERVATISM:
-				iInfluenceChange = GC.getCivicInfo(eNewCivic).getConservative() - GC.getCivicInfo(eCurrentCivic).getConservative();
+			case IDEOLOGY_AUTHORITARIANISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getAuthoritarian() - GC.getCivicInfo(eCurrentCivic).getAuthoritarian();
 				break;
 			case IDEOLOGY_LIBERALISM:
 				iInfluenceChange = GC.getCivicInfo(eNewCivic).getLiberal() - GC.getCivicInfo(eCurrentCivic).getLiberal();
 				break;
 			case IDEOLOGY_COMMUNISM:
 				iInfluenceChange = GC.getCivicInfo(eNewCivic).getCommunist() - GC.getCivicInfo(eCurrentCivic).getCommunist();
-				break;
-			case IDEOLOGY_FASCISM:
-				iInfluenceChange = GC.getCivicInfo(eNewCivic).getFascist() - GC.getCivicInfo(eCurrentCivic).getFascist();
 				break;
 			}
 
@@ -10366,10 +10363,9 @@ IdeologyTypes CvPlayer::computeIdeologyFromCivics(CivicTypes* paeCivics) const
 		const CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)iI);
 		if (eCurrentCivic != NO_CIVIC)
 		{
-			aiIdeologyInfluences[IDEOLOGY_CONSERVATISM] -= GC.getCivicInfo(eCurrentCivic).getConservative();
+			aiIdeologyInfluences[IDEOLOGY_AUTHORITARIANISM] -= GC.getCivicInfo(eCurrentCivic).getAuthoritarian();
 			aiIdeologyInfluences[IDEOLOGY_LIBERALISM] -= GC.getCivicInfo(eCurrentCivic).getLiberal();
 			aiIdeologyInfluences[IDEOLOGY_COMMUNISM] -= GC.getCivicInfo(eCurrentCivic).getCommunist();
-			aiIdeologyInfluences[IDEOLOGY_FASCISM] -= GC.getCivicInfo(eCurrentCivic).getFascist();
 		}
 	}
 	
@@ -10379,15 +10375,14 @@ IdeologyTypes CvPlayer::computeIdeologyFromCivics(CivicTypes* paeCivics) const
 		const CivicTypes eNewCivic = paeCivics[iI];
 		if (eNewCivic != NO_CIVIC)
 		{
-			aiIdeologyInfluences[IDEOLOGY_CONSERVATISM] += GC.getCivicInfo(eNewCivic).getConservative();
+			aiIdeologyInfluences[IDEOLOGY_AUTHORITARIANISM] += GC.getCivicInfo(eNewCivic).getAuthoritarian();
 			aiIdeologyInfluences[IDEOLOGY_LIBERALISM] += GC.getCivicInfo(eNewCivic).getLiberal();
 			aiIdeologyInfluences[IDEOLOGY_COMMUNISM] += GC.getCivicInfo(eNewCivic).getCommunist();
-			aiIdeologyInfluences[IDEOLOGY_FASCISM] += GC.getCivicInfo(eNewCivic).getFascist();
 		}
 	}
 
 	// Find the ideology with the highest influence (same logic as updateIdeology)
-	IdeologyTypes eBestIdeology = IDEOLOGY_CONSERVATISM;
+	IdeologyTypes eBestIdeology = IDEOLOGY_AUTHORITARIANISM;
 	int iBestValue = INT_MIN;
 
 	for (int iI = 0; iI < NUM_IDEOLOGY_TYPES; ++iI)
@@ -21592,10 +21587,9 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 
 	// Civ4 Reimagined: Ideologies
 	const IdeologyTypes eCurrentIdeology = getIdeology();
-	changeIdeologyInfluence(IDEOLOGY_CONSERVATISM, GC.getCivicInfo(eCivic).getConservative() * iChange);
+	changeIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM, GC.getCivicInfo(eCivic).getAuthoritarian() * iChange);
 	changeIdeologyInfluence(IDEOLOGY_LIBERALISM, GC.getCivicInfo(eCivic).getLiberal() * iChange);
 	changeIdeologyInfluence(IDEOLOGY_COMMUNISM, GC.getCivicInfo(eCivic).getCommunist() * iChange);
-	changeIdeologyInfluence(IDEOLOGY_FASCISM, GC.getCivicInfo(eCivic).getFascist() * iChange);
 	updateIdeology();
 	const IdeologyTypes eNewIdeology = getIdeology();
 	const bool bIdeologyChange = eCurrentIdeology != eNewIdeology;
@@ -21607,8 +21601,8 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 
 	if ( gPlayerLogLevel >= 2 )
 	{
-		logBBAI("%S Conservative: %d, Liberal: %d, Communist: %d, Fascist: %d --> Ideology: %d", getCivilizationDescription(0), getIdeologyInfluence(IDEOLOGY_CONSERVATISM),
-		getIdeologyInfluence(IDEOLOGY_LIBERALISM), getIdeologyInfluence(IDEOLOGY_COMMUNISM), getIdeologyInfluence(IDEOLOGY_FASCISM), (int)getIdeology());
+		logBBAI("%S Authoritarian: %d, Liberal: %d, Communist: %d --> Ideology: %d", getCivilizationDescription(0), getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM),
+		getIdeologyInfluence(IDEOLOGY_LIBERALISM), getIdeologyInfluence(IDEOLOGY_COMMUNISM), (int)getIdeology());
 	}
 	
 	for (iI = 0; iI < GC.getNumUnitClassInfos(); iI++)
@@ -29303,7 +29297,7 @@ void CvPlayer::updateIdeology()
 
 
 
-	IdeologyTypes eBestIdeology = IDEOLOGY_CONSERVATISM;
+	IdeologyTypes eBestIdeology = IDEOLOGY_AUTHORITARIANISM;
 	int iBestValue = INT_MIN;
 
 	for (int iI = 0; iI < NUM_IDEOLOGY_TYPES; ++iI)
@@ -29462,8 +29456,8 @@ int CvPlayer::getIdeologyChangeCivicModifier(CivicTypes eCivic) const
 	int iModifier = 100;
 
 	switch(getIdeology()) {
-		case IDEOLOGY_CONSERVATISM:
-			iModifier += (GC.getCivicInfo(eCivic).getConservative() < 0) ? -GC.getCivicInfo(eCivic).getConservative() * 10 : 0;
+		case IDEOLOGY_AUTHORITARIANISM:
+			iModifier += (GC.getCivicInfo(eCivic).getAuthoritarian() < 0) ? -GC.getCivicInfo(eCivic).getAuthoritarian() * 10 : 0;
 			break;
 
 		case IDEOLOGY_LIBERALISM:
@@ -29472,10 +29466,6 @@ int CvPlayer::getIdeologyChangeCivicModifier(CivicTypes eCivic) const
 
 		case IDEOLOGY_COMMUNISM:
 			iModifier += (GC.getCivicInfo(eCivic).getCommunist() < 0) ? -GC.getCivicInfo(eCivic).getCommunist() * 10 : 0;
-			break;
-
-		case IDEOLOGY_FASCISM:
-			iModifier += (GC.getCivicInfo(eCivic).getFascist() < 0) ? -GC.getCivicInfo(eCivic).getFascist() * 10 : 0;
 			break;
 
 		default: break;

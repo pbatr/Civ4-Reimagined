@@ -79,7 +79,7 @@ TEST(instability_does_not_grow_during_a_crisis)
 	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
-TEST(new_techs_unsettle_conservative_civs)
+TEST(new_techs_unsettle_authoritarian_civs)
 {
 	newGame();
 	giveTech(0, "TECH_CIVIL_SERVICE");
