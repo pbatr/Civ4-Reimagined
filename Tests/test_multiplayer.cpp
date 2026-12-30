@@ -23,6 +23,14 @@ static void saveAsFirstPlayer(SavedGame& saved)
 	GC.getInitCore().setActivePlayer((PlayerTypes)0);
 	for (int i = 0; i < 4; i++) // Changing the active player reserves a slot, too.
 		GC.getInitCore().setSlotClaim((PlayerTypes)i, SLOTCLAIM_RESERVED);
+	// Only the computer of a human player notes that it still has to ask for the production of a city.
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		int loop;
+		for (CvCity* city = player.firstCity(&loop); city && player.isHuman(); city = player.nextCity(&loop))
+			city->AI_setChooseProductionDirty(false);
+	}
 	saveGame(saved);
 }
 
