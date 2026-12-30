@@ -9505,12 +9505,13 @@ void CvCity::setProductionAutomated(bool bNewValue, bool bClear)
 		if ((getOwnerINLINE() == GC.getGameINLINE().getActivePlayer()) && isCitySelected())
 		{
 			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		}
 
-			// if automated and not network game and all 3 modifiers down, clear the queue and choose again
-			if (bNewValue && bClear)
-			{
-				clearOrderQueue();
-			}
+		// if automated and all 3 modifiers down, clear the queue and choose again
+		// Civ4 Reimagined: on every computer, not only where the city is selected
+		if (bNewValue && bClear)
+		{
+			clearOrderQueue();
 		}
 
 		if (!isProduction())

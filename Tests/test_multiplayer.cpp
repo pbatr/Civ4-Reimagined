@@ -168,6 +168,29 @@ TEST(the_governor_ignores_open_questions)
 	GC.getGame().setAIAutoPlay(10000);
 }
 
+// Ctrl+Alt+Shift clears the queue, too. Here the city belongs to a player on another computer.
+TEST(the_governor_clears_the_queue_on_every_computer)
+{
+	startNetworkGame("ERA_RENAISSANCE", 4, ONE_CONTINENT);
+	CvCity* city = GET_PLAYER((PlayerTypes)0).getCapitalCity();
+	GC.getInitCore().setActivePlayer((PlayerTypes)2);
+	for (const bool clear : {false, true})
+	{
+		city->setProductionAutomated(false, false);
+		city->clearOrderQueue();
+		for (int i = 0; i < GC.getNumBuildingInfos() && city->getOrderQueueLength() < 4; i++)
+			if (city->canConstruct((BuildingTypes)i))
+				city->pushOrder(ORDER_CONSTRUCT, i, -1, false, false, true);
+		CHECK_EQUAL(4, city->getOrderQueueLength());
+		city->doTask(TASK_SET_AUTOMATED_PRODUCTION, -1, -1, true, clear, clear, clear);
+		CHECK(city->isProductionAutomated());
+		CHECK_EQUAL(clear, city->getOrderQueueLength() < 4);
+	}
+	GC.getInitCore().setActivePlayer((PlayerTypes)0);
+	GC.getInitCore().setType(GAME_SP_NEW);
+	GC.getGame().setAIAutoPlay(10000);
+}
+
 TEST(multiplayer_from_the_ancient_era) { playTogether("ERA_ANCIENT", 24, 3); }
 TEST(multiplayer_from_the_renaissance) { playTogether("ERA_RENAISSANCE", 8, 5, ISLANDS); }
 TEST(multiplayer_from_the_modern_era) { playTogether("ERA_MODERN", 5, 7); }
