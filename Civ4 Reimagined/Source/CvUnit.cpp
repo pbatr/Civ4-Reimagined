@@ -14054,7 +14054,7 @@ bool CvUnit::canCoastalRaidAt(const CvPlot* pPlot, int iX, int iY) const
 
 	if (pTargetPlot->isOwned())
 	{
-		if (pTargetPlot->getOwnerINLINE() == getOwnerINLINE())
+		if (pTargetPlot->getTeam() == getTeam())
 		{
 			return false;
 		}

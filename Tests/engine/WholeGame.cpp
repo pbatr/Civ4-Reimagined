@@ -242,7 +242,7 @@ void checkTotals(const std::string& when)
 		for (size_t j = 0; j < religions.size(); j++)
 			check(GC.getReligionInfo((ReligionTypes)j).getType(), religions[j], p.getHasReligionCount((ReligionTypes)j));
 		for (size_t j = 0; j < corporations.size(); j++)
-			check(GC.getCorporationInfo((CorporationTypes)j).getType(), corporations[j], p.getHasCorporationCount((CorporationTypes)j));
+			check(GC.getCorporationInfo((CorporationTypes)j).getType(), p.isActiveCorporation((CorporationTypes)j) ? corporations[j] : 0, p.getHasCorporationCount((CorporationTypes)j));
 		for (size_t j = 0; j < unitAIs.size(); j++)
 			check("units with task " + std::to_string(j), unitAIs[j], p.AI_totalUnitAIs((UnitAITypes)j) - p.AI_getNumTrainAIUnits((UnitAITypes)j));
 		for (const CvArea* area = map.firstArea(&loop); area; area = map.nextArea(&loop))

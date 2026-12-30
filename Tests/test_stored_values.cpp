@@ -94,12 +94,62 @@ static void recalculate(const std::string& change, std::map<std::string, std::st
 		}
 }
 
+struct PlotValues { int yields[NUM_YIELD_TYPES]; bool irrigated; CvCity* workingCity; int owners[4]; };
+
+static PlotValues valuesOf(const CvPlot& plot)
+{
+	PlotValues v;
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		v.yields[i] = plot.getYield((YieldTypes)i);
+	v.irrigated = plot.isIrrigated();
+	v.workingCity = plot.getWorkingCity();
+	for (int i = 0; i < 4; i++)
+		v.owners[i] = plot.getRevealedOwner(player(i).getTeam(), false);
+	return v;
+}
+
+// The same for the plots of the map.
+static void recalculatePlots(const std::string& change, std::map<std::string, std::string>* outdated)
+{
+	static const std::vector<std::pair<const char*, std::function<void(CvPlot&)> > > functions = {
+		{"updateWorkingCity", [](CvPlot& p) { p.updateWorkingCity(); }},
+		{"updateIrrigated", [](CvPlot& p) { p.updateIrrigated(); }},
+		{"updateRevealedOwner", [](CvPlot& p) { for (int i = 0; i < 4; i++) p.updateRevealedOwner(player(i).getTeam()); }},
+		{"updateYield", [](CvPlot& p) { p.updateYield(); }},
+	};
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		for (const auto& function : functions)
+		{
+			CvPlot& plot = *GC.getMap().plotByIndex(i);
+			const PlotValues before = valuesOf(plot);
+			function.second(plot);
+			if (!outdated)
+				continue;
+			const PlotValues after = valuesOf(plot);
+			const auto compare = [&](const std::string& what, int old, int now)
+			{
+				std::string& example = (*outdated)[change + " | " + function.first + " | " + what];
+				if (old != now && example.empty())
+					example = std::to_string(old) + " instead of " + std::to_string(now) + " at " + std::to_string(plot.getX()) + "/" + std::to_string(plot.getY());
+				if (example.empty())
+					outdated->erase(change + " | " + function.first + " | " + what);
+			};
+			for (int j = 0; j < NUM_YIELD_TYPES; j++)
+				if (after.workingCity) // Other plots aren't used by anybody, and are updated when a city can use them.
+					compare(std::string("plot ") + GC.getYieldInfo((YieldTypes)j).getType(), before.yields[j], after.yields[j]);
+			compare("irrigation", before.irrigated, after.irrigated);
+			compare("working city", before.workingCity ? before.workingCity->getID() : -1, after.workingCity ? after.workingCity->getID() : -1);
+			for (int j = 0; j < 4; j++)
+				compare("revealed owner", before.owners[j], after.owners[j]);
+		}
+}
+
 static std::string changeSomething()
 {
 	CvPlayerAI& p = player(upTo(4));
 	const std::vector<CvCity*> cities = allCities();
 	CvCity* city = cities[upTo((int)cities.size())];
-	switch (upTo(21))
+	switch (upTo(31))
 	{
 	case 0:
 	{
@@ -127,6 +177,7 @@ static std::string changeSomething()
 		if (!city->getNumRealBuilding(building) && GC.getGame().isBuildingClassMaxedOut((BuildingClassTypes)GC.getBuildingInfo(building).getBuildingClassType()))
 			return "nothing"; // The wonder exists already.
 		city->setNumRealBuilding(building, city->getNumRealBuilding(building) ? 0 : 1);
+		city->AI_assignWorkingPlots(); // Specialists may have lost their slots.
 		return std::string("building ") + GC.getBuildingInfo(building).getType();
 	}
 	case 8:
@@ -198,6 +249,74 @@ static std::string changeSomething()
 		plot->setOwner((PlayerTypes)(upTo(5) - 1), true, true);
 		return "owner of a plot";
 	}
+	case 20:
+	{
+		const CorporationTypes corporation = (CorporationTypes)upTo(GC.getNumCorporationInfos());
+		city->setHasCorporation(corporation, !city->isHasCorporation(corporation), false, false);
+		return "corporation";
+	}
+	case 21:
+	{
+		CvTeam& team = GET_TEAM(p.getTeam());
+		const TeamTypes other = GET_PLAYER(city->getOwner()).getTeam();
+		if (other == team.getID() || team.isAVassal() || GET_TEAM(other).isAVassal())
+			return "nothing";
+		if (team.isAtWar(other))
+			team.makePeace(other);
+		else
+			team.declareWar(other, false, NO_WARPLAN);
+		return "war or peace";
+	}
+	case 22:
+	{
+		CvTeam& team = GET_TEAM(p.getTeam());
+		const TeamTypes master = GET_PLAYER(city->getOwner()).getTeam();
+		if (master == team.getID() || GET_TEAM(master).isAVassal() || team.getVassalCount() || team.isAtWar(master) || (team.isAVassal() && !team.isVassal(master)))
+			return "nothing";
+		team.setVassal(master, !team.isVassal(master), false);
+		return "vassal";
+	}
+	case 23:
+	{
+		CvTeam& team = GET_TEAM(p.getTeam());
+		const TeamTypes other = GET_PLAYER(city->getOwner()).getTeam();
+		if (other == team.getID())
+			return "nothing";
+		const bool open = !team.isOpenBorders(other);
+		team.setOpenBorders(other, open);
+		GET_TEAM(other).setOpenBorders(team.getID(), open);
+		return "open borders";
+	}
+	case 24:
+	{
+		CvPlot* plot = city->getCityIndexPlot(1 + upTo(NUM_CITY_PLOTS - 1));
+		if (!plot || plot->isWater())
+			return "nothing";
+		plot->setRouteType(plot->getRouteType() == NO_ROUTE ? type<RouteTypes>("ROUTE_RAILROAD") : NO_ROUTE, true);
+		return "railroad";
+	}
+	case 25:
+	{
+		CvPlot* plot = city->getCityIndexPlot(1 + upTo(NUM_CITY_PLOTS - 1));
+		if (!plot || plot->isCity() || plot->isWater())
+			return "nothing";
+		plot->setBonusType(plot->getBonusType() == NO_BONUS ? (BonusTypes)upTo(GC.getNumBonusInfos()) : NO_BONUS);
+		return "resource on the map";
+	}
+	case 26:
+		if (GET_PLAYER(city->getOwner()).getNumCities() < 3)
+			return "nothing";
+		city->kill(true);
+		return "razed city";
+	case 27: case 28: case 29:
+	{
+		// Turns the production of a city into gold, research or culture.
+		const ProcessTypes process = (ProcessTypes)upTo(GC.getNumProcessInfos());
+		city->clearOrderQueue();
+		if (upTo(4))
+			city->pushOrder(ORDER_MAINTAIN, process, -1, false, false, false, true);
+		return std::string("process ") + GC.getProcessInfo(process).getType();
+	}
 	case 18:
 		p.changeAnarchyTurns(p.isAnarchy() ? -p.getAnarchyTurns() : 1);
 		return "anarchy";
@@ -210,6 +329,22 @@ static std::string changeSomething()
 	}
 }
 
+// Without units, cities and borders nobody should see anything.
+static void checkSight(const std::string& when)
+{
+	CvMap& map = GC.getMap();
+	map.updateSight(false);
+	for (int i = 0; i < map.numPlots(); i++)
+		for (int team = 0; team < MAX_TEAMS; team++)
+			if (map.plotByIndex(i)->getVisibilityCount((TeamTypes)team) != 0)
+			{
+				failTest(__FILE__, __LINE__, when + ", team " + std::to_string(team) + " still sees a plot: " + std::to_string(map.plotByIndex(i)->getVisibilityCount((TeamTypes)team)));
+				i = map.numPlots() - 1;
+				break;
+			}
+	map.updateSight(true);
+}
+
 static int seedOffset() { return getenv("SEED") ? atoi(getenv("SEED")) : 0; }
 
 static void checkStoredValues(const char* era, int turns, int seed, int changes)
@@ -218,17 +353,22 @@ static void checkStoredValues(const char* era, int turns, int seed, int changes)
 	startGame(era, seed);
 	playTurns(turns);
 	dice.init(seed);
+	checkSight("after the turns");
 	std::map<std::string, std::string> outdated;
+	recalculatePlots("the game before", &outdated);
 	recalculate("", NULL);
 	recalculate("", NULL);
 	for (int i = 0; i < changes; i++)
 	{
 		const std::string change = changeSomething();
 		const size_t known = outdated.size();
+		recalculatePlots(change, &outdated);
 		recalculate(change, &outdated);
 		if (outdated.size() > known)
 			recalculate(change, NULL);
 	}
+	checkSight("at the end");
+	checkTotals("at the end");
 	for (const auto& entry : outdated)
 		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
 }
@@ -314,4 +454,66 @@ TEST(khmer_cities_get_gold_as_soon_as_they_have_the_state_religion)
 		const int gold = stored();
 		CHECK_EQUAL(calculated(), gold);
 	}
+}
+
+// They are irrigated without fresh water.
+TEST(farms_of_the_maya_stay_irrigated_when_another_farm_is_removed)
+{
+	startWithTwoCities("CIVILIZATION_MAYA");
+	player(0).setAlwaysFreshWater(true);
+	GET_TEAM(player(0).getTeam()).setHasTech(type<TechTypes>("TECH_CIVIL_SERVICE"), true, (PlayerTypes)0, false, false);
+	const ImprovementTypes farm = type<ImprovementTypes>("IMPROVEMENT_FARM");
+	CvPlot* plots[3];
+	for (int i = 0; i < 3; i++)
+	{
+		plots[i] = GC.getMap().plot(9 + i, 6);
+		plots[i]->setImprovementType(farm);
+		CHECK(!plots[i]->isFreshWater());
+		CHECK(plots[i]->isIrrigated());
+	}
+	plots[1]->setImprovementType(NO_IMPROVEMENT);
+	CHECK(plots[0]->isIrrigated());
+	CHECK(!plots[1]->isIrrigated());
+	CHECK(plots[2]->isIrrigated());
+}
+
+// Specialists give more commerce in the largest cities.
+TEST(city_states_help_a_city_as_soon_as_it_is_one_of_the_largest)
+{
+	startWithTwoCities("CIVILIZATION_CHINA");
+	for (int y : {10, 15, 20})
+		for (int x : {5, 10})
+			player(0).found(x, y);
+	player(0).setCivics(type<CivicOptionTypes>("CIVICOPTION_GOVERNMENT"), type<CivicTypes>("CIVIC_CITY_STATES"));
+	const int large = GC.getWorldInfo(GC.getMap().getWorldSize()).getTargetNumCities();
+	std::vector<CvCity*> cities = allCities();
+	cities.resize(player(0).getNumCities());
+	CHECK((int)cities.size() > large);
+	for (CvCity* city : cities)
+	{
+		city->setPopulation(2);
+		city->changeFreeSpecialistCount(type<SpecialistTypes>("SPECIALIST_SCIENTIST"), 1);
+	}
+	for (CvCity* grows : {cities.back(), cities[large - 1], cities[0]})
+	{
+		grows->setPopulation(grows->getPopulation() + 1);
+		int helped = 0;
+		for (CvCity* city : cities)
+			helped += city->getExtraSpecialistYield(YIELD_COMMERCE) > 0;
+		CHECK_EQUAL(large, helped);
+		CHECK(grows->getExtraSpecialistYield(YIELD_COMMERCE) > 0);
+	}
+}
+
+TEST(cities_that_build_wealth_use_a_new_factory_immediately)
+{
+	CvCity* city = startWithTwoCities("CIVILIZATION_CHINA");
+	city->setBaseYieldRate(YIELD_PRODUCTION, 40);
+	city->clearOrderQueue();
+	city->pushOrder(ORDER_MAINTAIN, type<ProcessTypes>("PROCESS_WEALTH"), -1, false, false, false, true);
+	const int gold = city->getCommerceRateTimes100(COMMERCE_GOLD), production = city->getYieldRate(YIELD_PRODUCTION);
+	CHECK(city->isProductionProcess());
+	build(city, "BUILDING_FACTORY");
+	CHECK(city->getYieldRate(YIELD_PRODUCTION) > production);
+	CHECK(city->getCommerceRateTimes100(COMMERCE_GOLD) > gold);
 }

@@ -1454,7 +1454,9 @@ int checkFreshWater(FAStarNode* parent, FAStarNode* node, int data, const void* 
 {
 	if (data == ASNL_ADDCLOSED)
 	{
-		if (GC.getMapINLINE().plotSorenINLINE(node->m_iX, node->m_iY)->isFreshWater())
+		const CvPlot* pPlot = GC.getMapINLINE().plotSorenINLINE(node->m_iX, node->m_iY);
+		// Civ4 Reimagined: farms of the Maya don't need fresh water
+		if (pPlot->isFreshWater() || (pPlot->isPotentialIrrigation() && GET_PLAYER(pPlot->getOwnerINLINE()).isAlwaysFreshWater()))
 		{
 			*((bool *)pointer) = true;
 		}

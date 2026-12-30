@@ -6279,6 +6279,12 @@ void CvCity::setPopulation(int iNewValue)
 		updateExtraSpecialistYield();
 		updateCommerce();
 
+		// Civ4 Reimagined: City States only help the largest cities, so another city can gain or lose the bonus now
+		if (GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYieldBaseThreshold() != 0 || GET_PLAYER(getOwnerINLINE()).getSpecialistExtraYieldEraThreshold() != 0)
+		{
+			GET_PLAYER(getOwnerINLINE()).updateExtraSpecialistYield();
+		}
+
 		if (((iOldPopulation == 1) && (getPopulation() > 1)) ||
 			  ((getPopulation() == 1) && (iOldPopulation > 1))
 			  || ((getPopulation() > iOldPopulation) && (GET_PLAYER(getOwnerINLINE()).getNumCities() <= 2)))
@@ -10173,7 +10179,7 @@ void CvCity::changeYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -10208,7 +10214,7 @@ void CvCity::changePowerYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -10242,7 +10248,7 @@ void CvCity::changeBonusYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}

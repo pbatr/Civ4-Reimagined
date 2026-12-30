@@ -14545,7 +14545,7 @@ void CvPlayer::changeYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		invalidateYieldRankCache(eIndex);
 		
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -15794,6 +15794,7 @@ void CvPlayer::changeFreeBuildingCount(BuildingTypes eIndex, int iChange)
 void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iChange)
 {
 	CvCity* pLoopCity;
+	int iFreeBuildingCount;
 	int iOldFreeBuildingCount;
 	int iLoop;
 
@@ -15802,14 +15803,13 @@ void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iC
 
 	if (iChange != 0)
 	{
-		iOldFreeBuildingCount = getFreeBuildingCount(eIndex);
-
-		m_paiFreeBuildingCount[eIndex] = (m_paiFreeBuildingCount[eIndex] + iChange);
-		FAssert(getFreeBuildingCount(eIndex) >= 0);
+		// The area has counted the change already. The count of the player is for buildings that are free everywhere.
+		iFreeBuildingCount = GC.getMapINLINE().getArea(iAreaID)->getFreeBuildingCount(getID(), eIndex);
+		iOldFreeBuildingCount = iFreeBuildingCount - iChange;
 
 		if (iOldFreeBuildingCount == 0)
 		{
-			FAssertMsg(getFreeBuildingCount(eIndex) > 0, "getFreeBuildingCount(eIndex) is expected to be greater than 0");
+			FAssertMsg(iFreeBuildingCount > 0, "iFreeBuildingCount is expected to be greater than 0");
 
 			for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
@@ -15819,7 +15819,7 @@ void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iC
 				}
 			}
 		}
-		else if (getFreeBuildingCount(eIndex) == 0)
+		else if (iFreeBuildingCount == 0)
 		{
 			FAssertMsg(iOldFreeBuildingCount > 0, "iOldFreeBuildingCount is expected to be greater than 0");
 

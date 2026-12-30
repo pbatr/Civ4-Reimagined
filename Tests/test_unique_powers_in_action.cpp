@@ -398,3 +398,69 @@ TEST(indian_missionaries_do_not_drive_out_religions)
 		CHECK_EQUAL(++expected, city->getReligionCount());
 	}
 }
+
+// Pirates of the Vikings pillage land from the sea, without a war.
+static CvUnit* startRaid(const char* ours)
+{
+	TestEngine::newGame({ours, "CIVILIZATION_PERSIA"}, "ERA_ANCIENT");
+	player(0).found(5, 10);
+	player(1).found(10, 2);
+	player(0).setGold(0);
+	team(0).meet((TeamTypes)1, false);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		GC.getMap().plotByIndex(i)->changeVisibilityCount((TeamTypes)0, 1, NO_INVISIBLE, true);
+	return create(0, "UNIT_PIRATE", 10, 0);
+}
+
+TEST(vikings_raid_the_coast)
+{
+	CvUnit* ship = startRaid("CIVILIZATION_VIKING");
+	CvPlot* town = foreignTown(11, 1);
+	CHECK(town->getOwner() == 1);
+	CHECK(!team(0).isAtWar((TeamTypes)1));
+	CHECK(!ship->coastalRaid(11, 3)); // too far away
+	CHECK(!ship->coastalRaid(9, 1)); // nothing to pillage
+	int gold = 0;
+	player(0).setTurnActive(true);
+	for (int i = 0; i < 10; i++)
+	{
+		foreignTown(11, 1);
+		CHECK(ship->canCoastalRaidAt(ship->plot(), 11, 1));
+		ship->getGroup()->pushMission(MISSION_COASTAL_RAID, 11, 1);
+		CHECK(town->getImprovementType() == (ImprovementTypes)GC.getImprovementInfo(type<ImprovementTypes>("IMPROVEMENT_TOWN")).getImprovementPillage());
+		CHECK(player(0).getGold() >= gold);
+		gold = player(0).getGold();
+		CHECK(!ship->coastalRaid(11, 1)); // It counts as an attack.
+		ship->getGroup()->setMissionTimer(0); // The animation is over.
+		ship->getGroup()->clearMissionQueue();
+		ship->setMadeAttack(false);
+		ship->setMoves(0);
+	}
+	CHECK(gold > 0);
+	CHECK(!team(0).isAtWar((TeamTypes)1));
+
+	town->setImprovementType(NO_IMPROVEMENT);
+	town->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+	CHECK(ship->coastalRaid(11, 1));
+	CHECK(!town->isRoute());
+}
+
+TEST(vikings_do_not_raid_their_own_team)
+{
+	CvUnit* ship = startRaid("CIVILIZATION_VIKING");
+	CvPlot* town = foreignTown(11, 1);
+	CHECK(ship->canCoastalRaidAt(ship->plot(), 11, 1));
+	town->setOwner((PlayerTypes)0, false, false);
+	CHECK(!ship->canCoastalRaidAt(ship->plot(), 11, 1));
+	town->setOwner((PlayerTypes)1, false, false);
+	team(0).addTeam((TeamTypes)1);
+	CHECK(player(0).getTeam() == player(1).getTeam());
+	CHECK(!ship->canCoastalRaidAt(ship->plot(), 11, 1));
+}
+
+TEST(others_do_not_raid_the_coast)
+{
+	CvUnit* ship = startRaid("CIVILIZATION_CHINA");
+	foreignTown(11, 1);
+	CHECK(!ship->canCoastalRaidAt(ship->plot(), 11, 1));
+}
