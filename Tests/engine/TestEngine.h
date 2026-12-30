@@ -26,6 +26,7 @@ namespace TestEngine
 		const char* worldSize = "WORLDSIZE_STANDARD";
 		std::vector<GameOptionTypes> options;
 		int leader = 0; // the first or a later one of the civilization
+		bool wrapsX = false, wrapsY = false; // Units that leave the map on one side come back on the other one, like on most maps.
 
 		static GameRules random(int seed);
 		std::string describe() const;
