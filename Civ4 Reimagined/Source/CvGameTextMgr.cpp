@@ -16167,6 +16167,8 @@ void CvGameTextMgr::getAttitudeString(CvWStringBuffer& szBuffer, PlayerTypes ePl
 				{
 					szTempBuffer.Format(SETCOLR L"%s" ENDCOLR, TEXT_COLOR((iAttitudeChange > 0) ? "COLOR_POSITIVE_TEXT" : "COLOR_NEGATIVE_TEXT"), gDLL->getText("TXT_KEY_MISC_ATTITUDE_DISLIKE_SMALLER", iAttitudeChange).GetCString());
 				}
+				szBuffer.append(NEWLINE);
+				szBuffer.append(szTempBuffer);
 			}
 		}
 
@@ -20644,7 +20646,7 @@ void CvGameTextMgr::getTurnTimerText(CvWString& strText)
 					strText += L" -- ";
 				}
 
-				strText += gDLL->getText("TXT_KEY_MISC_ADVANCED_START_PEACE_REMAINING", GC.getGameINLINE().getPeaceDealLength()); // Civ4 Reimagined: Added gamespeed modifier
+				strText += gDLL->getText("TXT_KEY_MISC_ADVANCED_START_PEACE_REMAINING", GC.getGameINLINE().getPeaceDealLength() - GC.getGameINLINE().getElapsedGameTurns()); // Civ4 Reimagined: Added gamespeed modifier
 			}
 			else if (iMinVictoryTurns < MAX_INT)
 			{
