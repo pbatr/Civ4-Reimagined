@@ -153,3 +153,57 @@ TEST(units_without_a_path_are_not_expected)
 		coming->kill(false);
 	}
 }
+
+// Units of the AI that can't fight only rest where no enemy is near. So the plot where they end their turn must also be a possible destination.
+static void checkSafePaths(MapKind map, int seed)
+{
+	seed += seedOffset();
+	CvRandom dice;
+	createWorld("CIVILIZATION_ROME", "ERA_RENAISSANCE", map, seed, dice);
+	const int owner = numberOf("CIVILIZATION_ROME");
+	CHECK(owner >= 0);
+	GC.getGame().setAIAutoPlay(10000);
+	CHECK(!player(owner).isHuman());
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		plot->setRevealed(player(owner).getTeam(), true, false, NO_TEAM, false);
+		if (!plot->isWater() && !plot->isPeak() && !plot->isOwned() && !plot->getNumUnits() && dice.get(40) == 0)
+			player(BARBARIAN_PLAYER).initUnit(type<UnitTypes>("UNIT_WARRIOR"), plot->getX(), plot->getY());
+	}
+	int paths = 0, dangerous = 0, unreachable = 0;
+	for (int attempt = 0; attempt < 2000 && paths < 200; attempt++)
+	{
+		CvPlot* from = GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots()));
+		CvPlot* to = GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots()));
+		if (from == to || from->isWater() || to->isWater() || from->isPeak() || to->isPeak() || from->getNumUnits() || to->getNumUnits() || from->isOwned())
+			continue;
+		CvUnit* unit = player(owner).initUnit(type<UnitTypes>("UNIT_WORKER"), from->getX(), from->getY());
+		KmodPathFinder way, firstTurn;
+		way.SetSettings(unit->getGroup(), MOVE_NO_ENEMY_TERRITORY);
+		firstTurn.SetSettings(unit->getGroup(), MOVE_NO_ENEMY_TERRITORY);
+		if (way.GeneratePath(to))
+		{
+			paths++;
+			for (const FAStarNode* node = way.GetEndNode()->m_pParent; node && node->m_pParent; node = node->m_pParent)
+				if (node->m_iData1 == 0 && player(owner).AI_getAnyPlotDanger(GC.getMap().plot(node->m_iX, node->m_iY)))
+				{
+					dangerous++;
+					break;
+				}
+			if (!firstTurn.GeneratePath(way.GetPathEndTurnPlot()))
+				unreachable++;
+		}
+		unit->kill(false);
+	}
+	printf("%d paths, %d rest in danger, %d with an impossible first turn\n", paths, dangerous, unreachable);
+	CHECK(paths > 50);
+	CHECK_EQUAL(0, dangerous);
+	CHECK_EQUAL(0, unreachable);
+}
+
+TEST(units_that_cannot_fight_rest_in_safe_places)
+{
+	checkSafePaths(ONE_CONTINENT, 1);
+	checkSafePaths(ISLANDS, 2);
+}
