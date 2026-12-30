@@ -9,11 +9,11 @@ class LazyPlayer
 public:
 	int improvementsBroughtBack; // plots that got an improvement again which had been replaced before
 	int improvementsReplaced;
-	int featuresRemoved;
+	int forestsRemoved;
 	int improvementsBuilt;
 
 	LazyPlayer(const char* era, int seed, int turnsBefore, bool careful)
-		: improvementsBroughtBack(0), improvementsReplaced(0), featuresRemoved(0), improvementsBuilt(0), player(startGameFor(era, seed, turnsBefore)), human(seed)
+		: improvementsBroughtBack(0), improvementsReplaced(0), forestsRemoved(0), improvementsBuilt(0), player(startGameFor(era, seed, turnsBefore)), human(seed)
 	{
 		player.setOption(PLAYEROPTION_SAFE_AUTOMATION, careful);
 		player.setOption(PLAYEROPTION_LEAVE_FORESTS, careful);
@@ -84,8 +84,8 @@ private:
 	void compare(CvPlot& plot, ImprovementTypes oldImprovement, FeatureTypes oldFeature)
 	{
 		const ImprovementTypes improvement = plot.getImprovementType();
-		if (oldFeature != NO_FEATURE && plot.getFeatureType() == NO_FEATURE)
-			featuresRemoved++;
+		if (oldFeature != NO_FEATURE && plot.getFeatureType() == NO_FEATURE && GC.getFeatureInfo(oldFeature).getYieldChange(YIELD_PRODUCTION) > 0)
+			forestsRemoved++;
 		if (improvement == oldImprovement || improvement == NO_IMPROVEMENT)
 			return;
 		improvementsBuilt++;
@@ -123,9 +123,65 @@ TEST(automated_workers_respect_the_options_of_the_player)
 		LazyPlayer player(era, 7, 5, true);
 		player.playTurns(30);
 		if (getenv("SHOW_TURNS"))
-			printf("%s built %d, replaced %d, removed %d\n", era, player.improvementsBuilt, player.improvementsReplaced, player.featuresRemoved);
+			printf("%s built %d, replaced %d, removed %d\n", era, player.improvementsBuilt, player.improvementsReplaced, player.forestsRemoved);
 		CHECK(player.improvementsBuilt > 0);
-		CHECK_EQUAL(player.improvementsReplaced, 0);
-		CHECK_EQUAL(player.featuresRemoved, 0);
+		CHECK_EQUAL(0, player.improvementsReplaced);
+		CHECK_EQUAL(0, player.forestsRemoved);
 	}
+}
+
+// Whoever takes over an automated unit decides alone what it does. It has no plans left from its time as an automated unit.
+TEST(units_keep_no_plans_after_their_automation)
+{
+	startGame("ERA_RENAISSANCE", 3, ISLANDS);
+	playTurns(3);
+	HumanPlayer user(1);
+	CvPlayerAI& human = GET_PLAYER((PlayerTypes)0);
+	CHECK(human.isHuman());
+	CvCity* port = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !port; i++)
+	{
+		CvPlot* place = GC.getMap().plotByIndex(i);
+		if (place->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && !place->isOwned() && human.canFound(place->getX(), place->getY()))
+			port = human.initCity(place->getX(), place->getY(), true, true);
+	}
+	CHECK(port);
+	if (!port)
+		return;
+	CvPlot* plot = port->plot();
+	CvUnit* ship = human.initUnit(type<UnitTypes>("UNIT_GALLEON"), plot->getX(), plot->getY());
+	CvUnit* workers[2];
+	for (CvUnit*& worker : workers)
+	{
+		worker = human.initUnit(type<UnitTypes>("UNIT_WORKER"), plot->getX(), plot->getY());
+		worker->setTransportUnit(ship);
+	}
+	workers[1]->joinGroup(workers[0]->getGroup());
+	CHECK(workers[0]->isCargo() && workers[1]->isCargo());
+	CvSelectionGroup* group = workers[0]->getGroup();
+	const auto automate = [&]()
+	{
+		group->setAutomateType(AUTOMATE_BUILD);
+		group->AI_setMissionAI(MISSIONAI_BUILD, plot, NULL);
+		CHECK_EQUAL(2, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
+	};
+
+	automate();
+	group->setAutomateType(NO_AUTOMATE);
+	CHECK_EQUAL(0, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
+
+	// One of them can't move anymore. "Skip" lets both wait aboard the ship.
+	automate();
+	workers[0]->finishMoves();
+	workers[1]->setMoves(0);
+	group->pushMission(MISSION_SKIP, -1, -1, 0, false, true);
+	CHECK_EQUAL(0, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
+	for (CvUnit* worker : workers)
+		CHECK(worker->getTransportUnit() == ship);
+
+	// The same if the plan comes from an AI that played before the human took over
+	group->AI_setMissionAI(MISSIONAI_BUILD, plot, NULL);
+	group->pushMission(MISSION_SKIP, -1, -1, 0, false, true);
+	for (CvUnit* worker : workers)
+		CHECK(worker->getTransportUnit() == ship);
 }

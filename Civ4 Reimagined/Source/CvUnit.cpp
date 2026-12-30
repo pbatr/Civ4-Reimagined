@@ -9369,7 +9369,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 					iModifier += iExtraModifier;
 					if (pCombatDetails != NULL)
 					{
-						pCombatDetails->iExtraCombatPercentAgainstWoodenShips = iExtraModifier;
+						pCombatDetails->iExtraCombatPercentAgainstWoodenShips += iExtraModifier; // both units can have this bonus
 					}
 				}
 			}
@@ -9382,7 +9382,7 @@ int CvUnit::maxCombatStr(const CvPlot* pPlot, const CvUnit* pAttacker, CombatDet
 					iModifier += iExtraModifier;
 					if (pCombatDetails != NULL)
 					{
-						pCombatDetails->iExtraCombatPercentAgainstWoodenShips = iExtraModifier;
+						pCombatDetails->iExtraCombatPercentAgainstWoodenShips += iExtraModifier; // both units can have this bonus
 					}
 				}
 			}

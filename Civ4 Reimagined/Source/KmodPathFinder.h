@@ -43,6 +43,7 @@ protected:
 	void RecalculateHeuristics();
 	bool ProcessNode();
 	void ForwardPropagate(FAStarNode* head, int cost_delta);
+	void ReopenDeadEnd(FAStarNode* node, int iOldMoves, int iOldTurns); // Civ4 Reimagined
 	typedef std::vector<FAStarNode*> OpenList_t;
 
 	struct OpenList_sortPred

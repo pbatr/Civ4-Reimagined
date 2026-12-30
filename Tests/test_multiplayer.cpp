@@ -11,6 +11,7 @@ struct Computer
 	PlayerTypes activePlayer;
 	unsigned long localRandomNumbers;
 	bool looksAround; // The player looks at texts and city screens, and uses all options of the BUG mod.
+	bool selects; // A unit and a city are selected while the game calculates.
 };
 
 static TestEngine::GameRules rules;
@@ -22,6 +23,14 @@ static void saveAsFirstPlayer(SavedGame& saved)
 	GC.getInitCore().setActivePlayer((PlayerTypes)0);
 	for (int i = 0; i < 4; i++) // Changing the active player reserves a slot, too.
 		GC.getInitCore().setSlotClaim((PlayerTypes)i, SLOTCLAIM_RESERVED);
+	// Only the computer of a human player notes that it still has to ask for the production of a city.
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		int loop;
+		for (CvCity* city = player.firstCity(&loop); city && player.isHuman(); city = player.nextCity(&loop))
+			city->AI_setChooseProductionDirty(false);
+	}
 	saveGame(saved);
 }
 
@@ -73,7 +82,10 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 	{
 		if (computer.looksAround && turn % 2 == 0)
 			lookAround(turn / 2);
+		if (computer.selects)
+			TestEngine::selectSomething();
 		playTurns(1);
+		TestEngine::userInterface() = TestEngine::UserInterface();
 		randomNumbers.push_back(GC.getGame().getSorenRand().getSeed());
 	}
 	saveAsFirstPlayer(result);
@@ -83,8 +95,8 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 static void playTogether(const char* era, int turns, int seed, MapKind map = ONE_CONTINENT)
 {
 	SavedGame host;
-	const std::vector<unsigned long> randomNumbers = playOnComputer({(PlayerTypes)0, 1, false}, era, turns, seed, map, host);
-	const std::pair<const char*, Computer> guests[] = {{"other active player", {(PlayerTypes)2, 1, false}}, {"other local random numbers", {(PlayerTypes)0, 2, false}}, {"looks around", {(PlayerTypes)0, 1, true}}};
+	const std::vector<unsigned long> randomNumbers = playOnComputer({(PlayerTypes)0, 1, false, false}, era, turns, seed, map, host);
+	const std::pair<const char*, Computer> guests[] = {{"other active player and selection", {(PlayerTypes)2, 1, false, true}}, {"other local random numbers", {(PlayerTypes)0, 2, false, false}}, {"looks around", {(PlayerTypes)0, 1, true, false}}};
 	for (const auto& guest : guests)
 	{
 		SavedGame saved;
@@ -140,6 +152,56 @@ static void playWithHuman(const char* era, int turns, int clicks, int seed, MapK
 TEST(multiplayer_with_a_human_from_the_ancient_era) { playWithHuman("ERA_ANCIENT", 25, 25, 2); }
 TEST(multiplayer_with_a_human_from_the_renaissance) { playWithHuman("ERA_RENAISSANCE", 8, 60, 4); }
 TEST(multiplayer_with_a_human_from_the_modern_era) { playWithHuman("ERA_MODERN", 6, 80, 6, ISLANDS); }
+
+// The computer of the player notes that it still has to ask for the production of a city. Other computers don't know that.
+TEST(the_governor_ignores_open_questions)
+{
+	unsigned long randomNumbers[2];
+	for (int asks = 0; asks < 2; asks++)
+	{
+		startNetworkGame("ERA_RENAISSANCE", 4, ONE_CONTINENT);
+		CvCityAI* city = (CvCityAI*)GET_PLAYER((PlayerTypes)0).getCapitalCity();
+		CHECK(city->isHuman());
+		BuildingTypes building = NO_BUILDING;
+		for (int i = 0; i < GC.getNumBuildingInfos() && building == NO_BUILDING; i++)
+			if (city->canConstruct((BuildingTypes)i) && city->getProductionNeeded((BuildingTypes)i) > 10 * city->getCurrentProductionDifference(true, false))
+				building = (BuildingTypes)i;
+		CHECK(building != NO_BUILDING);
+		city->clearOrderQueue();
+		city->pushOrder(ORDER_CONSTRUCT, building, -1, false, false, false);
+		city->setProductionAutomated(true, false);
+		city->AI_setChooseProductionDirty(asks == 1);
+		city->doTurn();
+		CHECK_EQUAL(building, city->getProductionBuilding());
+		randomNumbers[asks] = GC.getGame().getSorenRand().getSeed();
+	}
+	CHECK(randomNumbers[0] == randomNumbers[1]);
+	GC.getInitCore().setType(GAME_SP_NEW);
+	GC.getGame().setAIAutoPlay(10000);
+}
+
+// Ctrl+Alt+Shift clears the queue, too. Here the city belongs to a player on another computer.
+TEST(the_governor_clears_the_queue_on_every_computer)
+{
+	startNetworkGame("ERA_RENAISSANCE", 4, ONE_CONTINENT);
+	CvCity* city = GET_PLAYER((PlayerTypes)0).getCapitalCity();
+	GC.getInitCore().setActivePlayer((PlayerTypes)2);
+	for (const bool clear : {false, true})
+	{
+		city->setProductionAutomated(false, false);
+		city->clearOrderQueue();
+		for (int i = 0; i < GC.getNumBuildingInfos() && city->getOrderQueueLength() < 4; i++)
+			if (city->canConstruct((BuildingTypes)i))
+				city->pushOrder(ORDER_CONSTRUCT, i, -1, false, false, true);
+		CHECK_EQUAL(4, city->getOrderQueueLength());
+		city->doTask(TASK_SET_AUTOMATED_PRODUCTION, -1, -1, true, clear, clear, clear);
+		CHECK(city->isProductionAutomated());
+		CHECK_EQUAL(clear, city->getOrderQueueLength() < 4);
+	}
+	GC.getInitCore().setActivePlayer((PlayerTypes)0);
+	GC.getInitCore().setType(GAME_SP_NEW);
+	GC.getGame().setAIAutoPlay(10000);
+}
 
 TEST(multiplayer_from_the_ancient_era) { playTogether("ERA_ANCIENT", 24, 3); }
 TEST(multiplayer_from_the_renaissance) { playTogether("ERA_RENAISSANCE", 8, 5, ISLANDS); }

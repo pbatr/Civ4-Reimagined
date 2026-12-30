@@ -79,8 +79,12 @@ HumanPlayer::~HumanPlayer()
 
 void HumanPlayer::waitForTurn()
 {
+	TestEngine::selectSomething();
 	for (int i = 0; i < 300 && player.isAlive() && !player.isTurnActive() && GC.getGame().getGameState() == GAMESTATE_ON; i++)
 		updateGame();
+	user().unit = NULL;
+	user().city = NULL;
+	user().shift = false;
 	CHECK(player.isTurnActive() || !player.isAlive() || GC.getGame().getGameState() != GAMESTATE_ON);
 }
 

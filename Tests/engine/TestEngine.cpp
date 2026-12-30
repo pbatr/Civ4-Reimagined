@@ -22,6 +22,7 @@ namespace
 		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
 		CvPlot* getSelectionPlot() override { return user.unit ? user.unit->plot() : NULL; }
 		CvCity* getHeadSelectedCity() override { return user.city; }
+		bool isCitySelected(CvCity* city) override { return city == user.city; }
 		CLLNode<IDInfo>* headSelectedCitiesNode() override
 		{
 			cities.clear();
@@ -69,6 +70,19 @@ namespace
 
 	private:
 		CLinkList<IDInfo> cities;
+	};
+
+	class TestEntity : public StubEntity
+	{
+	public:
+		// The DLL never looks into an entity, so the unit itself is good enough.
+		void createUnitEntity(CvUnit* unit) override { unit->setEntity(reinterpret_cast<CvEntity*>(unit)); }
+		void destroyEntity(CvEntity*& entity, bool) override { entity = NULL; }
+		bool IsSelected(const CvEntity* entity) const override
+		{
+			const CvUnit* unit = reinterpret_cast<const CvUnit*>(entity);
+			return unit && user.unit && (unit == user.unit || (unit->getOwner() == user.unit->getOwner() && unit->getGroupID() == user.unit->getGroupID()));
+		}
 	};
 
 	class TestMapView : public StubEngine
@@ -241,7 +255,7 @@ namespace
 		uint getNumForms(CvWString) override { return 1; }
 
 	private:
-		StubEntity entity;
+		TestEntity entity;
 		TestInterface interface_;
 		TestMapView engine;
 		StubIniParser iniParser;
@@ -274,6 +288,23 @@ int findType(const char* name)
 }
 
 TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+
+void TestEngine::selectSomething()
+{
+	CvPlayer& player = GET_PLAYER(GC.getGame().getActivePlayer());
+	const int turn = GC.getGame().getGameTurn();
+	int loop, i = 0;
+	user.unit = NULL;
+	user.city = NULL;
+	for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+		if (i++ <= turn % std::max(1, player.getNumUnits()))
+			user.unit = unit;
+	i = 0;
+	for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+		if (i++ <= turn % std::max(1, player.getNumCities()))
+			user.city = city;
+	user.shift = turn % 2; // without the city screen
+}
 void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }

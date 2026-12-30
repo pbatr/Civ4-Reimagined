@@ -131,3 +131,54 @@ TEST(answers_of_popups_can_be_copied)
 	CHECK_EQUAL(7, copy.getCurrentSpinBoxValue());
 	CHECK_EQUAL(7, assigned.getCurrentSpinBoxValue());
 }
+
+// The window of a random event: every answer that can be clicked happens, and "examine city" only looks at the city.
+static void answerEveryEvent(const char* era, int turns, int seed)
+{
+	startAsHuman(era, turns, seed);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	HumanPlayer human(1);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	int windows = 0, answered = 0, examined = 0;
+	for (int trigger = 0; trigger < GC.getNumEventTriggerInfos(); trigger++)
+		for (int answer = 0, answers = 1; answer < answers && player.isAlive() && player.getNumCities() > 0; answer++)
+		{
+			EventTriggeredData* data = player.initTriggeredData((EventTriggerTypes)trigger);
+			if (!data)
+				break;
+			const int id = data->getID();
+			user.popups.clear();
+			user.popups.emplace_back(new CvPopupInfo(BUTTONPOPUP_EVENT, id));
+			answers = human.answerPopup(answer);
+			windows++;
+			const int button = answer < (int)user.buttons.size() ? user.buttons[answer] : -1;
+			const std::string name = std::string(GC.getEventTriggerInfo((EventTriggerTypes)trigger).getType()) + ", button " + std::to_string(button);
+			if (button == GC.getNumEventInfos())
+			{
+				examined++;
+				if (user.popups.size() != 1 || !player.getEventTriggered(id))
+					failTest(__FILE__, __LINE__, name + ": the window doesn't come back");
+				user.popups.clear();
+			}
+			else if (button >= 0)
+			{
+				answered++;
+				human.executeOrders();
+				// Some end themselves by chance, for example a revolt of slaves.
+				if (!player.getEventOccured((EventTypes)button) && GC.getEventInfo((EventTypes)button).getClearEventChance(button) == 0)
+					failTest(__FILE__, __LINE__, name + ": didn't happen");
+				if (player.getEventTriggered(id))
+					failTest(__FILE__, __LINE__, name + ": can still be answered");
+			}
+			if (player.getEventTriggered(id))
+				player.deleteEventTriggered(id);
+		}
+	if (getenv("SHOW_TURNS"))
+		printf("%d windows, %d answers, %d cities examined\n", windows, answered, examined);
+	CHECK(answered > 10);
+	checkTotals("after every event");
+	human.playTurns(2, 0);
+}
+
+TEST(every_answer_to_every_event_in_the_renaissance) { answerEveryEvent("ERA_RENAISSANCE", 8, 4); }
+TEST(every_answer_to_every_event_in_the_modern_era) { answerEveryEvent("ERA_MODERN", 5, 6); }

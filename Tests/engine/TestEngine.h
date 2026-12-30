@@ -61,6 +61,8 @@ namespace TestEngine
 		int markedPlots = 0; // circles and colors on the map
 	};
 	UserInterface& userInterface();
+	// Selects a unit and a city of the active player, another one each turn. In a real game, something is always selected.
+	void selectSomething();
 
 	// Calls the function with every line that the AI writes to its log. NULL to stop.
 	void onLog(std::function<void(const char*)> listener);

@@ -347,7 +347,7 @@ TEST(aztecs_sacrifice_slaves_at_the_altar)
 	CHECK_EQUAL(0, count(0, "UNITCLASS_SLAVE"));
 }
 
-TEST(japan_resists_foreign_culture_and_catches_up)
+TEST(japan_catches_up_in_research)
 {
 	int modifiers[2][2], i = 0;
 	for (const char* civilization : {"CIVILIZATION_JAPAN", "CIVILIZATION_CHINA"})
@@ -360,6 +360,30 @@ TEST(japan_resists_foreign_culture_and_catches_up)
 	}
 	CHECK_EQUAL(modifiers[0][0], modifiers[1][0]);
 	CHECK_EQUAL(modifiers[0][1], modifiers[1][1] * 140 / 100);
+}
+
+// Culture also comes through trade routes: then it spreads from a city of someone else.
+TEST(japan_only_resists_the_culture_of_others)
+{
+	int gained[2][2][2]; // Japan or China, whose city, whose culture
+	for (int i = 0; i < 2; i++)
+		for (int owner = 0; owner < 2; owner++)
+			for (int culture = 0; culture < 2; culture++)
+			{
+				startWar(i ? "CIVILIZATION_CHINA" : "CIVILIZATION_JAPAN", "CIVILIZATION_FRANCE", "ERA_INDUSTRIAL");
+				CvCity* city = player(owner).getCapitalCity();
+				CvPlot* plot = GC.getMap().plot(city->getX(), city->getY() + 1);
+				plot->setOwner((PlayerTypes)0, false, false);
+				const int before = plot->getCulture((PlayerTypes)culture);
+				city->doPlotCultureTimes100(false, (PlayerTypes)culture, 100000, false);
+				gained[i][owner][culture] = plot->getCulture((PlayerTypes)culture) - before;
+				CHECK(gained[i][owner][culture] > 0);
+			}
+	for (int owner = 0; owner < 2; owner++)
+	{
+		CHECK_EQUAL(gained[1][owner][0], gained[0][owner][0]);
+		CHECK_EQUAL(gained[1][owner][1] * 25 / 100, gained[0][owner][1]);
+	}
 }
 
 TEST(great_works_in_korea_bring_gold_with_music)
@@ -463,4 +487,183 @@ TEST(others_do_not_raid_the_coast)
 	CvUnit* ship = startRaid("CIVILIZATION_CHINA");
 	foreignTown(11, 1);
 	CHECK(!ship->canCoastalRaidAt(ship->plot(), 11, 1));
+}
+
+TEST(ottomans_draft_conquered_people)
+{
+	for (const char* civilization : {"CIVILIZATION_OTTOMAN", "CIVILIZATION_CHINA"})
+		for (const bool gunpowder : {false, true})
+		{
+			const bool power = gunpowder && std::string(civilization) == "CIVILIZATION_OTTOMAN";
+			startWar(civilization, "CIVILIZATION_FRANCE", "ERA_MEDIEVAL");
+			learnAncientTechs();
+			if (gunpowder)
+				team(0).setHasTech(type<TechTypes>("TECH_GUNPOWDER"), true, (PlayerTypes)0, false, false);
+			secondCity()->plot()->setCulture((PlayerTypes)1, 10000, false, false);
+			player(0).acquireCity(secondCity(), true, false, true);
+			CvCity* city = secondCity();
+			CHECK_EQUAL(0, (int)city->getOwner());
+			CHECK_EQUAL(power, city->getOccupationTimer() == 0);
+			city->setOccupationTimer(0);
+			CHECK_EQUAL(0, player(0).getMaxConscript());
+			CHECK_EQUAL(power, city->canConscript());
+			CHECK(!player(0).getCapitalCity()->canConscript());
+			if (!power)
+				continue;
+			city->setNumRealBuilding(type<BuildingTypes>("BUILDING_BARRACKS"), 1);
+			const int population = city->getPopulation(), units = player(0).getNumUnits(), experience = city->getProductionExperience(city->getConscriptUnit());
+			CHECK(experience > 0);
+			city->conscript();
+			CHECK_EQUAL(units + 1, player(0).getNumUnits());
+			CHECK(city->getPopulation() < population);
+			CHECK_EQUAL(0, city->getConscriptAngerTimer());
+			int loop;
+			CvUnit* unit = player(0).firstUnit(&loop);
+			while (unit && !unit->at(city->getX(), city->getY()))
+				unit = player(0).nextUnit(&loop);
+			CHECK(unit != NULL);
+			CHECK_EQUAL(experience, unit->getExperience());
+			CHECK(!city->canConscript()); // only once per turn
+		}
+}
+
+TEST(malians_find_gold_in_the_desert)
+{
+	const BonusTypes gold = type<BonusTypes>("BONUS_GOLD");
+	const ImprovementTypes mine = type<ImprovementTypes>("IMPROVEMENT_MINE");
+	for (const char* civilization : {"CIVILIZATION_MALI", "CIVILIZATION_CHINA"})
+	{
+		startWar(civilization, "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+		CvPlot* plots[] = {GC.getMap().plot(5, 7), GC.getMap().plot(6, 7), GC.getMap().plot(3, 5), GC.getMap().plot(5, 3)};
+		for (CvPlot* plot : plots)
+		{
+			plot->setBonusType(NO_BONUS);
+			plot->setFeatureType(NO_FEATURE);
+			plot->setTerrainType(type<TerrainTypes>("TERRAIN_DESERT"));
+			plot->setPlotType(PLOT_HILLS);
+			plot->setOwner((PlayerTypes)0, false, false);
+		}
+		plots[0]->setImprovementType(mine);
+		CHECK_EQUAL(NO_BONUS, plots[0]->getBonusType()); // too early
+		plots[0]->setImprovementType(NO_IMPROVEMENT);
+		player(0).setCurrentEra(ERA_CLASSICAL);
+		const BonusTypes found = std::string(civilization) == "CIVILIZATION_MALI" ? gold : NO_BONUS;
+		plots[0]->setImprovementType(mine);
+		CHECK_EQUAL(found, plots[0]->getBonusType());
+		plots[1]->setImprovementType(mine);
+		CHECK_EQUAL(NO_BONUS, plots[1]->getBonusType()); // next to the first gold
+		plots[2]->setImprovementType(mine);
+		CHECK_EQUAL(found, plots[2]->getBonusType());
+		plots[3]->setTerrainType(type<TerrainTypes>("TERRAIN_PLAINS"));
+		plots[3]->setImprovementType(mine);
+		CHECK_EQUAL(NO_BONUS, plots[3]->getBonusType());
+	}
+}
+
+TEST(portuguese_ships_and_merchants)
+{
+	int gold[2][3], i = 0;
+	for (const char* civilization : {"CIVILIZATION_PORTUGAL", "CIVILIZATION_CHINA"})
+	{
+		startWar(civilization, "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+		team(0).makePeace((TeamTypes)1, false);
+		CvUnit* galley = create(0, "UNIT_GALLEY", 9, 0);
+		CvPlot* water = GC.getMap().plot(10, 0);
+		CHECK(water->getTerrainType() == type<TerrainTypes>("TERRAIN_COAST"));
+		CHECK_EQUAL(GC.getMOVE_DENOMINATOR() * (i ? 100 : 75) / 100, water->movementCost(galley, galley->plot()));
+		player(0).setCurrentEra(ERA_MEDIEVAL);
+		CvUnit* merchant = create(0, "UNIT_MERCHANT", 10, 14);
+		for (int instances = 0; instances < 3; instances++)
+		{
+			if (instances)
+				GC.getMap().plot(10 + instances, 14)->setBonusType(type<BonusTypes>("BONUS_GEMS"));
+			gold[i][instances] = merchant->getTradeGold(secondCity()->plot());
+		}
+		i++;
+	}
+	CHECK(gold[1][0] > 0);
+	CHECK_EQUAL(gold[1][0], gold[0][0]);
+	CHECK_EQUAL(gold[1][0], gold[1][2]);
+	const int perResource = gold[0][1] - gold[0][0]; // 50% of the price before the bonus of up to 100% for a large and distant city
+	CHECK(perResource >= gold[0][0] / 4 && perResource <= gold[0][0] / 2);
+	CHECK(abs(gold[0][2] - gold[0][1] - perResource) <= 1);
+}
+
+TEST(carthage_keeps_the_legacy_of_its_first_government)
+{
+	const CivicOptionTypes government = type<CivicOptionTypes>("CIVICOPTION_GOVERNMENT");
+	const SpecialistTypes merchant = type<SpecialistTypes>("SPECIALIST_MERCHANT"), priest = type<SpecialistTypes>("SPECIALIST_PRIEST");
+	const char* names[] = {"CIVIC_DYNASTICISM", "CIVIC_CITY_STATES", "CIVIC_AUTOCRACY", "CIVIC_THEOCRACY", "CIVIC_REPUBLIC"};
+	for (const char* civilization : {"CIVILIZATION_CARTHAGE", "CIVILIZATION_CHINA"})
+		for (int first = 0; first < 5; first++)
+		{
+			startWar(civilization, "CIVILIZATION_FRANCE", "ERA_CLASSICAL");
+			const bool carthage = std::string(civilization) == "CIVILIZATION_CARTHAGE";
+			const CivicTypes start = player(0).getCivics(government);
+			for (int round = 0; round < 2; round++) // The legacy doesn't add up.
+			{
+				int before[5], after[5];
+				for (int when = 0; when < 2; when++)
+				{
+					int* values = when ? after : before;
+					values[0] = player(0).getCapitalExtraYieldFromCityPercent(YIELD_FOOD);
+					values[1] = player(0).specialistCommerce(merchant, COMMERCE_GOLD);
+					values[2] = player(0).getMilitaryProductionModifier();
+					values[3] = player(0).specialistYield(priest, YIELD_PRODUCTION);
+					values[4] = player(0).getImprovementUpgradeRateModifier();
+					if (when == 0)
+					{
+						player(0).setCivics(government, type<CivicTypes>(names[first]));
+						player(0).setCivics(government, type<CivicTypes>(names[(first + 1) % 5]));
+						player(0).setCivics(government, start);
+					}
+				}
+				const int legacy[] = {40, 1, 25, 1, 50};
+				for (int i = 0; i < 5; i++)
+					CHECK_EQUAL(before[i] + (carthage && round == 0 && i == first ? legacy[i] : 0), after[i]);
+			}
+		}
+}
+
+TEST(aztecs_loot_twice_as_much)
+{
+	int loot[2] = {0, 0}, i = 0;
+	for (const char* civilization : {"CIVILIZATION_AZTEC", "CIVILIZATION_CHINA"})
+	{
+		startWar(civilization, "CIVILIZATION_PERSIA", "ERA_ANCIENT");
+		for (int turn = 0; turn < 50; turn++)
+		{
+			foreignTown(11, 14);
+			player(0).setGold(0);
+			CHECK(create(0, "UNIT_WARRIOR", 11, 14)->pillage());
+			loot[i] += player(0).getGold();
+		}
+		i++;
+	}
+	CHECK(loot[1] > 0);
+	CHECK_EQUAL(2 * loot[1], loot[0]);
+}
+
+TEST(english_ships_and_korean_defenders_bring_generals)
+{
+	std::map<std::string, std::vector<int> > points;
+	for (const char* civilization : {"CIVILIZATION_ENGLAND", "CIVILIZATION_KOREA", "CIVILIZATION_CHINA"})
+	{
+		startWar(civilization, "CIVILIZATION_FRANCE", "ERA_ANCIENT");
+		CvUnit* units[] = {create(0, "UNIT_WARRIOR", 5, 5), create(0, "UNIT_GALLEY", 9, 0)};
+		for (CvUnit* unit : units)
+			for (const bool inBorders : {false, true})
+			{
+				player(0).setCombatExperience(0);
+				unit->changeExperience(5, -1, true, inBorders, true);
+				points[civilization].push_back(player(0).getCombatExperience());
+			}
+	}
+	const std::vector<int> &england = points["CIVILIZATION_ENGLAND"], &korea = points["CIVILIZATION_KOREA"], &china = points["CIVILIZATION_CHINA"];
+	const int ofEngland[] = {0, 0, 10, 10}, ofKorea[] = {0, 5, 0, 5};
+	for (int i = 0; i < 4; i++)
+	{
+		CHECK_EQUAL(china[i] + ofEngland[i], england[i]);
+		CHECK_EQUAL(china[i] + ofKorea[i], korea[i]);
+	}
 }

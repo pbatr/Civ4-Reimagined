@@ -267,7 +267,7 @@ void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, 
 		}
 	}
 
-	changeMilitaryHappinessUnits(pPlot->plotCount(PUF_isMilitaryHappiness));
+	changeMilitaryHappinessUnits(pPlot->plotCount(PUF_isMilitaryHappiness, -1, -1, getOwnerINLINE())); // Civ4 Reimagined: Only units you own contribute to happiness.
 
 	for (iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 	{
@@ -9513,12 +9513,13 @@ void CvCity::setProductionAutomated(bool bNewValue, bool bClear)
 		if ((getOwnerINLINE() == GC.getGameINLINE().getActivePlayer()) && isCitySelected())
 		{
 			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		}
 
-			// if automated and not network game and all 3 modifiers down, clear the queue and choose again
-			if (bNewValue && bClear)
-			{
-				clearOrderQueue();
-			}
+		// if automated and all 3 modifiers down, clear the queue and choose again
+		// Civ4 Reimagined: on every computer, not only where the city is selected
+		if (bNewValue && bClear)
+		{
+			clearOrderQueue();
 		}
 
 		if (!isProduction())
@@ -15713,10 +15714,10 @@ void CvCity::doPlotCultureTimes100(bool bUpdate, PlayerTypes ePlayer, int iCultu
 								* iCultureRateTimes100 / (iCultureRange * 100); */
 							//int iCultureToAdd = (int)(iScale*iCultureRateTimes100*exp(-iB*iDistance)/100);
 							int iCultureToAdd =
-								iCultureRateTimes100*((iScale-1)*(iDistance-iCultureRange)*(iDistance-iCultureRange) + iCultureRange*iCultureRange)/(100*iCultureRange*iCultureRange);
+								(int)((__int64)iCultureRateTimes100*((iScale-1)*(iDistance-iCultureRange)*(iDistance-iCultureRange) + iCultureRange*iCultureRange)/(100*iCultureRange*iCultureRange)); // Civ4 Reimagined: __int64, because the culture of a legendary city is too large
 
 							// Civ4 Reimagined: Japan UP
-							if (pLoopPlot->getOwnerINLINE() != NO_PLAYER && pLoopPlot->getOwnerINLINE() != getOwnerINLINE() && GET_PLAYER(pLoopPlot->getOwnerINLINE()).getCultureResistanceModifier() != 0)
+							if (pLoopPlot->getOwnerINLINE() != NO_PLAYER && pLoopPlot->getOwnerINLINE() != ePlayer && GET_PLAYER(pLoopPlot->getOwnerINLINE()).getCultureResistanceModifier() != 0)
 							{
 								iCultureToAdd *= 100 - GET_PLAYER(pLoopPlot->getOwnerINLINE()).getCultureResistanceModifier();
 								iCultureToAdd /= 100;
@@ -15891,7 +15892,8 @@ void CvCity::doProduction(bool bAllowNoProduction)
 
 	if (!isHuman() || isProductionAutomated())
 	{
-		if (!isProduction() || isProductionProcess() || AI_isChooseProductionDirty())
+		// Civ4 Reimagined: In human cities, this flag only belongs to the popup and can be different on every computer.
+		if (!isProduction() || isProductionProcess() || (!isHuman() && AI_isChooseProductionDirty()))
 		{
 			AI_chooseProduction();
 		}

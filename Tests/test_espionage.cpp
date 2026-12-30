@@ -91,6 +91,9 @@ TEST(espionage_missions)
 	CvPlot* city = player(1).getCapitalCity()->plot();
 	CvPlot* field = improvedPlot(1);
 	CHECK(field != NULL);
+	for (int i = 0; i < GC.getNumCivicInfos(); i++) // Spies can only spread civics of their own country.
+		if (GC.getCivicInfo((CivicTypes)i).getCivicOptionType() != type<CivicOptionTypes>("CIVICOPTION_RELIGION") && player(1).canDoCivics((CivicTypes)i) && !player(1).isCivic((CivicTypes)i))
+			player(0).setCivics((CivicOptionTypes)GC.getCivicInfo((CivicTypes)i).getCivicOptionType(), (CivicTypes)i);
 	int number = 0;
 	std::set<std::string> done;
 	for (int i = 0; i < GC.getNumEspionageMissionInfos(); i++)
@@ -98,6 +101,7 @@ TEST(espionage_missions)
 		const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo((EspionageMissionTypes)i);
 		if (info.isPassive())
 			continue;
+		team(0).setEspionagePointsAgainstTeam((TeamTypes)1, 10000);
 		int choices = 1;
 		if (info.getDestroyBuildingCostFactor() > 0) choices = GC.getNumBuildingInfos();
 		if (info.getDestroyProjectCostFactor() > 0) choices = GC.getNumProjectInfos();

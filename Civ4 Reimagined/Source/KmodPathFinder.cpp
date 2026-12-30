@@ -434,7 +434,10 @@ bool KmodPathFinder::ProcessNode()
 					}
 					FAssert(x_parent->m_iNumChildren == temp -1);
 					// recalculate movement points
+					const int iOldMoves = child_node->m_iData1;
+					const int iOldTurns = child_node->m_iData2;
 					pathAdd(parent_node, child_node, ASNC_PARENTADD_UP, &settings, 0);
+					ReopenDeadEnd(child_node, iOldMoves, iOldTurns); // Civ4 Reimagined
 				}
 
 				// add child to the list of the new parent
@@ -453,6 +456,22 @@ bool KmodPathFinder::ProcessNode()
 		// else parent has higher cost. So there must already be a faster route to the child.
 	}
 	return true;
+}
+
+// Civ4 Reimagined: Units that can't fight may pass a plot next to an enemy, but not stop there (see pathValid_source).
+// A plot that was first reached on a slow way is a dead end then. If a better way is found later, on which the unit
+// doesn't have to stop, the search has to go on from this plot.
+void KmodPathFinder::ReopenDeadEnd(FAStarNode* node, int iOldMoves, int iOldTurns)
+{
+	const bool bHadToStop = iOldMoves == 0 || iOldTurns > 1;
+	const bool bHasToStop = node->m_iData1 == 0 || node->m_iData2 > 1;
+
+	if (bHadToStop && !bHasToStop && node->m_eFAStarListType == FASTARLIST_CLOSED && node->m_iNumChildren == 0
+		&& pathValid_source(node, settings.pGroup, settings.iFlags))
+	{
+		open_list.push_back(node);
+		node->m_eFAStarListType = FASTARLIST_OPEN;
+	}
 }
 
 void KmodPathFinder::ForwardPropagate(FAStarNode* head, int cost_delta)
@@ -476,6 +495,7 @@ void KmodPathFinder::ForwardPropagate(FAStarNode* head, int cost_delta)
 		int iOldTurns = head->m_apChildren[i]->m_iData2;
 		int iNewDelta = cost_delta;
 		pathAdd(head, head->m_apChildren[i], ASNC_PARENTADD_UP, &settings, 0);
+		ReopenDeadEnd(head->m_apChildren[i], iOldMoves, iOldTurns); // Civ4 Reimagined
 
 		// if the moves don't match, we may need to recalculate the path cost.
 		//if (iOldMoves != head->m_apChildren[i]->m_iData1)

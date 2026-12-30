@@ -118,6 +118,7 @@ TEST(longships_plunder_twice_as_much)
 struct CityAccess : CvCity
 {
 	static void destroy(CvCity& city, ReligionTypes old, ReligionTypes next) { (city.*&CityAccess::destroyReligiousBuildings)(old, next); }
+	static void spread(CvCity& city) { (city.*&CityAccess::doReligion)(); }
 };
 
 TEST(a_religion_that_is_driven_out_loses_its_buildings)
@@ -144,4 +145,39 @@ TEST(a_religion_that_is_driven_out_loses_its_buildings)
 		destroyed += !exists;
 	}
 	CHECK(destroyed >= 2);
+}
+
+// A strong religion from the neighbor city can replace a weak one, but never the religion of a holy city.
+TEST(weak_religions_die_out)
+{
+	const ReligionTypes weak = type<ReligionTypes>("RELIGION_CHRISTIANITY"), strong = type<ReligionTypes>("RELIGION_ISLAM");
+	for (int holy = 0; holy < 2; holy++)
+	{
+		startWar("ERA_MEDIEVAL");
+		CvCity* city = player(0).getCapitalCity();
+		CvCity* neighbor = player(0).initCity(city->getX() + 4, city->getY(), true, true);
+		CvCity* far = player(1).getCapitalCity();
+		city->setPopulation(12);
+		neighbor->setPopulation(12);
+		for (int i = 0; i < GC.getNumReligionInfos(); i++)
+			for (CvCity* each : {city, neighbor, far})
+				each->setHasReligion((ReligionTypes)i, false, false, false);
+		GC.getGame().setHolyCity(strong, neighbor, false);
+		GC.getGame().setHolyCity(weak, holy ? city : far, false);
+		city->setHasReligion(weak, true, false, false);
+		const BuildingTypes temple = type<BuildingTypes>("BUILDING_CHRISTIAN_TEMPLE");
+		city->setNumRealBuilding(temple, 1);
+		for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+			if (GC.getBuildingInfo((BuildingTypes)i).getReligionType() == strong)
+				neighbor->setNumRealBuilding((BuildingTypes)i, 1);
+		for (int x = city->getX(); x <= neighbor->getX(); x++)
+			GC.getMap().plot(x, city->getY())->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+		CHECK(neighbor->isConnectedTo(city));
+		player(0).setLastStateReligion(strong);
+		for (int turn = 0; turn < 3000 && !city->isHasReligion(strong); turn++)
+			CityAccess::spread(*city);
+		CHECK(city->isHasReligion(strong));
+		CHECK_EQUAL(holy == 1, city->isHasReligion(weak));
+		CHECK_EQUAL(holy, city->getNumRealBuilding(temple));
+	}
 }

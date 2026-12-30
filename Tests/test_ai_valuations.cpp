@@ -40,6 +40,17 @@ struct Civic : CvCivicInfo
 	static bool CvCivicInfo::*anyDomainExperience() { return &Civic::m_bAnyDomainExperienceModifier; }
 };
 
+struct Technology : CvTechInfo
+{
+	typedef int CvTechInfo::*Number;
+	static std::vector<std::pair<const char*, Number>> bonuses()
+	{
+#define BONUS(name) {#name, static_cast<Number>(&Technology::m_i##name)}
+		return {BONUS(Health), BONUS(Happiness), BONUS(TradeRoutes), BONUS(WorkerSpeedModifier), BONUS(FeatureProductionModifier), BONUS(CoastBonusCommerce), BONUS(FirstFreeTechs), BONUS(AIWeight)};
+#undef BONUS
+	}
+};
+
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 
 struct Tally
@@ -80,12 +91,12 @@ static void check(const std::map<std::string, Tally>& tally)
 	}
 }
 
-static void playSomeGames(const std::function<void(CvPlayerAI&, const std::string&)>& look)
+static void playSomeGames(const std::function<void(CvPlayerAI&, const std::string&)>& look, MapKind mapKind = ONE_CONTINENT)
 {
 	const char* eras[] = {"ERA_ANCIENT", "ERA_MEDIEVAL", "ERA_INDUSTRIAL", "ERA_MODERN"};
 	for (int game = 0; game < 4; game++)
 	{
-		startGame(eras[game], 20 + game);
+		startGame(eras[game], 20 + game, mapKind);
 		playTurns(game == 0 ? 60 : 12);
 		for (int i = 0; i < 4; i++)
 			if (player(i).isAlive() && !player(i).isAnarchy())
@@ -122,6 +133,24 @@ TEST(every_bonus_makes_a_civic_more_valuable_to_the_ai)
 	playSomeGames([&](CvPlayerAI& p, const std::string& who) {
 		const CivicTypes civic = unusedCivic(p);
 		tryBonuses(GC.getCivicInfo(civic), Civic::bonuses(), who, [&]() { return p.AI_civicValue(civic); }, tally); });
+	check(tally);
+}
+
+TEST(every_bonus_makes_a_technology_more_valuable_to_the_ai)
+{
+	std::map<std::string, Tally> tally;
+	playSomeGames([&](CvPlayerAI& p, const std::string& who) {
+		const std::vector<int> none(GC.getNumBonusClassInfos(), 0);
+		TechTypes tech = NO_TECH;
+		for (int i = 0; i < GC.getNumTechInfos() && tech == NO_TECH; i++)
+			if (p.canResearch((TechTypes)i))
+				tech = (TechTypes)i;
+		if (tech == NO_TECH)
+			return;
+		CvRandom& dice = GC.getGame().getSorenRand();
+		const CvRandom before = dice;
+		tryBonuses(GC.getTechInfo(tech), Technology::bonuses(), who, [&]() { dice = before; return p.AI_techValue(tech, 1, true, false, none, none, none); }, tally);
+		dice = before; }, ISLANDS); // with cities on the coast
 	check(tally);
 }
 

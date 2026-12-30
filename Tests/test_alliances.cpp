@@ -1,170 +1,105 @@
 #include "engine/WholeGame.h"
 
-// Permanent alliances: two teams become one, and nobody loses anything.
+// Defensive pacts and permanent alliances. An alliance merges two teams, so all totals of the DLL have to be added up.
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
-static CvTeamAI& teamOf(int i) { return GET_TEAM(player(i).getTeam()); }
+static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
 
-static void giveTech(int i, const char* tech)
+static void start(const char* era, int turns, int seed)
 {
-	teamOf(i).setHasTech(type<TechTypes>(tech), true, (PlayerTypes)i, false, false);
-}
-
-// Starts a game in which the civilization is the first or the second member of the alliance.
-static int start(const char* civilization, bool first)
-{
-	if (first)
-		TestEngine::newGame({civilization, "CIVILIZATION_ROME"});
-	else
-		TestEngine::newGame({"CIVILIZATION_ROME", civilization});
-	player(0).found(4, 5);
-	player(1).found(14, 5);
-	teamOf(0).meet(player(1).getTeam(), false);
-	return first ? 0 : 1;
-}
-
-static void unite()
-{
-	teamOf(0).addTeam(player(1).getTeam());
-	CHECK_EQUAL((int)player(0).getTeam(), (int)player(1).getTeam());
-	checkTotals("alliance");
-}
-
-TEST(the_maya_can_still_farm_everywhere_in_an_alliance)
-{
-	for (const bool first : {true, false})
-	{
-		const int maya = start("CIVILIZATION_MAYA", first);
-		CvPlot* plot = GC.getMap().plot(player(maya).getCapitalCity()->getX() + 1, 5);
-		const ImprovementTypes farm = type<ImprovementTypes>("IMPROVEMENT_FARM");
-		plot->setImprovementType(farm);
-		CHECK(!plot->isFreshWater());
-		CHECK(plot->isIrrigated());
-		CHECK(plot->canHaveImprovement(farm, (PlayerTypes)maya));
-		const int food = plot->getYield(YIELD_FOOD);
-		unite();
-		CHECK(teamOf(maya).isIrrigation());
-		CHECK(teamOf(maya).isIgnoreIrrigation());
-		CHECK(plot->canHaveImprovement(farm, (PlayerTypes)maya));
-		plot->setImprovementType(NO_IMPROVEMENT);
-		plot->setImprovementType(farm);
-		CHECK(plot->isIrrigated());
-		CHECK_EQUAL(food, plot->getYield(YIELD_FOOD));
-	}
-}
-
-TEST(the_ottomans_can_still_draft_without_anger_in_an_alliance)
-{
-	for (const bool first : {true, false})
-		for (const char* whoLearnsIt : {"both", "ottomans", "partner"})
-		{
-			const int ottomans = start("CIVILIZATION_OTTOMAN", first);
-			if (whoLearnsIt[0] != 'p')
-				giveTech(ottomans, "TECH_GUNPOWDER");
-			if (whoLearnsIt[0] != 'o')
-				giveTech(1 - ottomans, "TECH_GUNPOWDER");
-			CHECK_EQUAL(whoLearnsIt[0] != 'p', teamOf(ottomans).isNoConscriptUnhappiness());
-			unite();
-			CHECK(player(ottomans).isConscriptInfidels());
-			CHECK(teamOf(ottomans).isNoConscriptUnhappiness());
-			CHECK_EQUAL(1, teamOf(ottomans).getNoConscriptUnhappinessCount());
-		}
-}
-
-TEST(plantations_of_the_netherlands_still_give_more_in_an_alliance)
-{
-	const BonusTypes spices = type<BonusTypes>("BONUS_SPICES");
-	for (const bool first : {true, false})
-	{
-		const int netherlands = start("CIVILIZATION_NETHERLANDS", first);
-		for (int i = 0; i < 2; i++)
-			for (const char* tech : {"TECH_CALENDAR", "TECH_THE_WHEEL"})
-				giveTech(i, tech);
-		giveTech(netherlands, "TECH_CORPORATION");
-		for (int i = 0; i < 2; i++)
-		{
-			CvPlot* plot = GC.getMap().plot(player(i).getCapitalCity()->getX() + 1, 5);
-			plot->setBonusType(spices);
-			plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_PLANTATION"));
-			plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
-		}
-		CHECK_EQUAL(2, player(netherlands).getNumAvailableBonuses(spices));
-		CHECK_EQUAL(1, player(1 - netherlands).getNumAvailableBonuses(spices));
-		unite();
-		for (int i = 0; i < 2; i++)
-			CHECK_EQUAL(2, player(i).getNumAvailableBonuses(spices));
-		// Nothing stays behind when the resources are gone.
-		for (int i = 0; i < 2; i++)
-			GC.getMap().plot(player(i).getCapitalCity()->getX() + 1, 5)->setImprovementType(NO_IMPROVEMENT);
-		for (int i = 0; i < 2; i++)
-			CHECK_EQUAL(0, player(i).getNumAvailableBonuses(spices));
-	}
-}
-
-TEST(units_in_the_land_of_an_ally_are_not_outside)
-{
-	start("CIVILIZATION_CHINA", true);
-	for (int i = 0; i < 2; i++)
-	{
-		CvCity* city = player(1 - i).getCapitalCity();
-		CHECK_EQUAL(0, player(i).getNumOutsideUnits());
-		player(i).initUnit(type<UnitTypes>("UNIT_WARRIOR"), city->getX() + 1, city->getY());
-		CHECK_EQUAL(1, player(i).getNumOutsideUnits());
-	}
-	unite();
-	for (int i = 0; i < 2; i++)
-		CHECK_EQUAL(0, player(i).getNumOutsideUnits());
-}
-
-TEST(a_new_oasis_gives_fresh_water_immediately)
-{
-	start("CIVILIZATION_CHINA", true);
-	CvCity* city = player(0).getCapitalCity();
-	CHECK(!city->plot()->isFreshWater());
-	const int health = city->goodHealth();
-	giveTech(0, "TECH_CROP_ROTATION");
-	CvPlot* oasis = GC.getMap().plot(city->getX() + 1, 6);
-	CvPlot* farm = GC.getMap().plot(city->getX() + 2, 6);
-	farm->setOwner((PlayerTypes)0, false, true);
-	farm->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FARM"));
-	CHECK(!farm->isIrrigated());
-	oasis->setFeatureType(type<FeatureTypes>("FEATURE_OASIS"));
-	CHECK(city->plot()->isFreshWater());
-	CHECK_EQUAL(health + GC.getDefineINT("FRESH_WATER_HEALTH_CHANGE"), city->goodHealth());
-	CHECK(farm->isIrrigated());
-}
-
-TEST(sight_through_a_vassal_counts_once_in_an_alliance)
-{
-	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
-	for (int i = 0; i < 3; i++)
-	{
-		player(i).found(3 + 6 * i, 5);
+	startGame(era, seed);
+	GC.getGame().setOption(GAMEOPTION_PERMANENT_ALLIANCES, true);
+	playTurns(turns);
+	for (int i = 0; i < 4; i++)
 		for (int j = 0; j < i; j++)
-			teamOf(i).meet(player(j).getTeam(), false);
-	}
-	CvPlot* city = player(2).getCapitalCity()->plot();
-	teamOf(2).setVassal(player(1).getTeam(), true, true);
-	CHECK(!city->isVisible(player(0).getTeam(), false));
-	unite();
-	CHECK(teamOf(2).isVassal(player(0).getTeam()));
-	CHECK(teamOf(2).isCapitulated());
-	CHECK_EQUAL(1, teamOf(0).getVassalCount());
-	CHECK(city->isVisible(player(0).getTeam(), false));
-	teamOf(2).setVassal(player(0).getTeam(), false, false);
-	CHECK(!city->isVisible(player(0).getTeam(), false));
-	CHECK(player(1).getCapitalCity()->plot()->isVisible(player(0).getTeam(), false));
+		{
+			team(i).meet((TeamTypes)j, false);
+			if (team(i).isAtWar((TeamTypes)j))
+				team(i).makePeace((TeamTypes)j);
+		}
+	for (int i = 0; i < 4; i++)
+		for (const char* tech : {"TECH_DEMOCRACY", "TECH_FASCISM"})
+			team(i).setHasTech(type<TechTypes>(tech), true, (PlayerTypes)i, false, false);
 }
 
-// The culture of a plot decays, the culture of a city doesn't.
-TEST(lost_culture_never_makes_the_culture_of_a_plot_negative)
+static void sign(int a, int b)
 {
-	start("CIVILIZATION_CHINA", true);
-	CvCity* city = player(0).getCapitalCity();
-	city->setCulture((PlayerTypes)0, 1000, true, true);
-	CvPlot* plot = GC.getMap().plot(city->getX() + 1, city->getY());
-	CHECK(plot->getCulture((PlayerTypes)0) > 0);
-	plot->setCulture((PlayerTypes)0, 5, true, true);
-	city->changeCulture((PlayerTypes)0, -900, true, true);
-	CHECK_EQUAL(0, plot->getCulture((PlayerTypes)0));
+	team(a).signDefensivePact((TeamTypes)b);
+	CHECK(team(a).isDefensivePact((TeamTypes)b));
+	CHECK(team(b).isDefensivePact((TeamTypes)a));
 }
+
+static int wars(int a)
+{
+	int result = 0;
+	for (int i = 0; i < 4; i++)
+		result = 10 * result + team(a).isAtWar((TeamTypes)i);
+	return result;
+}
+
+TEST(partners_help_victims_of_an_attack)
+{
+	start("ERA_RENAISSANCE", 3, 2);
+	sign(1, 2);
+	sign(1, 3);
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	CHECK_EQUAL(111, wars(0)); // at war with 1, 2 and 3
+	CHECK_EQUAL(1000, wars(2));
+	CHECK_EQUAL(1000, wars(3));
+	CHECK_EQUAL(0, team(1).getDefensivePactCount()); // Somebody at war has no pacts.
+	checkTotals("after pacts led to a war");
+}
+
+TEST(partners_dont_help_attackers)
+{
+	start("ERA_RENAISSANCE", 3, 3);
+	sign(1, 2);
+	team(1).declareWar((TeamTypes)0, false, NO_WARPLAN);
+	CHECK_EQUAL(100, wars(0));
+	CHECK_EQUAL(0, wars(2));
+	CHECK(!team(1).isDefensivePact((TeamTypes)2) && !team(2).isDefensivePact((TeamTypes)1));
+	TradeData pact;
+	setTradeItem(&pact, TRADE_DEFENSIVE_PACT);
+	CHECK(!player(2).canTradeItem((PlayerTypes)1, pact)); // not during a war
+}
+
+TEST(vassals_of_partners_also_help)
+{
+	start("ERA_RENAISSANCE", 3, 4);
+	sign(1, 2);
+	team(3).setVassal((TeamTypes)2, true, false);
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	CHECK_EQUAL(111, wars(0));
+}
+
+static void merge(const char* era, int turns, int seed)
+{
+	start(era, turns, seed);
+	team(0).declareWar((TeamTypes)3, false, NO_WARPLAN);
+	const int cities = team(0).getNumCities() + team(1).getNumCities(), people = team(0).getTotalPopulation() + team(1).getTotalPopulation();
+	std::vector<bool> known;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		known.push_back(team(0).isHasTech((TechTypes)i) || team(1).isHasTech((TechTypes)i));
+	TradeData alliance;
+	setTradeItem(&alliance, TRADE_PERMANENT_ALLIANCE);
+	CLinkList<TradeData> first, second;
+	first.insertAtEnd(alliance);
+	second.insertAtEnd(alliance);
+	GC.getGame().implementDeal((PlayerTypes)0, (PlayerTypes)1, &first, &second);
+	const TeamTypes both = player(0).getTeam();
+	CHECK_EQUAL(both, player(1).getTeam());
+	const CvTeam& ally = GET_TEAM(both);
+	CHECK_EQUAL(2, ally.getNumMembers());
+	CHECK_EQUAL(cities, ally.getNumCities());
+	CHECK_EQUAL(people, ally.getTotalPopulation());
+	CHECK(ally.isAtWar((TeamTypes)3));
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		CHECK(ally.isHasTech((TechTypes)i) == known[i]);
+	checkTotals("after an alliance");
+	playTurns(15);
+	checkTotals("15 turns after an alliance");
+}
+
+TEST(alliances_in_a_classical_game) { merge("ERA_CLASSICAL", 25, 5); }
+TEST(alliances_in_a_renaissance_game) { merge("ERA_RENAISSANCE", 15, 6); }
+TEST(alliances_in_a_modern_game) { merge("ERA_MODERN", 10, 7); }

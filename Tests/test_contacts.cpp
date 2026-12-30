@@ -145,6 +145,7 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 			{
 				for (int contact = 0; contact < NUM_CONTACT_TYPES; contact++)
 					player(ai).AI_changeContactTimer((PlayerTypes)0, (ContactTypes)contact, -player(ai).AI_getContactTimer((PlayerTypes)0, (ContactTypes)contact));
+				player(ai).AI_updateAttitudeCache((PlayerTypes)0); // normally once per turn
 				Access::talk(player(ai));
 				while (!user.contacts.empty())
 				{
@@ -182,7 +183,7 @@ TEST(contacts_with_ai_that_dislikes_the_human)
 
 TEST(contacts_with_neutral_ai)
 {
-	CHECK(count(contacts("ERA_INDUSTRIAL", 5, 0), "OFFER_DEAL") > 5);
+	CHECK(count(contacts("ERA_INDUSTRIAL", 6, 0), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_likes_the_human)

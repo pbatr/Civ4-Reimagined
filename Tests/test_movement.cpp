@@ -153,3 +153,147 @@ TEST(units_without_a_path_are_not_expected)
 		coming->kill(false);
 	}
 }
+
+// Units of the AI that can't fight only rest where no enemy is near. So the plot where they end their turn must also be a possible destination.
+static void checkSafePaths(MapKind map, int seed)
+{
+	seed += seedOffset();
+	CvRandom dice;
+	createWorld("CIVILIZATION_ROME", "ERA_RENAISSANCE", map, seed, dice);
+	const int owner = numberOf("CIVILIZATION_ROME");
+	CHECK(owner >= 0);
+	GC.getGame().setAIAutoPlay(10000);
+	CHECK(!player(owner).isHuman());
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		plot->setRevealed(player(owner).getTeam(), true, false, NO_TEAM, false);
+		if (!plot->isWater() && !plot->isPeak() && !plot->isOwned() && !plot->getNumUnits() && dice.get(40) == 0)
+			player(BARBARIAN_PLAYER).initUnit(type<UnitTypes>("UNIT_WARRIOR"), plot->getX(), plot->getY());
+	}
+	int paths = 0, dangerous = 0, unreachable = 0;
+	for (int attempt = 0; attempt < 2000 && paths < 200; attempt++)
+	{
+		CvPlot* from = GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots()));
+		CvPlot* to = GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots()));
+		if (from == to || from->isWater() || to->isWater() || from->isPeak() || to->isPeak() || from->getNumUnits() || to->getNumUnits() || from->isOwned())
+			continue;
+		CvUnit* unit = player(owner).initUnit(type<UnitTypes>("UNIT_WORKER"), from->getX(), from->getY());
+		KmodPathFinder way, firstTurn;
+		way.SetSettings(unit->getGroup(), MOVE_NO_ENEMY_TERRITORY);
+		firstTurn.SetSettings(unit->getGroup(), MOVE_NO_ENEMY_TERRITORY);
+		if (way.GeneratePath(to))
+		{
+			paths++;
+			for (const FAStarNode* node = way.GetEndNode()->m_pParent; node && node->m_pParent; node = node->m_pParent)
+				if (node->m_iData1 == 0 && player(owner).AI_getAnyPlotDanger(GC.getMap().plot(node->m_iX, node->m_iY)))
+				{
+					dangerous++;
+					break;
+				}
+			if (!firstTurn.GeneratePath(way.GetPathEndTurnPlot()))
+				unreachable++;
+		}
+		unit->kill(false);
+	}
+	printf("%d paths, %d rest in danger, %d with an impossible first turn\n", paths, dangerous, unreachable);
+	CHECK(paths > 50);
+	CHECK_EQUAL(0, dangerous);
+	CHECK_EQUAL(0, unreachable);
+}
+
+TEST(units_that_cannot_fight_rest_in_safe_places)
+{
+	checkSafePaths(ONE_CONTINENT, 1);
+	checkSafePaths(ISLANDS, 2);
+}
+
+// Next to an enemy, a worker may pass but not stop. The search tries the slow way over the fields first, on which the worker
+// would have to stop there. It must still find the road.
+TEST(workers_use_roads_past_enemies)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_CLASSICAL", 40);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	GC.getGame().setAIAutoPlay(10000);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
+	for (int x = 11; x <= 13; x++)
+		GC.getMap().plot(x, 10)->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+	CvUnit* worker = player(0).initUnit(type<UnitTypes>("UNIT_WORKER"), 10, 10);
+	player(1).initUnit(type<UnitTypes>("UNIT_HORSE_ARCHER"), 10, 12);
+	CvPlot* target = GC.getMap().plot(13, 10);
+	CHECK(player(0).AI_getAnyPlotDanger(GC.getMap().plot(12, 10)));
+	CHECK(!player(0).AI_getAnyPlotDanger(target));
+	KmodPathFinder path;
+	path.SetSettings(worker->getGroup());
+	CHECK(path.GeneratePath(target));
+	CHECK_EQUAL(1, path.GetPathTurns());
+}
+
+// The AI keeps the map of the last search while it looks for the best target. A path must not depend on what was searched before.
+// Without an estimate of the remaining distance, the search can't miss the best path.
+static int checkSearches(MapKind map, int seed, const std::vector<const char*>& units)
+{
+	seed += seedOffset();
+	CvRandom dice;
+	createWorld("CIVILIZATION_ROME", "ERA_RENAISSANCE", map, seed, dice);
+	const int owner = numberOf("CIVILIZATION_ROME");
+	GC.getGame().setAIAutoPlay(10000);
+	const auto randomPlot = [&]() { return GC.getMap().plotByIndex(dice.get((unsigned short)GC.getMap().numPlots())); };
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		plot->setRevealed(player(owner).getTeam(), true, false, NO_TEAM, false);
+		if (!plot->isWater() && !plot->isPeak() && !plot->isOwned() && !plot->getNumUnits() && dice.get(40) == 0)
+			player(BARBARIAN_PLAYER).initUnit(type<UnitTypes>("UNIT_WARRIOR"), plot->getX(), plot->getY());
+	}
+	const int flags[] = {0, MOVE_NO_ENEMY_TERRITORY, MOVE_SAFE_TERRITORY, MOVE_AVOID_ENEMY_WEIGHT_3, MOVE_IGNORE_DANGER, MOVE_THROUGH_ENEMY};
+	int paths = 0, reusedDiffers = 0, freshDiffers = 0;
+	for (int attempt = 0; attempt < 60; attempt++)
+	{
+		const UnitTypes unitType = type<UnitTypes>(units[dice.get((unsigned short)units.size())]);
+		const bool ship = GC.getUnitInfo(unitType).getDomainType() == DOMAIN_SEA;
+		CvPlot* from = randomPlot();
+		if (from->isWater() != ship || from->isPeak() || from->getNumUnits() || from->isOwned() || from->isGoody())
+			continue;
+		CvUnit* unit = player(owner).initUnit(unitType, from->getX(), from->getY());
+		if (dice.get(3) == 0)
+			unit->changeMoves(dice.get((unsigned short)unit->maxMoves()));
+		const int flag = flags[dice.get(6)];
+		KmodPathFinder reused;
+		reused.SetSettings(unit->getGroup(), flag);
+		for (int i = 0; i < 25; i++)
+		{
+			CvPlot* to = randomPlot();
+			if (to == from || to->isWater() != ship || to->isPeak())
+				continue;
+			KmodPathFinder fresh, exact;
+			fresh.SetSettings(unit->getGroup(), flag);
+			exact.SetSettings(unit->getGroup(), flag, -1, 0);
+			const auto turns = [&](KmodPathFinder& path) { return path.GeneratePath(to) ? path.GetPathTurns() : -1; };
+			const int best = turns(exact);
+			paths += best >= 0;
+			reusedDiffers += turns(reused) != best;
+			freshDiffers += turns(fresh) != best;
+		}
+		unit->kill(false);
+	}
+	if (getenv("SHOW_TURNS"))
+		printf("%d paths, %d reused and %d fresh searches with another result\n", paths, reusedDiffers, freshDiffers);
+	CHECK_EQUAL(0, reusedDiffers);
+	CHECK_EQUAL(0, freshDiffers);
+	return paths;
+}
+
+TEST(paths_do_not_depend_on_earlier_searches)
+{
+	int paths = 0;
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		const MapKind map = seed % 2 ? ONE_CONTINENT : ISLANDS;
+		paths += checkSearches(map, seed, {"UNIT_WORKER"});
+		paths += checkSearches(map, seed, {"UNIT_WARRIOR", "UNIT_HORSE_ARCHER", "UNIT_SCOUT"});
+		paths += checkSearches(ISLANDS, seed, {"UNIT_GALLEY", "UNIT_CARAVEL", "UNIT_FRIGATE"});
+	}
+	CHECK(paths > 1000);
+}
