@@ -62,6 +62,7 @@ static void changeSomething(CvPlayerAI& player)
 			city->changeFreeSpecialistCount((SpecialistTypes)upTo(GC.getNumSpecialistInfos()), upTo(5) == 0);
 		}
 		city->AI_assignWorkingPlots();
+		city->updateExtraSpecialistYield(); // A building that disappears and comes back at once isn't noticed otherwise.
 	}
 }
 

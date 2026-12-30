@@ -268,6 +268,13 @@ void checkTotals(const std::string& when)
 				religions[j] += city->isHasReligion((ReligionTypes)j);
 			for (size_t j = 0; j < corporations.size(); j++)
 				corporations[j] += city->isHasCorporation((CorporationTypes)j);
+			for (int j = 0; j < NUM_YIELD_TYPES; j++)
+			{
+				int extra = city->getExtraSpecialistThresholdYield((YieldTypes)j);
+				for (int k = 0; k < GC.getNumSpecialistInfos(); k++)
+					extra += city->getExtraSpecialistYield((YieldTypes)j, (SpecialistTypes)k);
+				check(std::string(GC.getYieldInfo((YieldTypes)j).getType()) + " of specialists in city " + std::to_string(city->getID()), extra, city->getExtraSpecialistYield((YieldTypes)j));
+			}
 		}
 		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
 		{
