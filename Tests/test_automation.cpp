@@ -129,3 +129,53 @@ TEST(automated_workers_respect_the_options_of_the_player)
 		CHECK_EQUAL(0, player.forestsRemoved);
 	}
 }
+
+// Whoever takes over an automated unit decides alone what it does. It has no plans left from its time as an automated unit.
+TEST(units_keep_no_plans_after_their_automation)
+{
+	startGame("ERA_RENAISSANCE", 3, ISLANDS);
+	playTurns(3);
+	HumanPlayer user(1);
+	CvPlayerAI& human = GET_PLAYER((PlayerTypes)0);
+	CHECK(human.isHuman());
+	CvCity* port = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !port; i++)
+	{
+		CvPlot* place = GC.getMap().plotByIndex(i);
+		if (place->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && !place->isOwned() && human.canFound(place->getX(), place->getY()))
+			port = human.initCity(place->getX(), place->getY(), true, true);
+	}
+	CHECK(port);
+	if (!port)
+		return;
+	CvPlot* plot = port->plot();
+	CvUnit* ship = human.initUnit(type<UnitTypes>("UNIT_GALLEON"), plot->getX(), plot->getY());
+	CvUnit* workers[2];
+	for (CvUnit*& worker : workers)
+	{
+		worker = human.initUnit(type<UnitTypes>("UNIT_WORKER"), plot->getX(), plot->getY());
+		worker->setTransportUnit(ship);
+	}
+	workers[1]->joinGroup(workers[0]->getGroup());
+	CHECK(workers[0]->isCargo() && workers[1]->isCargo());
+	CvSelectionGroup* group = workers[0]->getGroup();
+	const auto automate = [&]()
+	{
+		group->setAutomateType(AUTOMATE_BUILD);
+		group->AI_setMissionAI(MISSIONAI_BUILD, plot, NULL);
+		CHECK_EQUAL(2, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
+	};
+
+	automate();
+	group->setAutomateType(NO_AUTOMATE);
+	CHECK_EQUAL(0, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
+
+	// One of them can't move anymore. "Skip" lets both wait aboard the ship.
+	automate();
+	workers[0]->finishMoves();
+	workers[1]->setMoves(0);
+	group->pushMission(MISSION_SKIP, -1, -1, 0, false, true);
+	CHECK_EQUAL(0, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
+	for (CvUnit* worker : workers)
+		CHECK(worker->getTransportUnit() == ship);
+}

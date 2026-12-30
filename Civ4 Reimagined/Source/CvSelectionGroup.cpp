@@ -4321,6 +4321,10 @@ void CvSelectionGroup::setAutomateType(AutomateTypes eNewValue)
 		// if canceling automation, cancel on cargo as well
 		if (eNewValue == NO_AUTOMATE)
 		{
+			// Civ4 Reimagined: The plans of the automation end with it. Otherwise other automated units would still count on them,
+			// and "skip" could unload the group from its ship.
+			AI_setMissionAI(NO_MISSIONAI, NULL, NULL);
+
 			CvPlot* pPlot = plot();
 			if (pPlot != NULL)
 			{
