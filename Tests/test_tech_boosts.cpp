@@ -466,6 +466,29 @@ TEST(tech_boosts_from_great_people_and_spies)
 	checkTotals("after boosts from great people and spies");
 }
 
+TEST(only_coal_in_the_capital_boosts_railroad)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_INDUSTRIAL");
+	const BonusTypes coal = type<BonusTypes>("BONUS_COAL");
+	us().found(5, 5);
+	us().found(10, 5);
+	CvCity* city = us().getCapitalCity();
+	CvCity* other = GC.getMap().plot(10, 5)->getPlotCity();
+	CHECK(other != NULL && city != other);
+	forget("TECH_RAILROAD");
+	other->changeNumBonuses(coal, 2);
+	CHECK(!boosted("TECH_RAILROAD"));
+	city->changeNumBonuses(coal, 1);
+	CHECK(!boosted("TECH_RAILROAD"));
+	us().setCapitalCity(other); // The boost comes when the capital moves to the coal.
+	CHECK(boosted("TECH_RAILROAD"));
+	forget("TECH_RAILROAD");
+	us().setCapitalCity(city);
+	CHECK(!boosted("TECH_RAILROAD"));
+	city->changeNumBonuses(coal, 1);
+	CHECK(boosted("TECH_RAILROAD"));
+}
+
 TEST(tech_boosts_from_trade_and_resources)
 {
 	start("ERA_INDUSTRIAL", 11);
@@ -474,25 +497,6 @@ TEST(tech_boosts_from_trade_and_resources)
 	city->changeNumBonuses(coal, -city->getNumBonuses(coal));
 	check("TECH_RAILROAD", 2, [&]() { city->changeNumBonuses(coal, 1); });
 	city->changeNumBonuses(coal, -2);
-
-	// Only the capital counts, also when it moves.
-	int l;
-	CvCity* other = us().firstCity(&l);
-	while (other && other->isCapital())
-		other = us().nextCity(&l);
-	CHECK(other != NULL);
-	if (other)
-	{
-		city->changeNumBonuses(coal, -city->getNumBonuses(coal));
-		other->changeNumBonuses(coal, -other->getNumBonuses(coal));
-		forget("TECH_RAILROAD");
-		other->changeNumBonuses(coal, 2);
-		CHECK(!boosted("TECH_RAILROAD"));
-		us().setCapitalCity(other);
-		CHECK(boosted("TECH_RAILROAD"));
-		us().setCapitalCity(city);
-		other->changeNumBonuses(coal, -2);
-	}
 
 	while (city->isPower())
 		city->changePowerCount(-1, false);
