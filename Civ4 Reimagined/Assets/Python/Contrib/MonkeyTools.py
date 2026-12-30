@@ -10,6 +10,7 @@ from CvPythonExtensions import *
 import CvUtil
 import PyHelpers
 import CvEventInterface
+import PlayerUtil
 
 PyPlayer = PyHelpers.PyPlayer
 gc = CyGlobalContext()
@@ -375,8 +376,7 @@ def getUpgradePrice(pUnit, iToUnitType, nMode):
 	elif nMode == 3:
 		pActPlayer = gc.getActivePlayer()
 		iPrice = 0
-		for i in range(pActPlayer.getNumUnits()):
-			pLoopUnit = pActPlayer.getUnit(i)
+		for pLoopUnit in PlayerUtil.playerUnits(pActPlayer):
 			if (pLoopUnit.getUnitType() == pUnit.getUnitType()):
 				iPrice += pLoopUnit.upgradePrice(iToUnitType)
 		return iPrice

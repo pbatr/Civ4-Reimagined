@@ -602,3 +602,16 @@ def getPlayerUnits(playerOrID, testFunc=None):
 	If testFunc is given, only units for which it returns True are returned.
 	"""
 	return [unit for unit in playerUnits(playerOrID, testFunc)]
+
+def playerSelectionGroups(playerOrID):
+	"""
+	Creates an iterator for the CySelectionGroups owned by the given player.
+	
+	for group in PlayerUtil.playerSelectionGroups(PlayerUtil.getActivePlayerID()):
+		...
+	"""
+	player = getPlayer(playerOrID)
+	group, iter = player.firstSelectionGroup(False)
+	while group:
+		yield group
+		group, iter = player.nextSelectionGroup(iter, False)
