@@ -15222,6 +15222,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		iTempValue = 0;
 		for (int i = 0; i < iGpCities; i++)
 			iTempValue += base_rates[i];
+		iTempValue /= 2; // Civ4 Reimagined: with the full value of the best cities, the AI played worse in simulated games
 		
 		// Civ4 Reimagined: Future value
 		iTempValue = std::max(iCities * 2, iTempValue);
@@ -16714,6 +16715,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				int iTempValue = 0;
 				for (int i = 0; i < iGpCities; i++)
 					iTempValue += base_rates[i];
+				iTempValue /= 2; // Civ4 Reimagined: with the full value of the best cities, the AI played worse in simulated games
 				
 				// Civ4 Reimagined
 				if (AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY))
