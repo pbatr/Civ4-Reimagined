@@ -11583,6 +11583,47 @@ int CvCity::getCorporationCommerce(CommerceTypes eIndex) const
 }
 
 
+// Civ4 Reimagined: 0 if the corporation has nothing to work with in this city
+int CvCity::countCorporationBonuses(CorporationTypes eCorporation, bool bHeadquarters) const
+{
+	const CvCorporationInfo& kCorporation = GC.getCorporationInfo(eCorporation);
+	int iBonusCount = 0;
+	for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
+	{
+		const BonusTypes eBonus = (BonusTypes)kCorporation.getPrereqBonus(i);
+		if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
+		{
+			iBonusCount += getNumBonuses(eBonus);
+		}
+	}
+
+	if (iBonusCount == 0)
+	{
+		return 0;
+	}
+
+	if (kCorporation.isSlaves())
+	{
+		iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
+	}
+
+	if (bHeadquarters)
+	{
+		iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
+	}
+
+	return iBonusCount;
+}
+
+// Civ4 Reimagined: yield or commerce of a corporation, rounded up. Every resource counts with the value of a single one.
+int CvCity::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const
+{
+	const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
+	const int iOutput = (iProducedPerBonusTimes100 * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+
+	return (iOutput + 99) / 100;
+}
+
 int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const
 {
 	FAssertMsg(eIndex >= 0, "eIndex expected to be >= 0");
@@ -11590,38 +11631,12 @@ int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes
 	FAssertMsg(eCorporation >= 0, "eCorporation expected to be >= 0");
 	FAssertMsg(eCorporation < GC.getNumCorporationInfos(), "GC.getNumCorporationInfos expected to be >= 0");
 
-	int iYield = 0;
-
-	if (isActiveCorporation(eCorporation) && !isDisorder())
+	if (!isActiveCorporation(eCorporation) || isDisorder())
 	{
-		int iBonusCount = 0; // Civ4 Reimagined
-		for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-		{
-			BonusTypes eBonus = (BonusTypes)GC.getCorporationInfo(eCorporation).getPrereqBonus(i);
-			if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
-			{
-				iBonusCount += getNumBonuses(eBonus);
-			}
-		}
-		
-		// Civ4 Reimagined
-		if (GC.getCorporationInfo(eCorporation).isSlaves())
-		{
-			iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
-		}
-
-		// Civ4 Reimagined
-		if (GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation))
-		{
-			iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-		}
-
-		const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
-		
-		iYield += (GC.getCorporationInfo(eCorporation).getYieldProduced(eIndex) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+		return 0;
 	}
 
-	return (iYield + 99) / 100;
+	return calculateCorporationOutput(GC.getCorporationInfo(eCorporation).getYieldProduced(eIndex), countCorporationBonuses(eCorporation, GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation)));
 }
 
 int CvCity::getCorporationCommerceByCorporation(CommerceTypes eIndex, CorporationTypes eCorporation) const
@@ -11631,38 +11646,12 @@ int CvCity::getCorporationCommerceByCorporation(CommerceTypes eIndex, Corporatio
 	FAssertMsg(eCorporation >= 0, "eCorporation expected to be >= 0");
 	FAssertMsg(eCorporation < GC.getNumCorporationInfos(), "GC.getNumCorporationInfos expected to be >= 0");
 
-	int iCommerce = 0;
-
-	if (isActiveCorporation(eCorporation) && !isDisorder())
+	if (!isActiveCorporation(eCorporation) || isDisorder())
 	{
-		int iBonusCount = 0; // Civ4 Reimagined
-		for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-		{
-			BonusTypes eBonus = (BonusTypes)GC.getCorporationInfo(eCorporation).getPrereqBonus(i);
-			if (NO_BONUS != eBonus && getNumBonuses(eBonus) > 0)
-			{
-				iBonusCount += getNumBonuses(eBonus);
-			}
-		}
-		
-		// Civ4 Reimagined
-		if (GC.getCorporationInfo(eCorporation).isSlaves())
-		{
-			iBonusCount += GET_PLAYER(getOwnerINLINE()).getNumSlaveUnits();
-		}
-
-		// Civ4 Reimagined
-		if (GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation))
-		{
-			iBonusCount += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-		}
-
-		const int iNormalizedCountTimes100 = getBonusValueTimes100(iBonusCount) * iBonusCount;
-		
-		iCommerce += (GC.getCorporationInfo(eCorporation).getCommerceProduced(eIndex) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+		return 0;
 	}
 
-	return (iCommerce + 99) / 100;
+	return calculateCorporationOutput(GC.getCorporationInfo(eCorporation).getCommerceProduced(eIndex), countCorporationBonuses(eCorporation, GET_PLAYER(getOwnerINLINE()).hasHeadquarters(eCorporation)));
 }
 
 void CvCity::updateCorporationCommerce(CommerceTypes eIndex)

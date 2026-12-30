@@ -820,6 +820,8 @@ public:
 	int getCorporationCommerce(CommerceTypes eIndex) const;																				// Exposed to Python
 	int getCorporationCommerceByCorporation(CommerceTypes eIndex, CorporationTypes eCorporation) const;			// Exposed to Python
 	int getCorporationYield(YieldTypes eIndex) const;																				// Exposed to Python
+	int countCorporationBonuses(CorporationTypes eCorporation, bool bHeadquarters) const; // Civ4 Reimagined
+	int calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const; // Civ4 Reimagined
 	int getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const;			// Exposed to Python
 	void updateCorporation();
 	void updateCorporationCommerce(CommerceTypes eIndex);

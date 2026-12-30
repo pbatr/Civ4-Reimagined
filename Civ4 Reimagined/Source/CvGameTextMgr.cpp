@@ -10634,7 +10634,7 @@ void CvGameTextMgr::setBuildingHelpActual(CvWStringBuffer &szBuffer, BuildingTyp
 
 		if (kBuilding.getGreatPeopleRateChange() != 0)
 		{
-			szTempBuffer.Format(L", %s%d%c", ((kBuilding.getGreatPeopleRateChange() > 0) ? "+" : ""), kBuilding.getGreatPeopleRateChange(), gDLL->getSymbolID(GREAT_PEOPLE_CHAR));
+			szTempBuffer.Format(L", %s%d%c", ((kBuilding.getGreatPeopleRateChange() > 0) ? L"+" : L""), kBuilding.getGreatPeopleRateChange(), gDLL->getSymbolID(GREAT_PEOPLE_CHAR));
 			szBuffer.append(szTempBuffer);
 
 			if (kBuilding.getGreatPeopleUnitClass() != NO_UNITCLASS)
@@ -14350,7 +14350,7 @@ void CvGameTextMgr::setReligionHelpCity(CvWStringBuffer &szBuffer, ReligionTypes
 				szBuffer.append(L", ");
 			}
 
-			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? "+" : "", iYield, GC.getYieldInfo((YieldTypes)iI).getChar());
+			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? L"+" : L"", iYield, GC.getYieldInfo((YieldTypes)iI).getChar());
 			szBuffer.append(szTempBuffer);
 			bHandled = true;
 		}
@@ -14708,39 +14708,16 @@ void CvGameTextMgr::setCorporationHelpCity(CvWStringBuffer &szBuffer, Corporatio
 		}
 	}
 
-	int iNumResources = 0;
-	for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
-	{
-		BonusTypes eBonus = (BonusTypes)kCorporation.getPrereqBonus(i);
-		if (NO_BONUS != eBonus)
-		{
-			iNumResources += pCity->getNumBonuses(eBonus);
-		}
-	}
-	
-	// Civ4 Reimagined
-	if (kCorporation.isSlaves())
-	{
-		iNumResources += GET_PLAYER(pCity->getOwnerINLINE()).getNumSlaveUnits();
-	}
-
-	// Civ4 Reimagined
-	if (GET_PLAYER(pCity->getOwnerINLINE()).hasHeadquarters(eCorporation) || (bForceCorporation && iNumResources > 0))
-	{
-		iNumResources += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
-	}
+	// Civ4 Reimagined: the same as in the city. A corporation that isn't founded yet would get its headquarters here.
+	const bool bHeadquarters = GET_PLAYER(pCity->getOwnerINLINE()).hasHeadquarters(eCorporation) || (bForceCorporation && !GC.getGameINLINE().isCorporationFounded(eCorporation));
+	const int iNumResources = pCity->countCorporationBonuses(eCorporation, bHeadquarters);
 
 	bool bActive = (pCity->isActiveCorporation(eCorporation) || (bForceCorporation && iNumResources > 0));
-	
+
 	bool bHandled = false;
 	for (int i = 0; i < NUM_YIELD_TYPES; ++i)
 	{
-		int iYield = 0;
-
-		if (bActive)
-		{
-			iYield += (kCorporation.getYieldProduced(i) * iNumResources * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 100;
-		}
+		const int iYield = bActive ? pCity->calculateCorporationOutput(kCorporation.getYieldProduced(i), iNumResources) : 0;
 
 		if (iYield != 0)
 		{
@@ -14750,22 +14727,15 @@ void CvGameTextMgr::setCorporationHelpCity(CvWStringBuffer &szBuffer, Corporatio
 			}
 
 			CvWString szTempBuffer;
-			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? "+" : "", (iYield + 99) / 100, GC.getYieldInfo((YieldTypes)i).getChar());
+			szTempBuffer.Format(L"%s%d%c", iYield > 0 ? L"+" : L"", iYield, GC.getYieldInfo((YieldTypes)i).getChar());
 			szBuffer.append(szTempBuffer);
 			bHandled = true;
 		}
 	}
 
-	bHandled = false;
 	for (int i = 0; i < NUM_COMMERCE_TYPES; ++i)
 	{
-		int iCommerce = 0;
-		
-		if (bActive)
-		{
-			const int iNormalizedCountTimes100 = GET_PLAYER(pCity->getOwnerINLINE()).getBonusValueTimes100(1) * iNumResources;
-			iCommerce += (kCorporation.getCommerceProduced(i) * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
-		}
+		const int iCommerce = bActive ? pCity->calculateCorporationOutput(kCorporation.getCommerceProduced(i), iNumResources) : 0;
 
 		if (iCommerce != 0)
 		{
@@ -14775,7 +14745,7 @@ void CvGameTextMgr::setCorporationHelpCity(CvWStringBuffer &szBuffer, Corporatio
 			}
 
 			CvWString szTempBuffer;
-			szTempBuffer.Format(L"%s%d%c", iCommerce > 0 ? "+" : "", (iCommerce + 99) / 100, GC.getCommerceInfo((CommerceTypes)i).getChar());
+			szTempBuffer.Format(L"%s%d%c", iCommerce > 0 ? L"+" : L"", iCommerce, GC.getCommerceInfo((CommerceTypes)i).getChar());
 			szBuffer.append(szTempBuffer);
 			bHandled = true;
 		}
@@ -18594,7 +18564,7 @@ void CvGameTextMgr::buildCityBillboardIconString( CvWStringBuffer& szBuffer, CvC
 
 			if (iDefenseModifier != 0)
 			{
-				szBuffer.append(CvWString::format(L" %c:%s%d%%", gDLL->getSymbolID(DEFENSE_CHAR), ((iDefenseModifier > 0) ? "+" : ""), iDefenseModifier));
+				szBuffer.append(CvWString::format(L" %c:%s%d%%", gDLL->getSymbolID(DEFENSE_CHAR), ((iDefenseModifier > 0) ? L"+" : L""), iDefenseModifier));
 			}
 		}
 	}
