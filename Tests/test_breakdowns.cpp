@@ -1,0 +1,224 @@
+#include "engine/WholeGame.h"
+#include "CvGameTextMgr.h"
+#include <cwctype>
+#include <map>
+
+// The lists in the city screen that explain a number, such as "+3 from buildings, +2 from resources". They calculate every
+// part once more, so they are wrong as soon as somebody adds a new effect to the rules only. The DLL checks most of the sums
+// itself (FAssert). Here, the texts are shown in many different situations.
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+static CvRandom dice;
+static int upTo(int end) { return dice.get((unsigned short)end); }
+
+// Adds up the numbers at the start of the lines, up to the line below the list.
+static int addLines(const std::wstring& text)
+{
+	int sum = 0;
+	for (size_t line = 0; line < text.size() && text[line] != L'-'; line = text.find(L'\n', line) + 1)
+		if (std::iswdigit(text[line]))
+			sum += std::stoi(text.substr(line));
+	return sum;
+}
+
+static void changeSomething(CvPlayerAI& player)
+{
+	for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+	{
+		const CivicTypes civic = (CivicTypes)upTo(GC.getNumCivicInfos());
+		if (GC.getCivicInfo(civic).getCivicOptionType() == i)
+			player.setCivics((CivicOptionTypes)i, civic);
+	}
+	player.setLastStateReligion((ReligionTypes)(upTo(GC.getNumReligionInfos() + 1) - 1));
+	player.changeExtraHappiness(upTo(5) - 2 - player.getExtraHappiness());
+	player.changeExtraHealth(upTo(5) - 2 - player.getExtraHealth());
+	int loop;
+	for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+	{
+		city->setHasReligion((ReligionTypes)upTo(GC.getNumReligionInfos()), upTo(3) > 0, false, false);
+		city->changeExtraHappiness(upTo(7) - 3 - city->getExtraHappiness());
+		city->changeExtraHealth(upTo(7) - 3 - city->getExtraHealth());
+		if (upTo(3) == 0)
+			city->changeHurryAngerTimer(10);
+		city->setPopulation(1 + upTo(20));
+		for (int i = 0; i < 5; i++)
+		{
+			const BonusTypes bonus = (BonusTypes)upTo(GC.getNumBonusInfos());
+			city->changeFreeBonus(bonus, upTo(4) - city->getFreeBonus(bonus));
+			const BuildingTypes building = (BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(upTo(GC.getNumBuildingClassInfos()));
+			if (building != NO_BUILDING && !isLimitedWonderClass((BuildingClassTypes)GC.getBuildingInfo(building).getBuildingClassType()))
+				city->setNumRealBuilding(building, upTo(2));
+			city->changeFreeSpecialistCount((SpecialistTypes)upTo(GC.getNumSpecialistInfos()), upTo(5) == 0);
+		}
+		city->AI_assignWorkingPlots();
+	}
+}
+
+static int shown = 0;
+
+static void showProduction(CvCity& city, OrderTypes order, int item, const char* name)
+{
+	city.clearOrderQueue();
+	city.pushOrder(order, item, -1, false, false, 0, true);
+	CvWStringBuffer text;
+	GAMETEXT.setProductionHelp(text, city);
+	if (std::wstring(text.getCString()).find(L"Maximal Production") != std::wstring::npos && city.getFeatureProduction() == 0)
+		failTest(__FILE__, __LINE__, std::string("the parts don't explain the production of ") + name + ": " + CvString(CvWString(text.getCString())).c_str());
+	shown++;
+}
+
+static void showBreakdowns(CvCity& city)
+{
+	CvGameTextMgr& t = GAMETEXT;
+	CvWStringBuffer good, bad, others;
+	t.setGoodHealthHelp(good, city);
+	t.setBadHealthHelp(bad, city);
+	CHECK_EQUAL(city.goodHealth(), addLines(good.getCString()));
+	CHECK_EQUAL(city.badHealth(), addLines(bad.getCString()));
+	t.setHappyHelp(others, city);
+	t.setAngerHelp(others, city);
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		t.setYieldHelp(others, city, (YieldTypes)i);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		t.setCommerceHelp(others, city, (CommerceTypes)i);
+	t.parseGreatPeopleHelp(others, city);
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+		if (city.canTrain((UnitTypes)i))
+			showProduction(city, ORDER_TRAIN, i, GC.getUnitInfo((UnitTypes)i).getType());
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+		if (city.canConstruct((BuildingTypes)i))
+			showProduction(city, ORDER_CONSTRUCT, i, GC.getBuildingInfo((BuildingTypes)i).getType());
+	for (int i = 0; i < GC.getNumProjectInfos(); i++)
+		if (city.canCreate((ProjectTypes)i))
+			showProduction(city, ORDER_CREATE, i, GC.getProjectInfo((ProjectTypes)i).getType());
+}
+
+static void checkBreakdowns(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	dice.init(seed);
+	shown = 0;
+	for (int round = 0; round < 10; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			if (round > 0)
+				changeSomething(player);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				showBreakdowns(*city);
+		}
+	if (getenv("SHOW_TURNS"))
+		printf("%d texts for the production\n", shown);
+	CHECK(shown > 100);
+}
+
+TEST(breakdowns_in_an_ancient_game) { checkBreakdowns("ERA_ANCIENT", 40, 2); }
+TEST(breakdowns_in_a_medieval_game) { checkBreakdowns("ERA_MEDIEVAL", 8, 5); }
+TEST(breakdowns_in_a_modern_game) { checkBreakdowns("ERA_MODERN", 3, 11); }
+
+// What the game says a building would give, and what it gives as soon as it's there
+
+struct CityNumbers
+{
+	std::map<std::string, int> values;
+
+	explicit CityNumbers(const CvCity& city)
+	{
+		values["happiness"] = city.happyLevel();
+		values["unhappiness"] = city.unhappyLevel();
+		values["health"] = city.goodHealth();
+		values["bad health"] = city.badHealth();
+		values["great people"] = city.getGreatPeopleRate();
+		values["defense"] = city.getNaturalDefense() > city.getBuildingDefense() ? city.getNaturalDefense() : city.getBuildingDefense();
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+			values[GC.getYieldInfo((YieldTypes)i).getType()] = city.getYieldRate((YieldTypes)i);
+		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getBaseCommerceRateTimes100((CommerceTypes)i) * city.getTotalCommerceRateModifier((CommerceTypes)i) / 100;
+	}
+};
+
+static void comparePredictions(CvCity& city, BuildingTypes building, std::map<std::string, std::string>& wrong)
+{
+	std::map<std::string, int> expected;
+	city.getAdditionalHappinessByBuilding(building, expected["happiness"], expected["unhappiness"]);
+	city.getAdditionalHealthByBuilding(building, expected["health"], expected["bad health"]);
+	expected["great people"] = city.getAdditionalGreatPeopleRateByBuilding(building);
+	expected["defense"] = city.getAdditionalDefenseByBuilding(building);
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		expected[GC.getYieldInfo((YieldTypes)i).getType()] = city.getAdditionalYieldByBuilding((YieldTypes)i, building);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		expected[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getAdditionalCommerceTimes100ByBuilding((CommerceTypes)i, building);
+
+	const CityNumbers before(city);
+	city.setNumRealBuilding(building, 1);
+	const CityNumbers after(city);
+	city.setNumRealBuilding(building, 0);
+
+	const CvBuildingInfo& info = GC.getBuildingInfo(building);
+	const bool changesTrade = info.getTradeRoutes() || info.getTradeRouteModifier() || info.getForeignTradeRouteModifier() || info.getOverseaTradeRouteModifier();
+	const std::string commerce = GC.getYieldInfo(YIELD_COMMERCE).getType();
+	const bool changesCommerce = after.values.at(commerce) != before.values.at(commerce);
+	for (const auto& value : before.values)
+	{
+		if (info.getFreeBuildingClass() != NO_BUILDINGCLASS)
+			continue; // The other building has its own text.
+		if (value.first.find("ppiness") != std::string::npos && (info.getGlobalHappiness() || info.getFreeBonus() != NO_BONUS))
+			continue; // The bonus for the whole civilization and the resource are listed separately.
+		if (value.first.find("health") != std::string::npos && (info.getGlobalHealth() || info.getFreeBonus() != NO_BONUS))
+			continue;
+		if (changesTrade && value.first == commerce)
+			continue; // The new trade routes are only estimated.
+		if (value.first == commerce && (info.getRiverPlotYieldChange(YIELD_COMMERCE) || info.getSeaPlotYieldChange(YIELD_COMMERCE)))
+			continue; // Some civilizations get even more from plots with a lot of commerce.
+		if (value.first == "COMMERCE_GOLD" && player(city.getOwner()).getGoldPerHappinessBonus() != 0)
+			continue; // also counts the happiness from resources
+		if (value.first == "COMMERCE_RESEARCH" && after.values.at("YIELD_PRODUCTION") != before.values.at("YIELD_PRODUCTION"))
+			continue; // from culture, which can be produced
+		if (value.first.find("COMMERCE_") == 0 && after.values.at("happiness") != before.values.at("happiness") && city.isCapital())
+			continue; // Some civics give more commerce for every happy citizen in the capital.
+		if (changesCommerce && value.first.find("COMMERCE_") == 0)
+			continue; // The text shows more commerce as commerce, and not as what the player turns it into.
+		const int real = after.values.at(value.first) - value.second;
+		if (real != expected[value.first])
+			wrong.emplace(std::string(GC.getBuildingInfo(building).getType()) + " " + value.first, "expected " + std::to_string(expected[value.first]) + ", got " + std::to_string(real));
+	}
+}
+
+static void checkPredictions(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	dice.init(seed);
+	std::map<std::string, std::string> wrong;
+	int compared = 0;
+	for (int round = 0; round < 6; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			if (round > 0)
+				changeSomething(player);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				for (int j = 0; j < GC.getNumBuildingInfos() && !city->isDisorder(); j++)
+					if (city->getNumBuilding((BuildingTypes)j) == 0 && city->canConstruct((BuildingTypes)j))
+					{
+						comparePredictions(*city, (BuildingTypes)j, wrong);
+						compared++;
+					}
+		}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+	if (getenv("SHOW_TURNS"))
+		printf("%d buildings compared\n", compared);
+	CHECK(compared > 50);
+}
+
+TEST(buildings_give_what_was_promised_in_an_ancient_game) { checkPredictions("ERA_ANCIENT", 40, 3); }
+TEST(buildings_give_what_was_promised_in_a_renaissance_game) { checkPredictions("ERA_RENAISSANCE", 5, 6); }
+TEST(buildings_give_what_was_promised_in_a_modern_game) { checkPredictions("ERA_MODERN", 3, 12); }

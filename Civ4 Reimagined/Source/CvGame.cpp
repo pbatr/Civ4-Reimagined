@@ -6563,6 +6563,16 @@ void CvGame::doTurn()
 	incrementGameTurn();
 	incrementElapsedGameTurns();
 
+	// Civ4 Reimagined: at the same time on every computer, so that multiplayer games stay in sync
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		int iLoop;
+		for (CvCity* pLoopCity = GET_PLAYER((PlayerTypes)iI).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER((PlayerTypes)iI).nextCity(&iLoop))
+		{
+			pLoopCity->AI_cachePlayerCloseness(DEFAULT_PLAYER_CLOSENESS);
+		}
+	}
+
 	if (isMPOption(MPOPTION_SIMULTANEOUS_TURNS))
 	{
 		int aiShuffle[MAX_PLAYERS];

@@ -23,7 +23,7 @@ static void clickEveryButton(const char* era, int turns, int seed)
 	{
 		for (const CvWidgetDataStruct& button : allButtons())
 		{
-			if (button.m_eWidgetType == WIDGET_END_TURN || player.getNumCities() == 0)
+			if (player.getNumCities() == 0)
 				continue;
 			int loop;
 			user.city = player.firstCity(&loop);
@@ -31,12 +31,7 @@ static void clickEveryButton(const char* era, int turns, int seed)
 			user.ctrl = button.m_iData1 % 4 == 2;
 			user.alt = button.m_iData1 % 4 == 3;
 			user.unit = button.m_bOption ? player.firstUnit(&loop) : NULL;
-			// The shown buttons are for things that the city can do.
-			if (button.m_eWidgetType == WIDGET_CONSCRIPT && !user.city->canConscript())
-				continue;
-			if (button.m_eWidgetType == WIDGET_HURRY && !user.city->canHurry((HurryTypes)button.m_iData1))
-				continue;
-			if (button.m_eWidgetType == WIDGET_LIBERATE_CITY && user.city->getLiberationPlayer(false) == NO_PLAYER)
+			if (!human.canClickButton(button))
 				continue;
 			human.clickButton(button, rightClick);
 		}
@@ -63,6 +58,11 @@ TEST(the_menu_button_only_opens_the_menu)
 	CvDLLWidgetData::getInstance().parseHelp(text, button);
 	CHECK(std::wstring(text.getCString()) == L"TXT_KEY_MAIN_MENU");
 }
+
+struct Religions : CvGame
+{
+	static void forget(CvGame& game, ReligionTypes religion) { (game.*&Religions::m_paiReligionGameTurnFounded)[religion] = -1; }
+};
 
 // Every answer to every popup that needs no special situation
 TEST(every_answer_to_every_popup)
@@ -99,7 +99,7 @@ TEST(every_answer_to_every_popup)
 			case BUTTONPOPUP_VASSAL_DEMAND_TRIBUTE: popup->setData1(1); break;
 			case BUTTONPOPUP_VASSAL_GRANT_TRIBUTE: popup->setData1(1); popup->setData2(1); break;
 			case BUTTONPOPUP_LAUNCH: popup->setData1(0); break;
-			case BUTTONPOPUP_FOUND_RELIGION: popup->setData1(0); break;
+			case BUTTONPOPUP_FOUND_RELIGION: popup->setData1(0); Religions::forget(game, (ReligionTypes)0); break;
 			case BUTTONPOPUP_CHOOSEELECTION: case BUTTONPOPUP_DIPLOVOTE: case BUTTONPOPUP_EVENT: // see test_votes.cpp and test_events.cpp
 			case BUTTONPOPUP_DOESPIONAGE: case BUTTONPOPUP_DOESPIONAGE_TARGET: // see test_espionage.cpp
 			case BUTTONPOPUP_CONFIRM_MENU: case BUTTONPOPUP_MAIN_MENU: case BUTTONPOPUP_EXTENDED_GAME: // end the game

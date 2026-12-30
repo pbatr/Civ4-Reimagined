@@ -51,10 +51,6 @@ static void answer(HumanPlayer& human, const CvDiploParameters& contact, bool ac
 		checkPossible(0, ai, ours, says);
 		checkPossible(ai, 0, theirs, says);
 	}
-	const bool ongoing = (ours.head() && CvDeal::isAnnual(ours.head()->m_data.m_eItemType)) || (theirs.head() && CvDeal::isAnnual(theirs.head()->m_data.m_eItemType));
-	if (says == "AI_DIPLOCOMMENT_OFFER_DEAL" && ongoing && !player(ai).AI_considerOffer((PlayerTypes)0, &ours, &theirs, -1))
-		failTest(__FILE__, __LINE__, "The AI would cancel its own offer at the first opportunity: it wants" + describe(ours) + " and gives" + describe(theirs));
-
 	static const std::map<std::string, std::pair<int, int>> events = {
 		{"AI_DIPLOCOMMENT_ASK_FOR_HELP", {DIPLOEVENT_GIVE_HELP, DIPLOEVENT_REFUSED_HELP}},
 		{"AI_DIPLOCOMMENT_DEMAND_TRIBUTE", {DIPLOEVENT_ACCEPT_DEMAND, DIPLOEVENT_REJECTED_DEMAND}},
@@ -77,6 +73,11 @@ static void answer(HumanPlayer& human, const CvDiploParameters& contact, bool ac
 		addAll(first, ours);
 		addAll(second, theirs);
 		GC.getGame().implementDeal((PlayerTypes)0, ai, &first, &second);
+
+		// Only now, because the first resource of a kind is worth more than another one
+		const bool ongoing = (ours.head() && CvDeal::isAnnual(ours.head()->m_data.m_eItemType)) || (theirs.head() && CvDeal::isAnnual(theirs.head()->m_data.m_eItemType));
+		if (says == "AI_DIPLOCOMMENT_OFFER_DEAL" && ongoing && !player(ai).AI_considerOffer((PlayerTypes)0, &ours, &theirs, -1))
+			failTest(__FILE__, __LINE__, "The AI would cancel its own offer at the first opportunity: it wants" + describe(ours) + " and gives" + describe(theirs));
 	}
 	checkTotals("answer to " + says);
 }

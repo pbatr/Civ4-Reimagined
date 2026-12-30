@@ -1,9 +1,10 @@
 #include "engine/WholeGame.h"
+#include "CvGameTextMgr.h"
 
 // Lets the AI play four civilizations. Together with --sanitize, this finds crashes and memory errors.
-static void playGame(const char* startEra, int turns, int seed)
+static void playGame(const char* startEra, int turns, int seed, MapKind mapKind = ONE_CONTINENT)
 {
-	startGame(startEra, seed);
+	startGame(startEra, seed, mapKind);
 	checkTotals("at the start");
 	playTurns(turns);
 	checkTotals("at the end");
@@ -14,11 +15,15 @@ TEST(the_ai_plays_from_the_classical_era) { playGame("ERA_CLASSICAL", 30, 2); }
 TEST(the_ai_plays_from_the_renaissance) { playGame("ERA_RENAISSANCE", 20, 4); }
 TEST(the_ai_plays_from_the_modern_era) { playGame("ERA_MODERN", 15, 6); }
 
+// Ships, transports, naval attacks and settlers for other islands
+TEST(the_ai_plays_on_islands_from_the_renaissance) { playGame("ERA_RENAISSANCE", 30, 3, ISLANDS); }
+TEST(the_ai_plays_on_islands_from_the_modern_era) { playGame("ERA_MODERN", 20, 8, ISLANDS); }
+
 // Everything that matters must be in the saved game: loading it must not change how the game goes on.
-static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed)
+static void playSaveAndLoad(const char* startEra, int turnsBefore, int turnsAfter, int seed, MapKind mapKind = ONE_CONTINENT)
 {
 	SavedGame saved, savedAgain, continued, loaded;
-	startGame(startEra, seed);
+	startGame(startEra, seed, mapKind);
 	playTurns(turnsBefore);
 	saveGame(saved);
 	playTurns(turnsAfter);
@@ -81,20 +86,62 @@ TEST(a_loaded_game_goes_on_like_before)
 	playSaveAndLoad("ERA_RENAISSANCE", 5, 4, 4);
 }
 
-// On demand, for example: SAVE="ERA_MODERN 6 4 9" (era, turns before and after saving, seed)
+// Otherwise, a multiplayer game goes out of sync when only one of the players has played another game before.
+TEST(a_new_game_does_not_depend_on_the_game_before)
+{
+	SavedGame saved[2];
+	for (SavedGame& game : saved)
+	{
+		startGame("ERA_RENAISSANCE", 4);
+		playTurns(4);
+		saveGame(game);
+		startGame("ERA_MODERN", 6, ISLANDS);
+		playTurns(6);
+	}
+	checkEqual(saved[0], saved[1], "after another game");
+}
+
+// The bonus against wooden ships was missing after loading.
+TEST(units_keep_the_effects_of_their_promotions_after_loading)
+{
+	startGame("ERA_RENAISSANCE", 4);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	int loop;
+	CvUnit* unit = player.firstUnit(&loop);
+	int againstWoodenShips = 0;
+	for (int i = 0; i < GC.getNumPromotionInfos(); i++)
+	{
+		unit->setHasPromotion((PromotionTypes)i, true);
+		againstWoodenShips += GC.getPromotionInfo((PromotionTypes)i).getCombatPercentAgainstWoodenShips();
+	}
+	CHECK(againstWoodenShips > 0);
+	CvWStringBuffer before, after;
+	GAMETEXT.setUnitHelp(before, unit);
+	const int id = unit->getID();
+
+	SavedGame saved;
+	saveGame(saved);
+	loadGame(saved);
+	unit = player.getUnit(id);
+	CHECK_EQUAL(againstWoodenShips, unit->getExtraCombatPercentAgainstWoodenShips());
+	GAMETEXT.setUnitHelp(after, unit);
+	CHECK(std::wstring(before.getCString()) == after.getCString());
+}
+
+// On demand, for example: SAVE="ERA_MODERN 6 4 9 1" (era, turns before and after saving, seed, islands)
 TEST(save_on_demand)
 {
 	char era[50];
-	int before, after, seed;
-	if (getenv("SAVE") && sscanf(getenv("SAVE"), "%49s %d %d %d", era, &before, &after, &seed) == 4)
-		playSaveAndLoad(era, before, after, seed);
+	int before, after, seed, islands;
+	if (getenv("SAVE") && sscanf(getenv("SAVE"), "%49s %d %d %d %d", era, &before, &after, &seed, &islands) == 5)
+		playSaveAndLoad(era, before, after, seed, islands ? ISLANDS : ONE_CONTINENT);
 }
 
-// Longer games on demand: PLAY="ERA_MEDIEVAL 200 7" python3 Tests/run_tests.py --sanitize game_on_demand
+// Longer games on demand: PLAY="ERA_MEDIEVAL 200 7 0" (era, turns, seed, islands) python3 Tests/run_tests.py --sanitize game_on_demand
 TEST(game_on_demand)
 {
 	char era[50];
-	int turns, seed;
-	if (getenv("PLAY") && sscanf(getenv("PLAY"), "%49s %d %d", era, &turns, &seed) == 3)
-		playGame(era, turns, seed);
+	int turns, seed, islands;
+	if (getenv("PLAY") && sscanf(getenv("PLAY"), "%49s %d %d %d", era, &turns, &seed, &islands) == 4)
+		playGame(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
 }

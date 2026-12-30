@@ -280,6 +280,7 @@ void CvPlayerAI::AI_reset(bool bConstructor)
 	m_iAvailableIncome = 0; // K-Mod
 
 	m_aiAICitySites.clear();
+	m_GreatPersonWeights.clear(); // Civ4 Reimagined: otherwise, the weights of the last game would still be there
 	
 	FAssert(m_aiBonusValue == NULL);
 	m_aiBonusValue = new int[GC.getNumBonusInfos()];
@@ -11158,7 +11159,8 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 	int iValue = 0;
 
 	//recalculate if not defined
-	if((m_aiBonusValue[eBonus] == -1 && !bAdditional) || (m_aiAdditionalBonusValue[eBonus] == -1 && bAdditional))
+	// Civ4 Reimagined: always both values together, so that they don't depend on which one was asked for first
+	if (m_aiBonusValue[eBonus] == -1 || m_aiAdditionalBonusValue[eBonus] == -1)
 	{
 		PROFILE("CvPlayerAI::AI_baseBonusVal::recalculate");
 
@@ -11289,7 +11291,7 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						}
 						
 						// Civ4 Reimagined
-						iValue += iUnitValue * (!bAdditional ? 4 : 1);
+						iValue += iUnitValue * 4;
 					}
 					// K-Mod end
 				}
@@ -11354,6 +11356,8 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						}
 					}
 					
+					// Civ4 Reimagined: most buildings have nothing to do with this bonus, and canConstruct is slow
+					if (iTempValue != 0)
 					{
 						// determine whether we have the tech for this building
 						bool bHasTechForBuilding = true;
@@ -11421,7 +11425,7 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						}
 						
 						// Civ4 Reimagined
-						iValue += iTempValue / (bAdditional ? 4 : 1);
+						iValue += iTempValue;
 					}
 				}
 			}
@@ -11471,14 +11475,15 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 					}
 					
 					// Civ4 Reimagined
-					iValue += iTempValue / (bAdditional ? 4 : 1);
+					iValue += iTempValue;
 				}
 			}
 			
+			// Civ4 Reimagined: Another one counts almost as much as the first one. Lower values, such as a quarter for units and
+			// buildings, made the AI weaker: -0.5 +- 0.24 cities in 400 simulated games.
 			m_aiAdditionalBonusValue[eBonus] = std::max(0, iValue / 10);
-			
-			// Civ4 Reimagined: Only calculate if this is first instance of bonus
-			if (!bAdditional)
+
+			// Civ4 Reimagined: Only for the first instance of the bonus
 			{
 				RouteTypes eBestRoute = getBestRoute();
 				for (int iI = 0; iI < GC.getNumBuildInfos(); iI++)
@@ -15731,7 +15736,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 	// K-Mod - take a few more things into account for trade routes.
 	// NOTE: this calculation makes a bunch of assumptions about about the yield type and magnitude from trade routes.
-	if (pCapital && (kCivic.getTradeRoutes() != 0 || kCivic.isNoForeignTrade() || kCivic.getTradeYieldModifier(YIELD_COMMERCE) != 0 || kCivic.getColonyTradeModifier() != 0 || kCivic.getCapitalTradeModifier() != 0) || kCivic.getDomesticTradeModifier() != 0)
+	if (pCapital && (kCivic.getTradeRoutes() != 0 || kCivic.isNoForeignTrade() || kCivic.getTradeYieldModifier(YIELD_COMMERCE) != 0 || kCivic.getColonyTradeModifier() != 0 || kCivic.getCapitalTradeModifier() != 0 || kCivic.getDomesticTradeModifier() != 0))
 	{
 		PROFILE("civicValue: trade routes");
 		// As a rough approximation, let each foreign trade route give base 3 commerce, and local trade routes give 1.
@@ -16474,7 +16479,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		int iTempValue = 0;
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
-			iHealthDifference = ROUND_DIVIDE(pLoopCity->badHealth() - (100 + kCivic.getPollutionModifier()) * pLoopCity->badHealth(), 100);
+			iHealthDifference = ROUND_DIVIDE(-kCivic.getPollutionModifier() * pLoopCity->badHealth(), 100);
 			iTempValue += (9 * AI_getHealthWeight(isCivic(eCivic) ? -iHealthDifference : iHealthDifference, 1));
 		}
 		iValue += iTempValue / 100;
@@ -17126,7 +17131,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 				{
 					//if (gPlayerLogLevel > 0) logBBAI("Can construct Building %S in city %S", kBuildingInfo.getDescription(), pLoopCity->getName().GetCString());
-					iBuildingValue = pLoopCity->AI_buildingValue(eBuilding, 0, 0, false, false);
+					// The trade screen, which only one player sees, also asks for this value. So it must not change the cache.
+					iBuildingValue = pLoopCity->AI_buildingValue(eBuilding, 0, 0, true, false);
 					FAssert(iBuildingValue >= 0);
 					if (pLoopCity->canConstruct(eBuilding, false, false, false, true, true))
 					{
@@ -17803,7 +17809,7 @@ int CvPlayerAI::AI_espionageVal(PlayerTypes eTargetPlayer, EspionageMissionTypes
 						CvProjectInfo& kProject = GC.getProjectInfo(pCity->getProductionProject());
 						iValue += iTempValue * ((kProject.getMaxTeamInstances() == 1) ? 6 : 3);	// was 4 : 2
 						// Civ4 Reimagined
-						if (kProject.isSpaceship() && AI_isDoVictoryStrategyLevel4() || AI_isDoVictoryStrategyLevel3())
+						if (kProject.isSpaceship() && (AI_isDoVictoryStrategyLevel4() || AI_isDoVictoryStrategyLevel3()))
 						{
 							iValue *= 3;
 						}
@@ -17875,10 +17881,10 @@ int CvPlayerAI::AI_espionageVal(PlayerTypes eTargetPlayer, EspionageMissionTypes
 		// K-Mod (I didn't comment that line out, btw.)
 		const TeamTypes eTeam = GET_PLAYER(eTargetPlayer).getTeam();
 		const int iEra = getCurrentEra();
-		int iCounterValue = 5 + 3*iEra + (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE3 || AI_VICTORY_SPACE3) ? 20 : 0);
+		int iCounterValue = 5 + 3*iEra + (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE3 | AI_VICTORY_SPACE3) ? 20 : 0);
 		// this is pretty bogus. I'll try to come up with something better some other time.
 		iCounterValue *= 50*iEra*(iEra+1)/2 + GET_TEAM(eTeam).getEspionagePointsAgainstTeam(getTeam());
-		iCounterValue /= std::max(1, 50*iEra*(iEra+1) + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTeam))/2;
+		iCounterValue /= std::max(1, (50*iEra*(iEra+1) + GET_TEAM(getTeam()).getEspionagePointsAgainstTeam(eTeam))/2);
 		iCounterValue *= AI_getMemoryCount(eTargetPlayer, MEMORY_SPY_CAUGHT) + (GET_TEAM(getTeam()).isAtWar(eTeam)?2 :0) + (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4 | AI_VICTORY_SPACE3)?2 : 0);
 		iValue += iCounterValue;
 	}
@@ -26777,6 +26783,13 @@ void CvPlayerAI::AI_updateBonusValue()
 	{
 		AI_updateBonusValue((BonusTypes)iI);		
 	}
+
+	// Civ4 Reimagined: Calculate all values now, at the same time on every computer. Otherwise, a text on the screen of
+	// one player could be the first one to ask for a value and store it there, which brings a multiplayer game out of sync.
+	for (int iI = 0; iI < GC.getNumBonusInfos(); iI++)
+	{
+		AI_baseBonusVal((BonusTypes)iI);
+	}
 }
 
 int CvPlayerAI::AI_getUnitClassWeight(UnitClassTypes eUnitClass) const
@@ -27170,7 +27183,7 @@ int CvPlayerAI::AI_disbandValue(const CvUnit* pUnit, bool bMilitaryOnly) const
 	
 	// Civ4 Reimagined
 	PromotionTypes pMerc = (PromotionTypes)GC.getInfoTypeForString("PROMOTION_MERCENARY");
-	int iExtraCost = pUnit->getUnitInfo().getExtraCost() + pUnit->isHasPromotion(pMerc) ? GC.getPromotionInfo(pMerc).getExtraUpkeep() : 0;
+	int iExtraCost = pUnit->getUnitInfo().getExtraCost() + (pUnit->isHasPromotion(pMerc) ? GC.getPromotionInfo(pMerc).getExtraUpkeep() : 0);
 
 	// Civ4 Reimagined
 	if (iExtraCost > 0)

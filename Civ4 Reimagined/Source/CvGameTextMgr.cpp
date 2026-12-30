@@ -3677,6 +3677,17 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				}
 			}
 
+			// Civ4 Reimagined: Russia UP
+			if (GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea() > 0)
+			{
+				CvCity* pCapital = GET_PLAYER(pDefender->getOwnerINLINE()).getCapitalCity();
+				if (pCapital && pPlot->getArea() == pCapital->getArea() && pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE())
+				{
+					szString.append(NEWLINE);
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HOME_AREA", GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea()));
+				}
+			}
+
 			szString.append(gDLL->getText("TXT_KEY_COLOR_REVERT"));
 
 			szString.append(L' ');//XXX
@@ -3760,7 +3771,7 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				if (iModifier != 0)
 				{
 					szString.append(NEWLINE);
-					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_CITY_MOD", -iModifier));
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_CITY_MOD", iModifier)); // Civ4 Reimagined: already negative
 				}
 
 				// Civ4 Reimagined
@@ -3769,7 +3780,7 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				if (bFaithConquest)
 				{
 					ReligionTypes eAttackerStateReligion = GET_PLAYER(pAttacker->getOwnerINLINE()).getStateReligion();
-					bool bDefenderIsInfidel = GET_PLAYER(pAttackedCity->getOwnerINLINE()).getStateReligion() != NO_RELIGION && GET_PLAYER(pAttackedCity->getOwnerINLINE()).getStateReligion() != eAttackerStateReligion;
+					bool bDefenderIsInfidel = GET_PLAYER(pDefender->getOwnerINLINE()).getStateReligion() != NO_RELIGION && GET_PLAYER(pDefender->getOwnerINLINE()).getStateReligion() != eAttackerStateReligion; // not pAttackedCity, which is NULL in a fort
 					
 					if (bDefenderIsInfidel)
 					{
@@ -3797,6 +3808,16 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			}
 
 			// Civ4 Reimagined
+			if (pAttacker->isHurt())
+			{
+				iModifier = pDefender->againstInjuredModifier();
+
+				if (iModifier != 0)
+				{
+					szString.append(NEWLINE);
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_AGAINST_INJURED_MOD", iModifier));
+				}
+			}
 			if (pDefender->isHurt())
 			{
 				iModifier = pAttacker->againstInjuredModifier();
@@ -3924,12 +3945,6 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_EXTRA_STRENGTH", iModifier));
 		}
 
-		// Civ4 Reimagined
-		if (pAttacker->collateralDamage() > 0 && ((GC.getUnitInfo(pAttacker->getUnitType())).getFirstStrikes() > GC.getUnitInfo(pDefender->getUnitType()).getFirstStrikes()))
-		{
-			szString.append(NEWLINE);
-			szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_MOD_VS_TYPE", -500, GC.getUnitClassInfo(pAttacker->getUnitClassType()).getTextKeyWide()));
-		}
 		
 		iModifier = pAttacker->unitClassAttackModifier(pDefender->getUnitClassType());
 
@@ -3978,10 +3993,43 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 		{
 			iModifier = pAttacker->cityAttackModifier();
 
+			// Civ4 Reimagined: It can't be higher than the defense of the city, see CvUnit::maxCombatStr
+			const CvCity* pAttackedCity = pPlot->getPlotCity();
+			if (NO_IMPROVEMENT != pPlot->getImprovementType())
+			{
+				iModifier = std::min(iModifier, GC.getImprovementInfo(pPlot->getImprovementType()).getDefenseModifier());
+			}
+			else if (pAttackedCity != NULL)
+			{
+				iModifier = std::min(iModifier, pAttackedCity->isOccupation() ? 0 : (pAttackedCity->getTotalDefense(pAttacker->ignoreBuildingDefense()) * (GC.getMAX_CITY_DEFENSE_DAMAGE() - pAttackedCity->getDefenseDamage())) / GC.getMAX_CITY_DEFENSE_DAMAGE());
+			}
+
 			if (iModifier != 0)
 			{
 				szString.append(NEWLINE);
 				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_CITY_MOD", iModifier));
+			}
+
+			// Civ4 Reimagined: Arabia UP
+			if (GET_PLAYER(pAttacker->getOwnerINLINE()).isHasFaithConquest())
+			{
+				const ReligionTypes eDefenderReligion = GET_PLAYER(pDefender->getOwnerINLINE()).getStateReligion();
+				if (eDefenderReligion != NO_RELIGION && eDefenderReligion != GET_PLAYER(pAttacker->getOwnerINLINE()).getStateReligion())
+				{
+					szString.append(NEWLINE);
+					szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_FAITH_MOD", GC.getDefineINT("UNIQUE_POWER_ARABIA")));
+				}
+			}
+		}
+
+		// Civ4 Reimagined: Russia UP
+		if (GET_PLAYER(pAttacker->getOwnerINLINE()).getCombatBonusOnHomeArea() > 0)
+		{
+			CvCity* pCapital = GET_PLAYER(pAttacker->getOwnerINLINE()).getCapitalCity();
+			if (pCapital && pPlot->getArea() == pCapital->getArea() && pPlot->getOwnerINLINE() == pAttacker->getOwnerINLINE())
+			{
+				szString.append(NEWLINE);
+				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HOME_AREA", GET_PLAYER(pAttacker->getOwnerINLINE()).getCombatBonusOnHomeArea()));
 			}
 		}
 
@@ -4225,6 +4273,29 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			{
 				szString.append(NEWLINE);
 				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HILLS_MOD", iModifier));
+			}
+		}
+
+		// Civ4 Reimagined: Russia UP
+		if (GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea() > 0)
+		{
+			CvCity* pCapital = GET_PLAYER(pDefender->getOwnerINLINE()).getCapitalCity();
+			if (pCapital && pPlot->getArea() == pCapital->getArea() && pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE())
+			{
+				szString.append(NEWLINE);
+				szString.append(gDLL->getText("TXT_KEY_COMBAT_PLOT_HOME_AREA", GET_PLAYER(pDefender->getOwnerINLINE()).getCombatBonusOnHomeArea()));
+			}
+		}
+
+		// Civ4 Reimagined
+		if (pAttacker->isHurt())
+		{
+			iModifier = pDefender->againstInjuredModifier();
+
+			if (iModifier != 0)
+			{
+				szString.append(NEWLINE);
+				szString.append(gDLL->getText("TXT_KEY_COMBAT_AGAINST_INJURED_MOD", iModifier));
 			}
 		}
 
@@ -12895,6 +12966,28 @@ void CvGameTextMgr::setProcessHelp(CvWStringBuffer &szBuffer, ProcessTypes eProc
 	}
 }
 
+// Civ4 Reimagined: The bonuses of the city and of the civilization can balance each other out, see CvCity::goodHealth() and
+// badHealth(). Then only what is left is shown.
+static void getExtraHealthParts(const CvCity& city, int& iFromCivilization, int& iFromCity)
+{
+	iFromCivilization = GET_PLAYER(city.getOwnerINLINE()).getExtraHealth();
+	iFromCity = city.getExtraHealth();
+
+	if ((iFromCivilization > 0 && iFromCity < 0) || (iFromCivilization < 0 && iFromCity > 0))
+	{
+		if (abs(iFromCivilization) > abs(iFromCity))
+		{
+			iFromCivilization += iFromCity;
+			iFromCity = 0;
+		}
+		else
+		{
+			iFromCity += iFromCivilization;
+			iFromCivilization = 0;
+		}
+	}
+}
+
 void CvGameTextMgr::setBadHealthHelp(CvWStringBuffer &szBuffer, CvCity& city)
 {
 	CvPlot* pLoopPlot;
@@ -12972,14 +13065,16 @@ void CvGameTextMgr::setBadHealthHelp(CvWStringBuffer &szBuffer, CvCity& city)
 			szBuffer.append(NEWLINE);
 		}
 
-		iHealth = -(GET_PLAYER(city.getOwnerINLINE()).getExtraHealth());
+		int iFromCivilization, iFromCity;
+		getExtraHealthParts(city, iFromCivilization, iFromCity);
+		iHealth = -iFromCivilization;
 		if (iHealth > 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HEALTH_FROM_CIV", iHealth));
 			szBuffer.append(NEWLINE);
 		}
 
-		iHealth = -city.getExtraHealth();
+		iHealth = -iFromCity;
 		if (iHealth > 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_UNHEALTH_EXTRA", iHealth));
@@ -13090,14 +13185,16 @@ void CvGameTextMgr::setGoodHealthHelp(CvWStringBuffer &szBuffer, CvCity& city)
 			szBuffer.append(NEWLINE);
 		}
 
-		iHealth = GET_PLAYER(city.getOwnerINLINE()).getExtraHealth();
+		int iFromCivilization, iFromCity;
+		getExtraHealthParts(city, iFromCivilization, iFromCity);
+		iHealth = iFromCivilization;
 		if (iHealth > 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_GOOD_HEALTH_FROM_CIV", iHealth));
 			szBuffer.append(NEWLINE);
 		}
 
-		iHealth = city.getExtraHealth();
+		iHealth = iFromCity;
 		if (iHealth > 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HEALTH_EXTRA", iHealth));
@@ -13428,7 +13525,17 @@ iNewAnger += (((iNewAngerPercent * city.getPopulation()) / GC.getPERCENT_ANGER_D
 		}
 		iOldAnger = iNewAnger;
 
-		iNewAnger -= std::min(0, (city.getExtraHappiness() + GET_PLAYER(city.getOwnerINLINE()).getExtraHappiness() + GET_PLAYER(city.getOwnerINLINE()).getCivicHappiness()));
+		// Civ4 Reimagined
+		iNewAnger -= std::min(0, city.getTerrainHappiness()) + std::min(0, city.getPlotTypeHappiness());
+		iAnger = ((iNewAnger - iOldAnger) + std::min(0, iOldAnger));
+		if (iAnger > 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_ANGER_FEATURES", iAnger));
+			szBuffer.append(NEWLINE);
+		}
+		iOldAnger = iNewAnger;
+
+		iNewAnger -= std::min(0, city.getExtraHappiness() + GET_PLAYER(city.getOwnerINLINE()).getExtraHappiness()) + std::min(0, GET_PLAYER(city.getOwnerINLINE()).getCivicHappiness());
 		iAnger = ((iNewAnger - iOldAnger) + std::min(0, iOldAnger));
 		if (iAnger > 0)
 		{
@@ -13490,7 +13597,7 @@ void CvGameTextMgr::setHappyHelp(CvWStringBuffer &szBuffer, CvCity& city)
 			szBuffer.append(NEWLINE);
 		}
 		
-		iHappy = city.getTerrainHappiness() + city.getPlotTypeHappiness();
+		iHappy = std::max(0, city.getTerrainHappiness()) + std::max(0, city.getPlotTypeHappiness());
 		if (iHappy > 0)
 		{
 			iTotalHappy += iHappy;
@@ -13608,7 +13715,7 @@ void CvGameTextMgr::setHappyHelp(CvWStringBuffer &szBuffer, CvCity& city)
 
 		szBuffer.append(gDLL->getText("TXT_KEY_HAPPY_TOTAL_HAPPY", iTotalHappy));
 
-		FAssert(iTotalHappy == city.happyLevel())
+		FAssert(iTotalHappy == city.happyLevel());
 	}
 }
 
@@ -14267,7 +14374,7 @@ void CvGameTextMgr::setReligionHelpCity(CvWStringBuffer &szBuffer, ReligionTypes
 					szBuffer.append(L", ");
 				}
 
-				szTempBuffer.Format(L"%s%d%c", iCommerce > 0 ? "+" : "", iCommerce, GC.getCommerceInfo((CommerceTypes)i).getChar());
+				szTempBuffer.Format(L"%s%d%c", iCommerce > 0 ? L"+" : L"", iCommerce, GC.getCommerceInfo((CommerceTypes)i).getChar());
 				szBuffer.append(szTempBuffer);
 				bHandled = true;
 			}
@@ -16499,6 +16606,12 @@ void CvGameTextMgr::buildFinanceAwaySupplyString(CvWStringBuffer& szBuffer, Play
 	int iPaidUnits = 0;
 	int iBaseCost = 0;
 	int iCost = player.calculateUnitSupply(iPaidUnits, iBaseCost);
+	// Civ4 Reimagined: Nothing has to be paid, see CvPlayer::calculateUnitSupply()
+	if (player.isAnarchy() || player.isNoUnitSupply())
+	{
+		iCost = 0;
+		iBaseCost = 0;
+	}
 	int iHandicap = iCost - iBaseCost;
 
 	// K-Mod include inflation
@@ -16834,6 +16947,30 @@ void CvGameTextMgr::setProductionHelp(CvWStringBuffer &szBuffer, CvCity& city)
 			}
 		}
 
+		// Civ4 Reimagined: bonuses for single types of units
+		int iUnitCivicMod = 0;
+		for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+		{
+			const CivicTypes eCivic = GET_PLAYER(city.getOwnerINLINE()).getCivics((CivicOptionTypes)i);
+			if (eCivic != NO_CIVIC)
+			{
+				iUnitCivicMod += GC.getCivicInfo(eCivic).getUnitClassProductionModifier(unit.getUnitClassType());
+			}
+		}
+		if (0 != iUnitCivicMod)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PRODUCTION_CIVICS", iUnitCivicMod));
+			szBuffer.append(NEWLINE);
+			iBaseModifier += iUnitCivicMod;
+		}
+		const int iUnitPowerMod = GET_PLAYER(city.getOwnerINLINE()).getUnitClassProductionModifier((UnitClassTypes)unit.getUnitClassType()) - iUnitCivicMod;
+		if (0 != iUnitPowerMod)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_UNIQUE_POWER", iUnitPowerMod));
+			szBuffer.append(NEWLINE);
+			iBaseModifier += iUnitPowerMod;
+		}
+
 		// Trait
 		for (int i = 0; i < GC.getNumTraitInfos(); i++)
 		{
@@ -17098,7 +17235,7 @@ void CvGameTextMgr::setProductionHelp(CvWStringBuffer &szBuffer, CvCity& city)
 	}
 
 	// Civ4 Reimagined
-	const int iSurplusFood = (city.isFoodProduction() ? std::max(0, (city.getYieldRate(YIELD_FOOD) - city.foodConsumption(true))) : 0);
+	const int iSurplusFood = (city.isFoodProduction() ? std::max(0, (city.getYieldRate(YIELD_FOOD) - city.foodConsumption())) : 0); // like CvCity::getProductionDifference
 	const int iFoodProduction = iSurplusFood * (city.isMeleeFoodProduction() ? 2 : 1);
 	if (iFoodProduction > 0)
 	{
@@ -17550,8 +17687,8 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	if (0 != iCommerceForFeatures)
 	{
 		CvWString szFeatureCommerceString = iCommerceForFeatures%100 > 0 ?
-				CvWString::format(L"%s%d.%02d", iCommerceForFeatures > 0 ? "+" : "", iCommerceForFeatures/100, iCommerceForFeatures%100) :
-				CvWString::format(L"%s%d", iCommerceForFeatures > 0 ? "+" : "", iCommerceForFeatures/100);
+				CvWString::format(L"%s%d.%02d", iCommerceForFeatures > 0 ? L"+" : L"", iCommerceForFeatures/100, iCommerceForFeatures%100) :
+				CvWString::format(L"%s%d", iCommerceForFeatures > 0 ? L"+" : L"", iCommerceForFeatures/100);
 		
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_FEATURE_COMMERCE", szFeatureCommerceString.GetCString(), info.getChar()));
 		szBuffer.append(NEWLINE);
@@ -17565,8 +17702,8 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	if (iPopulationGold != 0)
 	{
 		CvWString szPopulationGoldString = iPopulationGold%100 > 0 ?
-				CvWString::format(L"%s%d.%02d", iPopulationGold > 0 ? "+" : "", iPopulationGold/100, iPopulationGold%100) :
-				CvWString::format(L"%s%d", iPopulationGold > 0 ? "+" : "", iPopulationGold/100);
+				CvWString::format(L"%s%d.%02d", iPopulationGold > 0 ? L"+" : L"", iPopulationGold/100, iPopulationGold%100) :
+				CvWString::format(L"%s%d", iPopulationGold > 0 ? L"+" : L"", iPopulationGold/100);
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_COMMERCE_FROM_UNIQUE_POWER", szPopulationGoldString.GetCString(), info.getChar()));
 		szBuffer.append(NEWLINE);
 		
@@ -17579,8 +17716,8 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	if (iCapitalCommerce != 0)
 	{
 		CvWString szCapitalCommerceString = iCapitalCommerce%100 > 0 ?
-				CvWString::format(L"%s%d.%02d", iCapitalCommerce > 0 ? "+" : "", iCapitalCommerce/100, iCapitalCommerce%100) :
-				CvWString::format(L"%s%d", iCapitalCommerce > 0 ? "+" : "", iCapitalCommerce/100);
+				CvWString::format(L"%s%d.%02d", iCapitalCommerce > 0 ? L"+" : L"", iCapitalCommerce/100, iCapitalCommerce%100) :
+				CvWString::format(L"%s%d", iCapitalCommerce > 0 ? L"+" : L"", iCapitalCommerce/100);
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_COMMERCE_FROM_UNIQUE_POWER", szCapitalCommerceString.GetCString(), info.getChar()));
 		szBuffer.append(NEWLINE);
 		

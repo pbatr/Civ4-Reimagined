@@ -1,0 +1,201 @@
+#include "engine/WholeGame.h"
+
+// Orders that units hardly ever get in whole games
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
+
+static void start(const char* era, int seed, MapKind map = ONE_CONTINENT)
+{
+	startGame(era, seed, map);
+	playTurns(3);
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			team(i).meet((TeamTypes)j, false);
+}
+
+// A new city on free land. byTheSea: next to the ocean
+static CvCity* foundCity(int id, bool byTheSea = false)
+{
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->getNumUnits() > 0 || (plot->isOwned() && plot->getOwner() != id) || !player(id).canFound(plot->getX(), plot->getY()))
+			continue;
+		if (byTheSea && !plot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+			continue;
+		player(id).found(plot->getX(), plot->getY());
+		return plot->getPlotCity();
+	}
+	return NULL;
+}
+
+TEST(spreading_a_corporation)
+{
+	start("ERA_MODERN", 3);
+	CvCity* home = player(0).getCapitalCity();
+	CvCity* target = foundCity(0);
+	CHECK(target != NULL);
+	int tried = 0, spread = 0;
+	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+	{
+		const CorporationTypes corporation = (CorporationTypes)i;
+		UnitTypes executive = NO_UNIT;
+		for (int u = 0; u < GC.getNumUnitInfos(); u++)
+			if (GC.getUnitInfo((UnitTypes)u).getCorporationSpreads(corporation) > 0)
+				executive = (UnitTypes)u;
+		if (executive == NO_UNIT)
+			continue;
+		if (!GC.getGame().isCorporationFounded(corporation))
+			home->setHeadquarters(corporation);
+		for (int b = 0; b < GC.getNUM_CORPORATION_PREREQ_BONUSES(); b++)
+			if (GC.getCorporationInfo(corporation).getPrereqBonus(b) != NO_BONUS)
+				target->changeNumBonuses((BonusTypes)GC.getCorporationInfo(corporation).getPrereqBonus(b), 1);
+		for (int attempt = 0; attempt < 20 && !target->isHasCorporation(corporation); attempt++)
+		{
+			CvUnit* unit = player(0).initUnit(executive, target->getX(), target->getY());
+			const int units = player(0).getNumUnits();
+			if (!unit->canSpreadCorporation(unit->plot(), corporation))
+			{
+				CHECK(!unit->spreadCorporation(corporation));
+				unit->kill(false);
+				break;
+			}
+			tried++;
+			CHECK(unit->spreadCorporation(corporation));
+			unit->getGroup()->doDelayedDeath();
+			CHECK_EQUAL(units - 1, player(0).getNumUnits());
+		}
+		spread += target->isHasCorporation(corporation);
+	}
+	CHECK(tried > 0);
+	CHECK(spread > 0);
+	checkTotals("after spreading corporations");
+}
+
+TEST(airlifts)
+{
+	start("ERA_MODERN", 6);
+	CvCity* from = player(0).getCapitalCity();
+	CvCity* to = foundCity(0);
+	CHECK(to != NULL);
+	const UnitTypes infantry = type<UnitTypes>("UNIT_INFANTRY");
+	CvUnit* unit = player(0).initUnit(infantry, from->getX(), from->getY());
+	if (from->getMaxAirlift() == 0)
+	{
+		CHECK(!unit->airlift(to->getX(), to->getY()));
+		from->changeMaxAirlift(1);
+	}
+	CHECK(unit->airlift(to->getX(), to->getY()));
+	CHECK(unit->plot() == to->plot());
+	CHECK(!unit->canMove());
+	CHECK_EQUAL(1, from->getCurrAirlift());
+	// Only as many units as the airport allows, and only one to a city without an airport
+	for (int i = 0; i < 10; i++)
+	{
+		CvUnit* next = player(0).initUnit(infantry, from->getX(), from->getY());
+		const bool possible = from->getCurrAirlift() < from->getMaxAirlift() && !to->isAirliftTargeted();
+		CHECK_EQUAL(possible, next->airlift(to->getX(), to->getY()));
+	}
+	from->doTurn();
+	to->doTurn();
+	CHECK_EQUAL(0, from->getCurrAirlift());
+	CHECK(!to->isAirliftTargeted());
+	checkTotals("after airlifts");
+}
+
+TEST(great_spies_infiltrate_cities)
+{
+	start("ERA_RENAISSANCE", 4);
+	const UnitTypes spy = type<UnitTypes>("UNIT_GREAT_SPY");
+	CvCity* own = player(0).getCapitalCity();
+	CvCity* foreign = player(1).getCapitalCity();
+	CvUnit* unit = player(0).initUnit(spy, own->getX(), own->getY());
+	CHECK(!unit->infiltrate());
+	unit->setXY(foreign->getX(), foreign->getY());
+	const int points = unit->getEspionagePoints(NULL), before = team(0).getEspionagePointsAgainstTeam((TeamTypes)1), ever = team(0).getEspionagePointsEver();
+	CHECK(points > 0);
+	CHECK(unit->infiltrate());
+	CHECK_EQUAL(before + points, team(0).getEspionagePointsAgainstTeam((TeamTypes)1));
+	CHECK_EQUAL(ever + points, team(0).getEspionagePointsEver());
+	unit->getGroup()->doDelayedDeath();
+	checkTotals("after an infiltration");
+}
+
+TEST(blockades_bring_gold)
+{
+	int robbed = 0;
+	for (int seed = 1; seed <= 6; seed++)
+	{
+		start("ERA_RENAISSANCE", seed, ISLANDS);
+		team(0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+		for (int c = 0; c < 3; c++)
+		{
+			CvCity* city = foundCity(1, true);
+			if (!city)
+				break;
+			CvPlot* sea = NULL;
+			for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+			{
+				CvPlot* plot = plotDirection(city->getX(), city->getY(), (DirectionTypes)i);
+				if (plot && plot->isWater() && !plot->isLake() && plot->getNumUnits() == 0)
+					sea = plot;
+			}
+			if (!sea)
+				continue;
+			city->plot()->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
+			CvUnit* ship = player(0).initUnit(type<UnitTypes>("UNIT_PRIVATEER"), sea->getX(), sea->getY());
+			const int gold = player(0).getGold();
+			ship->collectBlockadeGold();
+			CHECK(player(0).getGold() >= gold);
+			CHECK_EQUAL(player(0).getGold() > gold, city->isPlundered());
+			robbed += city->isPlundered();
+			// A city is only robbed once per turn.
+			const int after = player(0).getGold();
+			const bool plundered = city->isPlundered();
+			ship->collectBlockadeGold();
+			if (plundered)
+				CHECK_EQUAL(after, player(0).getGold());
+		}
+		checkTotals("after blockades");
+	}
+	CHECK(robbed > 0);
+}
+
+// A city is given to the player whose capital is near.
+TEST(liberated_cities_go_to_a_neighbour)
+{
+	int checked = 0;
+	for (int seed = 1; seed <= 2; seed++)
+	{
+		start("ERA_MEDIEVAL", seed);
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (plot->getNumUnits() > 0 || plot->isOwned() || !player(0).canFound(plot->getX(), plot->getY()))
+				continue;
+			int distances[4], nearest = 0;
+			for (int p = 0; p < 4; p++)
+			{
+				const CvPlot* capital = player(p).getCapitalCity()->plot();
+				distances[p] = plotDistance(plot->getX(), plot->getY(), capital->getX(), capital->getY()) * (capital->area() == plot->area() ? 1 : 2);
+				if (distances[p] < distances[nearest])
+					nearest = p;
+			}
+			// The owner counts more, and so does whoever has culture on the plot.
+			bool clear = nearest != 0 && 3 * distances[nearest] < distances[0];
+			for (int p = 1; p < 4; p++)
+				clear = clear && (p == nearest || 2 * distances[nearest] < distances[p]);
+			if (!clear)
+				continue;
+			player(0).found(plot->getX(), plot->getY());
+			CvCity* city = plot->getPlotCity();
+			for (int p = 1; p < 4; p++)
+				city->setCultureTimes100((PlayerTypes)p, 5000, false, false);
+			CHECK_EQUAL(nearest, (int)city->getLiberationPlayer(false));
+			checked++;
+			city->kill(false);
+		}
+	}
+	CHECK(checked > 0);
+}

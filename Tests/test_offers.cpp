@@ -142,3 +142,35 @@ TEST(peace_with_the_worst_enemy)
 		CHECK(player(1).AI_considerOffer((PlayerTypes)0, &peace, &peace));
 	}
 }
+
+// Only the computer of the human player shows the trade screen. If offers without a result changed the game, it would run out of sync.
+static void talkAboutEverything(const char* era, int turns, int seed)
+{
+	startGame(era, seed);
+	playTurns(turns);
+	for (int i = 1; i < 4; i++)
+	{
+		team(0).meet((TeamTypes)i, false);
+		player(i).setGold(500);
+	}
+	const HumanPlayer human(seed);
+	SavedGame before, after;
+	calculateCityRanks();
+	saveGame(before);
+	int offers = 0;
+	for (int i = 1; i < 4; i++)
+	{
+		offers += offerEverything(0, i);
+		for (const TradeData& item : tradeTable(0, i))
+			player(0).getTradeDenial((PlayerTypes)i, item);
+		for (const TradeData& item : tradeTable(i, 0))
+			player(i).getTradeDenial((PlayerTypes)0, item);
+		player(i).AI_isWillingToTalk((PlayerTypes)0);
+	}
+	saveGame(after);
+	checkEqual(before, after, "after talking");
+	CHECK(offers > 0);
+}
+
+TEST(talking_changes_nothing_in_the_renaissance) { talkAboutEverything("ERA_RENAISSANCE", 8, 4); }
+TEST(talking_changes_nothing_in_the_modern_era) { talkAboutEverything("ERA_MODERN", 5, 6); }

@@ -330,6 +330,7 @@ public:
 
 	int getBaseGreatPeopleRate() const;																		// Exposed to Python
 	int getGreatPeopleRate() const;																				// Exposed to Python
+	int getGreatPeopleRateWithoutModifier() const; // Civ4 Reimagined
 	int getTotalGreatPeopleRateModifier() const;													// Exposed to Python
 	void changeBaseGreatPeopleRate(int iChange);										// Exposed to Python
 
@@ -1168,6 +1169,7 @@ public:
 	virtual void AI_setCultureWeight(int iWeight) = 0; // K-Mod
 	virtual int AI_playerCloseness(PlayerTypes eIndex, int iMaxDistance = 7) = 0;
 	virtual int AI_highestTeamCloseness(TeamTypes eTeam) = 0; // K-Mod
+	virtual void AI_cachePlayerCloseness(int iMaxDistance) = 0; // Civ4 Reimagined
 	virtual int AI_cityThreat(bool bDangerPercent = false) = 0;
 	virtual BuildingTypes AI_bestAdvancedStartBuilding(int iPass) = 0;
 	

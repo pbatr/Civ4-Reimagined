@@ -11805,7 +11805,7 @@ int CvUnit::getNoUpgradeCount() const
 void CvUnit::changeNoUpgradeCount(int iChange)
 {
 	m_iNoUpgradeCount += iChange;
-	FAssert(getNoUpgradeCount() >= 0)
+	FAssert(getNoUpgradeCount() >= 0);
 }
 
 bool CvUnit::isNoUpgrade() const
@@ -13327,6 +13327,16 @@ void CvUnit::read(FDataStreamBase* pStream)
 	pStream->ReadString(m_szScriptData);
 
 	pStream->Read(GC.getNumPromotionInfos(), m_pabHasPromotion);
+
+	// Civ4 Reimagined: This isn't in the saved game, so units lost it when a game was loaded.
+	m_iExtraCombatPercentAgainstWoodenShips = 0;
+	for (int iI = 0; iI < GC.getNumPromotionInfos(); iI++)
+	{
+		if (m_pabHasPromotion[iI])
+		{
+			m_iExtraCombatPercentAgainstWoodenShips += GC.getPromotionInfo((PromotionTypes)iI).getCombatPercentAgainstWoodenShips();
+		}
+	}
 
 	pStream->Read(GC.getNumTerrainInfos(), m_paiTerrainDoubleMoveCount);
 	pStream->Read(GC.getNumFeatureInfos(), m_paiFeatureDoubleMoveCount);

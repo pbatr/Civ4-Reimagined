@@ -256,13 +256,14 @@ void CvCityAI::AI_assignWorkingPlots()
 			{
 				setSpecialistCount(i, getMaxSpecialistCount(i));
 			}
-			// K-Mod. Apply the cap to forced specialist count as well.
-			if (getForceSpecialistCount(i) > getMaxSpecialistCount(i))
-			{
-				setForceSpecialistCount(i, getMaxSpecialistCount(i));
-			}
 
 			FAssert(isSpecialistValid(i));
+		}
+		// K-Mod. Apply the cap to forced specialist count as well.
+		// Civ4 Reimagined: Also if fewer specialists are working than the player asked for
+		if (!isSpecialistValid(i, getForceSpecialistCount(i) - getSpecialistCount(i)))
+		{
+			setForceSpecialistCount(i, getMaxSpecialistCount(i));
 		}
 	}
 	
@@ -4230,7 +4231,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				iTempValue += GC.getDefineINT("UNIQUE_POWER_AZTEC");
 			}
 
-			iTempValue += iTempValue += 5 * iOverseaTradeRoutes * kBuilding.getOverseaTradeRouteModifier() * getTradeYield(YIELD_COMMERCE) / std::max(1, iTotalTradeModifier) / iNumTradeRoutes;
+			iTempValue += 5 * iOverseaTradeRoutes * kBuilding.getOverseaTradeRouteModifier() * getTradeYield(YIELD_COMMERCE) / std::max(1, iTotalTradeModifier) / iNumTradeRoutes;
 
 			iTempValue *= AI_yieldMultiplier(YIELD_COMMERCE);
 			iTempValue /= 100;
@@ -5985,7 +5986,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				if (pLoopCity->isCapital() || pLoopCity->getArea() != getArea() || pLoopCity->getNumBuilding(eBuilding) > 0)
 					continue;
 
-				iOtherCitiesValue += pLoopCity->AI_buildingValue(eBuilding);
+				iOtherCitiesValue += pLoopCity->AI_buildingValue(eBuilding, 0, 0, bConstCache);
 			}
 
 			iOtherCitiesValue *= kOwner.getBuildingProductionModifierFromCapital();
@@ -7587,13 +7588,6 @@ void CvCityAI::AI_getYieldMultipliers(int &iFoodMultiplier, int &iProductionMult
 		iFoodMultiplier /= 100;
 	}
 
-	// Civ4 Reimagined: Khmer needs more value for Food
-	if (kPlayer.getFreshWaterHealthModifier() > 0)
-	{
-		iFoodMultiplier *= 100 + kPlayer.getFreshWaterHealthModifier() + (getFarmAdjacencyBonus(YIELD_FOOD) > 0) ? 100 : 0;
-		iFoodMultiplier /= 100;
-	}
-
 	// Note: this food multiplier calculation still doesn't account for possible food yield multipliers. Sorry.
 
 	if (isHuman() && AI_isEmphasizeYield(YIELD_FOOD))
@@ -8287,7 +8281,7 @@ void CvCityAI::AI_updateBestBuild()
 						int iLoop;
 						for(CvSelectionGroup* pLoopSelectionGroup = kOwner.firstSelectionGroup(&iLoop); pLoopSelectionGroup; pLoopSelectionGroup = kOwner.nextSelectionGroup(&iLoop))
 						{
-							if (pLoopSelectionGroup->AI_getMissionAIPlot() == pLoopPlot && pLoopSelectionGroup->AI_getMissionAIType() == MISSIONAI_BUILD)
+							if (pLoopSelectionGroup->getNumUnits() > 0 && pLoopSelectionGroup->AI_getMissionAIPlot() == pLoopPlot && pLoopSelectionGroup->AI_getMissionAIType() == MISSIONAI_BUILD)
 							{
 								FAssert(pLoopSelectionGroup->getHeadUnitAI() == UNITAI_WORKER || pLoopSelectionGroup->getHeadUnitAI() == UNITAI_WORKER_SEA);
 								pLoopSelectionGroup->clearMissionQueue();
@@ -10636,8 +10630,8 @@ int CvCityAI::AI_jobChangeValue(std::pair<bool, int> new_job, std::pair<bool, in
 {
 	PROFILE_FUNC();
 
-	FAssert(new_job.second < 0 || (new_job.first ? new_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(new_job.second)));
-	FAssert(old_job.second < 0 || (old_job.first ? old_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(old_job.second)));
+	FAssert(new_job.second < 0 || (new_job.first ? new_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(new_job.second) != NULL));
+	FAssert(old_job.second < 0 || (old_job.first ? old_job.second < GC.getNumSpecialistInfos() : getCityIndexPlot(old_job.second) != NULL));
 
 	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
 
@@ -12912,7 +12906,9 @@ int CvCityAI::AI_playerCloseness(PlayerTypes eIndex, int iMaxDistance)
 	if ((m_iCachePlayerClosenessTurn != GC.getGame().getGameTurn())
 		|| (m_iCachePlayerClosenessDistance != iMaxDistance))
 	{
-		AI_cachePlayerCloseness(iMaxDistance);
+		// Civ4 Reimagined: Don't store the value here. A text on the screen of only one player may have asked for it,
+		// and the other computers would calculate it later in the turn, when it can be different.
+		return AI_calculatePlayerCloseness(eIndex, iMaxDistance);
 	}
 	
 	return m_aiPlayerCloseness[eIndex];	
@@ -12934,89 +12930,95 @@ int CvCityAI::AI_highestTeamCloseness(TeamTypes eTeam)
 }
 // K-Mod end
 
+// Civ4 Reimagined: called at the beginning of every turn
 void CvCityAI::AI_cachePlayerCloseness(int iMaxDistance)
 {
 	PROFILE_FUNC();
-	CvCity* pLoopCity;
-	int iI;
+
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		m_aiPlayerCloseness[iI] = AI_calculatePlayerCloseness((PlayerTypes)iI, iMaxDistance);
+	}
+
+	m_iCachePlayerClosenessTurn = GC.getGame().getGameTurn();
+	m_iCachePlayerClosenessDistance = iMaxDistance;
+}
+
+// Civ4 Reimagined: This was a part of AI_cachePlayerCloseness.
+int CvCityAI::AI_calculatePlayerCloseness(PlayerTypes ePlayer, int iMaxDistance) const
+{
+	if (!GET_PLAYER(ePlayer).isAlive() || !GET_TEAM(getTeam()).isHasMet(GET_PLAYER(ePlayer).getTeam()))
+	{
+		return 0;
+	}
+
 	int iLoop;
-	int iValue;
 	int iTempValue;
-	int iBestValue;
+	int iValue = 0;
+	int iBestValue = 0;
 
 /********************************************************************************/
 /* 	BETTER_BTS_AI_MOD						5/16/10				jdog5000		*/
 /* 																				*/
 /* 	General AI, closeness changes												*/
 /********************************************************************************/	
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (CvCity* pLoopCity = GET_PLAYER(ePlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(ePlayer).nextCity(&iLoop))
 	{
-		if (GET_PLAYER((PlayerTypes)iI).isAlive() && 
-			((GET_TEAM(getTeam()).isHasMet(GET_PLAYER((PlayerTypes)iI).getTeam()))))
+		if( pLoopCity == this )
 		{
-			iValue = 0;
-			iBestValue = 0;
-			for (pLoopCity = GET_PLAYER((PlayerTypes)iI).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER((PlayerTypes)iI).nextCity(&iLoop))
+			continue;
+		}
+
+		int iDistance = stepDistance(getX_INLINE(), getY_INLINE(), pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE());
+		
+		if (area() != pLoopCity->area() )
+		{
+			iDistance += 1;
+			iDistance /= 2;
+		}
+		if (iDistance <= iMaxDistance)
+		{
+			if ( getArea() == pLoopCity->getArea() )
 			{
-				if( pLoopCity == this )
+				int iPathDistance = GC.getMap().calculatePathDistance(plot(), pLoopCity->plot());
+				if (iPathDistance > 0)
 				{
-					continue;
-				}
-
-				int iDistance = stepDistance(getX_INLINE(), getY_INLINE(), pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE());
-				
-				if (area() != pLoopCity->area() )
-				{
-					iDistance += 1;
-					iDistance /= 2;
-				}
-				if (iDistance <= iMaxDistance)
-				{
-					if ( getArea() == pLoopCity->getArea() )
-					{
-						int iPathDistance = GC.getMap().calculatePathDistance(plot(), pLoopCity->plot());
-						if (iPathDistance > 0)
-						{
-							iDistance = iPathDistance;
-						}
-					}
-					if (iDistance <= iMaxDistance)
-					{
-						// Weight by population of both cities, not just pop of other city
-						//iTempValue = 20 + 2*pLoopCity->getPopulation();
-						iTempValue = 20 + pLoopCity->getPopulation() + getPopulation();
-
-						iTempValue *= (1 + (iMaxDistance - iDistance));
-						iTempValue /= (1 + iMaxDistance);
-						
-						//reduce for small islands.
-						int iAreaCityCount = pLoopCity->area()->getNumCities();
-						iTempValue *= std::min(iAreaCityCount, 5);
-						iTempValue /= 5;
-						if (iAreaCityCount < 3)
-						{
-							iTempValue /= 2;
-						}
-						
-						if (pLoopCity->isBarbarian())
-						{
-							iTempValue /= 4;
-						}
-						
-						iValue += iTempValue;					
-						iBestValue = std::max(iBestValue, iTempValue);
-					}
+					iDistance = iPathDistance;
 				}
 			}
-			m_aiPlayerCloseness[iI] = (iBestValue + iValue / 4);
+			if (iDistance <= iMaxDistance)
+			{
+				// Weight by population of both cities, not just pop of other city
+				//iTempValue = 20 + 2*pLoopCity->getPopulation();
+				iTempValue = 20 + pLoopCity->getPopulation() + getPopulation();
+
+				iTempValue *= (1 + (iMaxDistance - iDistance));
+				iTempValue /= (1 + iMaxDistance);
+				
+				//reduce for small islands.
+				int iAreaCityCount = pLoopCity->area()->getNumCities();
+				iTempValue *= std::min(iAreaCityCount, 5);
+				iTempValue /= 5;
+				if (iAreaCityCount < 3)
+				{
+					iTempValue /= 2;
+				}
+				
+				if (pLoopCity->isBarbarian())
+				{
+					iTempValue /= 4;
+				}
+				
+				iValue += iTempValue;					
+				iBestValue = std::max(iBestValue, iTempValue);
+			}
 		}
 	}
 /********************************************************************************/
 /* 	BETTER_BTS_AI_MOD						END							        */
 /********************************************************************************/
-	
-	m_iCachePlayerClosenessTurn = GC.getGame().getGameTurn();	
-	m_iCachePlayerClosenessDistance = iMaxDistance;
+
+	return iBestValue + iValue / 4;
 }
 
 // K-Mod
