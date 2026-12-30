@@ -147,3 +147,75 @@ TEST(france_has_no_revolution_while_it_compares_civics)
 	CHECK(france.isGoldenAge());
 	CHECK(!france.isFrenchRevolution());
 }
+
+// The game caps the value of a resource at 100%, no matter how many of them there are.
+TEST(the_ai_values_a_better_resource_ratio_only_up_to_the_cap)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayerAI& p = player(0);
+	CvCity* city = p.initCity(5, 5, false, false);
+	city->setPopulation(20);
+	p.changeTechValue(20 * 50 - p.getTechValue());
+	p.updateBonusRatio(true);
+	CHECK_EQUAL(p.getBonusRatio(), 50);
+	CHECK_EQUAL(p.AI_getBonusRatioModfierValue(100), 0); // no resources
+
+	const std::vector<std::vector<const char*>> groups = {{"BONUS_IRON", "BONUS_HORSE", "BONUS_COPPER"}, {"BONUS_SILK", "BONUS_FUR", "BONUS_GEMS", "BONUS_WHEAT", "BONUS_CORN"}};
+	for (const auto& group : groups)
+	{
+		for (const char* bonus : group)
+			city->changeNumBonuses(type<BonusTypes>(bonus), 1);
+		const int one = p.AI_getBonusRatioModfierValue(100);
+		for (const char* bonus : group)
+			city->changeNumBonuses(type<BonusTypes>(bonus), 1);
+		const int two = p.AI_getBonusRatioModfierValue(100);
+		for (const char* bonus : group)
+			city->changeNumBonuses(type<BonusTypes>(bonus), -2);
+		if (getenv("SHOW_TURNS"))
+			printf("%s: one %d, two %d\n", group[0], one, two);
+		CHECK(one > 0 || group[0] == std::string("BONUS_IRON")); // Strategic resources only count in larger empires.
+		CHECK_EQUAL(two, 0); // Two of them already have the full value.
+	}
+}
+
+// Great people come from the best cities. The AI used the three worst ones.
+TEST(the_ai_looks_at_the_best_cities_for_great_people)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_RENAISSANCE", 40);
+	CvPlayerAI& p = player(0);
+	const ReligionTypes religion = type<ReligionTypes>("RELIGION_CHRISTIANITY");
+	std::vector<CvCity*> cities;
+	for (int i = 0; i < 6; i++)
+	{
+		cities.push_back(p.initCity(5 + 5 * i, 5, false, false));
+		cities.back()->setHasReligion(religion, true, false, false);
+	}
+	const CivicTypes scholasticism = type<CivicTypes>("CIVIC_SCHOLASTICISM"), autocracy = type<CivicTypes>("CIVIC_AUTOCRACY");
+	const int before = p.AI_civicValue(scholasticism), autocracyBefore = p.AI_civicValue(autocracy);
+	cities[4]->changeBaseGreatPeopleRate(40);
+	if (getenv("SHOW_TURNS"))
+		printf("scholasticism %d -> %d, autocracy %d -> %d\n", before, p.AI_civicValue(scholasticism), autocracyBefore, p.AI_civicValue(autocracy));
+	CHECK(p.AI_civicValue(scholasticism) > before + 20); // more great people
+	CHECK(p.AI_civicValue(autocracy) < autocracyBefore - 20); // no great people
+}
+
+TEST(mercenaries_do_not_replace_resources_of_the_future)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_CLASSICAL");
+	CvPlayerAI& p = player(0);
+	CvCity* city = p.initCity(5, 5, false, false);
+	const TechTypes horses = (TechTypes)GC.getBonusInfo(type<BonusTypes>("BONUS_HORSE")).getTechReveal();
+	GET_TEAM((TeamTypes)0).setHasTech(horses, true, (PlayerTypes)0, false, false);
+	const CivicTypes mercenaries = type<CivicTypes>("CIVIC_MERCENARIES");
+	const int before = p.AI_civicValue(mercenaries);
+	for (const char* bonus : {"BONUS_OIL", "BONUS_URANIUM", "BONUS_ALUMINUM", "BONUS_COAL"})
+	{
+		CHECK(!GET_TEAM((TeamTypes)0).isHasTech((TechTypes)GC.getBonusInfo(type<BonusTypes>(bonus)).getTechReveal()));
+		city->changeNumBonuses(type<BonusTypes>(bonus), 1);
+	}
+	CHECK_EQUAL(p.AI_civicValue(mercenaries), before);
+	if (getenv("SHOW_TURNS"))
+		printf("mercenaries %d, horses %d\n", before, p.AI_baseBonusVal(type<BonusTypes>("BONUS_HORSE"), true));
+	city->changeNumBonuses(type<BonusTypes>("BONUS_HORSE"), 1);
+	CHECK(p.AI_civicValue(mercenaries) < before);
+}

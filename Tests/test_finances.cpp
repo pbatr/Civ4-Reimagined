@@ -100,3 +100,25 @@ static void checkFinances(const char* era, int turns, int seed)
 TEST(finances_of_a_classical_game) { checkFinances("ERA_CLASSICAL", 40, 3); }
 TEST(finances_of_an_industrial_game) { checkFinances("ERA_INDUSTRIAL", 10, 5); }
 TEST(finances_of_a_modern_game) { checkFinances("ERA_MODERN", 5, 9); }
+
+// Python decides about the gold, and the Celts get more of it.
+TEST(captured_cities_bring_gold)
+{
+	for (const bool celts : {false, true})
+	{
+		startGame("ERA_CLASSICAL", 3);
+		playTurns(1);
+		CvPlayer& winner = GET_PLAYER((PlayerTypes)0);
+		CvPlayer& loser = GET_PLAYER((PlayerTypes)1);
+		winner.changeLootCityModifier((celts ? 100 : 0) - winner.getLootCityModifier());
+		CvCity* city = loser.getCapitalCity();
+		city->setPopulation(6);
+		GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 25); // half of the gold, because the city is young
+		GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+		const int gold = winner.getGold();
+		winner.acquireCity(city, true, false, true);
+		const int least = (20 + 6 * 10) / 2, most = least + 50, factor = celts ? 2 : 1;
+		CHECK(winner.getGold() - gold >= least * factor);
+		CHECK(winner.getGold() - gold <= (most + 2) * factor);
+	}
+}

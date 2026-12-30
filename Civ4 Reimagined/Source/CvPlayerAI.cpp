@@ -15217,11 +15217,12 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			base_rates.push_back(pLoopCity->getBaseGreatPeopleRate());
 		}
 		int iGpCities = std::min((int)base_rates.size(), 3);
-		std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end());
+		std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end(), std::greater<int>()); // Civ4 Reimagined: the best cities, not the worst
 
 		iTempValue = 0;
 		for (int i = 0; i < iGpCities; i++)
 			iTempValue += base_rates[i];
+		iTempValue /= 2; // Civ4 Reimagined: with the full value of the best cities, the AI played worse in simulated games
 		
 		// Civ4 Reimagined: Future value
 		iTempValue = std::max(iCities * 2, iTempValue);
@@ -16709,11 +16710,12 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 						base_rates.push_back(pLoopCity->getBaseGreatPeopleRate());
 				}
 				int iGpCities = std::min((int)base_rates.size(), 3);
-				std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end());
+				std::partial_sort(base_rates.begin(), base_rates.begin()+iGpCities, base_rates.end(), std::greater<int>()); // Civ4 Reimagined: the best cities, not the worst
 
 				int iTempValue = 0;
 				for (int i = 0; i < iGpCities; i++)
 					iTempValue += base_rates[i];
+				iTempValue /= 2; // Civ4 Reimagined: with the full value of the best cities, the AI played worse in simulated games
 				
 				// Civ4 Reimagined
 				if (AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY))
@@ -17236,7 +17238,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 					const BonusClassTypes BONUSCLASS_WONDER = (BonusClassTypes)GC.getInfoTypeForString("BONUSCLASS_WONDER");
 					for (int iI = 0; iI < GC.getNumBonusInfos(); iI++)
 					{
-						if(!pCapital->hasBonus((BonusTypes)iI) && GC.getBonusInfo((BonusTypes)iI).getBonusClassType() != BONUSCLASS_WONDER)
+						// Not for resources of the future, such as oil in the Classical Era
+						if (!pCapital->hasBonus((BonusTypes)iI) && GC.getBonusInfo((BonusTypes)iI).getBonusClassType() != BONUSCLASS_WONDER && GET_TEAM(getTeam()).isHasTech((TechTypes)GC.getBonusInfo((BonusTypes)iI).getTechReveal()))
 						{
 							iBonusValue += std::max(0, AI_baseBonusVal((BonusTypes)iI, true) - (GC.getBonusInfo((BonusTypes)iI).getHappiness() * 100) - (GC.getBonusInfo((BonusTypes)iI).getHealth() * 100));
 						}
@@ -27842,20 +27845,17 @@ int CvPlayerAI::AI_getBonusRatioModfierValue(const int iModifier) const
 	{
 		if (pCapital->hasBonus((BonusTypes)iI))
 		{
+			// The value of a resource is capped at 100, like in CvPlayer::getBonusValueTimes100
 			const int iNumBonus = pCapital->getNumBonuses((BonusTypes)iI);
+			const int iValueChange = std::min(100, iNewRatio * iNumBonus) - std::min(100, iCurrentRatio * iNumBonus);
 			if (GC.getBonusInfo((BonusTypes)iI).getHappiness() > 0 || GC.getBonusInfo((BonusTypes)iI).getHealth() > 0)
 			{
-				const int iCurrentBonusHappiness = GC.getBonusInfo((BonusTypes)iI).getHappiness() * iNumBonus * iCurrentRatio;
-				const int iNewBonusHappiness     = GC.getBonusInfo((BonusTypes)iI).getHappiness() * iNumBonus * iNewRatio;
-				iHappinessChange += iNewBonusHappiness - iCurrentBonusHappiness;
-
-				const int iCurrentBonusHealth = GC.getBonusInfo((BonusTypes)iI).getHealth() * iNumBonus * iCurrentRatio;
-				const int iNewBonusHealth     = GC.getBonusInfo((BonusTypes)iI).getHealth() * iNumBonus * iNewRatio;
-				iHealthChange += iNewBonusHealth - iCurrentBonusHealth;
-			} 
+				iHappinessChange += GC.getBonusInfo((BonusTypes)iI).getHappiness() * iValueChange;
+				iHealthChange += GC.getBonusInfo((BonusTypes)iI).getHealth() * iValueChange;
+			}
 			else // strategic resource... this is a bit of a stretch because we are missing some resources like ivory
 			{
-				iProductionDifference += AI_baseBonusVal((BonusTypes)iI) * (std::max(100, iNewRatio * iNumBonus) - std::max(100, iCurrentRatio * iNumBonus));
+				iProductionDifference += AI_baseBonusVal((BonusTypes)iI) * iValueChange;
 			}
 		}
 	}

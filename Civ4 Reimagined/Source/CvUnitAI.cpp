@@ -24446,6 +24446,14 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 	pBestTarget = 0;
 	const CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
 
+	// Civ4 Reimagined: Only use tactical nukes if we are losing or close to victory, or against somebody who nuked us
+	const bool bFirstStrike = airRange() <= 0 || GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() < -25 || kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) || kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4);
+	bool bRevenge = false;
+	for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS && !bRevenge; i = (PlayerTypes)(i+1))
+	{
+		bRevenge = GET_PLAYER(i).isAlive() && isEnemy(GET_PLAYER(i).getTeam()) && kOwner.AI_getMemoryCount(i, MEMORY_NUKED_US) > 0;
+	}
+
 	for (int iX = -iSearchRange; iX <= iSearchRange; iX++)
 	{
 		for (int iY = -iSearchRange; iY <= iSearchRange; iY++)
@@ -24486,7 +24494,7 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 						FAssert(bEnemy || pLoopPlot->getTeam() == getTeam()); // it is owned, and we aren't allowed to nuke neutrals; so it is either enemy or ours.
 						
 						// Civ4 Reimagined: Don't use nukes lightly (check only for tactical nukes, ICBM check in AI_nuke() )
-						if (airRange() > 0 && (kOwner.AI_getMemoryCount(pLoopPlot->getOwnerINLINE(), MEMORY_NUKED_US) <= 0) && (GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() >= -25) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4))
+						if (bEnemy && !bFirstStrike && kOwner.AI_getMemoryCount(pLoopPlot->getOwnerINLINE(), MEMORY_NUKED_US) <= 0)
 							bValid = false;
 
 						ImprovementTypes eImprovement = pLoopPlot->getRevealedImprovementType(getTeam(), false);
@@ -24518,7 +24526,7 @@ int CvUnitAI::AI_nukeValue(CvPlot* pCenterPlot, int iSearchRange, CvPlot*& pBest
 					}
 
 					// Civ4 Reimagined: Don't use nukes lightly (check only for tactical nukes, ICBM check in AI_nuke() )
-					if (bValid && airRange() > 0 && (GET_TEAM(kOwner.getTeam()).AI_getWarSuccessRating() >= -25) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_CONQUEST4) && !kOwner.AI_isDoVictoryStrategy(AI_VICTORY_DOMINATION4))
+					if (!bFirstStrike && !bRevenge)
 						bValid = false;
 					
 					// consider military units if the plot is visible. (todo: increase value of military units that we can chase down this turn, maybe.)

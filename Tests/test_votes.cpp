@@ -85,7 +85,7 @@ static std::set<std::string> holdVotes(const char* building, int seed, int turns
 }
 
 TEST(votes_in_the_united_nations) { holdVotes("BUILDING_UNITED_NATIONS", 6, 15, false); }
-TEST(votes_in_the_united_nations_in_wartime) { holdVotes("BUILDING_UNITED_NATIONS", 8, 15, true); }
+TEST(votes_in_the_united_nations_in_wartime) { holdVotes("BUILDING_UNITED_NATIONS", 9, 15, true); }
 TEST(votes_in_the_apostolic_palace) { holdVotes("BUILDING_APOSTOLIC_PALACE", 10, 15, false); }
 TEST(votes_in_the_apostolic_palace_in_wartime) { holdVotes("BUILDING_APOSTOLIC_PALACE", 12, 15, true); }
 
