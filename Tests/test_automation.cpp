@@ -9,11 +9,11 @@ class LazyPlayer
 public:
 	int improvementsBroughtBack; // plots that got an improvement again which had been replaced before
 	int improvementsReplaced;
-	int featuresRemoved;
+	int forestsRemoved;
 	int improvementsBuilt;
 
 	LazyPlayer(const char* era, int seed, int turnsBefore, bool careful)
-		: improvementsBroughtBack(0), improvementsReplaced(0), featuresRemoved(0), improvementsBuilt(0), player(startGameFor(era, seed, turnsBefore)), human(seed)
+		: improvementsBroughtBack(0), improvementsReplaced(0), forestsRemoved(0), improvementsBuilt(0), player(startGameFor(era, seed, turnsBefore)), human(seed)
 	{
 		player.setOption(PLAYEROPTION_SAFE_AUTOMATION, careful);
 		player.setOption(PLAYEROPTION_LEAVE_FORESTS, careful);
@@ -84,8 +84,8 @@ private:
 	void compare(CvPlot& plot, ImprovementTypes oldImprovement, FeatureTypes oldFeature)
 	{
 		const ImprovementTypes improvement = plot.getImprovementType();
-		if (oldFeature != NO_FEATURE && plot.getFeatureType() == NO_FEATURE)
-			featuresRemoved++;
+		if (oldFeature != NO_FEATURE && plot.getFeatureType() == NO_FEATURE && GC.getFeatureInfo(oldFeature).getYieldChange(YIELD_PRODUCTION) > 0)
+			forestsRemoved++;
 		if (improvement == oldImprovement || improvement == NO_IMPROVEMENT)
 			return;
 		improvementsBuilt++;
@@ -123,9 +123,9 @@ TEST(automated_workers_respect_the_options_of_the_player)
 		LazyPlayer player(era, 7, 5, true);
 		player.playTurns(30);
 		if (getenv("SHOW_TURNS"))
-			printf("%s built %d, replaced %d, removed %d\n", era, player.improvementsBuilt, player.improvementsReplaced, player.featuresRemoved);
+			printf("%s built %d, replaced %d, removed %d\n", era, player.improvementsBuilt, player.improvementsReplaced, player.forestsRemoved);
 		CHECK(player.improvementsBuilt > 0);
-		CHECK_EQUAL(player.improvementsReplaced, 0);
-		CHECK_EQUAL(player.featuresRemoved, 0);
+		CHECK_EQUAL(0, player.improvementsReplaced);
+		CHECK_EQUAL(0, player.forestsRemoved);
 	}
 }

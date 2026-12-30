@@ -26,6 +26,30 @@ static void createIslands()
 	}
 }
 
+// In the game, the map script does this, because the data of these features says that they never appear by chance.
+static void addForests()
+{
+	CvMap& map = GC.getMap();
+	CvRandom& random = GC.getGame().getMapRand();
+	const FeatureTypes forest = type<FeatureTypes>("FEATURE_FOREST"), jungle = type<FeatureTypes>("FEATURE_JUNGLE");
+	const TerrainTypes grass = type<TerrainTypes>("TERRAIN_GRASS"), tundra = type<TerrainTypes>("TERRAIN_TUNDRA");
+	const int size = 4, columns = map.getGridWidth() / size + 1; // Some regions have many trees, others almost none.
+	std::vector<int> percent;
+	for (int i = 0; i < columns * (map.getGridHeight() / size + 1); i++)
+		percent.push_back(random.get(75, "trees"));
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		CvPlot* plot = map.plotByIndex(i);
+		if ((int)random.get(100, "tree") >= percent[plot->getY() / size * columns + plot->getX() / size])
+			continue;
+		const bool equator = abs(plot->getY() - map.getGridHeight() / 2) < map.getGridHeight() / 5;
+		if (equator && plot->getTerrainType() == grass && plot->canHaveFeature(jungle))
+			plot->setFeatureType(jungle);
+		else if (plot->canHaveFeature(forest))
+			plot->setFeatureType(forest, plot->getTerrainType() == tundra ? 2 : random.get(2, "kind of forest"));
+	}
+}
+
 static void createMap(MapKind mapKind)
 {
 	CvMap& map = GC.getMap();
@@ -48,6 +72,7 @@ static void createMap(MapKind mapKind)
 	generator.addRivers();
 	generator.addLakes();
 	generator.addFeatures();
+	addForests();
 	generator.addBonuses();
 	generator.addGoodies();
 	GC.getGame().setFinalInitialized(true);

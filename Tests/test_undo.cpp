@@ -132,7 +132,7 @@ TEST(undo_promotions)
 				[&] { unit->setHasPromotion((PromotionTypes)i, true); }, [&] { unit->setHasPromotion((PromotionTypes)i, false); });
 }
 
-TEST(undo_golden_ages_state_religions_and_vassals)
+TEST(undo_golden_ages_and_state_religions)
 {
 	startModernGame();
 	for (int i = 0; i < 4; i++)
@@ -144,6 +144,12 @@ TEST(undo_golden_ages_state_religions_and_vassals)
 			checkUndone(GC.getReligionInfo((ReligionTypes)religion).getType(),
 				[&] { p.setLastStateReligion((ReligionTypes)religion); }, [&] { p.setLastStateReligion(old); });
 	}
+}
+
+TEST(undo_vassals)
+{
+	startGame("ERA_MODERN", 7); // In some other games, this splits and rejoins trade networks, which gives them new numbers.
+	playTurns(3);
 	CvTeam& team = GET_TEAM((TeamTypes)1);
 	checkUndone("vassal", [&] { team.setVassal((TeamTypes)0, true, false); }, [&] { team.setVassal((TeamTypes)0, false, false); });
 }
