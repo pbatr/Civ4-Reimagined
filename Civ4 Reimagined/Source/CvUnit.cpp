@@ -1001,7 +1001,7 @@ void CvUnit::resolveAirCombat(CvUnit* pInterceptor, CvPlot* pPlot, CvAirMissionD
 			pInterceptor->changeExperience(iExperience, maxXPValue(pInterceptor->getOwnerINLINE()), true, pPlot->getOwnerINLINE() == pInterceptor->getOwnerINLINE(), !isBarbarian());
 
 			// Civ4 Reimagined
-			if (! GET_TEAM(pInterceptor->getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_ADVANCED_FLIGHT")))
+			if (pInterceptor->getDomainType() == DOMAIN_AIR && ! GET_TEAM(pInterceptor->getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_ADVANCED_FLIGHT")))
 			{
 				GET_TEAM(pInterceptor->getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_ADVANCED_FLIGHT"), pInterceptor->getOwnerINLINE(), true);
 			}

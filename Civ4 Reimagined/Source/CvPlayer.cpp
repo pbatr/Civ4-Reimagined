@@ -28667,7 +28667,7 @@ void CvPlayer::checkWarPeaceEurekas()
 		const ReligionTypes ourStateReligion = getStateReligion();
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			if (!GET_PLAYER((PlayerTypes)iI).isBarbarian())
+			if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 			{
 				if (GET_TEAM(getTeam()).isAtWar(GET_PLAYER((PlayerTypes)iI).getTeam()))
 				{
@@ -28688,7 +28688,7 @@ void CvPlayer::checkWarPeaceEurekas()
 		const IdeologyTypes ourIdeology = getIdeology();
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			if (!GET_PLAYER((PlayerTypes)iI).isBarbarian())
+			if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 			{
 				if (GET_TEAM(getTeam()).isAtWar(GET_PLAYER((PlayerTypes)iI).getTeam()))
 				{
