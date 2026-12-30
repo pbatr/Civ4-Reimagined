@@ -178,4 +178,10 @@ TEST(units_keep_no_plans_after_their_automation)
 	CHECK_EQUAL(0, human.AI_plotTargetMissionAIs(plot, MISSIONAI_BUILD));
 	for (CvUnit* worker : workers)
 		CHECK(worker->getTransportUnit() == ship);
+
+	// The same if the plan comes from an AI that played before the human took over
+	group->AI_setMissionAI(MISSIONAI_BUILD, plot, NULL);
+	group->pushMission(MISSION_SKIP, -1, -1, 0, false, true);
+	for (CvUnit* worker : workers)
+		CHECK(worker->getTransportUnit() == ship);
 }
