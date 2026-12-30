@@ -24135,7 +24135,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 		if (kEvent.getMaxPillage() > 0)
 		{
 			FAssert(kEvent.getMaxPillage() >= kEvent.getMinPillage());
-			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage(), "Pick number of event pillaged plots");
+			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage() + 1, "Pick number of event pillaged plots");
 
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
@@ -24145,7 +24145,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 				{
 					int iPlot = (j + iRandOffset) % GC.getMapINLINE().numPlotsINLINE();
 					CvPlot* pPlot = GC.getMapINLINE().plotByIndexINLINE(iPlot);
-					if (NULL != pPlot && pPlot->getOwnerINLINE() == getID() && pPlot->isCity())
+					if (NULL != pPlot && pPlot->getOwnerINLINE() == getID() && !pPlot->isCity()) // Civ4 Reimagined: cities have no improvements
 					{
 						if (NO_IMPROVEMENT != pPlot->getImprovementType() && !GC.getImprovementInfo(pPlot->getImprovementType()).isPermanent())
 						{
@@ -24208,6 +24208,19 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 				if (pLoopCity->getCultureTimes100(pLoopCity->getOwnerINLINE()) + 100 * kEvent.getCulture() > 0)
 				{
 					pLoopCity->changeCulture(pLoopCity->getOwnerINLINE(), kEvent.getCulture(), true, true);
+				}
+			}
+		}
+
+		// Civ4 Reimagined: like units, free specialists come to the city of the event or to the capital
+		CvCity* pSpecialistCity = (NULL != pCity) ? pCity : getCapitalCity();
+		if (NULL != pSpecialistCity)
+		{
+			for (int i = 0; i < GC.getNumSpecialistInfos(); ++i)
+			{
+				if (kEvent.getFreeSpecialistCount(i) > 0)
+				{
+					pSpecialistCity->changeFreeSpecialistCount((SpecialistTypes)i, kEvent.getFreeSpecialistCount(i));
 				}
 			}
 		}

@@ -17537,7 +17537,7 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 		if (kEvent.getRevoltTurns() > 0)
 		{
 			changeCultureUpdateTimer(kEvent.getRevoltTurns());
-			changeOccupationTimer(std::max(1, (kEvent.getRevoltTurns() * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getOccupyLengthPercent()) / 100)); // Civ4 Reimagined: Added gamespeed modifier
+			changeOccupationTimer(GC.getGameINLINE().getEventRevoltTurns(eEvent)); // Civ4 Reimagined: Added gamespeed modifier
 		}
 
 		if (0 != kEvent.getSpaceProductionModifier())
@@ -17548,7 +17548,7 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 		if (kEvent.getMaxPillage() > 0)
 		{
 			FAssert(kEvent.getMaxPillage() >= kEvent.getMinPillage());
-			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage(), "Pick number of event pillaged plots");
+			int iNumPillage = kEvent.getMinPillage() + GC.getGameINLINE().getSorenRandNum(kEvent.getMaxPillage() - kEvent.getMinPillage() + 1, "Pick number of event pillaged plots");
 
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
