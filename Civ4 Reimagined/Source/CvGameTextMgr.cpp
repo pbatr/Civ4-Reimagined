@@ -17143,8 +17143,8 @@ void CvGameTextMgr::setProductionHelp(CvWStringBuffer &szBuffer, CvCity& city)
 			}
 		}
 		
-		// Any Wonder Civ4 Reimagined
-		if (isLimitedWonderClass((BuildingClassTypes)(GC.getBuildingInfo(eBuilding).getBuildingClassType())) && NO_PLAYER != city.getOwnerINLINE())
+		// Civ4 Reimagined: American UP
+		if (isWorldWonderClass((BuildingClassTypes)(GC.getBuildingInfo(eBuilding).getBuildingClassType())) && NO_PLAYER != city.getOwnerINLINE())
 		{
 			int iWonderMod = GET_PLAYER(city.getOwnerINLINE()).getWorldWonderProductionModifier();
 			

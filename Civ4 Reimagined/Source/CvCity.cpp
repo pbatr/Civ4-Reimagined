@@ -3507,7 +3507,7 @@ int CvCity::getProductionModifier(BuildingTypes eBuilding) const
 	
 	// Civ4 Reimagined
 	const BuildingClassTypes eBuildingClass = (BuildingClassTypes)GC.getBuildingInfo(eBuilding).getBuildingClassType();
-	if (isLimitedWonderClass(eBuildingClass))
+	if (isWorldWonderClass(eBuildingClass))
 	{
 		iMultiplier += GET_PLAYER(getOwnerINLINE()).getWorldWonderProductionModifier();
 	}

@@ -29877,7 +29877,8 @@ void CvPlayer::changeTurnsToEffectFromStayingAtCivic(CivicTypes eIndex, int iCha
 				continue;
 			}
 
-			if (m_paiCivicEffect[(CivicTypes)iI] == 0)
+			// The turns of the current government go on below 0
+			if (m_paiCivicEffect[(CivicTypes)iI] <= 0)
 			{
 				iCount++;
 			}
