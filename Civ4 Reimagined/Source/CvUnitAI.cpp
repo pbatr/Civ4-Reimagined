@@ -952,6 +952,16 @@ bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* 
 				{
 					int iValue = pCity->AI_getBestBuildValue(iI);
 
+					// Civ4 Reimagined: The value is 1 if the plot yields more as it is now. Workers without other work built it anyway, and built the old improvement again soon after.
+					if (iValue <= 1 && pLoopPlot->getImprovementType() != NO_IMPROVEMENT && pCity->AI_getBestBuild(iI) != NO_BUILD)
+					{
+						const ImprovementTypes eNewImprovement = (ImprovementTypes)GC.getBuildInfo(pCity->AI_getBestBuild(iI)).getImprovement();
+						if (eNewImprovement != NO_IMPROVEMENT && GC.getImprovementInfo(eNewImprovement).getHappiness() <= 0 && pCity->getImprovementFreeSpecialists(eNewImprovement) <= 0)
+						{
+							continue;
+						}
+					}
+
 					if (iValue > iBestValue)
 					{
 						BuildTypes eBuild = pCity->AI_getBestBuild(iI);
@@ -1416,6 +1426,7 @@ void CvUnitAI::AI_settleMove()
 	}
 
 	int iAreaBestFoundValue = 0;
+	int iAreaBestFreeValue = 0; // Civ4 Reimagined: without the sites other settlers are heading to
 	int iOtherBestFoundValue = 0;
 
 	for (int iI = 0; iI < kOwner.AI_getNumCitySites(); iI++)
@@ -1461,6 +1472,11 @@ void CvUnitAI::AI_settleMove()
 			}*/
 			// K-Mod end
 			iAreaBestFoundValue = std::max(iAreaBestFoundValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			// Civ4 Reimagined
+			if (kOwner.AI_plotTargetMissionAIs(pCitySitePlot, MISSIONAI_FOUND, getGroup()) == 0)
+			{
+				iAreaBestFreeValue = std::max(iAreaBestFreeValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			}
 
 		}
 		else
@@ -1576,7 +1592,8 @@ void CvUnitAI::AI_settleMove()
 		}
 	}
 
-	if (plot()->getOwnerINLINE() == getOwnerINLINE())
+	// Civ4 Reimagined: If the best site is on this island, the ship would only unload the settler again (see AI_settlerSeaTransport). It has to wait for its escort in the city.
+	if (plot()->getOwnerINLINE() == getOwnerINLINE() && iOtherBestFoundValue >= iAreaBestFreeValue)
 	{
 		if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, NO_UNITAI, -1, -1, -1, 0, iMoveFlags))
 		{
@@ -4497,6 +4514,12 @@ void CvUnitAI::AI_cityDefenseMove()
 		if (plot()->getOwnerINLINE() == getOwnerINLINE())
 		{
 			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, 1, -1, MOVE_SAFE_TERRITORY, 1))
+			{
+				return;
+			}
+
+			// Civ4 Reimagined: Galleons and Transports have more room, but they don't leave without a defender for the settler either
+			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, -1, 0, MOVE_SAFE_TERRITORY, 1))
 			{
 				return;
 			}

@@ -7923,7 +7923,9 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	// Commerce
 	for (iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
 	{
-		addGoodOrBad(kBuilding.getCommerceHappiness(iI) * GET_PLAYER(getOwnerINLINE()).getCommercePercent((CommerceTypes)iI) / 100, iGood, iBad);
+		// Civ4 Reimagined: rounded together with the other buildings, as in getCommerceHappinessByType
+		const int iNewHappinessPer = getCommerceHappinessPer((CommerceTypes)iI) + kBuilding.getCommerceHappiness(iI);
+		addGoodOrBad(iNewHappinessPer * GET_PLAYER(getOwnerINLINE()).getCommercePercent((CommerceTypes)iI) / 100 - getCommerceHappinessByType((CommerceTypes)iI), iGood, iBad);
 	}
 
 	// War Weariness Modifier
@@ -11260,6 +11262,15 @@ int CvCity::getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, Bu
 		// Civ4 Reimagind
 		iExtraRate += kBuilding.getCommercePerCultureLevel(eIndex) * getCultureLevel();
 		iExtraRate += kBuilding.getCommercePerWorldWonder(eIndex) * getNumWorldWonders();
+
+		// Another world wonder also helps the buildings that are already here.
+		if (isWorldWonderClass((BuildingClassTypes)kBuilding.getBuildingClassType()))
+		{
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); ++iI)
+			{
+				iExtraRate += GC.getBuildingInfo((BuildingTypes)iI).getCommercePerWorldWonder(eIndex) * getNumActiveBuilding((BuildingTypes)iI);
+			}
+		}
 
 		// Civ4 Reimagind
 		if (isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))

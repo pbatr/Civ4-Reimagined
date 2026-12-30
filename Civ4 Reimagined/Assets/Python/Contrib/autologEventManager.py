@@ -1411,14 +1411,14 @@ class AutoLogEvent(AbstractAutoLogEvent):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
 
 		self.CIVAttitude = [""] * ziMaxCiv * ziMaxCiv
-		self.CIVCivics = [0] * ziMaxCiv * 5
+		self.CIVCivics = [0] * ziMaxCiv * gc.getNumCivicOptionInfos() # Civ4 Reimagined: was 5
 		self.CIVReligion = [-1] * ziMaxCiv
 		self.CityWhipCounter = {}
 		self.CityConscriptCounter = {}
 
 	def storeStuff(self):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
-		if (not self.CIVReligion):
+		if (not self.CIVReligion or len(self.CIVReligion) != ziMaxCiv): # Civ4 Reimagined: there are more players as soon as a colony is independent
 			self.initStuff()
 
 		# store civ state religion
@@ -1437,8 +1437,8 @@ class AutoLogEvent(AbstractAutoLogEvent):
 		# store the civ's civics
 		for iCiv in range(0, ziMaxCiv, 1):
 			if PyPlayer(iCiv).isAlive():
-				for iCivic in range(0, 5, 1):
-					zKey = 5 * iCiv + iCivic
+				for iCivic in range(gc.getNumCivicOptionInfos()):
+					zKey = gc.getNumCivicOptionInfos() * iCiv + iCivic
 					self.CIVCivics[zKey] = gc.getPlayer(iCiv).getCivics(iCivic)
 
 		return 0
@@ -1453,7 +1453,7 @@ class AutoLogEvent(AbstractAutoLogEvent):
 
 	def checkStuff(self):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
-		if (not self.CIVReligion):
+		if (not self.CIVReligion or len(self.CIVReligion) != ziMaxCiv): # Civ4 Reimagined: there are more players as soon as a colony is independent
 			self.storeStuff()
 
 		# check if civ state religion has changed
@@ -1501,8 +1501,8 @@ class AutoLogEvent(AbstractAutoLogEvent):
 				zsCiv = gc.getPlayer(iCiv).getName() + "(" + gc.getPlayer(iCiv).getCivilizationShortDescription(0) + ")"
 				if (PyPlayer(iCiv).isAlive()
 				and gc.getTeam(gc.getPlayer(iCiv).getTeam()).isHasMet(gc.getActivePlayer().getTeam())):
-					for iCivic in range(0, 5, 1):
-						zKey = 5 * iCiv + iCivic
+					for iCivic in range(gc.getNumCivicOptionInfos()):
+						zKey = gc.getNumCivicOptionInfos() * iCiv + iCivic
 						if (self.CIVCivics[zKey] != gc.getPlayer(iCiv).getCivics(iCivic)):
 							zsOldCiv = gc.getCivicInfo(self.CIVCivics[zKey]).getDescription()
 							zsNewCiv = gc.getCivicInfo(gc.getPlayer(iCiv).getCivics(iCivic)).getDescription()
@@ -1512,7 +1512,7 @@ class AutoLogEvent(AbstractAutoLogEvent):
 
 	def dumpStuff(self):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
-		if (not self.CIVReligion):
+		if (not self.CIVReligion or len(self.CIVReligion) != ziMaxCiv): # Civ4 Reimagined: there are more players as soon as a colony is independent
 			self.storeStuff()
 		
 		Logger.writeLog("")
@@ -1547,8 +1547,8 @@ class AutoLogEvent(AbstractAutoLogEvent):
 		# dump civ's civics
 		for iCiv in range(0, ziMaxCiv, 1):
 			zsCiv = gc.getPlayer(iCiv).getCivilizationShortDescription(0)
-			for iCivic in range(0, 5, 1):
-				zKey = 5 * iCiv + iCivic
+			for iCivic in range(gc.getNumCivicOptionInfos()):
+				zKey = gc.getNumCivicOptionInfos() * iCiv + iCivic
 				zsOldCiv = gc.getCivicInfo(self.CIVCivics[zKey]).getDescription()
 				zsNewCiv = gc.getCivicInfo(gc.getPlayer(iCiv).getCivics(iCivic)).getDescription()
 				message = "Civics, %s, %s, %s" % (zsCiv, zsOldCiv, zsNewCiv)

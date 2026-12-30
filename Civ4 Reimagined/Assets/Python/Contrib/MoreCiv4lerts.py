@@ -20,8 +20,6 @@ PyPlayer = PyHelpers.PyPlayer
 PyCity = PyHelpers.PyCity
 PyInfo = PyHelpers.PyInfo
 
-PEACE_TREATY_LENGTH = gc.getGame().getPeaceDealLength()
-
 class MoreCiv4lerts:
 
 	def __init__(self, eventManager):
@@ -511,7 +509,7 @@ class MoreCiv4lertsEvent( AbstractMoreCiv4lertsEvent):
 		iPlayerID = player.getID()
 		tradeData = TradeData()
 		tradeData.ItemType = TradeableItems.TRADE_PEACE_TREATY
-		tradeData.iData = PEACE_TREATY_LENGTH
+		tradeData.iData = gc.getGame().getPeaceDealLength() # Civ4 Reimagined: depends on the speed of the game
 		currentTrades = set()
 		for loopPlayer in TradeUtil.getPeaceTradePartners(player):
 			if (loopPlayer.canTradeItem(iPlayerID, tradeData, False)):

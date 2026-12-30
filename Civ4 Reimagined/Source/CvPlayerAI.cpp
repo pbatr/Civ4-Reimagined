@@ -618,7 +618,17 @@ void CvPlayerAI::AI_doTurnUnitsPost()
                     // Civ4 Reimagined
 					TechTypes eUnitTech = (TechTypes)(pLoopUnit->getUnitInfo().getPrereqAndTech());
 					int iUnitEra = eUnitTech != NO_TECH ? GC.getTechInfo(eUnitTech).getEra() : 0;
-					if (pLoopUnit->isHasPromotion(pMerc) && (getCurrentEra() > iUnitEra + 1))
+					bool bOutdated = pLoopUnit->isHasPromotion(pMerc) && getCurrentEra() > iUnitEra + 1;
+					if (bOutdated)
+					{
+						// As long as a city can still train it, there is nothing better. Otherwise units would be disbanded right after they were bought.
+						int iCityLoop;
+						for (CvCity* pLoopCity = firstCity(&iCityLoop); pLoopCity != NULL && bOutdated; pLoopCity = nextCity(&iCityLoop))
+						{
+							bOutdated = !pLoopCity->canTrain(pLoopUnit->getUnitType());
+						}
+					}
+					if (bOutdated)
 					{
 						if (gUnitLogLevel > 2)
 							logBBAI("    %S scraps Merc %S", getCivilizationDescription(0), pLoopUnit->getName(0).GetCString());
@@ -19498,6 +19508,7 @@ void CvPlayerAI::AI_doCivics()
 	int iAccumulatedValue2 = 0;
 	int iNumCivicSwitches1 = 0;
 	int iNumCivicSwitches2 = 0;
+	m_bComparingCivics = true; // processCivics() has lasting effects otherwise, for example on slaves and free workers
 	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
 		processCivics(aeOldCivic[iI], -1);
@@ -19601,6 +19612,8 @@ void CvPlayerAI::AI_doCivics()
 		}
 	}
 	
+	m_bComparingCivics = false;
+
 	iThreshold = (iAnarchyLength > 0) ? 1 : 0;
 	
 	if (iAccumulatedValue1 - iOldAccumulatedValue1 >= iAccumulatedValue2 - iOldAccumulatedValue2)

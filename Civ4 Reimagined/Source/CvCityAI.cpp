@@ -919,6 +919,32 @@ void CvCityAI::AI_chooseProduction()
 		}
 	}
 
+	// Civ4 Reimagined: Guards only leave together with a settler if the city has more of them than it needs (see CvUnitAI::AI_guardCity)
+	if (iNumSettlers > 0 && !bFinancialTrouble && iNumAreaCitySites + iNumWaterAreaCitySites > 0)
+	{
+		int iUnescortedSettlers = 0;
+		CLLNode<IDInfo>* pUnitNode = plot()->headUnitNode();
+		while (pUnitNode != NULL)
+		{
+			CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+			pUnitNode = plot()->nextUnitNode(pUnitNode);
+
+			if (pLoopUnit->getOwnerINLINE() == getOwnerINLINE() && pLoopUnit->AI_getUnitAIType() == UNITAI_SETTLE && !pLoopUnit->getGroup()->canDefend())
+			{
+				iUnescortedSettlers++;
+			}
+		}
+
+		if (iUnescortedSettlers > 0 && plot()->plotCount(PUF_canDefendGroupHead, -1, -1, getOwnerINLINE(), NO_TEAM, PUF_isCityAIType) < AI_neededDefenders() + iUnescortedSettlers)
+		{
+			if (AI_chooseUnit(UNITAI_CITY_DEFENSE))
+			{
+				if( gCityLogLevel >= 2 ) logBBAI("      City %S uses missing escort for settler", getName().GetCString());
+				return;
+			}
+		}
+	}
+
 	// K-Mod. Make room for a 'best project'. -1 indicates that we haven't yet calculated the best project.
 	// Well evaluate it soon if we are aiming for a space victory; otherwise we'll just leave it until the end.
 	ProjectTypes eBestProject = NO_PROJECT;
@@ -11924,8 +11950,8 @@ void CvCityAI::AI_buildGovernorChooseProduction()
 								kBuilding.getDomainFreeExperience(kUnit.getDomainType()) > 0)
 							{
 								// This building helps the unit we want
-								// ...so do the building first.
-								pushOrder(ORDER_CONSTRUCT, eBestBuilding);
+								// ...so do the building first. (Civ4 Reimagined: this one, not the best building)
+								pushOrder(ORDER_CONSTRUCT, eExperienceBuilding);
 								return;
 							}
 						}

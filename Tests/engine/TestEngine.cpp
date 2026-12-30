@@ -276,7 +276,12 @@ std::string TestEngine::GameRules::describe() const
 
 void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed, const GameRules& chosenRules)
 {
-	const GameRules rules = getenv("ALL_RULES") ? GameRules::random(atoi(getenv("ALL_RULES"))) : chosenRules;
+	GameRules rules = chosenRules;
+	if (getenv("ALL_RULES"))
+	{
+		rules = GameRules::random(atoi(getenv("ALL_RULES")));
+		rules.options.erase(std::remove(rules.options.begin(), rules.options.end(), GAMEOPTION_ONE_CITY_CHALLENGE), rules.options.end()); // most tests need several cities
+	}
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
 	for (int i = 0; i < MAX_PLAYERS; i++)
