@@ -8530,6 +8530,14 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 			// Use absolute value with unhappy face
 			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_IMPROVEMENT_RADIUS_HAPPINESS", abs(iHappiness), ((iHappiness > 0) ? gDLL->getSymbolID(HAPPY_CHAR) : gDLL->getSymbolID(UNHAPPY_CHAR)), GC.getImprovementInfo((ImprovementTypes)iI).getDescription()));
 		}
+
+		// Culture for the plot of the improvement
+		const int iCulture = GC.getCivicInfo(eCivic).getRadiusImprovementCommerceChanges(iI, COMMERCE_CULTURE);
+		if (iCulture != 0)
+		{
+			szHelpText.append(NEWLINE);
+			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_IMPROVEMENT_PLOT_CULTURE", iCulture, GC.getCommerceInfo(COMMERCE_CULTURE).getChar(), GC.getImprovementInfo((ImprovementTypes)iI).getDescription()));
+		}
 	}
 
 	//	Hurry types
@@ -17641,7 +17649,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	// Civ4 Reimagined
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
-		iSpecialistCommerce += city.getSpecialistCount((SpecialistTypes)iI) * owner.getSpecialistCommerceChange((SpecialistTypes)iI, eCommerceType);
+		iSpecialistCommerce += (city.getSpecialistCount((SpecialistTypes)iI) + city.getFreeSpecialistCount((SpecialistTypes)iI)) * owner.getSpecialistCommerceChange((SpecialistTypes)iI, eCommerceType);
 	}
 
 	if (0 != iSpecialistCommerce)
