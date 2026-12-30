@@ -17606,6 +17606,11 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	{
 		return;
 	}
+	// Civ4 Reimagined: there is nothing to explain, even if the option above is on
+	if (eCommerceType == COMMERCE_ESPIONAGE && GC.getGameINLINE().isOption(GAMEOPTION_NO_ESPIONAGE))
+	{
+		return;
+	}
 	CvCommerceInfo& info = GC.getCommerceInfo(eCommerceType);
 
 	if (NO_PLAYER == city.getOwnerINLINE())

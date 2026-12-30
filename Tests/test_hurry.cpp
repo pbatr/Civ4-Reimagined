@@ -67,3 +67,27 @@ TEST(hurrying_finishes_an_order)
 	for (int i = 0; i < 4; i++)
 		CHECK(hurried[i] > 10);
 }
+
+// At faster speeds, the remaining time was rounded differently than the length of the anger, so that a new colosseum
+// could make another citizen angry.
+TEST(a_colosseum_never_causes_anger_about_hurrying)
+{
+	const BuildingTypes colosseum = type<BuildingTypes>("BUILDING_COLOSSEUM");
+	CHECK(GC.getBuildingInfo(colosseum).getHurryAngerModifier() < 0);
+	for (int speed = 0; speed < GC.getNumGameSpeedInfos(); speed++)
+	{
+		TestEngine::GameRules rules;
+		rules.speed = GC.getGameSpeedInfo((GameSpeedTypes)speed).getType();
+		TestEngine::newGame({"CIVILIZATION_FRANCE"}, "ERA_CLASSICAL", 20, 1, rules);
+		CvCity* city = GET_PLAYER((PlayerTypes)0).initCity(5, 5, true, true);
+		city->setPopulation(10);
+		for (int turns = 1; turns < 100; turns++)
+		{
+			city->changeHurryAngerTimer(turns - city->getHurryAngerTimer());
+			const int before = city->getHurryPercentAnger();
+			city->setNumRealBuilding(colosseum, 1);
+			CHECK_EQUAL(before, city->getHurryPercentAnger());
+			city->setNumRealBuilding(colosseum, 0);
+		}
+	}
+}

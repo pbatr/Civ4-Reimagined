@@ -33,6 +33,8 @@ namespace TestEngine
 
 	// Starts a single player game on a small grassland map with water along one edge, with one player for each civilization.
 	// The first player is human. Discards the previous game.
+	// With ALL_RULES=<number>, every test gets the same random rules. Many tests then fail because they expect the normal rules,
+	// but explanations and forecasts, for example, always have to be right.
 	void newGame(const std::vector<const char*>& civilizations, const char* startEra = "ERA_ANCIENT", int mapSize = 20, int seed = 1,
 		const GameRules& rules = GameRules());
 

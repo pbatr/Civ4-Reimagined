@@ -129,6 +129,8 @@ int HumanPlayer::answerPopup(int answer)
 	const int count = std::max(1, (int)user().buttons.size());
 	if (answer == -1)
 		answer = random(count);
+	if (answer >= count)
+		return count; // the answer before took away some of the buttons
 	const int button = user().buttons.empty() ? 0 : user().buttons.at(answer);
 	PopupReturn result;
 	result.setButtonClicked(button);

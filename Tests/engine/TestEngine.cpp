@@ -274,8 +274,9 @@ std::string TestEngine::GameRules::describe() const
 	return text;
 }
 
-void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed, const GameRules& rules)
+void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed, const GameRules& chosenRules)
 {
+	const GameRules rules = getenv("ALL_RULES") ? GameRules::random(atoi(getenv("ALL_RULES"))) : chosenRules;
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
 	for (int i = 0; i < MAX_PLAYERS; i++)

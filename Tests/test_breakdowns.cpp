@@ -138,8 +138,20 @@ struct CityNumbers
 			values[GC.getYieldInfo((YieldTypes)i).getType()] = city.getYieldRate((YieldTypes)i);
 		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
 			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getBaseCommerceRateTimes100((CommerceTypes)i) * city.getTotalCommerceRateModifier((CommerceTypes)i) / 100;
+		if (GC.getGame().isOption(GAMEOPTION_NO_ESPIONAGE))
+		{
+			values["COMMERCE_CULTURE"] += values["COMMERCE_ESPIONAGE"];
+			values["COMMERCE_ESPIONAGE"] = 0;
+		}
 	}
 };
+
+static TestEngine::GameRules withoutEspionage()
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_NO_ESPIONAGE);
+	return rules;
+}
 
 static bool onlyForSomeProduction(const CvBuildingInfo& info)
 {
@@ -234,10 +246,10 @@ static void compareSpecialist(CvCity& city, SpecialistTypes specialist, std::map
 				= "promised " + std::to_string(value.second.first) + ", got " + std::to_string(value.second.second);
 }
 
-static void checkSpecialists(const char* era, int turns, int seed)
+static void checkSpecialists(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
 {
 	seed += getenv("SEED") ? atoi(getenv("SEED")) : 0;
-	startGame(era, seed);
+	startGame(era, seed, ONE_CONTINENT, rules);
 	playTurns(turns);
 	dice.init(seed);
 	std::map<std::string, std::string> wrong;
@@ -261,10 +273,11 @@ static void checkSpecialists(const char* era, int turns, int seed)
 TEST(specialists_give_what_was_promised_in_an_ancient_game) { checkSpecialists("ERA_ANCIENT", 40, 3); }
 TEST(specialists_give_what_was_promised_in_a_renaissance_game) { checkSpecialists("ERA_RENAISSANCE", 5, 6); }
 TEST(specialists_give_what_was_promised_in_a_modern_game) { checkSpecialists("ERA_MODERN", 3, 12); }
+TEST(specialists_give_what_was_promised_without_espionage) { checkSpecialists("ERA_RENAISSANCE", 5, 6, withoutEspionage()); }
 
-static void checkPredictions(const char* era, int turns, int seed)
+static void checkPredictions(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
 {
-	startGame(era, seed);
+	startGame(era, seed, ONE_CONTINENT, rules);
 	playTurns(turns);
 	dice.init(seed);
 	std::map<std::string, std::string> wrong;
@@ -296,6 +309,7 @@ static void checkPredictions(const char* era, int turns, int seed)
 TEST(buildings_give_what_was_promised_in_an_ancient_game) { checkPredictions("ERA_ANCIENT", 40, 3); }
 TEST(buildings_give_what_was_promised_in_a_renaissance_game) { checkPredictions("ERA_RENAISSANCE", 5, 6); }
 TEST(buildings_give_what_was_promised_in_a_modern_game) { checkPredictions("ERA_MODERN", 3, 12); }
+TEST(buildings_give_what_was_promised_without_espionage) { checkPredictions("ERA_RENAISSANCE", 5, 6, withoutEspionage()); }
 
 // Every bonus for trade routes at the same time. The DLL checks itself that the explanation adds up to the real income.
 TEST(explanations_of_trade_routes_add_up)

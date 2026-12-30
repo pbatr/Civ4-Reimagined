@@ -7204,18 +7204,14 @@ void CvCity::changeHurryAngerModifier(int iChange)
 {
 	if (0 != iChange)
 	{
-		int iRatio = 0;
-
-		if (m_iHurryAngerTimer > 0)
-		{
-			iRatio = (100 * (m_iHurryAngerTimer - 1)) / std::max(1, 100 + getHurryAngerModifier());
-		}
+		const int iOldLength = flatHurryAngerLength();
 
 		m_iHurryAngerModifier += iChange;
 
 		if (m_iHurryAngerTimer > 0)
 		{
-			m_iHurryAngerTimer = (iRatio * std::max(1, 100 + getHurryAngerModifier())) / 100 + 1;
+			// Civ4 Reimagined: with the real lengths, because another way of rounding could make one more citizen angry
+			m_iHurryAngerTimer = (m_iHurryAngerTimer - 1) * flatHurryAngerLength() / iOldLength + 1;
 		}
 	}
 }
@@ -11170,15 +11166,32 @@ int CvCity::getAdditionalCommerceByBuilding(CommerceTypes eIndex, BuildingTypes 
  */
 int CvCity::getAdditionalCommerceTimes100ByBuilding(CommerceTypes eIndex, BuildingTypes eBuilding) const
 {
-	int iExtraRate = getAdditionalBaseCommerceRateByBuilding(eIndex, eBuilding);
-	int iExtraModifier = getAdditionalCommerceRateModifierByBuilding(eIndex, eBuilding);
+	// Civ4 Reimagined: without espionage, it becomes culture, but keeps its own modifiers (like in getCommerceRateTimes100)
+	if (GC.getGameINLINE().isOption(GAMEOPTION_NO_ESPIONAGE))
+	{
+		if (eIndex == COMMERCE_ESPIONAGE)
+		{
+			return 0;
+		}
+		if (eIndex == COMMERCE_CULTURE)
+		{
+			return getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_CULTURE, eBuilding) + getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_ESPIONAGE, eBuilding);
+		}
+	}
+	return getAdditionalCommerceTimes100ByBuildingImpl(eIndex, eBuilding);
+}
+
+int CvCity::getAdditionalCommerceTimes100ByBuildingImpl(CommerceTypes eIndex, BuildingTypes eBuilding) const
+{
+	int iExtraRate = getAdditionalBaseCommerceRateByBuildingImpl(eIndex, eBuilding);
+	int iExtraModifier = getAdditionalCommerceRateModifierByBuildingImpl(eIndex, eBuilding);
 	// Civ4 Reimagined: More culture can also mean more research
 	int iExtraRateTimes100 = 100 * iExtraRate;
 	const int iResearchPerCulture = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
 	if (eIndex == COMMERCE_RESEARCH && iResearchPerCulture != 0)
 	{
 		const int iCultureTimes100 = getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE) / 100;
-		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100ByBuilding(COMMERCE_CULTURE, eBuilding)) / 100 - iCultureTimes100 / 100);
+		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_CULTURE, eBuilding)) / 100 - iCultureTimes100 / 100);
 	}
 	if (iExtraRateTimes100 == 0 && iExtraModifier == 0)
 	{
@@ -11413,13 +11426,30 @@ int CvCity::getAdditionalCommerceBySpecialist(CommerceTypes eIndex, SpecialistTy
  */
 int CvCity::getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
 {
-	int iExtraRateTimes100 = 100 * getAdditionalBaseCommerceRateBySpecialist(eIndex, eSpecialist, iChange);
+	// Civ4 Reimagined: without espionage, it becomes culture, but keeps its own modifiers (like in getCommerceRateTimes100)
+	if (GC.getGameINLINE().isOption(GAMEOPTION_NO_ESPIONAGE))
+	{
+		if (eIndex == COMMERCE_ESPIONAGE)
+		{
+			return 0;
+		}
+		if (eIndex == COMMERCE_CULTURE)
+		{
+			return getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_CULTURE, eSpecialist, iChange) + getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_ESPIONAGE, eSpecialist, iChange);
+		}
+	}
+	return getAdditionalCommerceTimes100BySpecialistImpl(eIndex, eSpecialist, iChange);
+}
+
+int CvCity::getAdditionalCommerceTimes100BySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
+{
+	int iExtraRateTimes100 = 100 * getAdditionalBaseCommerceRateBySpecialistImpl(eIndex, eSpecialist, iChange);
 	// Civ4 Reimagined: More culture can also mean more research
 	const int iResearchPerCulture = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
 	if (eIndex == COMMERCE_RESEARCH && iResearchPerCulture != 0)
 	{
 		const int iCultureTimes100 = getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE) / 100;
-		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100BySpecialist(COMMERCE_CULTURE, eSpecialist, iChange)) / 100 - iCultureTimes100 / 100);
+		iExtraRateTimes100 += iResearchPerCulture * ((iCultureTimes100 + getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_CULTURE, eSpecialist, iChange)) / 100 - iCultureTimes100 / 100);
 	}
 	if (iExtraRateTimes100 == 0)
 	{
