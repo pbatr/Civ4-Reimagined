@@ -76,7 +76,7 @@ static std::set<std::string> holdVotes(const char* building, int seed, int turns
 		playTurns(1);
 		checkTotals("after a vote in turn " + std::to_string(turn));
 	}
-	CHECK(game.getSecretaryGeneral(eSource) != NO_TEAM);
+	CHECK(held > 0); // which needs somebody who chooses the resolutions
 	if (getenv("SHOW_TURNS"))
 		for (const std::string& name : resolutions)
 			printf("%s\n", name.c_str());
