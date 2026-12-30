@@ -125,6 +125,10 @@ template <class T> static void load(T& object, MemoryStream& stream)
 
 void loadGame(SavedGame& saved)
 {
+	// What was selected is deleted
+	TestEngine::userInterface().unit = NULL;
+	TestEngine::userInterface().city = NULL;
+
 	load(GC.getInitCore(), saved.setup);
 	saved.statistics.Rewind();
 	CvEventReporter::getInstance().readStatistics(&saved.statistics);
