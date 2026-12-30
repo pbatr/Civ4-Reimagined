@@ -5162,7 +5162,7 @@ bool CvUnit::pillage()
 		}
 		
 		// Civ4 Reimagined
-		if (GET_PLAYER(pPlot->getOwnerINLINE()).isNoPillage())
+		if (GET_PLAYER(pPlot->getOwnerINLINE()).isNoPillage() && pPlot->getOwnerINLINE() != getOwnerINLINE())
 		{
 			return false;
 		}
@@ -14054,7 +14054,7 @@ bool CvUnit::canCoastalRaidAt(const CvPlot* pPlot, int iX, int iY) const
 
 	if (pTargetPlot->isOwned())
 	{
-		if (pTargetPlot->getOwnerINLINE() == getOwnerINLINE())
+		if (pTargetPlot->getTeam() == getTeam())
 		{
 			return false;
 		}

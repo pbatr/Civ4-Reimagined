@@ -5266,7 +5266,6 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 	CLLNode<IDInfo>* pUnitNode;
 	CvCity* pOldCity;
 	CvCity* pNewCity;
-	CvCity* pWorkingCity;
 	CvUnit* pLoopUnit;
 	CvWString szBuffer;
 	UnitTypes eBestUnit;
@@ -5372,15 +5371,6 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 				}
 
 				updatePlotGroupBonus(false);
-
-				// Civ4 Reimagined
-				pWorkingCity = getWorkingCity();
-				if (pWorkingCity != NULL)
-				{
-					pWorkingCity->updateImprovementsInRadius(); // Civ4 Reimagined
-					pWorkingCity->updateFeatureHappiness();
-					pWorkingCity->updateFeatureCommerce(); // Civ4 Reimagined
-				}
 			}
 
 			pUnitNode = headUnitNode();
@@ -5438,14 +5428,18 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 				}
 
 				updatePlotGroupBonus(true);
+			}
 
-				// Civ4 Reimagined
-				pWorkingCity = getWorkingCity();
-				if (pWorkingCity != NULL)
+			// Civ4 Reimagined: Cities only count the plots of their owner. This also takes away the bonuses of a lost plot.
+			for (iI = 0; iI < NUM_CITY_PLOTS; ++iI)
+			{
+				CvPlot* pLoopPlot = plotCity(getX_INLINE(), getY_INLINE(), iI);
+
+				if (pLoopPlot != NULL && pLoopPlot->getPlotCity() != NULL)
 				{
-					pWorkingCity->updateImprovementsInRadius(); // Civ4 Reimagined
-					pWorkingCity->updateFeatureHappiness();
-					pWorkingCity->updateFeatureCommerce(); // Civ4 Reimagined
+					pLoopPlot->getPlotCity()->updateImprovementsInRadius();
+					pLoopPlot->getPlotCity()->updateFeatureHappiness();
+					pLoopPlot->getPlotCity()->updateFeatureCommerce();
 				}
 			}
 
@@ -6001,6 +5995,26 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 					pLoopCity->updateFeatureHealth();
 					pLoopCity->updateFeatureHappiness();
 					pLoopCity->updateFeatureCommerce(); // Civ4 Reimagined
+				}
+			}
+		}
+
+		// Civ4 Reimagined: an event can create an oasis
+		if (((eOldFeature != NO_FEATURE) && GC.getFeatureInfo(eOldFeature).isAddsFreshWater()) !=
+			  ((getFeatureType() != NO_FEATURE) && GC.getFeatureInfo(getFeatureType()).isAddsFreshWater()))
+		{
+			for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+			{
+				pLoopPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
+
+				if (pLoopPlot != NULL)
+				{
+					pLoopPlot->updateIrrigated();
+
+					if (pLoopPlot->isCity())
+					{
+						pLoopPlot->getPlotCity()->updateFreshWaterHealth();
+					}
 				}
 			}
 		}
@@ -7353,7 +7367,8 @@ void CvPlot::changeCulture(PlayerTypes eIndex, int iChange, bool bUpdate)
 {
 	if (0 != iChange)
 	{
-		setCulture(eIndex, (getCulture(eIndex) + iChange), bUpdate, true);
+		// Civ4 Reimagined: the culture of a plot decays, so events can take more than there is
+		setCulture(eIndex, std::max(0, getCulture(eIndex) + iChange), bUpdate, true);
 	}
 }
 
@@ -9607,7 +9622,7 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 				{
 					pArea->changeYieldRateModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 					// Civ4 Reimagined
-					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 				}
 
 				// Civ4 Reimagined

@@ -8162,6 +8162,10 @@ void CvPlayer::processBuilding(BuildingTypes eBuilding, int iChange, CvArea* pAr
 	changeTradeRoutes(GC.getBuildingInfo(eBuilding).getGlobalTradeRoutes() * iChange);
 	pArea->changeDistanceMaintenanceModifier(getID(), GC.getBuildingInfo(eBuilding).getAreaDistanceMaintenanceModifier() * iChange); // Civ4 Reimagined
 	pArea->changeCorporationMaintenanceModifier(getID(), GC.getBuildingInfo(eBuilding).getAreaCorporationMaintenanceModifier() * iChange); // Civ4 Reimagined
+	if (GC.getBuildingInfo(eBuilding).getAreaDistanceMaintenanceModifier() != 0 || GC.getBuildingInfo(eBuilding).getAreaCorporationMaintenanceModifier() != 0)
+	{
+		updateMaintenance();
+	}
 	if (GC.getBuildingInfo(eBuilding).getAreaHealth() > 0)
 	{
 		pArea->changeBuildingGoodHealth(getID(), (GC.getBuildingInfo(eBuilding).getAreaHealth() * iChange));
@@ -13033,10 +13037,10 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			}
 		}
 
+		// Civ4 Reimagined: before updateMaintenance, because colonies pay more
+		updateColonialCities();
 		updateMaintenance();
 		updateTradeRoutes();
-		// Civ4 Reimagined
-		updateColonialCities();
 		
 		recalculateGoldPerHappinessBonusForNewCapital(); // Civ4 Reimagined
 
@@ -13515,6 +13519,8 @@ void CvPlayer::setAlive(bool bNewValue)
 				}
 			}
 		}
+
+		GC.getGameINLINE().updateMaintenance(); // Civ4 Reimagined: the average era has changed
 
 		GC.getGameINLINE().setScoreDirty(true);
 	}
@@ -14210,6 +14216,8 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 				}
 			}
 		}
+
+		GC.getGameINLINE().updateMaintenance(); // Civ4 Reimagined: colonies are more expensive in later eras
 	}
 }
 
@@ -14247,6 +14255,7 @@ void CvPlayer::setLastStateReligion(ReligionTypes eNewValue)
 		updateReligionHappiness();
 		updateReligionCommerce();
 		updateBuildingCommerce();
+		updateStateReligionTempleCache(); // Civ4 Reimagined
 
 		GC.getGameINLINE().updateSecretaryGeneral();
 
@@ -14540,7 +14549,7 @@ void CvPlayer::changeYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		invalidateYieldRankCache(eIndex);
 		
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -15381,7 +15390,7 @@ void CvPlayer::changeStateReligionBuildingCommerce(CommerceTypes eIndex, int iCh
 		m_aiStateReligionBuildingCommerce[eIndex] = (m_aiStateReligionBuildingCommerce[eIndex] + iChange);
 		FAssert(getStateReligionBuildingCommerce(eIndex) >= 0);
 
-		updateCommerce(eIndex);
+		updateBuildingCommerce(); // Civ4 Reimagined: was updateCommerce, which doesn't count the buildings again
 	}
 }
 
@@ -15789,6 +15798,7 @@ void CvPlayer::changeFreeBuildingCount(BuildingTypes eIndex, int iChange)
 void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iChange)
 {
 	CvCity* pLoopCity;
+	int iFreeBuildingCount;
 	int iOldFreeBuildingCount;
 	int iLoop;
 
@@ -15797,14 +15807,13 @@ void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iC
 
 	if (iChange != 0)
 	{
-		iOldFreeBuildingCount = getFreeBuildingCount(eIndex);
-
-		m_paiFreeBuildingCount[eIndex] = (m_paiFreeBuildingCount[eIndex] + iChange);
-		FAssert(getFreeBuildingCount(eIndex) >= 0);
+		// The area has counted the change already. The count of the player is for buildings that are free everywhere.
+		iFreeBuildingCount = GC.getMapINLINE().getArea(iAreaID)->getFreeBuildingCount(getID(), eIndex);
+		iOldFreeBuildingCount = iFreeBuildingCount - iChange;
 
 		if (iOldFreeBuildingCount == 0)
 		{
-			FAssertMsg(getFreeBuildingCount(eIndex) > 0, "getFreeBuildingCount(eIndex) is expected to be greater than 0");
+			FAssertMsg(iFreeBuildingCount > 0, "iFreeBuildingCount is expected to be greater than 0");
 
 			for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
@@ -15814,7 +15823,7 @@ void CvPlayer::changeAreaFreeBuildings(BuildingTypes eIndex, int iAreaID, int iC
 				}
 			}
 		}
-		else if (getFreeBuildingCount(eIndex) == 0)
+		else if (iFreeBuildingCount == 0)
 		{
 			FAssertMsg(iOldFreeBuildingCount > 0, "iOldFreeBuildingCount is expected to be greater than 0");
 
@@ -28148,6 +28157,11 @@ void CvPlayer::updateBonusRatio(bool bAlwaysUpdate)
 		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			pLoopCity->updateResources();
+
+			if (pLoopCity->getCorporationCount() > 0)
+			{
+				pLoopCity->updateCorporation();
+			}
 
 			if (pLoopCity->isCapital())
 			{

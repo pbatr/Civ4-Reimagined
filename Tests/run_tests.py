@@ -28,7 +28,7 @@ MODES = {
     "normal": [],
     "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
                  f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
-    "fast": ["-O2"],
+    "fast": ["-O2", "-fno-optimize-sibling-calls"], # MemoryStream::compare needs to know who called
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")

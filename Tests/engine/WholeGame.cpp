@@ -100,8 +100,34 @@ struct LoadCounter : CvGame
 	void forget() { clearReplayMessageMap(); m_iNumSessions = 0; }
 };
 
+// Deals and orders are saved with the unused bytes at the end of their data, which have random values.
+template <class T> static void clearUnusedBytes(CLLNode<T>* node, bool T::* last)
+{
+	const CLinkList<T> list;
+	for (; node; node = list.next(node))
+	{
+		char* const begin = (char*)&node->m_data;
+		char* const unused = (char*)&(node->m_data.*last) + sizeof(bool);
+		memset(unused, 0, begin + sizeof(T) - unused);
+	}
+}
+
+static void clearUnusedBytes()
+{
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+	{
+		clearUnusedBytes(deal->headFirstTradesNode(), &TradeData::m_bHidden);
+		clearUnusedBytes(deal->headSecondTradesNode(), &TradeData::m_bHidden);
+	}
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			clearUnusedBytes(city->headOrderQueueNode(), &OrderData::bSave);
+}
+
 void saveGame(SavedGame& saved)
 {
+	clearUnusedBytes();
 	static_cast<LoadCounter&>(static_cast<CvGame&>(GC.getGame())).forget();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		if (GC.getInitCore().getSlotClaim((PlayerTypes)i) == SLOTCLAIM_ASSIGNED)
@@ -242,7 +268,7 @@ void checkTotals(const std::string& when)
 		for (size_t j = 0; j < religions.size(); j++)
 			check(GC.getReligionInfo((ReligionTypes)j).getType(), religions[j], p.getHasReligionCount((ReligionTypes)j));
 		for (size_t j = 0; j < corporations.size(); j++)
-			check(GC.getCorporationInfo((CorporationTypes)j).getType(), corporations[j], p.getHasCorporationCount((CorporationTypes)j));
+			check(GC.getCorporationInfo((CorporationTypes)j).getType(), p.isActiveCorporation((CorporationTypes)j) ? corporations[j] : 0, p.getHasCorporationCount((CorporationTypes)j));
 		for (size_t j = 0; j < unitAIs.size(); j++)
 			check("units with task " + std::to_string(j), unitAIs[j], p.AI_totalUnitAIs((UnitAITypes)j) - p.AI_getNumTrainAIUnits((UnitAITypes)j));
 		for (const CvArea* area = map.firstArea(&loop); area; area = map.nextArea(&loop))
