@@ -3149,6 +3149,7 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 
 
 	std::vector<std::pair<int, UnitTypes> > candidates;
+	std::vector<int> productionMultipliers; // Civ4 Reimagined: of the candidates. 0 means that the resource is missing.
 	int iBestBaseValue = 0;
 
 	for (int i = 0; i < GC.getNumUnitClassInfos(); i++)
@@ -3176,8 +3177,32 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 				iValue *= 3;
 				iValue /= 2;
 			}
+			// Civ4 Reimagined
+			int iProductionMultiplier = getUnitProductionMultiplier(eLoopUnit);
+			if (iProductionMultiplier == 0)
+			{
+				for (HurryTypes eHurry = (HurryTypes)0; eHurry < GC.getNumHurryInfos(); eHurry=(HurryTypes)(eHurry+1))
+				{
+					if (GET_PLAYER(getOwnerINLINE()).canHurry(eHurry))
+					{
+						const CvHurryInfo& kHurryInfo = GC.getHurryInfo(eHurry);
+						if (kHurryInfo.getGoldPerProduction() > 0 && kHurryInfo.isUnits())
+						{
+							int iHurryGold = getHurryGold(eHurry, getHurryCost(false, eLoopUnit, false));
+							if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).getGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
+							{
+								iProductionMultiplier = 100;
+								break;
+							}
+						}
+					}
+				}
+			}
+
 			candidates.push_back(std::make_pair(iValue, eLoopUnit));
-			if (iValue > iBestBaseValue)
+			productionMultipliers.push_back(iProductionMultiplier);
+			// Civ4 Reimagined: units that we can't build because of a missing resource must not exclude weaker ones that we can build
+			if (iValue > iBestBaseValue && iProductionMultiplier > 0)
 				iBestBaseValue = iValue;
 		}
 	}
@@ -3363,29 +3388,7 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 		// K-Mod. The number of turns is usually not so important. What's important is how much it is going to cost us to build this unit.
 		int iProductionNeeded = getProductionNeeded(eLoopUnit) - getUnitProduction(eLoopUnit);
 		int iProductionModifier = getBaseYieldRateModifier(YIELD_PRODUCTION, getProductionModifier(eLoopUnit)); // note: this is a 'multiplier' rather than modifier.
-		int iProductionMultiplier = getUnitProductionMultiplier(eLoopUnit); // Civ4 Reimagined
-		
-		// Civ4 Reimagined
-		if (iProductionMultiplier == 0)
-		{
-			for (HurryTypes i = (HurryTypes)0; i < GC.getNumHurryInfos(); i=(HurryTypes)(i+1))
-			{
-				if (GET_PLAYER(getOwnerINLINE()).canHurry(i))
-				{
-					const CvHurryInfo& kHurryInfo = GC.getHurryInfo(i);
-					if (kHurryInfo.getGoldPerProduction() > 0 && kHurryInfo.isUnits())
-					{
-						int iHurryGold = getHurryGold(i, getHurryCost(false, eLoopUnit, false));
-						if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).getGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
-						{
-							iProductionMultiplier = 100;
-							break;
-						}
-					}
-				}
-			}
-		}
-		
+		int iProductionMultiplier = productionMultipliers[i]; // Civ4 Reimagined
 		
 		// Civ4 Reimagined: Added iProductionMultiplier
 		// 64 bits, because a strong unit in a productive city doesn't fit into an int

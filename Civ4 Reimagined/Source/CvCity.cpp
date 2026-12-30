@@ -1913,7 +1913,8 @@ UnitTypes CvCity::allUpgradesAvailable(UnitTypes eUnit, int iUpgradeCount) const
 			return eUpgradeUnit;
 		}
 
-		if (canTrain(eUnit, false, false, false, true))
+		// Civ4 Reimagined: Mercenaries can be hired without the resource of the unit. We can still build the older unit then.
+		if (canTrain(eUnit, false, false, false, true) && getUnitProductionMultiplier(eUnit) > 0)
 		{
 			return eUnit;
 		}
