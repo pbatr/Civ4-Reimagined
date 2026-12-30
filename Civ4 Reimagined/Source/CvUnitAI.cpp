@@ -22722,7 +22722,7 @@ bool CvUnitAI::AI_exploreAir()
 int CvUnitAI::AI_exploreAirPlotValue( CvPlot* pPlot )
 {
 	int iValue = 0;
-	if (pPlot->isVisible(getTeam(), false))
+	if (!pPlot->isVisible(getTeam(), false)) // Civ4 Reimagined: was the other way around
 	{
 		iValue++;
 
@@ -22773,7 +22773,7 @@ bool CvUnitAI::AI_exploreAir2()
 						for (int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
 						{
 							DirectionTypes eDirection = (DirectionTypes) iI;
-							CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), eDirection);
+							CvPlot* pAdjacentPlot = plotDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), eDirection); // Civ4 Reimagined: not next to the airplane
 							if (pAdjacentPlot != NULL)
 							{
 								if( !pAdjacentPlot->isVisible(getTeam(),false) )
