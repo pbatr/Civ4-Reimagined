@@ -16,6 +16,7 @@ import autolog
 import time
 import BugCore
 import BugUtil
+import PlayerUtil
 import TradeUtil
 
 OPEN_LOG_EVENT_ID = CvUtil.getNewEventID("Autolog.OpenLog")
@@ -382,31 +383,31 @@ class AutoLogEvent(AbstractAutoLogEvent):
 
 		if AutologOpt.isLogCityWhipStatus():
 			iPlayer = gc.getActivePlayer()
-			for i in range(0, iPlayer.getNumCities(), 1):
-				iCity = iPlayer.getCity(i)
+			for iCity in PlayerUtil.playerCities(iPlayer):
+				i = iCity.getID()
 				iCurrentWhipCounter = iCity.getHurryAngerTimer()
 				iCurrentConstrictCounter = iCity.getConscriptAngerTimer()
 #				if iCurrentWhipCounter != 0: iCurrentWhipCounter += 1  # onBeginPlayerTurn fires after whip counter has decreased by 1
 
-#				message = "Whip Testing: %s, current(%i), prior(%i), flat(%i)" % (iCity.getName(), iCurrentWhipCounter, self.CityWhipCounter[i], iCity.flatHurryAngerLength())
+#				message = "Whip Testing: %s, current(%i), prior(%i), flat(%i)" % (iCity.getName(), iCurrentWhipCounter, self.CityWhipCounter.get(i, 0), iCity.flatHurryAngerLength())
 #				Logger.writeLog(message)
 
-				if iCurrentWhipCounter > self.CityWhipCounter[i]:
+				if iCurrentWhipCounter > self.CityWhipCounter.get(i, 0):
 					message = BugUtil.getText("TXT_KEY_AUTOLOG_WHIP_APPLIED", (iCity.getName(), ))
 					Logger.writeLog(message, vColor="Red")
 
-				if iCurrentConstrictCounter > self.CityConscriptCounter[i]:
+				if iCurrentConstrictCounter > self.CityConscriptCounter.get(i, 0):
 					message = BugUtil.getText("TXT_KEY_AUTOLOG_CONSCRIPT", (gc.getUnitInfo(iCity.getConscriptUnit()).getDescription(), iCity.getName()))
 					Logger.writeLog(message, vColor="Red")
 
-				if (self.CityWhipCounter[i] != 0
-				and iCurrentWhipCounter < self.CityWhipCounter[i]
+				if (self.CityWhipCounter.get(i, 0) != 0
+				and iCurrentWhipCounter < self.CityWhipCounter.get(i, 0)
 				and iCurrentWhipCounter % iCity.flatHurryAngerLength() == 0):
 					message = BugUtil.getText("TXT_KEY_AUTOLOG_WHIP_ANGER_DECREASED", (iCity.getName(), ))
 					Logger.writeLog(message, vColor="DarkRed")
 
-				if (self.CityConscriptCounter[i] != 0
-				and iCurrentConstrictCounter < self.CityConscriptCounter[i]
+				if (self.CityConscriptCounter.get(i, 0) != 0
+				and iCurrentConstrictCounter < self.CityConscriptCounter.get(i, 0)
 				and iCurrentConstrictCounter % iCity.flatConscriptAngerLength() == 0):
 					message = BugUtil.getText("TXT_KEY_AUTOLOG_DRAFT_ANGER_DECREASED", (iCity.getName(), ))
 					Logger.writeLog(message, vColor="DarkRed")
@@ -1410,14 +1411,14 @@ class AutoLogEvent(AbstractAutoLogEvent):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
 
 		self.CIVAttitude = [""] * ziMaxCiv * ziMaxCiv
-		self.CIVCivics = [0] * ziMaxCiv * 5
+		self.CIVCivics = [0] * ziMaxCiv * gc.getNumCivicOptionInfos() # Civ4 Reimagined: was 5
 		self.CIVReligion = [-1] * ziMaxCiv
-		self.CityWhipCounter = [0] * 1000
-		self.CityConscriptCounter = [0] * 1000
+		self.CityWhipCounter = {}
+		self.CityConscriptCounter = {}
 
 	def storeStuff(self):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
-		if (not self.CIVReligion):
+		if (not self.CIVReligion or len(self.CIVReligion) != ziMaxCiv): # Civ4 Reimagined: there are more players as soon as a colony is independent
 			self.initStuff()
 
 		# store civ state religion
@@ -1436,8 +1437,8 @@ class AutoLogEvent(AbstractAutoLogEvent):
 		# store the civ's civics
 		for iCiv in range(0, ziMaxCiv, 1):
 			if PyPlayer(iCiv).isAlive():
-				for iCivic in range(0, 5, 1):
-					zKey = 5 * iCiv + iCivic
+				for iCivic in range(gc.getNumCivicOptionInfos()):
+					zKey = gc.getNumCivicOptionInfos() * iCiv + iCivic
 					self.CIVCivics[zKey] = gc.getPlayer(iCiv).getCivics(iCivic)
 
 		return 0
@@ -1445,14 +1446,14 @@ class AutoLogEvent(AbstractAutoLogEvent):
 	def storeWhip(self):
 		# store the city whip counter
 		iPlayer = gc.getActivePlayer()
-		for i in range(0, iPlayer.getNumCities(), 1):
-			iCity = iPlayer.getCity(i)
+		for iCity in PlayerUtil.playerCities(iPlayer):
+			i = iCity.getID()
 			self.CityWhipCounter[i] = iCity.getHurryAngerTimer()
 			self.CityConscriptCounter[i] = iCity.getConscriptAngerTimer()
 
 	def checkStuff(self):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
-		if (not self.CIVReligion):
+		if (not self.CIVReligion or len(self.CIVReligion) != ziMaxCiv): # Civ4 Reimagined: there are more players as soon as a colony is independent
 			self.storeStuff()
 
 		# check if civ state religion has changed
@@ -1500,8 +1501,8 @@ class AutoLogEvent(AbstractAutoLogEvent):
 				zsCiv = gc.getPlayer(iCiv).getName() + "(" + gc.getPlayer(iCiv).getCivilizationShortDescription(0) + ")"
 				if (PyPlayer(iCiv).isAlive()
 				and gc.getTeam(gc.getPlayer(iCiv).getTeam()).isHasMet(gc.getActivePlayer().getTeam())):
-					for iCivic in range(0, 5, 1):
-						zKey = 5 * iCiv + iCivic
+					for iCivic in range(gc.getNumCivicOptionInfos()):
+						zKey = gc.getNumCivicOptionInfos() * iCiv + iCivic
 						if (self.CIVCivics[zKey] != gc.getPlayer(iCiv).getCivics(iCivic)):
 							zsOldCiv = gc.getCivicInfo(self.CIVCivics[zKey]).getDescription()
 							zsNewCiv = gc.getCivicInfo(gc.getPlayer(iCiv).getCivics(iCivic)).getDescription()
@@ -1511,7 +1512,7 @@ class AutoLogEvent(AbstractAutoLogEvent):
 
 	def dumpStuff(self):
 		ziMaxCiv = gc.getGame().countCivPlayersEverAlive()
-		if (not self.CIVReligion):
+		if (not self.CIVReligion or len(self.CIVReligion) != ziMaxCiv): # Civ4 Reimagined: there are more players as soon as a colony is independent
 			self.storeStuff()
 		
 		Logger.writeLog("")
@@ -1546,8 +1547,8 @@ class AutoLogEvent(AbstractAutoLogEvent):
 		# dump civ's civics
 		for iCiv in range(0, ziMaxCiv, 1):
 			zsCiv = gc.getPlayer(iCiv).getCivilizationShortDescription(0)
-			for iCivic in range(0, 5, 1):
-				zKey = 5 * iCiv + iCivic
+			for iCivic in range(gc.getNumCivicOptionInfos()):
+				zKey = gc.getNumCivicOptionInfos() * iCiv + iCivic
 				zsOldCiv = gc.getCivicInfo(self.CIVCivics[zKey]).getDescription()
 				zsNewCiv = gc.getCivicInfo(gc.getPlayer(iCiv).getCivics(iCivic)).getDescription()
 				message = "Civics, %s, %s, %s" % (zsCiv, zsOldCiv, zsNewCiv)
@@ -1558,9 +1559,9 @@ class AutoLogEvent(AbstractAutoLogEvent):
 
 		# dump the city whip counter
 		iPlayer = gc.getActivePlayer()
-		for i in range(0, iPlayer.getNumCities(), 1):
-			iCity = iPlayer.getCity(i)
-			message = "Whip Counter, %s, %s, %s" % (iCity.getName(), self.CityWhipCounter[i], iCity.getHurryAngerTimer())
+		for iCity in PlayerUtil.playerCities(iPlayer):
+			i = iCity.getID()
+			message = "Whip Counter, %s, %s, %s" % (iCity.getName(), self.CityWhipCounter.get(i, 0), iCity.getHurryAngerTimer())
 			Logger.writeLog(message)
 
 		Logger.writeLog("")

@@ -15,7 +15,7 @@ import TradeUtil
 gc = CyGlobalContext()
 
 # Types
-NUM_TYPES = 11
+NUM_TYPES = 12
 (
 	WORKED_TILES,
 	CITY_TILES,
@@ -28,6 +28,7 @@ NUM_TYPES = 11
 	BUILDINGS,
 	CORPORATIONS,
 	SPECIALISTS,
+	OTHER, # Civ4 Reimagined: from civics, unique powers and so on
 	
 	# Hold the percents, not the actual yield values
 	BASE_MODIFIER,
@@ -54,6 +55,7 @@ LABEL_KEYS = ("TXT_KEY_CONCEPT_WORKED_TILES",
 			  "TXT_KEY_CONCEPT_BUILDINGS",
 			  "TXT_KEY_CONCEPT_CORPORATIONS",
 			  "TXT_KEY_CONCEPT_SPECIALISTS",
+			  "TXT_KEY_UNIT_GROUPER_ORDER_GROUP_OTHER",
 			  "TXT_KEY_CONCEPT_BASE_MODIFIER",
 			  "TXT_KEY_CONCEPT_PRODUCTION_MODIFIER")
 
@@ -115,6 +117,7 @@ class Tracker:
 		self.calculateTiles(pCity)
 		self.calculateSpecialists(pCity)
 		self.calculateCorporations(pCity)
+		self.calculateOther(pCity)
 		self.calculateModifiers(pCity)
 	
 	def calculateTiles(self, pCity):
@@ -161,6 +164,17 @@ class Tracker:
 	def addCorporation(self, eYield, iValue):
 		self._addYield(eYield, CORPORATIONS, iValue)
 	
+	def calculateOther(self, pCity):
+		"""Civ4 Reimagined: Calculates what's missing to the yields that the city really has."""
+		for eYield in range(YieldTypes.NUM_YIELD_TYPES):
+			iTrade = self.getYield(eYield, DOMESTIC_TRADE) + self.getYield(eYield, FOREIGN_TRADE)
+			if TradeUtil.isFractionalTrade():
+				iTrade //= 100
+			iKnown = self.getYield(eYield, WORKED_TILES) + iTrade
+			for eType in (BUILDINGS, CORPORATIONS, SPECIALISTS):
+				iKnown += self.getYield(eYield, eType)
+			self._addYield(eYield, OTHER, pCity.getBaseYieldRate(eYield) - iKnown)
+	
 	def calculateModifiers(self, pCity):
 		for eYield in range(YieldTypes.NUM_YIELD_TYPES):
 			iValue = pCity.getBaseYieldRateModifier(eYield, 0) - 100
@@ -189,8 +203,8 @@ class Tracker:
 			iValue //= 100
 		iTotal += iValue
 		
-		# Buildings, Corporations, Specialists
-		for eType in (BUILDINGS, CORPORATIONS, SPECIALISTS):
+		# Buildings, Corporations, Specialists, Other
+		for eType in (BUILDINGS, CORPORATIONS, SPECIALISTS, OTHER):
 			iValue = self.getYield(eYield, eType)
 			if iValue != 0:
 				iTotal += iValue

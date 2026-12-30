@@ -399,6 +399,7 @@ public:
 	void updateYield();
 	// int calculateMaxYield(YieldTypes eYield) const; // disabled by K-Mod
 	int getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade) const;
+	int calculateYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, PlayerTypes ePlayer, bool bWithUpgrade) const; // Civ4 Reimagined
 
 	int calculateAdjacencyBonus(YieldTypes eYield, ImprovementTypes eImprovement, int iNeededAdjacentImprovements) const; // Civ4 Reimagined
 

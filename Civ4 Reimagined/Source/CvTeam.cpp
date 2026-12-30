@@ -461,7 +461,7 @@ void CvTeam::addTeam(TeamTypes eTeam)
 	CvWString szBuffer;
 	bool bValid;
 	int iLoop;
-	int iI, iJ;
+	int iI;
 	int iOriginalTeamSize = getNumMembers();// K-Mod
 
 	FAssert(eTeam != NO_TEAM);
@@ -491,6 +491,10 @@ void CvTeam::addTeam(TeamTypes eTeam)
 
 	shareItems(eTeam);
 	GET_TEAM(eTeam).shareItems(getID());
+
+	// Civ4 Reimagined: after both teams have got the technologies of the other one
+	shareUniquePowers(eTeam);
+	GET_TEAM(eTeam).shareUniquePowers(getID());
 
 	for (iI = 0; iI < MAX_TEAMS; iI++)
 	{
@@ -647,11 +651,45 @@ void CvTeam::addTeam(TeamTypes eTeam)
 	//GET_TEAM(eTeam).shareCounters(getID());
 	// K-Mod note: eTeam is not going to be used after we've finished this merge, so the sharing does not need to be two-way.
 
+	// Civ4 Reimagined: The sight of both teams can't simply be added, because both may see the same city of a vassal or by espionage.
+	GC.getMapINLINE().updateSight(false);
+
+	// Civ4 Reimagined: The vassals of the other team are ours already. They would lose their capitulation if they were freed when that team dies.
+	for (iI = 0; iI < MAX_TEAMS; iI++)
+	{
+		if (GET_TEAM((TeamTypes)iI).isVassal(getID()))
+		{
+			GET_TEAM((TeamTypes)iI).m_abVassal[eTeam] = false;
+		}
+	}
+
 	for (iI = 0; iI < MAX_PLAYERS; iI++)
 	{
 		if (GET_PLAYER((PlayerTypes)iI).getTeam() == eTeam)
 		{
 			GET_PLAYER((PlayerTypes)iI).setTeam(getID());
+		}
+	}
+
+	GC.getMapINLINE().updateSight(true); // Civ4 Reimagined
+
+	// Civ4 Reimagined: units in the land of their new partners aren't outside anymore
+	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
+
+		if (kLoopPlayer.isAlive())
+		{
+			int iOutsideUnits = 0;
+			for (CvUnit* pLoopUnit = kLoopPlayer.firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = kLoopPlayer.nextUnit(&iLoop))
+			{
+				const TeamTypes ePlotTeam = pLoopUnit->plot()->getTeam();
+				if (ePlotTeam != pLoopUnit->getTeam() && (ePlotTeam == NO_TEAM || !GET_TEAM(ePlotTeam).isVassal(pLoopUnit->getTeam())) && !pLoopUnit->isNoUpkeep())
+				{
+					iOutsideUnits++;
+				}
+			}
+			kLoopPlayer.changeNumOutsideUnits(iOutsideUnits - kLoopPlayer.getNumOutsideUnits());
 		}
 	}
 
@@ -726,13 +764,6 @@ void CvTeam::addTeam(TeamTypes eTeam)
 	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 	{
 		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
-
-		pLoopPlot->changeVisibilityCount(getID(), pLoopPlot->getVisibilityCount(eTeam), NO_INVISIBLE, false);
-
-		for (iJ = 0; iJ < GC.getNumInvisibleInfos(); iJ++)
-		{
-			pLoopPlot->changeInvisibleVisibilityCount(getID(), ((InvisibleTypes)iJ), pLoopPlot->getInvisibleVisibilityCount(eTeam, ((InvisibleTypes)iJ)));
-		}
 
 		if (pLoopPlot->isRevealed(eTeam, false))
 		{
@@ -850,6 +881,36 @@ void CvTeam::shareItems(TeamTypes eTeam)
 				GET_PLAYER((PlayerTypes)iI).AI_updateBonusValue();
 			}
 		}
+	}
+}
+
+// Civ4 Reimagined: gives this team the unique powers that the players of the other team have stored in their team
+void CvTeam::shareUniquePowers(TeamTypes eTeam)
+{
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+
+		if (kPlayer.isAlive() && kPlayer.getTeam() == eTeam)
+		{
+			if (kPlayer.isConscriptInfidels()) // Ottomans
+			{
+				changeNoConscriptUnhappinessCount(1);
+			}
+
+			if (kPlayer.isAlwaysFreshWater()) // Maya
+			{
+				changeIgnoreIrrigationCount(1);
+				changeIrrigationCount(1);
+			}
+		}
+	}
+
+	// Netherlands
+	const int iPlantationBonus = GET_TEAM(eTeam).getAdditionalBonus((BonusTypes)GC.getInfoTypeForString("BONUS_SPICES"));
+	if (iPlantationBonus > getAdditionalBonus((BonusTypes)GC.getInfoTypeForString("BONUS_SPICES")))
+	{
+		setAdditionalPlantationBonus(iPlantationBonus);
 	}
 }
 
@@ -4301,7 +4362,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 {
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	FAssertMsg(eIndex < MAX_TEAMS, "eIndex is expected to be within maximum bounds (invalid Index)");
-	FAssertMsg(!bNewValue || !GET_TEAM(eIndex).isAVassal(), "can't become a vassal of a vassal")
+	FAssertMsg(!bNewValue || !GET_TEAM(eIndex).isAVassal(), "can't become a vassal of a vassal");
 
 	if (isVassal(eIndex) != bNewValue)
 	{
@@ -7010,6 +7071,7 @@ void CvTeam::processTech(TechTypes eTech, int iChange)
 				break;
 			case 3:
 				iEraValue = 100 * GC.getDefineINT("TARGET_POPULATION_RENAISSANCE") / 12;
+				break;
 			case 4:
 				iEraValue = 100 * GC.getDefineINT("TARGET_POPULATION_INDUSTRIAL") / 14;
 				break;

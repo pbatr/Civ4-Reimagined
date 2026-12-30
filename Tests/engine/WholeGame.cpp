@@ -1,5 +1,6 @@
 #include "WholeGame.h"
 #include "CvEventReporter.h"
+#include "CvGameTextMgr.h"
 #include "CvMapGenerator.h"
 
 static bool isIsland(int x, int y)
@@ -25,6 +26,30 @@ static void createIslands()
 	}
 }
 
+// In the game, the map script does this, because the data of these features says that they never appear by chance.
+static void addForests()
+{
+	CvMap& map = GC.getMap();
+	CvRandom& random = GC.getGame().getMapRand();
+	const FeatureTypes forest = type<FeatureTypes>("FEATURE_FOREST"), jungle = type<FeatureTypes>("FEATURE_JUNGLE");
+	const TerrainTypes grass = type<TerrainTypes>("TERRAIN_GRASS"), tundra = type<TerrainTypes>("TERRAIN_TUNDRA");
+	const int size = 4, columns = map.getGridWidth() / size + 1; // Some regions have many trees, others almost none.
+	std::vector<int> percent;
+	for (int i = 0; i < columns * (map.getGridHeight() / size + 1); i++)
+		percent.push_back(random.get(75, "trees"));
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		CvPlot* plot = map.plotByIndex(i);
+		if ((int)random.get(100, "tree") >= percent[plot->getY() / size * columns + plot->getX() / size])
+			continue;
+		const bool equator = abs(plot->getY() - map.getGridHeight() / 2) < map.getGridHeight() / 5;
+		if (equator && plot->getTerrainType() == grass && plot->canHaveFeature(jungle))
+			plot->setFeatureType(jungle);
+		else if (plot->canHaveFeature(forest))
+			plot->setFeatureType(forest, plot->getTerrainType() == tundra ? 2 : random.get(2, "kind of forest"));
+	}
+}
+
 static void createMap(MapKind mapKind)
 {
 	CvMap& map = GC.getMap();
@@ -47,27 +72,36 @@ static void createMap(MapKind mapKind)
 	generator.addRivers();
 	generator.addLakes();
 	generator.addFeatures();
+	addForests();
 	generator.addBonuses();
 	generator.addGoodies();
 	GC.getGame().setFinalInitialized(true);
 }
 
-void startGame(const char* startEra, int seed, MapKind mapKind)
+void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
 {
 	std::vector<const char*> playable, civilizations;
 	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
 		if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable())
 			playable.push_back(GC.getCivilizationInfo((CivilizationTypes)i).getType());
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < players; i++)
 		civilizations.push_back(playable[(seed * 4 + i) % playable.size()]);
 
-	TestEngine::newGame(civilizations, startEra, 28, seed);
+	int columns = 1; // Everyone starts in the middle of a square of 14 x 14 plots.
+	while (columns * columns < players)
+		columns++;
+	TestEngine::newGame(civilizations, startEra, 14 * columns, seed, rules);
 	createMap(mapKind);
-	const int starts[][2] = {{6, 6}, {20, 6}, {6, 20}, {20, 20}};
-	for (int i = 0; i < 4; i++)
-		GET_PLAYER((PlayerTypes)i).setStartingPlot(GC.getMap().plot(starts[i][0], starts[i][1]), true);
+	for (int i = 0; i < players; i++)
+		GET_PLAYER((PlayerTypes)i).setStartingPlot(GC.getMap().plot(6 + i % columns * 14, 6 + i / columns * 14), true);
 	GC.getGame().setAIAutoPlay(10000);
 	GC.getGame().setInitialItems();
+	GC.getGame().initScoreCalculation();
+}
+
+void startGame(const char* startEra, int seed, MapKind mapKind, const TestEngine::GameRules& rules)
+{
+	startCrowdedGame(startEra, seed, 4, mapKind, rules);
 }
 
 void playTurns(int turns)
@@ -100,8 +134,34 @@ struct LoadCounter : CvGame
 	void forget() { clearReplayMessageMap(); m_iNumSessions = 0; }
 };
 
+// Deals and orders are saved with the unused bytes at the end of their data, which have random values.
+template <class T> static void clearUnusedBytes(CLLNode<T>* node, bool T::* last)
+{
+	const CLinkList<T> list;
+	for (; node; node = list.next(node))
+	{
+		char* const begin = (char*)&node->m_data;
+		char* const unused = (char*)&(node->m_data.*last) + sizeof(bool);
+		memset(unused, 0, begin + sizeof(T) - unused);
+	}
+}
+
+static void clearUnusedBytes()
+{
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+	{
+		clearUnusedBytes(deal->headFirstTradesNode(), &TradeData::m_bHidden);
+		clearUnusedBytes(deal->headSecondTradesNode(), &TradeData::m_bHidden);
+	}
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			clearUnusedBytes(city->headOrderQueueNode(), &OrderData::bSave);
+}
+
 void saveGame(SavedGame& saved)
 {
+	clearUnusedBytes();
 	static_cast<LoadCounter&>(static_cast<CvGame&>(GC.getGame())).forget();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		if (GC.getInitCore().getSlotClaim((PlayerTypes)i) == SLOTCLAIM_ASSIGNED)
@@ -242,7 +302,7 @@ void checkTotals(const std::string& when)
 		for (size_t j = 0; j < religions.size(); j++)
 			check(GC.getReligionInfo((ReligionTypes)j).getType(), religions[j], p.getHasReligionCount((ReligionTypes)j));
 		for (size_t j = 0; j < corporations.size(); j++)
-			check(GC.getCorporationInfo((CorporationTypes)j).getType(), corporations[j], p.getHasCorporationCount((CorporationTypes)j));
+			check(GC.getCorporationInfo((CorporationTypes)j).getType(), p.isActiveCorporation((CorporationTypes)j) ? corporations[j] : 0, p.getHasCorporationCount((CorporationTypes)j));
 		for (size_t j = 0; j < unitAIs.size(); j++)
 			check("units with task " + std::to_string(j), unitAIs[j], p.AI_totalUnitAIs((UnitAITypes)j) - p.AI_getNumTrainAIUnits((UnitAITypes)j));
 		for (const CvArea* area = map.firstArea(&loop); area; area = map.nextArea(&loop))
@@ -272,5 +332,69 @@ void calculateCityRanks()
 			for (int j = 0; j < NUM_COMMERCE_TYPES; j++)
 				c->findCommerceRateRank((CommerceTypes)j);
 		}
+	}
+}
+
+static void explainCity(CvCity& city)
+{
+	CvGameTextMgr& t = GAMETEXT;
+	CvWStringBuffer text;
+	t.setGoodHealthHelp(text, city);
+	t.setBadHealthHelp(text, city);
+	t.setHappyHelp(text, city);
+	t.setAngerHelp(text, city);
+	t.setProductionHelp(text, city);
+	t.parseGreatPeopleHelp(text, city);
+	t.parseFreeSpecialistHelp(text, city);
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		t.setYieldHelp(text, city, (YieldTypes)i);
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		t.setCommerceHelp(text, city, (CommerceTypes)i);
+	for (int i = 0; i < city.getTradeRoutes(); i++)
+		t.setTradeRouteHelp(text, i, &city);
+	for (int i = 0; i < GC.getNumReligionInfos(); i++)
+		t.setReligionHelpCity(text, (ReligionTypes)i, &city, true, true);
+	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+		t.setCorporationHelpCity(text, (CorporationTypes)i, &city, true, true);
+}
+
+static void explainEspionage(PlayerTypes target)
+{
+	CvWStringBuffer text;
+	const CvPlayer& us = GET_PLAYER(GC.getGame().getActivePlayer());
+	int loop;
+	for (CvCity* city = GET_PLAYER(target).firstCity(&loop); city; city = GET_PLAYER(target).nextCity(&loop))
+		for (int i = 0; i < GC.getNumEspionageMissionInfos(); i++)
+		{
+			const EspionageMissionTypes mission = (EspionageMissionTypes)i;
+			const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo(mission);
+			const int choices = info.getBuyTechCostFactor() > 0 ? GC.getNumTechInfos() : info.getSwitchCivicCostFactor() > 0 ? GC.getNumCivicInfos()
+				: info.getSwitchReligionCostFactor() > 0 ? GC.getNumReligionInfos() : info.getDestroyBuildingCostFactor() > 0 ? GC.getNumBuildingInfos()
+				: info.getDestroyUnitCostFactor() > 0 || info.getBuyUnitCostFactor() > 0 ? GC.getNumSpecialistInfos() : info.getDestroyProjectCostFactor() > 0 ? GC.getNumProjectInfos() : 1;
+			for (int choice = 0; choice < choices; choice++)
+				if (us.canDoEspionageMission(mission, target, city->plot(), choice, NULL))
+					GAMETEXT.setEspionageCostHelp(text, mission, target, city->plot(), choice, NULL);
+		}
+}
+
+void showExplanations()
+{
+	CvWStringBuffer text;
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		CvPlayer& p = GET_PLAYER((PlayerTypes)i);
+		if (!p.isAlive())
+			continue;
+		int loop;
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+			explainCity(*city);
+		if (p.getTeam() != GC.getGame().getActiveTeam())
+			explainEspionage(p.getID());
+		GAMETEXT.buildFinanceInflationString(text, p.getID());
+		GAMETEXT.buildFinanceUnitCostString(text, p.getID());
+		GAMETEXT.buildFinanceAwaySupplyString(text, p.getID());
+		GAMETEXT.buildFinanceCityMaintString(text, p.getID());
+		GAMETEXT.buildFinanceCivicUpkeepString(text, p.getID());
+		GAMETEXT.buildFinanceForeignIncomeString(text, p.getID());
 	}
 }

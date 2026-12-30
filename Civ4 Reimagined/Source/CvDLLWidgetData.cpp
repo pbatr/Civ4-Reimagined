@@ -2350,6 +2350,13 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 							szBuffer.append(gDLL->getText("TXT_KEY_ACTION_CORPORATION_NOT_ACTIVE", GC.getCorporationInfo(eCorporation).getTextKeyWide(), GET_PLAYER(pMissionCity->getOwnerINLINE()).getCivilizationAdjective()));
 						}
 
+						// Civ4 Reimagined
+						if (GC.getCorporationInfo(eCorporation).isCoastal() && !pMissionCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+						{
+							szBuffer.append(NEWLINE);
+							szBuffer.append(gDLL->getText("TXT_KEY_ACTION_CORPORATION_NEEDS_COAST", GC.getCorporationInfo(eCorporation).getTextKeyWide()));
+						}
+
 						CorporationTypes eCompetition = NO_CORPORATION;
 						for (int iCorporation = 0; iCorporation < GC.getNumCorporationInfos(); ++iCorporation)
 						{
@@ -2670,35 +2677,16 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 				eRoute = ((RouteTypes)(GC.getBuildInfo(eBuild).getRoute()));
 				eBonus = pMissionPlot->getBonusType(pHeadSelectedUnit->getTeam());
 
+				// Civ4 Reimagined: exactly what changes, including railroads, rivers and removed improvements
+				const PlayerTypes eYieldPlayer = (pMissionPlot->getOwnerINLINE() != NO_PLAYER) ? pMissionPlot->getOwnerINLINE() : pHeadSelectedUnit->getOwnerINLINE();
+
 				for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
 				{
-					iYield = 0;
-
-					if (eImprovement != NO_IMPROVEMENT)
-					{
-						iYield += pMissionPlot->calculateImprovementYieldChange(eImprovement, ((YieldTypes)iI), pHeadSelectedUnit->getOwnerINLINE());
-						if (pMissionPlot->getImprovementType() != NO_IMPROVEMENT)
-						{
-							iYield -= pMissionPlot->calculateImprovementYieldChange(pMissionPlot->getImprovementType(), ((YieldTypes)iI), pHeadSelectedUnit->getOwnerINLINE());
-						}
-					}
-
-					if (NO_FEATURE != pMissionPlot->getFeatureType())
-					{
-						if (GC.getBuildInfo(eBuild).isFeatureRemove(pMissionPlot->getFeatureType()))
-						{
-							iYield -= GC.getFeatureInfo(pMissionPlot->getFeatureType()).getYieldChange(iI);
-
-							if (pMissionPlot->getOwnerINLINE() != NO_PLAYER)
-							{
-								iYield -= GET_PLAYER(pMissionPlot->getOwnerINLINE()).getFeatureExtraYield(pMissionPlot->getFeatureType(), (YieldTypes)iI);
-							}
-						}
-					}
+					iYield = pMissionPlot->calculateYieldWithBuild(eBuild, (YieldTypes)iI, eYieldPlayer, false) - pMissionPlot->calculateYieldWithBuild(NO_BUILD, (YieldTypes)iI, eYieldPlayer, false);
 
 					if (iYield != 0)
 					{
-						szTempBuffer.Format(L", %s%d%c", ((iYield > 0) ? "+" : ""), iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
+						szTempBuffer.Format(L", %s%d%c", ((iYield > 0) ? L"+" : L""), iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
 						szBuffer.append(szTempBuffer);
 					}
 				}

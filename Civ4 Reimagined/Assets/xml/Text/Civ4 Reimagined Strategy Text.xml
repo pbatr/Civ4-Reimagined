@@ -675,10 +675,6 @@
 		<English>The [COLOR_BUILDING_TEXT]Cristo Redentor[COLOR_REVERT] allows its builder to switch [COLOR_HIGHLIGHT_TEXT]Civics[COLOR_REVERT] instantly, with no anarchy. It also increases the chances of a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT] appearing.</English>
 	</TEXT>
 	<TEXT>
-		<Tag>TXT_KEY_BUILDING_GREAT_UNIVERSITY_STRATEGY</Tag>
-		<English>[COLOR_BUILDING_TEXT]Great University[COLOR_REVERT] greatly increases the scientific output of its city. It also allows you to change three citizens into scientists and increases its city's chance of generating a [COLOR_UNIT_TEXT]Great Scientist[COLOR_REVERT].</English>
-	</TEXT>
-	<TEXT>
 		<Tag>TXT_KEY_BUILDING_SHWEDAGON_PAYA_STRATEGY</Tag>
 		<English>If you have a state religion, the [COLOR_BUILDING_TEXT]Shwedagon Paya[COLOR_REVERT] causes all of that religion's buildings to generate gold for your civilizatiion. It increases its city's chances of generating a [COLOR_UNIT_TEXT]Great Prophet[COLOR_REVERT].</English>
 	</TEXT>
@@ -712,7 +708,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_GREAT_UNIVERSITY_STRATEGY</Tag>
-		<English>A [COLOR_BUILDING_TEXT]Great University[COLOR_REVERT] doubles its city's production of research and increases its chances of generating a [COLOR_UNIT_TEXT]Great Scientist[COLOR_REVERT].</English>
+		<English>A [COLOR_BUILDING_TEXT]Great University[COLOR_REVERT] doubles its city's production of research. It also allows you to change three citizens into scientists and increases its city's chances of generating a [COLOR_UNIT_TEXT]Great Scientist[COLOR_REVERT].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_CHARTERED_COMPANY_STRATEGY</Tag>
@@ -809,5 +805,21 @@
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_OBSERVATORY_STRATEGY</Tag>
 		<English>The [COLOR_BUILDING_TEXT]Observatory[COLOR_REVERT] increases a city's scientific research. It can only be built on hills.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUILDING_GREAT_TERRACE_STRATEGY</Tag>
+		<English>The [COLOR_BUILDING_TEXT]Great Terrace[COLOR_REVERT] allows your civilization to build [COLOR_HIGHLIGHT_TEXT]Terraces[COLOR_REVERT] on hills. Its city keeps more food when it grows and is more likely to generate a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TECH_LEATHER_WORKING_STRATEGY</Tag>
+		<English>[COLOR_TECH_TEXT]Leather Working[COLOR_REVERT] allows your workers to build [COLOR_HIGHLIGHT_TEXT]Camps[COLOR_REVERT], enabling you to access various valuable resources. It also allows construction of the [COLOR_BUILDING_TEXT]Tannery[COLOR_REVERT].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_TECH_MODERN_COMBAT_STRATEGY</Tag>
+		<English>[COLOR_TECH_TEXT]Modern Combat[COLOR_REVERT] enables several strong modern units, such as [COLOR_UNIT_TEXT]Marines[COLOR_REVERT], and allows construction of [COLOR_BUILDING_TEXT]The Pentagon[COLOR_REVERT].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_SECULARISM_STRATEGY</Tag>
+		<English>Increased research in all cities.</English>
 	</TEXT>
 </Civ4GameText>

@@ -154,7 +154,8 @@ def getHelpHolyMountain1(argsList):
 	kTriggeredData = argsList[1]
 	
 	map = gc.getMap()
-	iMinPoints = 2 * gc.getWorldInfo(map.getWorldSize()).getTargetNumCities() * 2
+	iMinPoints = 2 * gc.getWorldInfo(map.getWorldSize()).getTargetNumCities() # Civ4 Reimagined: the same as in canTriggerHolyMountainRevealed
+	szHelp = ""
 	
 	iBuilding = -1
 	iReligion = gc.getPlayer(kTriggeredData.ePlayer).getStateReligion()
@@ -716,11 +717,7 @@ def applyTsunami2(argsList):
 
 			
 	
-	for i in range(gc.getNumBuildingInfos()):
-		if gc.getBuildingInfo(i).getFreeBonus() == CvUtil.findInfoTypeNum(gc.getBonusInfo,gc.getNumBonusInfos(),'BONUS_MOVIES'):
-			if player.countNumBuildings(i) > 0:
-				return false
-
+	# Civ4 Reimagined: Destroys half of the buildings
 	for i in range(1,len(listBuildings),2):
 		if len(listBuildings) > 0:
 			iBuilding = listBuildings[gc.getGame().getSorenRandNum(len(listBuildings), "Tsunami event building destroyed")]
@@ -2620,7 +2617,7 @@ def getHelpMasterBlacksmith1(argsList):
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
 	
-	szHelp = localText.getText("TXT_KEY_EVENT_MASTER_BLACKSMITH_HELP_1", ())
+	szHelp = localText.getText("TXT_KEY_EVENT_MASTER_BLACKSMITH_HELP_1", (player.getCity(kTriggeredData.iCityId).getNameKey(), ))
 
 	return szHelp
 
@@ -3107,6 +3104,7 @@ def getNumPartisanUnits(plot, iPlayer):
 	return 0
 
 def getHelpPartisans1(argsList):
+	szHelp = ""
 	iEvent = argsList[0]
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
@@ -3163,6 +3161,7 @@ def applyPartisans1(argsList):
 				player.initUnit(capital.getConscriptUnit(), listPlots[iPlot].getX(), listPlots[iPlot].getY(), UnitAITypes.UNITAI_ATTACK, DirectionTypes.DIRECTION_SOUTH)
 
 def getHelpPartisans2(argsList):
+	szHelp = ""
 	iEvent = argsList[0]
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
@@ -3322,6 +3321,7 @@ def getGreedUnit(player, plot):
 	
 
 def getHelpGreedDone1(argsList):
+	szHelp = ""
 	iEvent = argsList[0]
 	kTriggeredData = argsList[1]
 	player = gc.getPlayer(kTriggeredData.ePlayer)
@@ -3663,9 +3663,8 @@ def getHelpOverwhelm1(argsList):
 	iNumCarriers = 3
 	iFighter = CvUtil.findInfoTypeNum(gc.getSpecialUnitInfo, gc.getNumSpecialUnitInfos(), 'SPECIALUNIT_FIGHTER')
 	iNumFighters = 9
-	iProject = CvUtil.findInfoTypeNum(gc.getBuildingInfo, gc.getNumBuildingInfos(), 'BUILDINGCLASS_NUCLEAR_RESEARCH_CENTER')
 			
-	szHelp = localText.getText("TXT_KEY_EVENT_OVERWHELM_HELP_1", (iNumDestroyers, gc.getUnitInfo(iDestroyer).getTextKey(), iNumBattleships, gc.getUnitInfo(iBattleship).getTextKey(), iNumCarriers, gc.getUnitInfo(iCarrier).getTextKey(), iNumFighters, gc.getSpecialUnitInfo(iFighter).getTextKey(), gc.getBuildingInfo(iProject).getTextKey()))
+	szHelp = localText.getText("TXT_KEY_EVENT_OVERWHELM_HELP_1", (iNumDestroyers, gc.getUnitInfo(iDestroyer).getTextKey(), iNumBattleships, gc.getUnitInfo(iBattleship).getTextKey(), iNumCarriers, gc.getUnitInfo(iCarrier).getTextKey(), iNumFighters, gc.getSpecialUnitInfo(iFighter).getTextKey()))
 
 	return szHelp
 
@@ -3997,6 +3996,8 @@ def canTriggerImmigrantCity(argsList):
 
 	if (city.getCommerceRateTimes100(CommerceTypes.COMMERCE_CULTURE) < 5500):
 		return false
+
+	return true # Civ4 Reimagined: The answer was missing
 
 ####### Controversial Philosopher ######
 

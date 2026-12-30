@@ -394,7 +394,7 @@ def calculateTradeRoutes(playerOrID, withPlayerOrID=None):
 	If Fractional Trade Routes is active, the value returned is fractional (times 100).
 	"""
 	domesticTrade = domesticCount = foreignTrade = foreignCount = 0
-	eTeam = PlayerUtil.getPlayerTeam(playerOrID)
+	eTeam = PlayerUtil.getPlayerTeamID(playerOrID)
 	eWithPlayer = PlayerUtil.getPlayerID(withPlayerOrID)
 	for city in PlayerUtil.playerCities(playerOrID):
 		for i in range(city.getTradeRoutes()):

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --asserts | --fast] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --fast] [only run tests whose name contains this]
 
 --sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
 undefined results, such as a number that gets too big.
 --coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
---asserts also lists which of the DLL's FAsserts failed and how often. That doesn't make a test fail.
+The DLL's own checks (FAssert) are on. If one fails, so does the test, unless it's in known_checks.txt.
 --fast lets the compiler optimize, which helps with long simulations.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
@@ -18,6 +18,8 @@ import re
 import subprocess
 import sys
 
+import check_calls
+import check_names
 import check_python
 import check_strategies
 import check_texts
@@ -28,8 +30,7 @@ MODES = {
     "normal": [],
     "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
                  f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
-    "asserts": ["-DTEST_ASSERTS"],
-    "fast": ["-O2"],
+    "fast": ["-O2", "-fno-optimize-sibling-calls"], # MemoryStream::compare needs to know who called
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
@@ -38,11 +39,18 @@ BUILD = TESTS / "build" / MODE
 # Not built: the glue code that publishes the DLL's classes to Python
 SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
 
+# Warnings that found real mistakes in the past, such as a + b > 0 ? 1 : 0 without parentheses, or x += x += 5
+MISTAKES = [f"-Werror={name}" for name in [
+    "non-pod-varargs", "parentheses", "constant-logical-operand", "unsequenced", "uninitialized", "sometimes-uninitialized",
+    "int-in-bool-context", "tautological-overlap-compare", "empty-body", "return-type", "infinite-recursion", "division-by-zero",
+    "array-bounds", "sizeof-pointer-memaccess", "mismatched-new-delete", "nonnull", "for-loop-analysis",
+]] + ["-Wno-logical-op-parentheses", "-Wno-bitwise-op-parentheses", "-Wno-parentheses-equality"]
+
 FLAGS = [
     # Accept what Visual C++ accepts
     "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
-    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
-    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DLOG_COMBAT_OUTCOMES", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
+    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-ferror-limit=0", *MISTAKES,
+    "-O0", "-g", "-DNDEBUG", "-DFASSERT_ENABLE", "-DFINAL_RELEASE", "-DLOG_AI", "-DLOG_COMBAT_OUTCOMES", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
     f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],
 ]
@@ -148,7 +156,7 @@ def main():
         if link.returncode != 0:
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
-    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_strategies.main()])
+    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_names.main(), check_calls.main(), check_strategies.main()])
     passed = run_program(program, only)
     if MODE == "coverage":
         write_coverage_report(program)
