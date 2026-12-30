@@ -1416,6 +1416,7 @@ void CvUnitAI::AI_settleMove()
 	}
 
 	int iAreaBestFoundValue = 0;
+	int iAreaBestFreeValue = 0; // Civ4 Reimagined: without the sites other settlers are heading to
 	int iOtherBestFoundValue = 0;
 
 	for (int iI = 0; iI < kOwner.AI_getNumCitySites(); iI++)
@@ -1461,6 +1462,11 @@ void CvUnitAI::AI_settleMove()
 			}*/
 			// K-Mod end
 			iAreaBestFoundValue = std::max(iAreaBestFoundValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			// Civ4 Reimagined
+			if (kOwner.AI_plotTargetMissionAIs(pCitySitePlot, MISSIONAI_FOUND, getGroup()) == 0)
+			{
+				iAreaBestFreeValue = std::max(iAreaBestFreeValue, pCitySitePlot->getFoundValue(getOwnerINLINE()));
+			}
 
 		}
 		else
@@ -1576,7 +1582,8 @@ void CvUnitAI::AI_settleMove()
 		}
 	}
 
-	if (plot()->getOwnerINLINE() == getOwnerINLINE())
+	// Civ4 Reimagined: If the best site is on this island, the ship would only unload the settler again (see AI_settlerSeaTransport). It has to wait for its escort in the city.
+	if (plot()->getOwnerINLINE() == getOwnerINLINE() && iOtherBestFoundValue >= iAreaBestFreeValue)
 	{
 		if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, NO_UNITAI, -1, -1, -1, 0, iMoveFlags))
 		{
@@ -4497,6 +4504,12 @@ void CvUnitAI::AI_cityDefenseMove()
 		if (plot()->getOwnerINLINE() == getOwnerINLINE())
 		{
 			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, 1, -1, MOVE_SAFE_TERRITORY, 1))
+			{
+				return;
+			}
+
+			// Civ4 Reimagined: Galleons and Transports have more room, but they don't leave without a defender for the settler either
+			if (AI_load(UNITAI_SETTLER_SEA, MISSIONAI_LOAD_SETTLER, UNITAI_SETTLE, -1, -1, -1, 0, MOVE_SAFE_TERRITORY, 1))
 			{
 				return;
 			}
