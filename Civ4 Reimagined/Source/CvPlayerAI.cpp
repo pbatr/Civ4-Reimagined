@@ -15738,7 +15738,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 	// K-Mod - take a few more things into account for trade routes.
 	// NOTE: this calculation makes a bunch of assumptions about about the yield type and magnitude from trade routes.
-	if (pCapital && (kCivic.getTradeRoutes() != 0 || kCivic.isNoForeignTrade() || kCivic.getTradeYieldModifier(YIELD_COMMERCE) != 0 || kCivic.getColonyTradeModifier() != 0 || kCivic.getCapitalTradeModifier() != 0) || kCivic.getDomesticTradeModifier() != 0)
+	if (pCapital && (kCivic.getTradeRoutes() != 0 || kCivic.isNoForeignTrade() || kCivic.getTradeYieldModifier(YIELD_COMMERCE) != 0 || kCivic.getColonyTradeModifier() != 0 || kCivic.getCapitalTradeModifier() != 0 || kCivic.getDomesticTradeModifier() != 0))
 	{
 		PROFILE("civicValue: trade routes");
 		// As a rough approximation, let each foreign trade route give base 3 commerce, and local trade routes give 1.
@@ -17811,7 +17811,7 @@ int CvPlayerAI::AI_espionageVal(PlayerTypes eTargetPlayer, EspionageMissionTypes
 						CvProjectInfo& kProject = GC.getProjectInfo(pCity->getProductionProject());
 						iValue += iTempValue * ((kProject.getMaxTeamInstances() == 1) ? 6 : 3);	// was 4 : 2
 						// Civ4 Reimagined
-						if (kProject.isSpaceship() && AI_isDoVictoryStrategyLevel4() || AI_isDoVictoryStrategyLevel3())
+						if (kProject.isSpaceship() && (AI_isDoVictoryStrategyLevel4() || AI_isDoVictoryStrategyLevel3()))
 						{
 							iValue *= 3;
 						}
