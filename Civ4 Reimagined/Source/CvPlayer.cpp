@@ -3085,7 +3085,7 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 		{
 			if (iOccupationTimer > 0)
 			{
-				pNewCity->changeOccupationTimer(std::max(1, (iOccupationTimer * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getOccupyLengthPercent()) / 100)); // Civ4 Reimagined: Added gamespeed modifier
+				pNewCity->changeOccupationTimer(iOccupationTimer); // The gamespeed is already included since the conquest
 			}			
 		}
 	}
