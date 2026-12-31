@@ -50,9 +50,12 @@ static void attackCrossbowmen(int seed, bool inCity, int earlierDamage, int& hur
 	knight->setBaseCombatStr(40); // It wins against everybody, and then the cheapest unit defends the others.
 	knight->attack(to, true);
 
-	if (!inCity) // where other units defend
-		CHECK(GET_PLAYER(them).getUnit(warrior) == NULL);
-	CHECK_EQUAL(0, GET_PLAYER(them).getUnit(pikeman)->getDamage());
+	// Other units defend cities, and in other worlds also the field.
+	const bool warriorDefended = GET_PLAYER(them).getUnit(warrior) == NULL;
+	if (!inCity)
+		CHECK_USUAL(warriorDefended);
+	if (warriorDefended)
+		CHECK_EQUAL(0, GET_PLAYER(them).getUnit(pikeman)->getDamage());
 	hurt = dead = 0;
 	for (const int id : crossbowmen)
 	{
@@ -67,11 +70,13 @@ TEST(flanking_attacks_hurt_up_to_six_units_in_the_field)
 {
 	int hurt, dead;
 	attackCrossbowmen(1, false, 0, hurt, dead);
-	CHECK_EQUAL(6, hurt);
-	CHECK_EQUAL(0, dead);
+	CHECK_USUAL(hurt == 6); // Each of them has a small chance to escape.
+	CHECK(hurt >= 3 && hurt <= 6);
+	CHECK(dead <= 1);
 	attackCrossbowmen(2, false, 90, hurt, dead);
 	CHECK_EQUAL(0, hurt);
-	CHECK_EQUAL(6, dead);
+	CHECK_USUAL(dead == 6);
+	CHECK(dead >= 3 && dead <= 7); // with the defender, if it was one of them
 	attackCrossbowmen(3, true, 0, hurt, dead);
 	CHECK(hurt + dead <= 1); // the defender itself
 }
