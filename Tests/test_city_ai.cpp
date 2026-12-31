@@ -322,3 +322,66 @@ TEST(leaders_only_avoid_the_buildings_that_they_dislike)
 	CHECK(compared > 10);
 	CHECK_USUAL(disliked > 0);
 }
+
+// Broadway gives as many copies of its resource as the size of the map says (-1 in the XML). The AI has to count those, too.
+TEST(the_ai_counts_all_copies_of_a_free_resource)
+{
+	startGame("ERA_MODERN", 4);
+	playTurns(2);
+	const CvPlayerAI& ai = player(1);
+	CvCityAI* city = static_cast<CvCityAI*>(ai.getCapitalCity());
+	const auto value = [&](BuildingTypes building) {
+		city->AI_ClearConstructionValueCache();
+		return city->AI_buildingValue(building);
+	};
+	int compared = 0;
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+	{
+		const BuildingTypes building = (BuildingTypes)i;
+		CvBuildingInfo& info = GC.getBuildingInfo(building);
+		if (info.getFreeBonus() == NO_BONUS || info.getNumFreeBonuses() != -1)
+			continue;
+		struct Access : CvBuildingInfo
+		{
+			static int& number(CvBuildingInfo& i) { return i.*&Access::m_iNumFreeBonuses; }
+		};
+		const int copies = GC.getGame().getNumFreeBonuses(building);
+		CHECK(copies > 0);
+		const int bySize = value(building);
+		Access::number(info) = copies;
+		const int byNumber = value(building);
+		Access::number(info) = copies + 20;
+		CHECK(value(building) > byNumber); // The number of copies matters.
+		Access::number(info) = -1;
+		CHECK_EQUAL(byNumber, bySize);
+		compared++;
+	}
+	CHECK_EQUAL(3, compared);
+}
+
+// Workers are wanted for resources without an improvement, and not for those that are connected already.
+TEST(connected_resources_dont_need_more_workers)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_EGYPT"}, "ERA_INDUSTRIAL");
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		GET_TEAM(player(1).getTeam()).setHasTech((TechTypes)i, true, (PlayerTypes)1, false, false);
+	CvCityAI* city = static_cast<CvCityAI*>(player(1).initCity(10, 10, true, true));
+	CHECK_EQUAL(0, city->AI_countNumImprovableBonuses(true, NO_TECH));
+	const struct { int x, y; const char* bonus; const char* improvement; } resources[] = {
+		{9, 10, "BONUS_IRON", "IMPROVEMENT_MINE"}, {11, 10, "BONUS_CORN", "IMPROVEMENT_FARM"}, {10, 11, "BONUS_COW", "IMPROVEMENT_PASTURE"}};
+	for (const auto& r : resources)
+		GC.getMap().plot(r.x, r.y)->setBonusType(type<BonusTypes>(r.bonus));
+	int left = 3;
+	CHECK_EQUAL(left, city->AI_countNumImprovableBonuses(true, NO_TECH));
+	for (const auto& r : resources)
+	{
+		CvPlot* plot = GC.getMap().plot(r.x, r.y);
+		plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_COTTAGE")); // doesn't connect it
+		CHECK_EQUAL(left, city->AI_countNumImprovableBonuses(true, NO_TECH));
+		plot->setImprovementType(type<ImprovementTypes>(r.improvement));
+		CHECK(plot->canBuild(type<BuildTypes>("BUILD_FORT"), (PlayerTypes)1));
+		CHECK_EQUAL(--left, city->AI_countNumImprovableBonuses(true, NO_TECH));
+	}
+	GC.getMap().plot(9, 10)->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FORT")); // connects everything
+	CHECK_EQUAL(0, city->AI_countNumImprovableBonuses(true, NO_TECH));
+}
