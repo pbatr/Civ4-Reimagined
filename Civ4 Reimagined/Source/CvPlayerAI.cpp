@@ -21283,7 +21283,7 @@ void CvPlayerAI::AI_doDiplo()
 													{
 														iValue = (1 + GC.getGameINLINE().getSorenRandNum(100, "AI Tech Trading #2"));
 														
-														iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
+														iValue *= GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getResearchLeft((TechTypes)iJ); // Civ4 Reimagined: the helper gets the technology, not the enemy
 
 														if (iValue > iBestValue)
 														{
@@ -21318,7 +21318,7 @@ void CvPlayerAI::AI_doDiplo()
 															{
 																iValue = (1 + GC.getGameINLINE().getSorenRandNum(100, "AI Tech Trading #2"));
 																
-																iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
+																iValue *= GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getResearchLeft((TechTypes)iJ); // Civ4 Reimagined: as above
 
 																if (iValue > iBestValue2)
 																{
