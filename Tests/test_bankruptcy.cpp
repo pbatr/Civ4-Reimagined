@@ -81,3 +81,43 @@ TEST(attackers_leave_before_workers_and_city_defenders)
 	CHECK_EQUAL(1, countUnits(player, UNITAI_ARTIST));
 	player.changeGoldPerTurnByPlayer((PlayerTypes)1, 1000);
 }
+
+// Units with every role, in the city and outside: one leaves at a time, and some never do.
+TEST(units_with_every_role_can_leave_during_a_strike)
+{
+	CvPlayer& player = bankruptPlayer();
+	player.killUnits();
+	CvPlot* capital = player.getCapitalCity()->plot();
+	CvPlot* outside = NULL;
+	for (int i = 0; i < NUM_DIRECTION_TYPES && !outside; i++)
+	{
+		CvPlot* plot = plotDirection(capital->getX(), capital->getY(), (DirectionTypes)i);
+		if (plot && !plot->isWater() && !plot->isPeak() && plot->getNumUnits() == 0)
+			outside = plot;
+	}
+	CHECK(outside != NULL);
+	int total = 0;
+	for (int role = 0; role < NUM_UNITAI_TYPES; role++)
+	{
+		if (role == UNITAI_ATTACK_CITY_LEMMING) // never used
+			continue;
+		player.initUnit(type<UnitTypes>("UNIT_PIKEMAN"), capital->getX(), capital->getY(), (UnitAITypes)role);
+		player.initUnit(type<UnitTypes>("UNIT_PIKEMAN"), outside->getX(), outside->getY(), (UnitAITypes)role);
+		total += 2;
+	}
+	player.initUnit(type<UnitTypes>("UNIT_ARTIST"), outside->getX(), outside->getY(), UNITAI_ARTIST);
+	total++;
+	CHECK_EQUAL(total, player.getNumUnits());
+	// Without the last soldier in the city and the Great Artist
+	for (int left = total - 1; left >= 2; left--)
+	{
+		player.disbandUnit(true);
+		CHECK_EQUAL(left, player.getNumUnits());
+		CHECK_EQUAL(1, countUnits(player, UNITAI_ARTIST) > 0);
+		CHECK(capital->plotCount(PUF_isMilitaryHappiness, -1, -1, player.getID()) >= 1);
+	}
+	player.disbandUnit(true);
+	CHECK_EQUAL(2, player.getNumUnits());
+	player.changeGoldPerTurnByPlayer((PlayerTypes)1, 1000);
+	checkTotals("after the strike");
+}

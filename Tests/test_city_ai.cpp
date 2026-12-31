@@ -211,3 +211,61 @@ TEST(the_ai_constructs_buildings_during_a_strike)
 	CHECK_USUAL(buildings > others);
 	checkTotals("after the strike");
 }
+
+// A ban on nuclear weapons only forbids new research centers. Those who have one can go on.
+TEST(a_ban_on_nuclear_weapons_only_stops_new_nuclear_powers)
+{
+	startGame("ERA_MODERN", 4);
+	playTurns(2);
+	connectEverybody();
+	const BuildingTypes center = type<BuildingTypes>("BUILDING_NUCLEAR_RESEARCH_CENTER");
+	CHECK(GC.getBuildingInfo(center).isAllowsNukes());
+	std::vector<UnitTypes> weapons;
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+		if (GC.getUnitInfo((UnitTypes)i).getNukeRange() != -1 && GC.getUnitInfo((UnitTypes)i).getProductionCost() > 0)
+			weapons.push_back((UnitTypes)i);
+	CHECK(!weapons.empty());
+	const auto prepare = [&](int id)
+	{
+		CvCity* city = GET_PLAYER((PlayerTypes)id).getCapitalCity();
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+			if (!GC.getTechInfo((TechTypes)i).isRepeat())
+				GET_TEAM((TeamTypes)id).setHasTech((TechTypes)i, true, (PlayerTypes)id, false, false);
+		for (int i = 0; i < GC.getNumBonusInfos(); i++)
+			city->changeFreeBonus((BonusTypes)i, 1);
+	};
+	const auto weaponsOf = [&](int id)
+	{
+		int result = 0;
+		for (const UnitTypes weapon : weapons)
+			result += GET_PLAYER((PlayerTypes)id).getCapitalCity()->canTrain(weapon);
+		return result;
+	};
+	prepare(1);
+	prepare(2);
+	CvCityAI* first = static_cast<CvCityAI*>(GET_PLAYER((PlayerTypes)1).getCapitalCity());
+	CvCityAI* second = static_cast<CvCityAI*>(GET_PLAYER((PlayerTypes)2).getCapitalCity());
+	first->setNumRealBuilding(center, 0);
+	second->setNumRealBuilding(center, 0);
+	CHECK(first->canConstruct(center));
+	CHECK(second->canConstruct(center));
+	CHECK_EQUAL(0, weaponsOf(1));
+	CHECK(first->AI_buildingValue(center) > 0);
+	const BuildingTypes silo = type<BuildingTypes>("BUILDING_MISSILE_SILO");
+	first->setNumRealBuilding(silo, 0);
+	CHECK(!first->canConstruct(silo));
+	first->setNumRealBuilding(center, 1);
+	CHECK(first->canConstruct(silo));
+	first->setNumRealBuilding(silo, 1);
+	CHECK(GET_PLAYER((PlayerTypes)1).hasNukes() && GET_TEAM((TeamTypes)1).hasNukes());
+	CHECK(!GET_PLAYER((PlayerTypes)2).hasNukes() && !GET_TEAM((TeamTypes)2).hasNukes());
+	CHECK_EQUAL((int)weapons.size(), weaponsOf(1));
+	GC.getGame().changeNoNukesCount(1);
+	CHECK(!second->canConstruct(center));
+	CHECK_EQUAL((int)weapons.size(), weaponsOf(1));
+	CHECK_EQUAL(0, weaponsOf(2));
+	CHECK(!second->canConstruct(silo));
+	CHECK(GET_PLAYER((PlayerTypes)1).AI_nukeWeight() > 0);
+	GC.getGame().changeNoNukesCount(-1);
+	CHECK(second->canConstruct(center));
+}
