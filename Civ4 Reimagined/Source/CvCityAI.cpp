@@ -4079,7 +4079,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 
 			for (int iI = 0; iI < GC.getNumUnitCombatInfos(); iI++)
 			{
-				if (canTrain((UnitCombatTypes)iI))
+				if (kBuilding.getUnitCombatFreeExperience(iI) != 0 && canTrain((UnitCombatTypes)iI))
 				{
 					iValue += kBuilding.getUnitCombatFreeExperience(iI) * iWeight / 2;
 				}

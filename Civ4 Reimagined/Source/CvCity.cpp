@@ -3942,11 +3942,11 @@ UnitTypes CvCity::getConscriptUnit() const
 
 		if (eLoopUnit != NO_UNIT)
 		{
-			if (canTrain(eLoopUnit))
-			{
-				iValue = GC.getUnitInfo(eLoopUnit).getConscriptionValue();
+			iValue = GC.getUnitInfo(eLoopUnit).getConscriptionValue();
 
-				if (iValue > iBestValue)
+			if (iValue > iBestValue)
+			{
+				if (canTrain(eLoopUnit)) // slow, so only for units that would be better
 				{
 					iBestValue = iValue;
 					eBestUnit = eLoopUnit;
@@ -4023,6 +4023,12 @@ bool CvCity::canConscript() const
 	}
 
 	if (isDrafted())
+	{
+		return false;
+	}
+
+	// Most players can't draft at all, and finding the unit is slow.
+	if (!GET_PLAYER(getOwnerINLINE()).isConscriptInfidels() && GET_PLAYER(getOwnerINLINE()).getMaxConscript() <= GET_PLAYER(getOwnerINLINE()).getConscriptCount())
 	{
 		return false;
 	}
