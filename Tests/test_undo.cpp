@@ -157,7 +157,7 @@ TEST(undo_golden_ages_and_state_religions)
 
 TEST(undo_vassals)
 {
-	startGame("ERA_MODERN", 7); // In some other games, this splits and rejoins trade networks, which gives them new numbers.
+	startGame("ERA_MODERN", 8); // In some other games, this splits and rejoins trade networks, which gives them new numbers.
 	playTurns(3);
 	CvTeam& team = GET_TEAM((TeamTypes)1);
 	checkUndone("vassal", [&] { team.setVassal((TeamTypes)0, true, false); }, [&] { team.setVassal((TeamTypes)0, false, false); });

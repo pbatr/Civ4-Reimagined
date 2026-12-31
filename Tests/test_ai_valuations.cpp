@@ -67,16 +67,19 @@ template <class Info> static void tryBonuses(Info& info, const std::vector<std::
 		const int old = number;
 		number = 0;
 		const int before = value();
-		number = 100;
-		const int after = value();
-		number = old;
 		Tally& t = tally[bonus.first];
-		t.more += after > before;
-		if (after < before)
+		for (int size : {2, 100}) // 2% of something can be too little to notice, and the AI rounds the value of 100 happiness down to 0
 		{
-			t.less++;
-			t.example = who + ", " + std::to_string(before) + " -> " + std::to_string(after);
+			number = size;
+			const int after = value();
+			t.more += after > before;
+			if (after < before)
+			{
+				t.less++;
+				t.example = who + ", " + std::to_string(before) + " -> " + std::to_string(after);
+			}
 		}
+		number = old;
 	}
 }
 
