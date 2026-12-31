@@ -26,6 +26,8 @@ namespace TestEngine
 		const char* worldSize = "WORLDSIZE_STANDARD";
 		std::vector<GameOptionTypes> options;
 		int leader = 0; // the first or a later one of the civilization
+		bool wrapsX = false, wrapsY = false; // Units that leave the map on one side come back on the other one, like on most maps.
+		int playersPerTeam = 1;
 
 		static GameRules random(int seed);
 		std::string describe() const;
@@ -59,6 +61,7 @@ namespace TestEngine
 		std::vector<int> buttons; // of the popup that is shown
 		bool advancedStart = false;
 		int markedPlots = 0; // circles and colors on the map
+		std::vector<std::wstring> news; // messages at the top of the screen
 	};
 	UserInterface& userInterface();
 	// Selects a unit and a city of the active player, another one each turn. In a real game, something is always selected.
@@ -70,6 +73,8 @@ namespace TestEngine
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();
 	const std::set<std::string>& missingXmlFiles();
+	// For texts of the base game, which aren't available here
+	void addText(const char* tag, const wchar_t* text);
 	// Texts that expect a text but got a number
 	const std::set<std::string>& textProblems();
 }

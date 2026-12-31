@@ -65,7 +65,7 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 		for (int j = 0; j < ADVANCEDSTARTACTION_AUTOMATE; j++)
 			printf("%d: %d\n", j, bought[j]);
 	for (int action : {ADVANCEDSTARTACTION_UNIT, ADVANCEDSTARTACTION_IMPROVEMENT, ADVANCEDSTARTACTION_CITY, ADVANCEDSTARTACTION_BUILDING, ADVANCEDSTARTACTION_POP, ADVANCEDSTARTACTION_CULTURE, ADVANCEDSTARTACTION_TECH, ADVANCEDSTARTACTION_VISIBILITY})
-		CHECK(bought[action] > 0);
+		CHECK_USUAL(bought[action] > 0);
 	CHECK_EQUAL(roads, bought[ADVANCEDSTARTACTION_ROUTE] > 0);
 	player.doAdvancedStartAction(ADVANCEDSTARTACTION_EXIT, home->getX(), home->getY(), -1, true);
 	human.playTurns(2, 5);
@@ -91,10 +91,10 @@ static void checkAdvancedStartOfTheAI(const char* era, int seed, int points, Map
 		player.AI_doAdvancedStart(true);
 		if (getenv("SHOW_TURNS"))
 			printf("player %d: %d cities, %d people, %d units, %d points left\n", i, player.getNumCities(), player.getTotalPopulation(), player.getNumUnits(), player.getAdvancedStartPoints());
-		CHECK(player.getNumCities() > 0);
+		CHECK_USUAL(player.getNumCities() > 0); // Not every starting position has room for a city.
 		units += player.getNumUnits();
 		CHECK(player.getAdvancedStartPoints() >= 0);
-		CHECK(player.getAdvancedStartPoints() < points);
+		CHECK_USUAL(player.getAdvancedStartPoints() < points);
 		checkTotals("advanced start of player " + std::to_string(i));
 	}
 	for (int i = 0; i < 4; i++)

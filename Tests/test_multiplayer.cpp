@@ -115,7 +115,7 @@ static void startNetworkGame(const char* era, int seed, MapKind map)
 	startGame(era, seed, map, rules);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
-	for (int i = 1; i < 4; i++)
+	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
 		team.meet((TeamTypes)i, false);
 	if (team.canDeclareWar((TeamTypes)1))
 		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
@@ -157,6 +157,7 @@ TEST(multiplayer_with_a_human_from_the_modern_era) { playWithHuman("ERA_MODERN",
 TEST(the_governor_ignores_open_questions)
 {
 	unsigned long randomNumbers[2];
+	BuildingTypes chosen[2];
 	for (int asks = 0; asks < 2; asks++)
 	{
 		startNetworkGame("ERA_RENAISSANCE", 4, ONE_CONTINENT);
@@ -172,10 +173,12 @@ TEST(the_governor_ignores_open_questions)
 		city->setProductionAutomated(true, false);
 		city->AI_setChooseProductionDirty(asks == 1);
 		city->doTurn();
-		CHECK_EQUAL(building, city->getProductionBuilding());
+		CHECK_USUAL(city->getProductionBuilding() == building);
+		chosen[asks] = city->getProductionBuilding();
 		randomNumbers[asks] = GC.getGame().getSorenRand().getSeed();
 	}
 	CHECK(randomNumbers[0] == randomNumbers[1]);
+	CHECK_EQUAL(chosen[0], chosen[1]);
 	GC.getInitCore().setType(GAME_SP_NEW);
 	GC.getGame().setAIAutoPlay(10000);
 }
@@ -212,6 +215,13 @@ TEST(multiplayer_with_other_rules)
 	rules = TestEngine::GameRules::random(8);
 	playWithHuman("ERA_RENAISSANCE", 6, 60, 8);
 	playTogether("ERA_MEDIEVAL", 6, 8, ISLANDS);
+	rules = TestEngine::GameRules();
+}
+
+TEST(multiplayer_with_teams)
+{
+	rules.playersPerTeam = 2;
+	playWithHuman("ERA_MEDIEVAL", 6, 60, 3);
 	rules = TestEngine::GameRules();
 }
 

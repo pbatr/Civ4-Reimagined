@@ -82,7 +82,7 @@ static void answer(HumanPlayer& human, const CvDiploParameters& contact, bool ac
 	checkTotals("answer to " + says);
 }
 
-enum Situation { PEACE, AI_IS_AHEAD, WAR_BETWEEN_AI, AI_IS_VASSAL, HUMAN_IS_VASSAL };
+enum Situation { PEACE, AI_IS_AHEAD, WAR_BETWEEN_AI, AI_IS_VASSAL, HUMAN_IS_VASSAL, AI_HAS_RIVAL, ALLIES, HUMAN_KNOWS_THE_WORLD, AI_CITY_NEAR_HUMAN };
 
 static std::map<std::string, int> contacts(const char* era, int seed, int attitude, Situation situation = PEACE)
 {
@@ -107,6 +107,37 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 					team(ai).setHasTech((TechTypes)tech, true, (PlayerTypes)ai, false, false);
 	if (situation == HUMAN_IS_VASSAL)
 		team(0).assignVassal((TeamTypes)1, false);
+	if (situation == AI_HAS_RIVAL)
+		for (int ai = 1; ai < 4; ai++)
+			player(ai).AI_setAttitudeExtra((PlayerTypes)(ai % 3 + 1), -40);
+	if (situation == ALLIES)
+	{
+		GC.getGame().setOption(GAMEOPTION_PERMANENT_ALLIANCES, true);
+		team(0).changePermanentAllianceTradingCount(1);
+		for (int i = 0; i < 40; i++) // two others are the strongest
+			player(2 + i % 2).initUnit(type<UnitTypes>("UNIT_INFANTRY"), player(2 + i % 2).getCapitalCity()->getX(), player(2 + i % 2).getCapitalCity()->getY());
+	}
+	if (situation == HUMAN_KNOWS_THE_WORLD)
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+			GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
+	CvPlot* giftPlot = NULL; // The city itself can be conquered, which replaces it by a new one.
+	if (situation == AI_CITY_NEAR_HUMAN)
+	{
+		const CvPlot* home = player(0).getCapitalCity()->plot();
+		for (int i = 0; i < GC.getMap().numPlots() && !giftPlot; i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			const int distance = plotDistance(plot->getX(), plot->getY(), home->getX(), home->getY());
+			if (distance >= 3 && distance <= 5 && plot->area() == home->area() && !plot->isPeak() && !plot->isCity())
+			{
+				player(1).found(plot->getX(), plot->getY());
+				giftPlot = plot;
+			}
+		}
+		CHECK_USUAL(giftPlot && giftPlot->isCity());
+		if (!giftPlot)
+			return human.done;
+	}
 	TestEngine::UserInterface& user = TestEngine::userInterface();
 	CvRandom random;
 	random.init(seed);
@@ -134,6 +165,9 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 		ours.insertAtEnd(openBorders);
 		theirs.insertAtEnd(openBorders);
 		GC.getGame().implementDeal((PlayerTypes)0, (PlayerTypes)(1 + turn % 3), &ours, &theirs); // which others may want to end
+		if (situation == AI_HAS_RIVAL)
+			for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+				deal->setInitialGameTurn(GC.getGame().getGameTurn() - 100); // new deals can't be cancelled
 		for (int ai = 1; ai < 4; ai++)
 		{
 			const ReligionTypes religion = (ReligionTypes)(ai % 2);
@@ -141,8 +175,25 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 			player(ai).getCapitalCity()->setHasReligion(religion, true, false, false);
 			player(ai).setLastStateReligion(religion);
 			player(ai).AI_setAttitudeExtra((PlayerTypes)0, attitude);
+			if (situation == ALLIES)
+				team(ai).AI_setDefensivePactCounter((TeamTypes)0, 100);
+			CvCity* gift = giftPlot ? giftPlot->getPlotCity() : NULL;
+			if (gift && ai == 1 && gift->getOwner() == ai)
+			{
+				gift->setGameTurnAcquired(GC.getGame().getGameTurn() - 4);
+				gift->setCulture((PlayerTypes)0, 10000, false, false);
+				for (int i = 0; i < NUM_CITY_PLOTS; i++)
+					if (CvPlot* plot = gift->getCityIndexPlot(i))
+					{
+						plot->setCulture((PlayerTypes)0, 100000, false, false);
+						if (!plot->isCity())
+							plot->setOwner((PlayerTypes)0, false, false);
+					}
+			}
 			for (int i = 0; i < 60 && player(ai).isAlive(); i++)
 			{
+				if (team(ai).getID() != player(ai).getTeam() || player(0).getTeam() != 0 || team(0).getNumMembers() > 1)
+					return human.done; // The human player has an ally now.
 				for (int contact = 0; contact < NUM_CONTACT_TYPES; contact++)
 					player(ai).AI_changeContactTimer((PlayerTypes)0, (ContactTypes)contact, -player(ai).AI_getContactTimer((PlayerTypes)0, (ContactTypes)contact));
 				player(ai).AI_updateAttitudeCache((PlayerTypes)0); // normally once per turn
@@ -160,6 +211,9 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 		user.contacts.clear();
 	}
 	checkTotals("contacts");
+	if (getenv("SHOW_TURNS"))
+		for (const auto& entry : human.done)
+			printf("%d: %s %d times\n", (int)situation, entry.first.c_str(), entry.second);
 	return human.done;
 }
 
@@ -178,35 +232,56 @@ static int count(const std::map<std::string, int>& done, const std::string& says
 TEST(contacts_with_ai_that_dislikes_the_human)
 {
 	const auto done = contacts("ERA_RENAISSANCE", 4, -15);
-	CHECK(count(done, "ASK_FOR_HELP") + count(done, "DEMAND_TRIBUTE") > 0);
+	CHECK_USUAL(count(done, "ASK_FOR_HELP") + count(done, "DEMAND_TRIBUTE") > 0);
 }
 
 TEST(contacts_with_neutral_ai)
 {
-	CHECK(count(contacts("ERA_INDUSTRIAL", 6, 0), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 6, 0), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_likes_the_human)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 6, 30), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 6, 30), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_is_ahead)
 {
-	CHECK(count(contacts("ERA_CLASSICAL", 10, 30, AI_IS_AHEAD), "GIVE_HELP") > 0);
+	CHECK_USUAL(count(contacts("ERA_CLASSICAL", 10, 30, AI_IS_AHEAD), "GIVE_HELP") > 0);
 }
 
 TEST(contacts_with_ai_at_war)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 7, 4, WAR_BETWEEN_AI), "JOIN_WAR") > 0);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 7, 4, WAR_BETWEEN_AI), "JOIN_WAR") > 0);
 }
 
 TEST(contacts_with_a_vassal)
 {
-	CHECK(count(contacts("ERA_INDUSTRIAL", 8, 4, AI_IS_VASSAL), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 8, 4, AI_IS_VASSAL), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_the_master)
 {
-	CHECK(count(contacts("ERA_RENAISSANCE", 9, 0, HUMAN_IS_VASSAL), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 9, 0, HUMAN_IS_VASSAL), "OFFER_DEAL") > 5);
+}
+
+TEST(contacts_with_ai_that_has_a_rival)
+{
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 11, 10, AI_HAS_RIVAL), "STOP_TRADING") > 0);
+}
+
+TEST(contacts_with_ai_that_wants_an_alliance)
+{
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 12, 40, ALLIES), "OFFER_DEAL") > 0);
+	CHECK_USUAL(GET_TEAM(player(0).getTeam()).getNumMembers() == 2);
+}
+
+TEST(contacts_with_ai_that_wants_maps)
+{
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 13, -15, HUMAN_KNOWS_THE_WORLD), "DEMAND_TRIBUTE") > 0);
+}
+
+TEST(contacts_with_ai_that_gives_a_city)
+{
+	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 14, 10, AI_CITY_NEAR_HUMAN), "OFFER_CITY") > 0);
 }

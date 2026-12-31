@@ -212,6 +212,14 @@ TEST(the_ai_plays_with_other_rules)
 	playWithRandomRules("ERA_INDUSTRIAL", 10, 2, ISLANDS);
 }
 
+TEST(loading_a_game_with_teams_changes_nothing)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	rules.wrapsX = true;
+	playSaveAndLoad("ERA_RENAISSANCE", 6, 5, 9, ONE_CONTINENT, rules);
+}
+
 // On demand, for example: SAVE="ERA_MODERN 6 4 9 1" (era, turns before and after saving, seed, islands); RANDOM_RULES=1
 TEST(save_on_demand)
 {

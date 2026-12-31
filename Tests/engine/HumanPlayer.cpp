@@ -199,7 +199,11 @@ void HumanPlayer::clickForUnit(CvUnit* unit)
 	std::vector<int> actions;
 	for (int i = 0; i < GC.getNumActionInfos(); i++)
 		if (canClick(unit, i))
+		{
 			actions.push_back(i);
+			if (unit->isActionRecommended(i)) // marks the button
+				done["recommended"]++;
+		}
 	if (!actions.empty() && random(4) != 0)
 		click(unit, actions[random((int)actions.size())]);
 	else if (CvPlot* plot = randomPlotNear(unit->plot()))

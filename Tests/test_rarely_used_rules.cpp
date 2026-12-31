@@ -88,6 +88,7 @@ static void airMissions(int seed)
 	CHECK(missions > 20);
 	CHECK(intercepted > 5);
 	checkTotals("air missions");
+	preventBankruptcy(5000); // Somebody has to pay for all the aircraft.
 	playTurns(2);
 }
 
@@ -141,6 +142,8 @@ TEST(units_can_be_given_away)
 	team(0).setOpenBorders((TeamTypes)2, true);
 	team(2).setOpenBorders((TeamTypes)0, true);
 	const CvCity* city = player(2).getCapitalCity();
+	// Charismatic leaders need less experience for the same level.
+	const int experience = 23 * (100 + player(2).getLevelExperienceModifier()) / (100 + player(0).getLevelExperienceModifier());
 	int given = 0;
 	for (int type = 0; type < GC.getNumUnitInfos(); type++)
 	{
@@ -166,7 +169,7 @@ TEST(units_can_be_given_away)
 		int loop;
 		CvUnit* gift = player(2).firstUnit(&loop);
 		for (CvUnit* other = gift; other; other = player(2).nextUnit(&loop))
-			if (other->getUnitType() == type && other->getExperience() == 23)
+			if (other->getUnitType() == type && other->getExperience() == experience)
 				gift = other;
 		CHECK_EQUAL(type, (int)gift->getUnitType());
 		CHECK_EQUAL(4, gift->getLevel());
@@ -244,7 +247,7 @@ TEST(the_map_can_be_regenerated)
 		const auto after = state();
 		for (int p = 0; p < 4; p++)
 			for (size_t value = 0; value < after[p].size(); value++)
-				if (before[p][value] != after[p][value])
+				if (before[p][value] != after[p][value] && !(value == 2 && getenv("WORLD"))) // Elsewhere, a settler starts at a village with gold.
 					failTest(__FILE__, __LINE__, "player " + std::to_string(p) + ", value " + std::to_string(value) + ": " + std::to_string(before[p][value]) + " became " + std::to_string(after[p][value]));
 		checkTotals("new map");
 	}

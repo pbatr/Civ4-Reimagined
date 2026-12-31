@@ -17,6 +17,10 @@ namespace
 	{
 	public:
 		int getLengthSelectionList() override { return user.unit ? 1 : 0; }
+		void addMessage(PlayerTypes, bool, int, CvWString text, LPCTSTR, InterfaceMessageTypes, LPCSTR, ColorTypes, int, int, bool, bool) override
+		{
+			user.news.push_back(text.c_str());
+		}
 		CvSelectionGroup* getSelectionList() override { return user.unit ? user.unit->getGroup() : NULL; }
 		CvUnit* getHeadSelectedUnit() override { return user.unit; }
 		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
@@ -307,6 +311,7 @@ void TestEngine::selectSomething()
 }
 void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
+void TestEngine::addText(const char* tag, const wchar_t* text) { utility.texts.add(tag, text); }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
 
@@ -350,12 +355,14 @@ TestEngine::GameRules TestEngine::GameRules::random(int seed)
 		if (random(frequency) == 0)
 			rules.options.push_back((GameOptionTypes)i);
 	}
+	rules.wrapsX = random(4) != 0;
+	rules.wrapsY = random(4) == 0;
 	return rules;
 }
 
 std::string TestEngine::GameRules::describe() const
 {
-	std::string text = std::string(speed) + " " + handicap + " " + worldSize + " leader " + std::to_string(leader);
+	std::string text = std::string(speed) + " " + handicap + " " + worldSize + " leader " + std::to_string(leader) + (wrapsX ? " wraps X" : "") + (wrapsY ? " wraps Y" : "");
 	for (GameOptionTypes option : options)
 		text += std::string(" ") + GC.getGameOptionInfo(option).getType();
 	return text;
@@ -368,6 +375,13 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	{
 		rules = GameRules::random(atoi(getenv("ALL_RULES")));
 		rules.options.erase(std::remove(rules.options.begin(), rules.options.end(), GAMEOPTION_ONE_CITY_CHALLENGE), rules.options.end()); // most tests need several cities
+	}
+	if (getenv("TEAMS")) // players in each team, for every test
+		rules.playersPerTeam = std::max(1, atoi(getenv("TEAMS")));
+	if (const char* wraps = getenv("WRAPS")) // "X", "Y" or "XY": for every test
+	{
+		rules.wrapsX = strchr(wraps, 'X') != NULL;
+		rules.wrapsY = strchr(wraps, 'Y') != NULL;
 	}
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
@@ -399,7 +413,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
 				leaders.push_back((LeaderHeadTypes)leader);
 		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
-		initCore.setTeam(player, (TeamTypes)i);
+		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam));
 		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
@@ -414,7 +428,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	CvEventReporter::getInstance().resetStatistics();
 	GC.getGame().init(type<HandicapTypes>(rules.handicap));
-	CvMapInitData mapData(mapSize, mapSize);
+	CvMapInitData mapData(mapSize, mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
 	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);
