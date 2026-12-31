@@ -2180,7 +2180,8 @@ void CvGame::normalizeAddExtras()
 
 					if ((pLoopPlot != NULL) && (pLoopPlot != pStartingPlot))
 					{
-						if (getSorenRandNum(((bLandBias && pLoopPlot->isWater()) ? 1 : 0), "Placing Bonuses") == 0)
+						// Civ4 Reimagined: skips half of the water if there is little land. The number has to be one higher than the highest result.
+						if (getSorenRandNum(((bLandBias && pLoopPlot->isWater()) ? 2 : 1), "Placing Bonuses") == 0)
 						{
 							if (kLoopPlayer.AI_foundValue(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), -1, true) >= iTargetValue)
 							{

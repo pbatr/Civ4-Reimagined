@@ -9,6 +9,7 @@ struct Access : CvGame
 	static void assign(CvGame& game) { (game.*&Access::assignStartingPlots)(); }
 	static void swap(CvGame& game) { (game.*&Access::assignStartingPlotLocationsWithBias)(); }
 	static void swapForTeams(CvGame& game) { (game.*&Access::normalizeStartingPlotLocations)(); }
+	static void addExtras(CvGame& game) { (game.*&Access::normalizeAddExtras)(); }
 	static int score(CvGame& game, CvPlot* plot, CivilizationTypes civilization) { return (game.*&Access::calculateStartingPlotBiasScore)(plot, civilization); }
 };
 
@@ -155,4 +156,41 @@ TEST(everybody_gets_a_place_in_a_multiplayer_game)
 		checkPositions(players, "multiplayer game " + std::to_string(seed));
 		GC.getInitCore().setType(GAME_SP_NEW);
 	}
+}
+
+// Whoever starts on a small island gets more of the additional resources on land, where there are only a few places for them.
+TEST(small_islands_get_resources_on_land)
+{
+	int water = 0, land = 0;
+	for (int seed = 1; seed <= 30; seed++)
+	{
+		TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_BABYLON", "CIVILIZATION_MALI", "CIVILIZATION_ENGLAND"}, "ERA_ANCIENT", 28, seed);
+		CvMap& map = GC.getMap();
+		for (int i = 0; i < map.numPlots(); i++)
+		{
+			CvPlot* plot = map.plotByIndex(i);
+			const int dx = plot->getX() % 14 - 7, dy = plot->getY() % 14 - 7, distance = std::abs(dx) + std::abs(dy);
+			const bool island = distance <= 1 || (distance == 2 && dx >= 0);
+			plot->setPlotType(island ? PLOT_LAND : PLOT_OCEAN, false, false);
+			plot->setTerrainType(type<TerrainTypes>(island ? "TERRAIN_GRASS" : distance <= 3 ? "TERRAIN_COAST" : "TERRAIN_OCEAN"), false, false);
+		}
+		map.recalculateAreas();
+		for (int i = 0; i < 4; i++)
+			player(i).setStartingPlot(map.plot(i % 2 * 14 + 7, i / 2 * 14 + 7), true);
+		// The first player has a lot of food, so the others need help.
+		int fields = 0;
+		for (int i = 1; i < NUM_CITY_PLOTS && fields < 6; i++)
+			if (CvPlot* plot = plotCity(7, 7, i))
+				if (!plot->isWater())
+					plot->setBonusType(type<BonusTypes>(fields++ % 2 ? "BONUS_WHEAT" : "BONUS_CORN"));
+		CHECK_EQUAL(6, fields);
+		Access::addExtras(GC.getGame());
+		for (int i = 1; i < 4; i++)
+			for (int j = 1; j < NUM_CITY_PLOTS; j++)
+				if (const CvPlot* plot = plotCity(player(i).getStartingPlot()->getX(), player(i).getStartingPlot()->getY(), j))
+					if (plot->getBonusType() != NO_BONUS)
+						(plot->isWater() ? water : land)++;
+	}
+	CHECK(water > 50);
+	CHECK(land > water * 3 / 2);
 }
