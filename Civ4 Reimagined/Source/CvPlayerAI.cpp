@@ -7132,7 +7132,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -7311,7 +7311,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
