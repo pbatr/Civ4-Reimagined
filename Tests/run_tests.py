@@ -28,12 +28,14 @@ import check_texts
 TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
 OPTIMIZED = ["-fno-optimize-sibling-calls"]  # MemoryStream::compare needs to know who called
+# The game crashes when it divides by zero, but ARM processors just return 0.
+NO_DIVISION_BY_ZERO = ["-fsanitize=integer-divide-by-zero", "-fno-sanitize-recover=integer-divide-by-zero"]
 MODES = {
-    "normal": [],
+    "normal": NO_DIVISION_BY_ZERO,
     "sanitize": ["-O1", "-fno-omit-frame-pointer", *OPTIMIZED,
                  "-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
                  f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
-    "fast": ["-O2", *OPTIMIZED],
+    "fast": ["-O2", *OPTIMIZED, *NO_DIVISION_BY_ZERO],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
