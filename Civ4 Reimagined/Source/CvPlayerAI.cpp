@@ -10012,6 +10012,26 @@ bool CvPlayerAI::AI_goldDeal(const CLinkList<TradeData>* pList) const
 ///
 /// In this function the AI considers whether or not to accept another player's proposal.  This is used when
 /// considering proposals from the human player made in the diplomacy window as well as a couple other places.
+// Civ4 Reimagined: The AI doesn't give its worst enemy anything but gold per turn.
+// pMoreItems: more of our items that aren't in the first list yet, or NULL
+static bool isRefusedForWorstEnemy(const CvTeamAI& kOurTeam, TeamTypes eTheirTeam, const CLinkList<TradeData>* pOurList, const CLinkList<TradeData>* pMoreItems)
+{
+	if (kOurTeam.AI_getWorstEnemy() != eTheirTeam || kOurTeam.isVassal(eTheirTeam))
+	{
+		return false;
+	}
+
+	const int iMoreItems = (NULL != pMoreItems) ? pMoreItems->getLength() : 0;
+	const int iItems = pOurList->getLength() + iMoreItems;
+	if (iItems != 1)
+	{
+		return (iItems > 1);
+	}
+
+	return ((iMoreItems > 0 ? pMoreItems : pOurList)->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN);
+}
+
+
 bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData>* pTheirList, const CLinkList<TradeData>* pOurList, int iChange) const
 {
 	
@@ -10147,14 +10167,11 @@ bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData
 	if (!atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 	{
 		// There are only a few cases where the AI will allow ongoing trade with its worst enemy...
-		if (kOurTeam.AI_getWorstEnemy() == GET_PLAYER(ePlayer).getTeam() && !kOurTeam.isVassal(GET_PLAYER(ePlayer).getTeam()))
+		// Our list is empty if they want to become our vassal and ask for nothing in return.
+		if (isRefusedForWorstEnemy(kOurTeam, GET_PLAYER(ePlayer).getTeam(), pOurList, NULL))
 		{
-			// Our list is empty if they want to become our vassal and ask for nothing in return.
-			if (pOurList->getLength() > 1 || (pOurList->getLength() == 1 && pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN))
-			{
-				// this trade isn't one of the special cases.
-				return false;
-			}
+			// this trade isn't one of the special cases.
+			return false;
 		}
 	}
 	// K-Mod end
@@ -10922,6 +10939,12 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 	// K-Mod. This function now needs to handle AI - AI deals, and human auto-counters to AI suggested deals.
 	if (pOurList->getLength() == 0 && pOurCounter->getLength() == 0 && pTheirCounter->getLength() == 0)
 		return false;
+
+	// Civ4 Reimagined: Don't propose what AI_considerOffer refuses
+	if (!isHuman() && !atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()) && isRefusedForWorstEnemy(GET_TEAM(getTeam()), GET_PLAYER(ePlayer).getTeam(), pOurList, pOurCounter))
+	{
+		return false;
+	}
 
 	bool bDeal = false;
 	

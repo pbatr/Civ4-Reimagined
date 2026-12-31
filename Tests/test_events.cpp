@@ -454,26 +454,6 @@ TEST(every_event_can_happen)
 	CHECK(happened.size() * 10 > all.size() * 9);
 }
 
-// Roads everywhere, and everybody knows the whole world and each other
-static void connectEverybody()
-{
-	for (int i = 0; i < 4; i++)
-		for (int j = 0; j < i; j++)
-		{
-			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
-			if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
-				GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
-		}
-	for (int i = 0; i < GC.getMap().numPlots(); i++)
-	{
-		CvPlot* plot = GC.getMap().plotByIndex(i);
-		if (!plot->isWater() && !plot->isPeak())
-			plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
-		for (int j = 0; j < 4; j++)
-			plot->setRevealed((TeamTypes)j, true, false, NO_TEAM, true);
-	}
-}
-
 static EventTriggeredData* aboutPlayers(const char* trigger, CvPlayerAI& player, PlayerTypes other)
 {
 	EventTriggeredData* data = player.addEventTriggered();

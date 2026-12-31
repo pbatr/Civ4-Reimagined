@@ -436,3 +436,24 @@ void showExplanations()
 		GAMETEXT.buildFinanceForeignIncomeString(text, p.getID());
 	}
 }
+
+void connectEverybody()
+{
+	for (int i = 0; i < MAX_CIV_TEAMS; i++)
+		for (int j = 0; j < i; j++)
+		{
+			if (!GET_TEAM((TeamTypes)i).isAlive() || !GET_TEAM((TeamTypes)j).isAlive())
+				continue;
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+			if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
+				GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
+		}
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (!plot->isWater() && !plot->isPeak())
+			plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+		for (int j = 0; j < MAX_CIV_TEAMS; j++)
+			plot->setRevealed((TeamTypes)j, true, false, NO_TEAM, true);
+	}
+}
