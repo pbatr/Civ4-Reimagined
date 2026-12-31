@@ -16,7 +16,7 @@ void failTest(const char* file, int line, const std::string& message);
 #define CHECK(condition) do { if (!(condition)) failTest(__FILE__, __LINE__, #condition); } while (0)
 
 // For what only has to happen with the usual civilizations and maps. WORLD=<n> plays every test with others.
-#define CHECK_USUAL(condition) do { if (!getenv("WORLD")) CHECK(condition); } while (0)
+#define CHECK_USUAL(condition) do { const bool holds_ = static_cast<bool>(condition); if (!holds_ && !getenv("WORLD")) failTest(__FILE__, __LINE__, #condition); } while (0)
 
 #define CHECK_EQUAL(expected, actual) do { \
 	const auto expected_ = (expected); const auto actual_ = (actual); \
