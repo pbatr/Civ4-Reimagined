@@ -34,7 +34,16 @@ static void changeSomething(CvPlayerAI& player)
 	player.setGwPercentAnger(std::max(0, upTo(30) - 15));
 	const TeamTypes other = (TeamTypes)((player.getID() + 1 + upTo(3)) % 4);
 	if (other != player.getTeam() && GET_TEAM(other).isAlive())
-		GET_TEAM(player.getTeam()).setWarWeariness(other, upTo(200) * 100);
+	{
+		CvTeam& team = GET_TEAM(player.getTeam());
+		team.meet(other, false);
+		if (team.isAtWar(other) && upTo(3) == 0)
+			team.makePeace(other);
+		else if (!team.isAtWar(other) && team.canDeclareWar(other))
+			team.declareWar(other, false, WARPLAN_TOTAL);
+		team.setWarWeariness(other, upTo(200) * 100);
+		player.updateWarWearinessPercentAnger();
+	}
 	player.changeExtraHappiness(upTo(5) - 2 - player.getExtraHappiness());
 	player.changeExtraHealth(upTo(5) - 2 - player.getExtraHealth());
 	int loop;

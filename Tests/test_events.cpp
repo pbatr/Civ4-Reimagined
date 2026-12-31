@@ -825,3 +825,79 @@ TEST(a_fugitive_can_upset_the_worst_enemy_of_the_other_player)
 	playTurns(3);
 	checkTotals("later");
 }
+
+// For example the palace makes more people happy after "Little Princess". When it moves, that must not stay behind.
+TEST(happiness_and_health_from_events_disappear_with_the_building)
+{
+	startGame("ERA_CLASSICAL", 3);
+	playTurns(2);
+	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
+	CvCity* city = p.getCapitalCity();
+	const BuildingTypes granary = type<BuildingTypes>("BUILDING_GRANARY");
+	const BuildingClassTypes granaries = (BuildingClassTypes)GC.getBuildingInfo(granary).getBuildingClassType();
+	CHECK_EQUAL((int)granary, (int)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(granaries));
+	city->setNumRealBuilding(granary, 0);
+	for (const int change : {2, -2})
+	{
+		const int goodHappiness = city->getBuildingGoodHappiness(), badHappiness = city->getBuildingBadHappiness();
+		const int goodHealth = city->getBuildingGoodHealth(), badHealth = city->getBuildingBadHealth();
+		city->setNumRealBuilding(granary, 1);
+		city->setBuildingHappyChange(granaries, change);
+		city->setBuildingHealthChange(granaries, change);
+		checkTotals("after the event");
+		city->setNumRealBuilding(granary, 0);
+		checkTotals("without the building");
+		CHECK_EQUAL(goodHappiness, city->getBuildingGoodHappiness());
+		CHECK_EQUAL(badHappiness, city->getBuildingBadHappiness());
+		CHECK_EQUAL(goodHealth, city->getBuildingGoodHealth());
+		CHECK_EQUAL(badHealth, city->getBuildingBadHealth());
+		city->setNumRealBuilding(granary, 1); // It comes back with the building, like yields and commerce from events.
+		checkTotals("with the building again");
+		city->setBuildingHappyChange(granaries, 0);
+		city->setBuildingHealthChange(granaries, 0);
+		city->setNumRealBuilding(granary, 0);
+		checkTotals("without everything");
+	}
+}
+
+// A city that changes its owner keeps what events did to its buildings.
+TEST(bonuses_from_events_survive_a_new_owner)
+{
+	for (const bool conquest : {true, false})
+	{
+		startGame("ERA_RENAISSANCE", 5);
+		playTurns(2);
+		GC.getGame().setOption(GAMEOPTION_NO_CITY_RAZING, true);
+		CvPlayerAI& before = GET_PLAYER((PlayerTypes)1);
+		CvPlayerAI& after = GET_PLAYER((PlayerTypes)2);
+		CvCity* city = before.getCapitalCity();
+		CvPlot* plot = city->plot();
+		const BuildingClassTypes granaries = type<BuildingClassTypes>("BUILDINGCLASS_GRANARY");
+		const BuildingTypes granary = (BuildingTypes)GC.getCivilizationInfo(before.getCivilizationType()).getCivilizationBuildings(granaries);
+		city->setNumRealBuilding(granary, 1);
+		city->setBuildingHappyChange(granaries, 2);
+		city->setBuildingHealthChange(granaries, -1);
+		city->setBuildingYieldChange(granaries, YIELD_PRODUCTION, 3);
+		city->setBuildingCommerceChange(granaries, COMMERCE_GOLD, 4);
+		checkTotals("before");
+		after.acquireCity(city, conquest, !conquest, true);
+		city = plot->getPlotCity();
+		CHECK(city != NULL && city->getOwner() == after.getID());
+		if (!city)
+			return;
+		checkTotals("after");
+		const BuildingTypes theirs = (BuildingTypes)GC.getCivilizationInfo(after.getCivilizationType()).getCivilizationBuildings(granaries);
+		if (city->getNumRealBuilding(theirs) == 0)
+			city->setNumRealBuilding(theirs, 1); // Some buildings are destroyed in the war.
+		else
+		{
+			CHECK_EQUAL(2, city->getBuildingHappyChange(granaries));
+			CHECK_EQUAL(-1, city->getBuildingHealthChange(granaries));
+			CHECK_EQUAL(3, city->getBuildingYieldChange(granaries, YIELD_PRODUCTION));
+			CHECK_EQUAL(4, city->getBuildingCommerceChange(granaries, COMMERCE_GOLD));
+		}
+		checkTotals("with a granary");
+		city->setNumRealBuilding(theirs, 0);
+		checkTotals("without the granary");
+	}
+}

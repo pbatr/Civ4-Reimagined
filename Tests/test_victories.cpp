@@ -157,3 +157,55 @@ TEST(no_victory_after_the_game_is_won)
 	GC.getGame().setMaxTurns(1);
 	checkWinner(1, victory);
 }
+
+// With the same score, nobody has won yet, so the game goes on until somebody is ahead.
+TEST(the_game_goes_on_with_the_same_score_at_the_end)
+{
+	for (const bool allVictories : {false, true})
+	{
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME"});
+		player(0).found(4, 10);
+		player(1).found(14, 10);
+		const VictoryTypes victory = type<VictoryTypes>("VICTORY_TIME");
+		for (int i = 0; i < GC.getNumVictoryInfos(); i++)
+			GC.getInitCore().setVictory((VictoryTypes)i, allVictories || i == victory);
+		CvGame& game = GC.getGame();
+		while (game.getElapsedGameTurns() < 10)
+			game.incrementElapsedGameTurns();
+		game.setMaxTurns(game.getElapsedGameTurns());
+		checkNoWinner();
+		CHECK_EQUAL(game.getTeamScore((TeamTypes)0), game.getTeamScore((TeamTypes)1));
+		CHECK_EQUAL((int)GAMESTATE_ON, (int)game.getGameState());
+		player(1).getCapitalCity()->changePopulation(3);
+		checkWinner(1, victory);
+	}
+}
+
+// Without the victory by score, the game just ends.
+TEST(the_game_ends_after_the_last_turn)
+{
+	start("VICTORY_CONQUEST");
+	CvGame& game = GC.getGame();
+	game.setMaxTurns(game.getElapsedGameTurns() + 1);
+	checkNoWinner();
+	CHECK_EQUAL((int)GAMESTATE_ON, (int)game.getGameState());
+	game.setMaxTurns(game.getElapsedGameTurns());
+	checkNoWinner();
+	CHECK_EQUAL((int)(game.getAIAutoPlay() > 0 ? GAMESTATE_EXTENDED : GAMESTATE_OVER), (int)game.getGameState()); // Without people, it goes on.
+}
+
+TEST(the_first_to_reach_the_target_score_wins)
+{
+	const VictoryTypes victory = start("VICTORY_SCORE");
+	CvGame& game = GC.getGame();
+	checkNoWinner(); // no target
+	player(2).getCapitalCity()->changePopulation(8);
+	game.updateScore(true);
+	const int score = game.getTeamScore((TeamTypes)2);
+	for (int i = 0; i < 4; i++)
+		CHECK(i == 2 || game.getTeamScore((TeamTypes)i) < score);
+	game.setTargetScore(score + 1);
+	checkNoWinner();
+	game.setTargetScore(score);
+	checkWinner(2, victory);
+}

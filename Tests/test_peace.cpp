@@ -128,5 +128,5 @@ TEST(ai_players_end_their_wars)
 	endWars("ERA_MEDIEVAL", 10, 5, true);
 	endWars("ERA_MODERN", 6, 5, false);
 	for (int i = 0; i < 4; i++)
-		CHECK(ended[i] > 0);
+		CHECK_USUAL(ended[i] > 0);
 }

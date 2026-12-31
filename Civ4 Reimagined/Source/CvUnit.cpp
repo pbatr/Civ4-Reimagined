@@ -3564,7 +3564,7 @@ void CvUnit::gift(bool bTestTransport)
 		kRecievingPlayer.AI_changeMemoryCount(eOwner, MEMORY_GIVE_HELP, 1);
 	}
 	// Note: I'm not currently considering special units with < 0 production cost.
-	if (pGiftUnit->isCombat())
+	if (pGiftUnit->canFight()) // Civ4 Reimagined: isCombat() is only true during a fight
 	{
 		int iEffectiveWarRating = plot()->area()->getAreaAIType(kRecievingPlayer.getTeam()) != AREAAI_NEUTRAL
 			? GET_TEAM(kRecievingPlayer.getTeam()).AI_getWarSuccessRating()
@@ -3573,7 +3573,7 @@ void CvUnit::gift(bool bTestTransport)
 		int iUnitValue = std::max(0, kRecievingPlayer.AI_unitValue(pGiftUnit->getUnitType(), pGiftUnit->AI_getUnitAIType(), plot()->area()));
 		int iBestValue = kRecievingPlayer.AI_bestAreaUnitAIValue(pGiftUnit->AI_getUnitAIType(), plot()->area());
 
-		int iGiftValue = pGiftUnit->getUnitInfo().getProductionCost() * 4 * std::min(300, 100*iUnitValue/std::max(1, iBestValue)) / 100;
+		int iGiftValue = std::max(0, pGiftUnit->getUnitInfo().getProductionCost()) * 4 * std::min(300, 100*iUnitValue/std::max(1, iBestValue)) / 100;
 		iGiftValue *= 100;
 		iGiftValue /= std::max(20, 110 + 3*iEffectiveWarRating);
 

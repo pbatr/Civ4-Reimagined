@@ -4476,6 +4476,13 @@ void CvCity::processBuilding(BuildingTypes eBuilding, int iChange, bool bObsolet
 		{
 			changeBuildingBadHappiness(GC.getBuildingInfo(eBuilding).getHappiness() * iChange);
 		}
+		// Civ4 Reimagined: What events have changed comes and goes with the building, like their yields and commerce.
+		const int iHappyChange = getBuildingHappyChange(kBuilding);
+		changeBuildingGoodHappiness(std::max(0, iHappyChange) * iChange);
+		changeBuildingBadHappiness(std::min(0, iHappyChange) * iChange);
+		const int iHealthChange = getBuildingHealthChange(kBuilding);
+		changeBuildingGoodHealth(std::max(0, iHealthChange) * iChange);
+		changeBuildingBadHealth(std::min(0, iHealthChange) * iChange);
 		if (GC.getBuildingInfo(eBuilding).getReligionType() != NO_RELIGION)
 		{
 			changeStateReligionHappiness(((ReligionTypes)(GC.getBuildingInfo(eBuilding).getReligionType())), (GC.getBuildingInfo(eBuilding).getStateReligionHappiness() * iChange));

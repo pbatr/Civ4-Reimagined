@@ -411,3 +411,38 @@ TEST(the_terracotta_army_comes_with_a_general)
 	CHECK_EQUAL(before + 1, countUnits(0, "UNITCLASS_GREAT_GENERAL"));
 	CHECK_EQUAL(threshold, player(0).greatPeopleThreshold(false)); // a gift doesn't make the next one more expensive
 }
+
+// The AI thanks for soldiers as far as it can use them, and more when it is losing a war.
+TEST(gifts_of_useful_soldiers_improve_relations)
+{
+	startGame("ERA_RENAISSANCE", 5);
+	playTurns(3);
+	team(0).meet((TeamTypes)2, false);
+	team(0).setOpenBorders((TeamTypes)2, true);
+	team(2).setOpenBorders((TeamTypes)0, true);
+	const CvCity* city = player(2).getCapitalCity();
+	const auto thanks = [&](const char* name)
+	{
+		CvUnit* unit = player(0).initUnit(type<UnitTypes>(name), city->getX(), city->getY());
+		CHECK(unit->canGift(false));
+		const int before = player(2).AI_getPeacetimeGrantValue((PlayerTypes)0);
+		unit->gift();
+		unit->getGroup()->doDelayedDeath();
+		const int value = player(2).AI_getPeacetimeGrantValue((PlayerTypes)0) - before;
+		if (getenv("SHOW_TURNS"))
+			printf("%s: cost %d, thanks %d\n", name, GC.getUnitInfo(type<UnitTypes>(name)).getProductionCost(), value);
+		return value;
+	};
+	const auto cost = [](const char* name) { return GC.getUnitInfo(type<UnitTypes>(name)).getProductionCost(); };
+	const int musketman = thanks("UNIT_MUSKETMAN");
+	const int warrior = thanks("UNIT_WARRIOR");
+	CHECK(warrior * cost("UNIT_MUSKETMAN") < musketman * cost("UNIT_WARRIOR") / 2); // Warriors are outdated.
+	CHECK_EQUAL(cost("UNIT_WORKER") / 2, thanks("UNIT_WORKER"));
+
+	team(3).meet((TeamTypes)2, false);
+	team(3).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+	team(3).AI_changeWarSuccess((TeamTypes)2, 300);
+	team(2).AI_updateAreaStragies(false);
+	CHECK(team(2).AI_getWarSuccessRating() < 0);
+	CHECK(thanks("UNIT_MUSKETMAN") > 2 * musketman);
+}
