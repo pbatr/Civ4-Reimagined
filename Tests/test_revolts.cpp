@@ -1,4 +1,6 @@
 #include "Testing.h"
+#include "CvDLLWidgetData.h"
+#include <cmath>
 
 static CvPlayerAI& player(int id) { return GET_PLAYER((PlayerTypes)id); }
 
@@ -185,4 +187,39 @@ TEST(the_new_owner_of_a_legendary_city_spreads_culture_everywhere_around)
 	CHECK(farAway > legendary / 2);
 	CHECK(nextToCity > farAway);
 	CHECK(inCity > nextToCity);
+}
+
+// The nationality bar of a city shows the chance of a revolt. It has to be the real one.
+TEST(the_displayed_chance_of_a_revolt_is_right)
+{
+	gDLL->addText("TXT_KEY_MISC_CHANCE_OF_REVOLT", L"chance %s1", L"", L"");
+	for (const char* speed : {"GAMESPEED_NORMAL", "GAMESPEED_QUICK", "GAMESPEED_MARATHON"})
+		for (const int garrison : {0, 50, 100}) // percent of the strength of the foreign culture
+		{
+			CvCity* city = threatenedCity(100, 1000);
+			CvPlot* plot = city->plot();
+			GC.getInitCore().setGameSpeed(type<GameSpeedTypes>(speed));
+			while (city->cultureGarrison((PlayerTypes)1) * 100 < city->cultureStrength((PlayerTypes)2) * garrison)
+				player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), plot->getX(), plot->getY(), UNITAI_CITY_DEFENSE);
+			TestEngine::userInterface().city = city;
+			CvWStringBuffer text;
+			CvWidgetDataStruct data = {0, 0, false, WIDGET_HELP_NATIONALITY};
+			CvDLLWidgetData::getInstance().parseHelp(text, data);
+			const std::wstring help = text.getCString();
+			const size_t position = help.find(L"chance ");
+			const double promised = position == std::wstring::npos ? 0 : std::stod(help.substr(position + 7));
+			CHECK_EQUAL(garrison < 100, promised > 0);
+			int revolts = 0;
+			const int turns = 20000;
+			for (int i = 0; i < turns; i++)
+			{
+				PlotAccess::spreadCulture(*plot);
+				const int now = city->getNumRevolts((PlayerTypes)2);
+				revolts += now;
+				city->changeNumRevolts((PlayerTypes)2, -now);
+				city->setOccupationTimer(0);
+			}
+			const double expected = promised / 100 * turns;
+			CHECK(std::abs(revolts - expected) <= 5 * std::sqrt(expected) + expected / 50);
+		}
 }
