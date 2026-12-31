@@ -246,3 +246,80 @@ TEST(terrain_bonuses_help_against_unknown_defenders)
 	}
 	CHECK(tested > 0);
 }
+
+// The first number after the odds of a victory, and what is added to it for promotions
+static int shownExperience(const CvUnit* attacker, CvPlot* to)
+{
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	user.bugOptions = 3;
+	user.unit = const_cast<CvUnit*>(attacker);
+	CvWStringBuffer buffer;
+	CHECK(GAMETEXT.setCombatPlotHelp(buffer, to));
+	const std::wstring text = buffer.getCString();
+	const size_t victory = text.find(gDLL->getText("TXT_ACO_Victory").GetCString());
+	CHECK(victory != std::wstring::npos);
+	size_t number = text.find(L"% ", victory) + 2;
+	CHECK(std::iswdigit(text[number]));
+	int sum = std::stoi(text.substr(number));
+	const size_t end = text.find(L'\n', number), bonus = text.find(L'+', number);
+	if (bonus < end)
+		sum += std::stoi(text.substr(bonus + 1));
+	return sum;
+}
+
+TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
+{
+	startGame("ERA_MEDIEVAL", 6);
+	playTurns(3);
+	HumanPlayer human(6);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	CvPlot *from = NULL, *to = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !to; i++)
+	{
+		from = GC.getMap().plotByIndex(i);
+		CvPlot* next = plotXY(from->getX(), from->getY(), 1, 0);
+		if (next && from->getNumUnits() + next->getNumUnits() == 0 && !from->isWater() && !next->isWater() && !from->isImpassable() && !next->isImpassable() && !from->isOwned() && !next->isOwned())
+			to = next;
+	}
+	CHECK(to);
+	int compared = 0;
+	for (int wonder = 0; wonder < 2; wonder++) // the Terracotta Army
+	{
+		player.changeUnlimitedBarbXPCount(wonder);
+		for (int bonus = 0; bonus < 4; bonus++) // one of the Native Americans, and a promotion
+		{
+			const int hunting = bonus % 2, leadership = bonus / 2;
+			player.changeDomainExperienceGainModifier(DOMAIN_LAND, 50 * hunting);
+			for (int enemy = 0; enemy < 3; enemy++)
+				for (int before : {0, 3, 4, 9, 30})
+					for (int attempt = 0; attempt < 20; attempt++)
+					{
+						CvUnit* attacker = player.initUnit(type<UnitTypes>("UNIT_AXEMAN"), from->getX(), from->getY());
+						CvUnit* defender = GET_PLAYER(enemy == 0 ? (PlayerTypes)1 : BARBARIAN_PLAYER).initUnit(type<UnitTypes>(enemy == 2 ? "UNIT_BEAR" : "UNIT_SPEARMAN"), to->getX(), to->getY());
+						attacker->setExperience(before);
+						attacker->setHasPromotion(type<PromotionTypes>("PROMOTION_LEADERSHIP"), leadership != 0);
+						const int shown = shownExperience(attacker, to);
+						const int us = attacker->getID(), them = defender->getID();
+						const PlayerTypes owner = defender->getOwner();
+						Access::fight(*attacker, *defender);
+						const bool won = defender->isDead() && !attacker->isDead();
+						if (won)
+						{
+							if (shown != attacker->getExperience() - before)
+								failTest(__FILE__, __LINE__, "enemy " + std::to_string(enemy) + ", wonder " + std::to_string(wonder) + ", bonus " + std::to_string(bonus) + ", experience " + std::to_string(before)
+									+ ": shown " + std::to_string(shown) + ", got " + std::to_string(attacker->getExperience() - before));
+							compared++;
+						}
+						player.getUnit(us)->kill(false);
+						GET_PLAYER(owner).getUnit(them)->kill(false);
+						if (won)
+							break;
+					}
+			player.changeDomainExperienceGainModifier(DOMAIN_LAND, -50 * hunting);
+		}
+		player.changeUnlimitedBarbXPCount(-wonder);
+	}
+	CHECK(compared > 100);
+	TestEngine::userInterface().unit = NULL;
+}
