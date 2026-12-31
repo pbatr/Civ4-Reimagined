@@ -21,7 +21,7 @@ static void foundCity(int i, int x, int y)
 		plot->setPlotType(PLOT_LAND, true, true);
 	const int before = player(i).getNumCities();
 	player(i).found(x, y);
-	CHECK_EQUAL(before + 1, player(i).getNumCities());
+	CHECK_USUAL(player(i).getNumCities() == before + 1); // Elsewhere, another city can be too close.
 }
 
 static void start(const char* era = "ERA_MODERN", int seed = 6, MapKind mapKind = ONE_CONTINENT)
@@ -182,4 +182,23 @@ TEST(resolutions)
 			break;
 		}
 	}
+}
+
+// The AI counts how many players started in an area before it settles there. A colony didn't start anywhere, and the dead player is forgotten.
+TEST(areas_forget_the_start_of_a_dead_player_whose_place_is_taken)
+{
+	start();
+	const CvPlot* home = player(1).getStartingPlot();
+	CHECK(home != NULL);
+	const int starts = home->area()->getNumStartingPlots();
+	for (CvCity* city : cities(1))
+		player(1).disband(city);
+	player(1).killUnits();
+	playTurns(1);
+	CHECK(!player(1).isAlive());
+	CHECK_EQUAL(starts, home->area()->getNumStartingPlots());
+	GC.getGame().addPlayer((PlayerTypes)1, player(1).getLeaderType(), player(1).getCivilizationType());
+	CHECK(player(1).getStartingPlot() == NULL);
+	CHECK_EQUAL(starts - 1, home->area()->getNumStartingPlots());
+	checkTotals("a new player in the place of a dead one"); // also the trade networks
 }

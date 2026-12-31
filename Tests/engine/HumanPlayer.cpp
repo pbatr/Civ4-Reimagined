@@ -3,6 +3,7 @@
 #include "CvDLLButtonPopup.h"
 #include "CvMessageControl.h"
 #include "CvPopupReturn.h"
+#include "DealOrders.h"
 
 static TestEngine::UserInterface& user() { return TestEngine::userInterface(); }
 
@@ -31,7 +32,8 @@ static std::vector<long long> describeState()
 static void execute(GameMessageTypes type, MemoryStream& data)
 {
 	data.Rewind();
-	const std::unique_ptr<CvMessageData> received(CvMessageData::createMessage(type));
+	const std::unique_ptr<CvMessageData> received(type == GAMEMESSAGE_IMPLEMENT_OFFER ? new SignDeal()
+		: type == GAMEMESSAGE_KILL_DEAL ? new CancelDeal() : CvMessageData::createMessage(type));
 	received->SetFromBuffer(&data);
 	received->Execute();
 }
@@ -199,7 +201,11 @@ void HumanPlayer::clickForUnit(CvUnit* unit)
 	std::vector<int> actions;
 	for (int i = 0; i < GC.getNumActionInfos(); i++)
 		if (canClick(unit, i))
+		{
 			actions.push_back(i);
+			if (unit->isActionRecommended(i)) // marks the button
+				done["recommended"]++;
+		}
 	if (!actions.empty() && random(4) != 0)
 		click(unit, actions[random((int)actions.size())]);
 	else if (CvPlot* plot = randomPlotNear(unit->plot()))

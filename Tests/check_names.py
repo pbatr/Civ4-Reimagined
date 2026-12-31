@@ -4,7 +4,8 @@ functions of the own class (self.x). Also checks the names from the XML files th
 
 A name that doesn't exist only stops the game's Python code once it gets there, for example when the mouse points at a
 wounded unit. A name that isn't in the XML files just gives -1, and one of another kind the number of something else.
-Also checks that the conditions of the random events always give an answer.
+Also checks that the conditions of the random events always give an answer, and that nobody asks for a building that is
+another one for some civilizations.
 """
 import ast
 import builtins
@@ -54,6 +55,22 @@ def check_types():
             if not m[3].startswith(KINDS.get(kind, kind.upper() + "_")):
                 problems.append(f"{file.relative_to(MOD)}:{source.count(chr(10), 0, m.start()) + 1}: {m[3]} is used as {kind}")
     return checked, problems
+
+
+def check_unique_buildings():
+    """Python has to ask for the building of a class if some civilizations have their own."""
+    civilizations = next((MOD / "Assets/xml").rglob("CIV4CivilizationInfos.xml"))
+    buildings = "".join(read(file) for file in (MOD / "Assets/xml").rglob("CIV4BuildingInfos.xml"))
+    classes = {building: of for of, building in
+               re.findall(r"<BuildingClass>(\w+)</BuildingClass>\s*<Type>(\w+)</Type>", re.sub(r"<!--.*?-->", "", buildings, flags=re.S))}
+    own = set(re.findall(r"<BuildingClassType>(\w+)</BuildingClassType>", re.sub(r"<!--.*?-->", "", read(civilizations), flags=re.S)))
+    problems = []
+    for file in sorted((MOD / "Assets/Python").rglob("*.py")):
+        source = re.sub(r"#[^\n]*", "", read(file))
+        for m in re.finditer(r"""isHasBuilding\([^\n]*["'](BUILDING_\w+)["']""", source):
+            if classes.get(m[1]) in own:
+                problems.append(f"{file.relative_to(MOD)}:{source.count(chr(10), 0, m.start()) + 1}: {m[1]} is another building for some civilizations")
+    return problems
 
 
 def always_answers(statements):
@@ -256,6 +273,7 @@ def main():
 
     checked_types, wrong_types = check_types()
     problems += wrong_types
+    problems += check_unique_buildings()
     checked_events, wrong_events = check_events(modules)
     problems += wrong_events
     for problem in problems:

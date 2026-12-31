@@ -5136,32 +5136,7 @@ int CvPlayerAI::AI_goldTarget(bool bUpgradeBudgetOnly) const
 			iSpreadCost /= 50;
 			iGold += iSpreadCost;
 		} */
-		// K-Mod
-		int iSpreadCost = 0;
-
-		if (!isNoCorporations())
-		{
-			for (CorporationTypes eCorp = (CorporationTypes)0; eCorp < GC.getNumCorporationInfos(); eCorp = (CorporationTypes)(eCorp+1))
-			{
-				if (getHasCorporationCount(eCorp) > 0)
-				{
-					int iExecs = countCorporationSpreadUnits(NULL, eCorp, true);
-					if (iExecs > 0)
-					{
-						int iTempCost = GC.getCorporationInfo(eCorp).getSpreadCost();
-						iTempCost *= iExecs + 1; // execs + 1 because actual spread cost can be higher than the base cost.
-						iSpreadCost = std::max(iSpreadCost, iTempCost);
-					}
-				}
-			}
-		}
-		if (iSpreadCost > 0)
-		{
-			iSpreadCost *= 100 + getInflationRate();
-			iSpreadCost /= 100;
-			iGold += iSpreadCost;
-		}
-		// K-Mod end
+		// Civ4 Reimagined: K-Mod saved gold for executives here, but spreading corporations is free now, see CvUnit::spreadCorporationCost.
 	}
 
 	return iGold + AI_getExtraGoldTarget();
@@ -7151,7 +7126,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -7330,7 +7305,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -9100,8 +9075,10 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 
 	if (GC.getGameINLINE().isTeamVote(eVote))
 	{
-		// Civ4 Reimagined: Holy Roman does not want to vote for themselves because of UP
-		if (GC.getGameINLINE().isTeamVoteEligible(getTeam(), eVoteSource) && getVoteSourceStateReligionUnitProductionModifier() == 0)
+		// Civ4 Reimagined: Holy Roman wants somebody else to be Pope because of UP. This doesn't matter for victories and in the United Nations.
+		const bool bWantsOtherPope = getVoteSourceStateReligionUnitProductionModifier() > 0 && !GC.getVoteInfo(eVote).isVictory()
+			&& GC.getGameINLINE().getVoteSourceReligion(eVoteSource) != NO_RELIGION;
+		if (GC.getGameINLINE().isTeamVoteEligible(getTeam(), eVoteSource) && !bWantsOtherPope)
 		{
 			return (PlayerVoteTypes)getTeam();
 		}
@@ -9720,12 +9697,17 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					{
 						return PLAYER_VOTE_YES;
 					}
+					else if( kOurTeam.isVassal(eEmbargoTeam) )
+					{
+						bValid = false; // Civ4 Reimagined
+					}
 					else if( canStopTradingWithTeam(eEmbargoTeam) )
 					{
-						bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, kVoteData.ePlayer));
-						if (bValid)
+						// Civ4 Reimagined: The secretary asks for the embargo, not the target. Those who dislike the target are for it.
+						bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= std::min((int)ATTITUDE_CAUTIOUS, GC.getLeaderHeadInfo(getPersonalityType()).getStopTradingThemRefuseAttitudeThreshold()));
+						if (bValid && !bPropose && eSecretaryGeneral != NO_TEAM && eSecretaryGeneral != eEmbargoTeam)
 						{
-							bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= ATTITUDE_CAUTIOUS);
+							bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, GET_TEAM(eSecretaryGeneral).getLeaderID()));
 						}
 					}
 					else
@@ -9807,7 +9789,7 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					}
 					else
 					{
-						bValid = (bPropose || NO_DENIAL == kOurTeam.AI_declareWarTrade(eWarTeam, eSecretaryGeneral));
+						bValid = (bPropose || (eSecretaryGeneral != NO_TEAM && NO_DENIAL == kOurTeam.AI_declareWarTrade(eWarTeam, eSecretaryGeneral))); // Civ4 Reimagined: check for NO_TEAM
 					}
 
 					if (bValid)
@@ -10027,6 +10009,26 @@ bool CvPlayerAI::AI_goldDeal(const CLinkList<TradeData>* pList) const
 ///
 /// In this function the AI considers whether or not to accept another player's proposal.  This is used when
 /// considering proposals from the human player made in the diplomacy window as well as a couple other places.
+// Civ4 Reimagined: The AI doesn't give its worst enemy anything but gold per turn.
+// pMoreItems: more of our items that aren't in the first list yet, or NULL
+static bool isRefusedForWorstEnemy(const CvTeamAI& kOurTeam, TeamTypes eTheirTeam, const CLinkList<TradeData>* pOurList, const CLinkList<TradeData>* pMoreItems)
+{
+	if (kOurTeam.AI_getWorstEnemy() != eTheirTeam || kOurTeam.isVassal(eTheirTeam))
+	{
+		return false;
+	}
+
+	const int iMoreItems = (NULL != pMoreItems) ? pMoreItems->getLength() : 0;
+	const int iItems = pOurList->getLength() + iMoreItems;
+	if (iItems != 1)
+	{
+		return (iItems > 1);
+	}
+
+	return ((iMoreItems > 0 ? pMoreItems : pOurList)->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN);
+}
+
+
 bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData>* pTheirList, const CLinkList<TradeData>* pOurList, int iChange) const
 {
 	
@@ -10162,14 +10164,11 @@ bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData
 	if (!atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 	{
 		// There are only a few cases where the AI will allow ongoing trade with its worst enemy...
-		if (kOurTeam.AI_getWorstEnemy() == GET_PLAYER(ePlayer).getTeam() && !kOurTeam.isVassal(GET_PLAYER(ePlayer).getTeam()))
+		// Our list is empty if they want to become our vassal and ask for nothing in return.
+		if (isRefusedForWorstEnemy(kOurTeam, GET_PLAYER(ePlayer).getTeam(), pOurList, NULL))
 		{
-			// Our list is empty if they want to become our vassal and ask for nothing in return.
-			if (pOurList->getLength() > 1 || (pOurList->getLength() == 1 && pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN))
-			{
-				// this trade isn't one of the special cases.
-				return false;
-			}
+			// this trade isn't one of the special cases.
+			return false;
 		}
 	}
 	// K-Mod end
@@ -10937,6 +10936,12 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 	// K-Mod. This function now needs to handle AI - AI deals, and human auto-counters to AI suggested deals.
 	if (pOurList->getLength() == 0 && pOurCounter->getLength() == 0 && pTheirCounter->getLength() == 0)
 		return false;
+
+	// Civ4 Reimagined: Don't propose what AI_considerOffer refuses
+	if (!isHuman() && !atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()) && isRefusedForWorstEnemy(GET_TEAM(getTeam()), GET_PLAYER(ePlayer).getTeam(), pOurList, pOurCounter))
+	{
+		return false;
+	}
 
 	bool bDeal = false;
 	
@@ -15786,7 +15791,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		
 		// Civ4 Reimagined
 		CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)kCivic.getCivicOptionType());
-		if (eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
+		// While the AI compares civics, the trade routes of the current civic have already been removed.
+		if (!m_bComparingCivics && eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
 			iTotalTradeRoutes -= GC.getCivicInfo(eCurrentCivic).getTradeRoutes() * iCities;
 
 		FAssert(iTotalTradeRoutes >= iCities);
@@ -18721,6 +18727,14 @@ void CvPlayerAI::AI_doMilitary()
 
 				CvUnit* pDisbandUnit = getUnit(unit_values[iDisbandCount].second);
 				FAssert(pDisbandUnit);
+
+				// Civ4 Reimagined: The other guards of this city may already be gone. The last one has to stay.
+				if (pDisbandUnit->isMilitaryHappiness() && pDisbandUnit->plot()->isCity() && pDisbandUnit->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getID()) < 2)
+				{
+					iDisbandCount++;
+					continue;
+				}
+
 				if (gUnitLogLevel > 2)
 				{
 					CvWString aiTypeString;
@@ -19710,7 +19724,7 @@ void CvPlayerAI::AI_doReligion()
 		return;
 	}
 
-	FAssertMsg(AI_getReligionTimer() == 0, "AI Religion timer is expected to be 0");
+	FAssertMsg(AI_getReligionTimer() == 0 || getGoldenAgeTurns() == 1, "AI Religion timer is expected to be 0");
 
 	eBestReligion = AI_bestReligion();
 

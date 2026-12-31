@@ -33,6 +33,16 @@ static void changeSomething(CvPlayerAI& player)
 		for (int i = 0; i < 3; i++)
 			player.initUnit(type<UnitTypes>("UNIT_WARRIOR"), city->getX(), city->getY());
 	}
+	// Some units leave the country.
+	CvMap& map = GC.getMap();
+	for (int i = 0, away = upTo(8); i < map.numPlots() && away > 0; i++)
+	{
+		const CvPlot* plot = map.plotByIndex(i);
+		if (plot->isWater() || plot->isPeak() || plot->isOwned() || plot->getNumUnits() > 0)
+			continue;
+		player.initUnit(type<UnitTypes>("UNIT_WARRIOR"), plot->getX(), plot->getY());
+		away--;
+	}
 	player.updateMaintenance();
 }
 
@@ -50,7 +60,7 @@ static void checkFinances(const char* era, int turns, int seed)
 	startGame(era, seed, ISLANDS);
 	playTurns(turns);
 	dice.init(seed);
-	int inflated = 0;
+	int inflated = 0, supplied = 0;
 	for (int round = 0; round < 25; round++)
 		for (int i = 0; i < 4; i++)
 		{
@@ -79,8 +89,20 @@ static void checkFinances(const char* era, int turns, int seed)
 			};
 			list = numbers(&CvGameTextMgr::buildFinanceUnitCostString, id);
 			check("units", 1);
+			// Only people read this. The AI pays less for supply.
+			const SlotStatus status = GC.getInitCore().getSlotStatus(id);
+			const bool disabled = player.isHumanDisabled();
+			player.setHumanDisabled(false);
+			GC.getInitCore().setSlotStatus(id, SS_TAKEN);
+			CHECK(player.isHuman());
 			list = numbers(&CvGameTextMgr::buildFinanceAwaySupplyString, id);
+			const int forPeople = total;
 			check("supply", 0);
+			supplied += total > forPeople;
+			total = forPeople;
+			GC.getInitCore().setSlotStatus(id, status);
+			player.setHumanDisabled(disabled);
+			total += player.calculateUnitSupply() * (100 + player.getInflationRate()) / 100;
 			list = numbers(&CvGameTextMgr::buildFinanceCityMaintString, id);
 			CHECK_EQUAL(5, (int)list.size());
 			check("cities", 0);
@@ -95,6 +117,7 @@ static void checkFinances(const char* era, int turns, int seed)
 			inflated += list[1] > 0;
 		}
 	CHECK(inflated > 0);
+	CHECK_USUAL(supplied > 0);
 }
 
 TEST(finances_of_a_classical_game) { checkFinances("ERA_CLASSICAL", 40, 3); }

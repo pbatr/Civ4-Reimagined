@@ -8301,7 +8301,11 @@ void CvGame::testVictory()
 			{
 				for (int iJ = 0; iJ < GC.getNumVictoryInfos(); iJ++)
 				{
-					if (testVictory((VictoryTypes)iJ, (TeamTypes)iI, &bEndScore))
+					// Civ4 Reimagined: Every call sets its answer again, so with the same score at the end, the game was over without a winner.
+					bool bThisEndScore = false;
+					const bool bVictory = testVictory((VictoryTypes)iJ, (TeamTypes)iI, &bThisEndScore);
+					bEndScore = bEndScore || bThisEndScore;
+					if (bVictory)
 					{
 						if (kLoopTeam.getVictoryCountdown((VictoryTypes)iJ) < 0)
 						{

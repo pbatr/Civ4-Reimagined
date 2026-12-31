@@ -413,6 +413,14 @@ void CvPlayer::initInGame(PlayerTypes eID)
 	int ipBestValue;
 	int iI, iJ;
 
+	// Civ4 Reimagined: If a dead player had this slot before, the area must not count its start any longer.
+	setStartingPlot(NULL, false);
+	// And the plots must forget the trade networks. The new ones start with the same IDs, so they would seem to contain plots that are far away.
+	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+	{
+		GC.getMapINLINE().plotByIndexINLINE(iI)->setPlotGroup(eID, NULL);
+	}
+
 	//--------------------------------
 	// Init saved data
 	reset(eID);
@@ -3627,7 +3635,7 @@ void CvPlayer::disbandUnit(bool bAnnounce)
 
 	if (pBestUnit != NULL)
 	{
-		swprintf(szBuffer, gDLL->getText("TXT_KEY_MISC_UNIT_DISBANDED_NO_MONEY", pBestUnit->getNameKey()).GetCString());
+		swprintf(szBuffer, L"%s", gDLL->getText("TXT_KEY_MISC_UNIT_DISBANDED_NO_MONEY", pBestUnit->getNameKey()).GetCString());
 		gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_UNITDISBANDED", MESSAGE_TYPE_MINOR_EVENT, pBestUnit->getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_RED"), pBestUnit->getX_INLINE(), pBestUnit->getY_INLINE(), true, true);
 
 		FAssert(!(pBestUnit->isGoldenAge()));
@@ -6319,7 +6327,7 @@ void CvPlayer::raze(CvCity* pCity)
 		}
 	}
 
-	swprintf(szBuffer, gDLL->getText("TXT_KEY_MISC_DESTROYED_CITY", pCity->getNameKey()).GetCString());
+	swprintf(szBuffer, L"%s", gDLL->getText("TXT_KEY_MISC_DESTROYED_CITY", pCity->getNameKey()).GetCString());
 	gDLL->getInterfaceIFace()->addHumanMessage(getID(), true, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_CITYRAZE", MESSAGE_TYPE_MAJOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("WORLDBUILDER_CITY_EDIT")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_GREEN"), pCity->getX_INLINE(), pCity->getY_INLINE(), true, true);
 
 	for (iI = 0; iI < MAX_PLAYERS; iI++)
@@ -6330,14 +6338,14 @@ void CvPlayer::raze(CvCity* pCity)
 			{
 				if (pCity->isRevealed(GET_PLAYER((PlayerTypes)iI).getTeam(), false))
 				{
-					swprintf(szBuffer, gDLL->getText("TXT_KEY_MISC_CITY_HAS_BEEN_RAZED_BY", pCity->getNameKey(), getCivilizationDescriptionKey()).GetCString());
+					swprintf(szBuffer, L"%s", gDLL->getText("TXT_KEY_MISC_CITY_HAS_BEEN_RAZED_BY", pCity->getNameKey(), getCivilizationDescriptionKey()).GetCString());
 					gDLL->getInterfaceIFace()->addHumanMessage(((PlayerTypes)iI), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_CITYRAZED", MESSAGE_TYPE_MAJOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("WORLDBUILDER_CITY_EDIT")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_RED"), pCity->getX_INLINE(), pCity->getY_INLINE(), true, true);
 				}
 			}
 		}
 	}
 
-	swprintf(szBuffer, gDLL->getText("TXT_KEY_MISC_CITY_RAZED_BY", pCity->getNameKey(), getCivilizationDescriptionKey()).GetCString());
+	swprintf(szBuffer, L"%s", gDLL->getText("TXT_KEY_MISC_CITY_RAZED_BY", pCity->getNameKey(), getCivilizationDescriptionKey()).GetCString());
 	GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getID(), szBuffer, pCity->getX_INLINE(), pCity->getY_INLINE(), (ColorTypes)GC.getInfoTypeForString("COLOR_WARNING_TEXT"));
 
 	// Report this event
@@ -6652,7 +6660,12 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 	//Civ4 Reimagined goodies start
 	if (pUnit != NULL && GC.getGoodyInfo(eGoody).isUpgrade())
 	{
-		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SPEARMAN");
+		// Greece, the Maya and the Zulu have their own spearmen.
+		eUnit = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(GC.getInfoTypeForString("UNITCLASS_SPEARMAN"));
+		if (eUnit == NO_UNIT)
+		{
+			eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SPEARMAN");
+		}
 		
 		CvUnit* pUpgradeUnit;
 		
@@ -9303,7 +9316,7 @@ int CvPlayer::getResearchTurnsLeftTimes100(TechTypes eTech, bool bOverflow) cons
 				{
 					//iResearchRate += GET_PLAYER((PlayerTypes)iI).calculateResearchRate(eTech);
 					iResearchRate += std::max(1, GET_PLAYER((PlayerTypes)iI).calculateResearchRate(eTech)); // K-Mod (replacing the minimum which use to be in calculateResearchRate)
-					iOverflow += (GET_PLAYER((PlayerTypes)iI).getOverflowResearch() * calculateResearchModifier(eTech)) / 100;
+					iOverflow += (GET_PLAYER((PlayerTypes)iI).getOverflowResearch() * GET_PLAYER((PlayerTypes)iI).calculateResearchModifier(eTech)) / 100; // Civ4 Reimagined: of the team member
 				}
 			}
 		}
@@ -19706,7 +19719,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 						CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
 						pUnitNode = pPlot->nextUnitNode(pUnitNode);
 
-						if (pLoopUnit->getUnitType() == eUnit)
+						if (pLoopUnit->getUnitType() == eUnit && pLoopUnit->getOwnerINLINE() == getID()) // Civ4 Reimagined: only our own units
 						{
 							pLoopUnit->kill(false);
 							changeAdvancedStartPoints(iCost);
@@ -19716,15 +19729,22 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				}
 
 				// Proper unit not found above, delete first found
-				CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode();
-				if (pUnitNode != NULL)
+				// Civ4 Reimagined: only our own units
+				for (CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode(); pUnitNode != NULL; pUnitNode = pPlot->nextUnitNode(pUnitNode))
 				{
 					CvUnit* pUnit = ::getUnit(pUnitNode->m_data);
 
-					iCost = getAdvancedStartUnitCost(pUnit->getUnitType(), false);
-					FAssertMsg(iCost != -1, "If this is -1 then that means it's going to try to delete a unit which shouldn't exist");
-					pUnit->kill(false);
-					changeAdvancedStartPoints(iCost);
+					if (pUnit->getOwnerINLINE() == getID())
+					{
+						iCost = getAdvancedStartUnitCost(pUnit->getUnitType(), false);
+						if (iCost < 0)
+						{
+							continue; // can't be bought, so it can't be returned either
+						}
+						pUnit->kill(false);
+						changeAdvancedStartPoints(iCost);
+						break;
+					}
 				}
 			}
 
@@ -19976,7 +19996,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				if (pPlot->getRouteType() != eRoute)
 				{
 					eRoute = pPlot->getRouteType();
-					iCost = getAdvancedStartRouteCost(eRoute, bAdd);
+					iCost = getAdvancedStartRouteCost(eRoute, bAdd, pPlot); // Civ4 Reimagined: only on our own land
 				}
 				
 				if (iCost < 0)
@@ -21124,7 +21144,7 @@ void CvPlayer::doWarnings()
 
 							if (pNearestCity != NULL)
 							{	
-								swprintf(szBuffer, gDLL->getText("TXT_KEY_MISC_ENEMY_TROOPS_SPOTTED", pNearestCity->getNameKey()).GetCString());
+								swprintf(szBuffer, L"%s", gDLL->getText("TXT_KEY_MISC_ENEMY_TROOPS_SPOTTED", pNearestCity->getNameKey()).GetCString());
 								gDLL->getInterfaceIFace()->addHumanMessage(getID(), true, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_ENEMY_TROOPS", MESSAGE_TYPE_INFO, pUnit->getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_RED"), pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), true, true);
 
 								iMaxCount--;
@@ -23429,7 +23449,7 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 				{
 					if (kTrigger.getBuildingRequired(i) != NO_BUILDINGCLASS)
 					{
-						iNumBuildings += getBuildingClassCount((BuildingClassTypes)kTrigger.getBuildingRequired(i));
+						iNumBuildings += kLoopPlayer.getBuildingClassCount((BuildingClassTypes)kTrigger.getBuildingRequired(i)); // Civ4 Reimagined: of every player
 					}
 				}
 			}
@@ -23600,6 +23620,38 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 	}
 	
 	return pTriggerData;
+}
+
+
+// Civ4 Reimagined: The cities of others to which an event can spread its religion.
+// An event that isn't about a certain player means the cities of all others. In the original game, such an event was never possible.
+static void getOtherCitiesToConvert(const CvEventInfo& kEvent, const EventTriggeredData& kTriggeredData, std::vector<CvCity*>& apCities)
+{
+	if (NO_RELIGION == kTriggeredData.m_eReligion)
+	{
+		return;
+	}
+
+	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	{
+		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
+		if (NO_PLAYER != kTriggeredData.m_eOtherPlayer ? iPlayer != kTriggeredData.m_eOtherPlayer : (iPlayer == kTriggeredData.m_ePlayer || !kLoopPlayer.isAlive() || kLoopPlayer.isMinorCiv()))
+		{
+			continue;
+		}
+
+		int iLoop;
+		for (CvCity* pLoopCity = kLoopPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kLoopPlayer.nextCity(&iLoop))
+		{
+			if (!pLoopCity->isHasReligion(kTriggeredData.m_eReligion))
+			{
+				if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
+				{
+					apCities.push_back(pLoopCity);
+				}
+			}
+		}
+	}
 }
 
 
@@ -23804,28 +23856,10 @@ bool CvPlayer::canDoEvent(EventTypes eEvent, const EventTriggeredData& kTriggere
 
 	if (kEvent.getConvertOtherCities() > 0)
 	{
-		bool bFoundValid = false;
-
-		if (NO_RELIGION != kTriggeredData.m_eReligion)
-		{
-			if (NO_PLAYER != kTriggeredData.m_eOtherPlayer)
-			{
-				int iLoop;
-				for (CvCity* pLoopCity = GET_PLAYER(kTriggeredData.m_eOtherPlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(kTriggeredData.m_eOtherPlayer).nextCity(&iLoop))
-				{
-					if (!pLoopCity->isHasReligion(kTriggeredData.m_eReligion))
-					{
-						if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
-						{
-							bFoundValid = true;
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		if (!bFoundValid)
+		// Civ4 Reimagined
+		std::vector<CvCity*> apCities;
+		getOtherCitiesToConvert(kEvent, kTriggeredData, apCities);
+		if (apCities.empty())
 		{
 			return false;
 		}
@@ -24420,23 +24454,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 
 	if (kEvent.getConvertOtherCities() > 0)
 	{
-		if (NO_RELIGION != pTriggeredData->m_eReligion)
-		{
-			if (NO_PLAYER != pTriggeredData->m_eOtherPlayer)
-			{
-				int iLoop;
-				for (CvCity* pLoopCity = GET_PLAYER(pTriggeredData->m_eOtherPlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(pTriggeredData->m_eOtherPlayer).nextCity(&iLoop))
-				{
-					if (!pLoopCity->isHasReligion(pTriggeredData->m_eReligion))
-					{
-						if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
-						{
-							apSpreadReligionCities.push_back(pLoopCity);
-						}
-					}
-				}
-			}
-		}
+		getOtherCitiesToConvert(kEvent, *pTriggeredData, apSpreadReligionCities); // Civ4 Reimagined
 	}
 
 	while ((int)apSpreadReligionCities.size() > kEvent.getConvertOtherCities())
@@ -25236,6 +25254,12 @@ CvUnit* CvPlayer::pickTriggerUnit(EventTriggerTypes eTrigger, CvPlot* pPlot, boo
 	int ipBestValue = MIN_INT;
 	for (CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
 	{
+		// Civ4 Reimagined: the event has to happen where the unit is
+		if (bPickPlot && NULL != pPlot && GC.getEventTriggerInfo(eTrigger).isUnitsOnPlot() && !pLoopUnit->atPlot(pPlot))
+		{
+			continue;
+		}
+
 		int iValue = pLoopUnit->getTriggerValue(eTrigger, pPlot, bPickPlot);
 
 		if (iValue >= ipBestValue && iValue != MIN_INT)
@@ -26354,6 +26378,18 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 		}
 	}
 
+	// Civ4 Reimagined: Nobody has to be able to fight themselves or to stop trading with themselves.
+	// Otherwise these resolutions were impossible against everyone who can vote, which means against everyone in the United Nations.
+	if (GC.getVoteInfo(kData.eVote).isForceWar() || GC.getVoteInfo(kData.eVote).isForceNoTrade())
+	{
+		FAssert(NO_PLAYER != kData.ePlayer);
+		const TeamTypes eTargetTeam = GET_PLAYER(kData.ePlayer).getTeam();
+		if (getTeam() == eTargetTeam || kOurTeam.isVassal(eTargetTeam))
+		{
+			return true;
+		}
+	}
+
 	if (GC.getVoteInfo(kData.eVote).isOpenBorders())
 	{
 		for (int iTeam2 = 0; iTeam2 < MAX_CIV_TEAMS; ++iTeam2)
@@ -26407,7 +26443,7 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 				TeamTypes eMaster = getTeam();
 				for (int iMaster = 0; iMaster < MAX_CIV_TEAMS; ++iMaster)
 				{
-					if (iMaster != getID() && kOurTeam.isVassal((TeamTypes)iMaster))
+					if (iMaster != getTeam() && kOurTeam.isVassal((TeamTypes)iMaster))
 					{
 						if (GET_TEAM((TeamTypes)iMaster).isVotingMember(eVoteSource))
 						{
@@ -26434,7 +26470,7 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 			TeamTypes eMaster = getTeam();
 			for (int iMaster = 0; iMaster < MAX_CIV_TEAMS; ++iMaster)
 			{
-				if (iMaster != getID() && kOurTeam.isVassal((TeamTypes)iMaster))
+				if (iMaster != getTeam() && kOurTeam.isVassal((TeamTypes)iMaster))
 				{
 					if (GET_TEAM((TeamTypes)iMaster).isVotingMember(eVoteSource))
 					{

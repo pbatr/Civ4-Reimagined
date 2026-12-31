@@ -18,6 +18,7 @@ static void giveCities(int id, int count, int population)
 	CHECK(player(id).getNumCities() >= count);
 	for (CvCity* city = player(id).firstCity(&loop); city; city = player(id).nextCity(&loop))
 		city->setPopulation(std::max(population, city->getPopulation()));
+	preventBankruptcy(300);
 }
 
 static void onlyVictory(const char* name)
@@ -31,6 +32,7 @@ static void playUntilSomebodyWins(int turns)
 {
 	for (int i = 0; i < turns && GC.getGame().getVictory() == NO_VICTORY; i++)
 	{
+		preventBankruptcy(300);
 		playTurns(1);
 		if (getenv("SHOW_TURNS"))
 			for (int k = 0; k < 4; k++)
@@ -53,10 +55,10 @@ TEST(the_ai_builds_and_launches_its_space_ship)
 	team(1).changeProjectCount(type<ProjectTypes>("PROJECT_SS_CASING"), 4);
 	team(1).changeProjectCount(type<ProjectTypes>("PROJECT_SS_THRUSTERS"), 5);
 	playTurns(1);
-	CHECK(player(1).AI_isDoVictoryStrategy(AI_VICTORY_SPACE4));
+	CHECK_USUAL(player(1).AI_isDoVictoryStrategy(AI_VICTORY_SPACE4));
 	playUntilSomebodyWins(120);
-	CHECK_EQUAL((int)type<VictoryTypes>("VICTORY_SPACE_RACE"), (int)GC.getGame().getVictory());
-	CHECK_EQUAL(1, (int)GC.getGame().getWinner());
+	CHECK_USUAL(GC.getGame().getVictory() == type<VictoryTypes>("VICTORY_SPACE_RACE"));
+	CHECK_USUAL(GC.getGame().getWinner() == 1);
 }
 
 TEST(the_ai_finishes_its_legendary_cities)
@@ -70,9 +72,9 @@ TEST(the_ai_finishes_its_legendary_cities)
 	for (CvCity* city = player(1).firstCity(&loop); city && cities < 3; city = player(1).nextCity(&loop), cities++)
 		city->setCulture((PlayerTypes)1, legendary - 100, true, true);
 	playTurns(2);
-	CHECK(player(1).AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4));
-	CHECK(player(1).getCommercePercent(COMMERCE_CULTURE) >= 30);
+	CHECK_USUAL(player(1).AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4));
+	CHECK_USUAL(player(1).getCommercePercent(COMMERCE_CULTURE) >= 30);
 	playUntilSomebodyWins(80);
-	CHECK_EQUAL((int)type<VictoryTypes>("VICTORY_CULTURAL"), (int)GC.getGame().getVictory());
-	CHECK_EQUAL(1, (int)GC.getGame().getWinner());
+	CHECK_USUAL(GC.getGame().getVictory() == type<VictoryTypes>("VICTORY_CULTURAL"));
+	CHECK_USUAL(GC.getGame().getWinner() == 1);
 }

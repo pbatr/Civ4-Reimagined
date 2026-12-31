@@ -11,6 +11,7 @@ static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
 struct Access : CvUnit
 {
 	static bool strike(CvUnit& unit, CvPlot& target) { return (unit.*&Access::airStrike)(&target); }
+	static void fight(CvUnit& unit, CvUnit& interceptor, CvPlot& plot, CvAirMissionDefinition& battle) { (unit.*&Access::resolveAirCombat)(&interceptor, &plot, battle); }
 };
 
 static void startModernWar(int seed)
@@ -88,6 +89,7 @@ static void airMissions(int seed)
 	CHECK(missions > 20);
 	CHECK(intercepted > 5);
 	checkTotals("air missions");
+	preventBankruptcy(5000); // Somebody has to pay for all the aircraft.
 	playTurns(2);
 }
 
@@ -141,6 +143,8 @@ TEST(units_can_be_given_away)
 	team(0).setOpenBorders((TeamTypes)2, true);
 	team(2).setOpenBorders((TeamTypes)0, true);
 	const CvCity* city = player(2).getCapitalCity();
+	// Charismatic leaders need less experience for the same level.
+	const int experience = 23 * (100 + player(2).getLevelExperienceModifier()) / (100 + player(0).getLevelExperienceModifier());
 	int given = 0;
 	for (int type = 0; type < GC.getNumUnitInfos(); type++)
 	{
@@ -166,7 +170,7 @@ TEST(units_can_be_given_away)
 		int loop;
 		CvUnit* gift = player(2).firstUnit(&loop);
 		for (CvUnit* other = gift; other; other = player(2).nextUnit(&loop))
-			if (other->getUnitType() == type && other->getExperience() == 23)
+			if (other->getUnitType() == type && other->getExperience() == experience)
 				gift = other;
 		CHECK_EQUAL(type, (int)gift->getUnitType());
 		CHECK_EQUAL(4, gift->getLevel());
@@ -244,7 +248,7 @@ TEST(the_map_can_be_regenerated)
 		const auto after = state();
 		for (int p = 0; p < 4; p++)
 			for (size_t value = 0; value < after[p].size(); value++)
-				if (before[p][value] != after[p][value])
+				if (before[p][value] != after[p][value] && !(value == 2 && getenv("WORLD"))) // Elsewhere, a settler starts at a village with gold.
 					failTest(__FILE__, __LINE__, "player " + std::to_string(p) + ", value " + std::to_string(value) + ": " + std::to_string(before[p][value]) + " became " + std::to_string(after[p][value]));
 		checkTotals("new map");
 	}
@@ -407,4 +411,85 @@ TEST(the_terracotta_army_comes_with_a_general)
 	player(0).getCapitalCity()->setNumRealBuilding(type<BuildingTypes>("BUILDING_TERRACOTTA_ARMY"), 1);
 	CHECK_EQUAL(before + 1, countUnits(0, "UNITCLASS_GREAT_GENERAL"));
 	CHECK_EQUAL(threshold, player(0).greatPeopleThreshold(false)); // a gift doesn't make the next one more expensive
+}
+
+// The AI thanks for soldiers as far as it can use them, and more when it is losing a war.
+TEST(gifts_of_useful_soldiers_improve_relations)
+{
+	startGame("ERA_RENAISSANCE", 5);
+	playTurns(3);
+	team(0).meet((TeamTypes)2, false);
+	team(0).setOpenBorders((TeamTypes)2, true);
+	team(2).setOpenBorders((TeamTypes)0, true);
+	const CvCity* city = player(2).getCapitalCity();
+	const auto thanks = [&](const char* name)
+	{
+		CvUnit* unit = player(0).initUnit(type<UnitTypes>(name), city->getX(), city->getY());
+		CHECK(unit->canGift(false));
+		const int before = player(2).AI_getPeacetimeGrantValue((PlayerTypes)0);
+		unit->gift();
+		unit->getGroup()->doDelayedDeath();
+		const int value = player(2).AI_getPeacetimeGrantValue((PlayerTypes)0) - before;
+		if (getenv("SHOW_TURNS"))
+			printf("%s: cost %d, thanks %d\n", name, GC.getUnitInfo(type<UnitTypes>(name)).getProductionCost(), value);
+		return value;
+	};
+	const auto cost = [](const char* name) { return GC.getUnitInfo(type<UnitTypes>(name)).getProductionCost(); };
+	const int musketman = thanks("UNIT_MUSKETMAN");
+	const int warrior = thanks("UNIT_WARRIOR");
+	CHECK(warrior * cost("UNIT_MUSKETMAN") < musketman * cost("UNIT_WARRIOR") / 2); // Warriors are outdated.
+	CHECK_EQUAL(cost("UNIT_WORKER") / 2, thanks("UNIT_WORKER"));
+
+	team(3).meet((TeamTypes)2, false);
+	team(3).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+	team(3).AI_changeWarSuccess((TeamTypes)2, 300);
+	team(2).AI_updateAreaStragies(false);
+	CHECK(team(2).AI_getWarSuccessRating() < 0);
+	CHECK(thanks("UNIT_MUSKETMAN") > 2 * musketman);
+}
+
+// The winner learns from a fight. Without a winner, it depends on a setting.
+TEST(pilots_get_experience_from_interceptions)
+{
+	startModernWar(3);
+	CvPlot* theirs = player(1).getCapitalCity()->plot();
+	const UnitTypes fighter = type<UnitTypes>("UNIT_JET_FIGHTER");
+	const TechTypes flight = type<TechTypes>("TECH_ADVANCED_FLIGHT");
+	int won = 0, lost = 0;
+	for (int i = 0; i < 150; i++)
+	{
+		CvUnit* defender = player(1).initUnit(fighter, theirs->getX(), theirs->getY());
+		CvUnit* attacker = player(0).initUnit(fighter, theirs->getX() + 3, theirs->getY());
+		attacker->setDamage(i % 3 * 30);
+		defender->setDamage(i % 5 * 20);
+		attacker->setExperience(0);
+		defender->setExperience(0);
+		for (int j = 0; j < 2; j++)
+			GET_TEAM((TeamTypes)j).setTechBoosted(flight, (PlayerTypes)j, false);
+		const int ours = attacker->getDamage(), other = defender->getDamage();
+		CvAirMissionDefinition battle;
+		Access::fight(*attacker, *defender, *theirs, battle);
+		const bool boosted[] = {GET_TEAM((TeamTypes)0).isTechBoosted(flight), GET_TEAM((TeamTypes)1).isTechBoosted(flight)};
+		CHECK_EQUAL(defender->isDead(), boosted[0]);
+		CHECK_EQUAL(attacker->isDead(), boosted[1]);
+		if (defender->isDead())
+		{
+			CHECK(attacker->getExperience() > 0);
+			won++;
+		}
+		else if (attacker->isDead())
+		{
+			CHECK(defender->getExperience() > 0);
+			lost++;
+		}
+		else
+		{
+			const int lesson = GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL");
+			CHECK_EQUAL(attacker->getDamage() > ours ? lesson : 0, defender->getExperience());
+			CHECK_EQUAL(attacker->getDamage() == ours && defender->getDamage() > other ? lesson : 0, attacker->getExperience());
+		}
+		attacker->kill(false);
+		defender->kill(false);
+	}
+	CHECK(won > 5 && lost > 5);
 }

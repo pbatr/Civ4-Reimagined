@@ -4476,6 +4476,13 @@ void CvCity::processBuilding(BuildingTypes eBuilding, int iChange, bool bObsolet
 		{
 			changeBuildingBadHappiness(GC.getBuildingInfo(eBuilding).getHappiness() * iChange);
 		}
+		// Civ4 Reimagined: What events have changed comes and goes with the building, like their yields and commerce.
+		const int iHappyChange = getBuildingHappyChange(kBuilding);
+		changeBuildingGoodHappiness(std::max(0, iHappyChange) * iChange);
+		changeBuildingBadHappiness(std::min(0, iHappyChange) * iChange);
+		const int iHealthChange = getBuildingHealthChange(kBuilding);
+		changeBuildingGoodHealth(std::max(0, iHealthChange) * iChange);
+		changeBuildingBadHealth(std::min(0, iHealthChange) * iChange);
 		if (GC.getBuildingInfo(eBuilding).getReligionType() != NO_RELIGION)
 		{
 			changeStateReligionHappiness(((ReligionTypes)(GC.getBuildingInfo(eBuilding).getReligionType())), (GC.getBuildingInfo(eBuilding).getStateReligionHappiness() * iChange));
@@ -6617,7 +6624,8 @@ int CvCity::getAdditionalBaseGreatPeopleRateByBuilding(BuildingTypes eBuilding) 
 	// Civ4 Reimagined: France UP
 	if (kBuilding.getReligionType() != NO_RELIGION && kBuilding.getStateReligion() != NO_RELIGION && !isWorldWonderClass(((BuildingClassTypes)kBuilding.getBuildingClassType())))
 	{
-		if (isHasReligion((ReligionTypes)kBuilding.getReligionType()))
+		// Only for the state religion, and only the first cathedral of the city counts, see getGreatEngineerPointsFromCathedrals.
+		if (isHasReligion((ReligionTypes)kBuilding.getReligionType()) && GET_PLAYER(getOwnerINLINE()).getStateReligion() == kBuilding.getReligionType() && getGreatEngineerPointsFromCathedrals() == 0)
 		{
 			iExtraRate += GET_PLAYER(getOwnerINLINE()).getGreatEngineerPointsFromCathedrals();
 		}
@@ -7647,17 +7655,24 @@ void CvCity::updatePowerHealth()
 }
 
 
+// Civ4 Reimagined: The sums consist of exact hundredths, but after many changes, 6.5 is saved as 6.4999999.
+static int roundBonusSum(double dSum)
+{
+	const int iTimes100 = (int)(dSum * 100.0 + (dSum < 0.0 ? -0.5 : 0.5));
+	return (iTimes100 + (iTimes100 < 0 ? -50 : 50)) / 100;
+}
+
 // Civ4 Reimagined: Quantifiable Resource System
 int CvCity::getBonusGoodHealth() const
 {
-	return (int)(m_dBonusGoodHealth + 0.5);
+	return roundBonusSum(m_dBonusGoodHealth);
 }
 
 
 // Civ4 Reimagined: Quantifiable Resource System
 int CvCity::getBonusBadHealth() const
 {
-	return (int)(m_dBonusBadHealth - 0.5);
+	return roundBonusSum(m_dBonusBadHealth);
 }
 
 
@@ -8356,13 +8371,13 @@ void CvCity::updateFeatureHappiness()
 // Civ4 Reimagined
 int CvCity::getBonusGoodHappiness() const
 {
-	return (int)(m_dBonusGoodHappiness + 0.5);
+	return roundBonusSum(m_dBonusGoodHappiness);
 }
 
 // Civ4 Reimagined
 int CvCity::getBonusBadHappiness() const
 {
-	return (int)(m_dBonusBadHappiness - 0.5);
+	return roundBonusSum(m_dBonusBadHappiness);
 }
 
 // Civ4 Reimagined
@@ -10965,7 +10980,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	iBaseCommerceRate += m_aiFeatureCommerce[eIndex];
 	
 	// Civ4 Reimagined: Culture from Peaks
-	if (GET_PLAYER(getOwnerINLINE()).getFatcrossPeakCulture() > 0)
+	if (eIndex == COMMERCE_CULTURE && GET_PLAYER(getOwnerINLINE()).getFatcrossPeakCulture() > 0)
 	{
 		if (getNumPlotTypesInFatCross(PLOT_PEAK, false) > 0)
 		{
@@ -15438,25 +15453,25 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 		TCHAR szSound[1024];
 		if (eTrainUnit != NO_UNIT)
 		{
-			swprintf(szBuffer, gDLL->getText(((isLimitedUnitClass((UnitClassTypes)(GC.getUnitInfo(eTrainUnit).getUnitClassType()))) ? "TXT_KEY_MISC_TRAINED_UNIT_IN_LIMITED" : "TXT_KEY_MISC_TRAINED_UNIT_IN"), GC.getUnitInfo(eTrainUnit).getTextKeyWide(), getNameKey()).GetCString());
+			swprintf(szBuffer, L"%s", gDLL->getText(((isLimitedUnitClass((UnitClassTypes)(GC.getUnitInfo(eTrainUnit).getUnitClassType()))) ? "TXT_KEY_MISC_TRAINED_UNIT_IN_LIMITED" : "TXT_KEY_MISC_TRAINED_UNIT_IN"), GC.getUnitInfo(eTrainUnit).getTextKeyWide(), getNameKey()).GetCString());
 			strcpy( szSound, GC.getUnitInfo(eTrainUnit).getArtInfo(0,GET_PLAYER(getOwnerINLINE()).getCurrentEra(), NO_UNIT_ARTSTYLE)->getTrainSound() );
 			szIcon = GET_PLAYER(getOwnerINLINE()).getUnitButton(eTrainUnit);
 		}
 		else if (eConstructBuilding != NO_BUILDING)
 		{
-			swprintf(szBuffer, gDLL->getText(((isLimitedWonderClass((BuildingClassTypes)(GC.getBuildingInfo(eConstructBuilding).getBuildingClassType()))) ? "TXT_KEY_MISC_CONSTRUCTED_BUILD_IN_LIMITED" : "TXT_KEY_MISC_CONSTRUCTED_BUILD_IN"), GC.getBuildingInfo(eConstructBuilding).getTextKeyWide(), getNameKey()).GetCString());
+			swprintf(szBuffer, L"%s", gDLL->getText(((isLimitedWonderClass((BuildingClassTypes)(GC.getBuildingInfo(eConstructBuilding).getBuildingClassType()))) ? "TXT_KEY_MISC_CONSTRUCTED_BUILD_IN_LIMITED" : "TXT_KEY_MISC_CONSTRUCTED_BUILD_IN"), GC.getBuildingInfo(eConstructBuilding).getTextKeyWide(), getNameKey()).GetCString());
 			strcpy(szSound, GC.getBuildingInfo(eConstructBuilding).getConstructSound());
 			szIcon = GC.getBuildingInfo(eConstructBuilding).getButton();
 		}
 		else if (eCreateProject != NO_PROJECT)
 		{
-			swprintf(szBuffer, gDLL->getText(((isLimitedProject(eCreateProject)) ? "TXT_KEY_MISC_CREATED_PROJECT_IN_LIMITED" : "TXT_KEY_MISC_CREATED_PROJECT_IN"), GC.getProjectInfo(eCreateProject).getTextKeyWide(), getNameKey()).GetCString());
+			swprintf(szBuffer, L"%s", gDLL->getText(((isLimitedProject(eCreateProject)) ? "TXT_KEY_MISC_CREATED_PROJECT_IN_LIMITED" : "TXT_KEY_MISC_CREATED_PROJECT_IN"), GC.getProjectInfo(eCreateProject).getTextKeyWide(), getNameKey()).GetCString());
 			strcpy(szSound, GC.getProjectInfo(eCreateProject).getCreateSound());
 			szIcon = GC.getProjectInfo(eCreateProject).getButton();
 		}
 		if (isProduction())
 		{
-			swprintf(szTempBuffer, gDLL->getText(((isProductionLimited()) ? "TXT_KEY_MISC_WORK_HAS_BEGUN_LIMITED" : "TXT_KEY_MISC_WORK_HAS_BEGUN"), getProductionNameKey()).GetCString());
+			swprintf(szTempBuffer, L"%s", gDLL->getText(((isProductionLimited()) ? "TXT_KEY_MISC_WORK_HAS_BEGUN_LIMITED" : "TXT_KEY_MISC_WORK_HAS_BEGUN"), getProductionNameKey()).GetCString());
 			wcscat(szBuffer, szTempBuffer);
 		}
 		gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, szSound, MESSAGE_TYPE_MINOR_EVENT, szIcon, (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), getX_INLINE(), getY_INLINE(), true, true);

@@ -4094,7 +4094,10 @@ def canTriggerPreachingResearcherCity(argsList):
 	player = gc.getPlayer(argsList[1])
 	city = player.getCity(iCity)
 
-	if city.isHasBuilding(gc.getInfoTypeForString("BUILDING_UNIVERSITY")):
+	# Civ4 Reimagined: Arabia and Korea have their own universities.
+	iUniversityClass = gc.getInfoTypeForString("BUILDINGCLASS_UNIVERSITY")
+	iUniversity = gc.getCivilizationInfo(city.getCivilizationType()).getCivilizationBuildings(iUniversityClass)
+	if iUniversity != -1 and city.isHasBuilding(iUniversity):
 		return true
 	return false
 

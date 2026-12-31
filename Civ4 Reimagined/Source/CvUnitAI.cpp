@@ -6039,7 +6039,7 @@ bool CvUnitAI::AI_greatPersonMove()
 						}
 						else
 						{
-							FAssertMsg(false, "great person cannot hurry what it intended to hurry.");
+							FAssertMsg(pCity->getProductionTurnsLeft() == 1, "great person cannot hurry what it intended to hurry."); // Civ4 Reimagined: the city can finish it on its own
 							return false;
 						}
 						
@@ -6080,7 +6080,7 @@ bool CvUnitAI::AI_greatPersonMove()
 							}
 							else
 							{
-								FAssertMsg(false, "great person cannot hurry what it intended to hurry.");
+								FAssertMsg(pCity->getProductionTurnsLeft() == 1, "great person cannot hurry what it intended to hurry."); // Civ4 Reimagined: the city can finish it on its own
 								return false;
 							}
 						}
@@ -11137,7 +11137,7 @@ bool CvUnitAI::AI_omniGroup(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitA
 							&& (pLoopGroup->AI_getMissionAIType() != MISSIONAI_GUARD_CITY || !pLoopGroup->plot()->isCity() || pLoopGroup->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getOwnerINLINE()) > pLoopGroup->plot()->getPlotCity()->AI_minDefenders())
 							)
 						{
-							FAssert(isAlwaysHostile(pPlot) || !pPlot->isVisibleEnemyUnit(this)); // Civ4 Reimagined: isAlwaysHostile (our ship can share a plot with units that are only enemies of pirates)
+							FAssert(isAlwaysHostile(pPlot) || pPlot->isWater() || !pPlot->isVisibleEnemyUnit(this)); // Civ4 Reimagined: isAlwaysHostile (our ship can share a plot with units that are only enemies of pirates) and isWater (or with submarines and stealth destroyers)
 							if (iOurImpassableCount > 0 || AI_getUnitAIType() == UNITAI_ASSAULT_SEA)
 							{
 								int iTheirImpassableCount = 0;
@@ -15132,8 +15132,8 @@ bool CvUnitAI::AI_exploreRange(int iRange)
 	CvPlot* pBestExplorePlot;
 	int iSearchRange;
 	int iPathTurns;
-	int iValue;
-	int iBestValue;
+	__int64 iValue; // Civ4 Reimagined: too large for an int on maps without edges, see iDirectionModifier
+	__int64 iBestValue;
 	int iDX, iDY;
 	int iI;
 
@@ -15219,7 +15219,7 @@ bool CvUnitAI::AI_exploreRange(int iRange)
 										
 										if (!isHuman())
 										{
-											int iDirectionModifier = 100;
+											__int64 iDirectionModifier = 100;
 
 											if (AI_getUnitAIType() == UNITAI_EXPLORE_SEA && iImpassableCount == 0)
 											{

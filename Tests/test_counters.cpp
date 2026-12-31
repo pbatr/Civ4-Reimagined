@@ -256,7 +256,11 @@ static void playAndCount(const char* era, int turns, int seed, MapKind map)
 	startGame(era, seed + (getenv("SEED") ? atoi(getenv("SEED")) : 0), map);
 	for (int i = 1; i <= 3; i++)
 	{
-		playTurns(turns / 3);
+		for (int turn = 0; turn < turns / 3; turn++)
+		{
+			preventBankruptcy(50);
+			playTurns(1);
+		}
 		const std::string when = std::string(era) + text(", turn", i * (turns / 3));
 		int loop;
 		for (int j = 0; j < MAX_PLAYERS; j++)
@@ -291,4 +295,36 @@ TEST(units_of_others_make_no_city_happy)
 	CHECK_EQUAL(1, city->getMilitaryHappinessUnits());
 	guest->kill(false);
 	CHECK_EQUAL(1, city->getMilitaryHappinessUnits());
+}
+
+// The demographics show the income from trade routes with other players.
+TEST(exports_of_all_players_are_the_imports_of_the_others)
+{
+	startGame("ERA_RENAISSANCE", 4);
+	for (int i = 1; i < 4; i++)
+		for (int j = 0; j < i; j++)
+		{
+			GET_TEAM(player(i).getTeam()).meet(player(j).getTeam(), false);
+			GET_TEAM(player(i).getTeam()).setOpenBorders(player(j).getTeam(), true);
+			GET_TEAM(player(j).getTeam()).setOpenBorders(player(i).getTeam(), true);
+		}
+	playTurns(15);
+	int exports = 0, imports = 0, players = 0;
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		if (!player(i).isAlive())
+			continue;
+		players++;
+		int own = 0, loop;
+		for (CvCity* city = player(i).firstCity(&loop); city; city = player(i).nextCity(&loop))
+			for (int j = 0; j < city->getTradeRoutes(); j++)
+				if (CvCity* partner = city->getTradeCity(j))
+					if (partner->getOwner() != i)
+						own += city->calculateTradeYield(YIELD_COMMERCE, city->calculateTradeProfitTimes100(partner));
+		CHECK_EQUAL(own / 100, player(i).calculateTotalExports(YIELD_COMMERCE));
+		exports += player(i).calculateTotalExports(YIELD_COMMERCE);
+		imports += player(i).calculateTotalImports(YIELD_COMMERCE);
+	}
+	CHECK_USUAL(exports > 0);
+	CHECK(abs(exports - imports) < players); // Each total is rounded down.
 }
