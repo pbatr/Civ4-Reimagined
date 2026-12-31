@@ -555,8 +555,14 @@ static void checkIncome(const char* era, int turns, int seed, const char* civic)
 				for (int j = 0; j < NUM_COMMERCE_TYPES; j++)
 				{
 					const CommerceTypes commerce = (CommerceTypes)j;
-					const int real = city->isDisorder() ? 0 : city->getBaseCommerceRateTimes100(commerce) * city->getTotalCommerceRateModifier(commerce) / 100
-						+ city->getYieldRate(YIELD_PRODUCTION) * city->getProductionToCommerceModifier(commerce);
+					const auto income = [&](CommerceTypes kind)
+					{
+						return city->isDisorder() ? 0 : city->getBaseCommerceRateTimes100(kind) * city->getTotalCommerceRateModifier(kind) / 100
+							+ city->getYieldRate(YIELD_PRODUCTION) * city->getProductionToCommerceModifier(kind);
+					};
+					int real = income(commerce);
+					if (GC.getGame().isOption(GAMEOPTION_NO_ESPIONAGE)) // Espionage counts as culture then.
+						real = commerce == COMMERCE_ESPIONAGE ? 0 : commerce == COMMERCE_CULTURE ? real + income(COMMERCE_ESPIONAGE) : real;
 					if (real != city->getCommerceRateTimes100(commerce))
 						wrong[std::string(GC.getCommerceInfo(commerce).getType()) + (city->isCapital() ? " of a capital" : " of a city")]++;
 				}

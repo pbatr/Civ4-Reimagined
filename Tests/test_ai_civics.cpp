@@ -219,3 +219,53 @@ TEST(mercenaries_do_not_replace_resources_of_the_future)
 	city->changeNumBonuses(type<BonusTypes>("BONUS_HORSE"), 1);
 	CHECK(p.AI_civicValue(mercenaries) < before);
 }
+
+// When the AI compares civics, it takes out the current one first. What it was must not matter for the value of the others.
+static void compareValues(const char* era, int seed)
+{
+	startGame(era, seed);
+	playTurns(3);
+	connectEverybody();
+	preventBankruptcy();
+	int compared = 0;
+	std::set<std::string> wrong;
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayerAI& p = player(i);
+		for (int option = 0; option < GC.getNumCivicOptionInfos(); option++)
+		{
+			const CivicTypes original = p.getCivics((CivicOptionTypes)option);
+			std::map<int, std::pair<int, int>> first; // civic -> value, and the current civic at that time
+			for (int current = 0; current < GC.getNumCivicInfos(); current++)
+			{
+				if (GC.getCivicInfo((CivicTypes)current).getCivicOptionType() != option)
+					continue;
+				p.setCivics((CivicOptionTypes)option, (CivicTypes)current);
+				Trial::set(p, true);
+				Trial::process(p, (CivicTypes)current, -1);
+				for (int civic = 0; civic < GC.getNumCivicInfos(); civic++)
+				{
+					if (civic == current || GC.getCivicInfo((CivicTypes)civic).getCivicOptionType() != option)
+						continue;
+					const int value = p.AI_civicValue((CivicTypes)civic);
+					compared++;
+					if (!first.count(civic))
+						first[civic] = {value, current};
+					else if (first[civic].first != value)
+						wrong.insert(std::string(GC.getCivicInfo((CivicTypes)civic).getType()) + " is worth " + std::to_string(value) + " instead of " + GC.getCivicInfo((CivicTypes)current).getType()
+							+ ", but " + std::to_string(first[civic].first) + " instead of " + GC.getCivicInfo((CivicTypes)first[civic].second).getType());
+				}
+				Trial::process(p, (CivicTypes)current, 1);
+				Trial::set(p, false);
+			}
+			p.setCivics((CivicOptionTypes)option, original);
+		}
+	}
+	CHECK(compared > 100);
+	for (const std::string& entry : wrong)
+		failTest(__FILE__, __LINE__, entry);
+}
+
+TEST(values_of_civics_do_not_depend_on_the_current_one_in_an_ancient_game) { compareValues("ERA_ANCIENT", 3); }
+TEST(values_of_civics_do_not_depend_on_the_current_one_in_a_renaissance_game) { compareValues("ERA_RENAISSANCE", 4); }
+TEST(values_of_civics_do_not_depend_on_the_current_one_in_a_modern_game) { compareValues("ERA_MODERN", 5); }

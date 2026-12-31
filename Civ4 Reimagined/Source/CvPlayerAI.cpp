@@ -7151,7 +7151,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -7330,7 +7330,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -9722,12 +9722,17 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					{
 						return PLAYER_VOTE_YES;
 					}
+					else if( kOurTeam.isVassal(eEmbargoTeam) )
+					{
+						bValid = false; // Civ4 Reimagined
+					}
 					else if( canStopTradingWithTeam(eEmbargoTeam) )
 					{
-						bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, kVoteData.ePlayer));
-						if (bValid)
+						// Civ4 Reimagined: The secretary asks for the embargo, not the target. Those who dislike the target are for it.
+						bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= std::min((int)ATTITUDE_CAUTIOUS, GC.getLeaderHeadInfo(getPersonalityType()).getStopTradingThemRefuseAttitudeThreshold()));
+						if (bValid && !bPropose && eSecretaryGeneral != NO_TEAM && eSecretaryGeneral != eEmbargoTeam)
 						{
-							bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= ATTITUDE_CAUTIOUS);
+							bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, GET_TEAM(eSecretaryGeneral).getLeaderID()));
 						}
 					}
 					else
@@ -15810,7 +15815,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		
 		// Civ4 Reimagined
 		CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)kCivic.getCivicOptionType());
-		if (eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
+		// While the AI compares civics, the trade routes of the current civic have already been removed.
+		if (!m_bComparingCivics && eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
 			iTotalTradeRoutes -= GC.getCivicInfo(eCurrentCivic).getTradeRoutes() * iCities;
 
 		FAssert(iTotalTradeRoutes >= iCities);
@@ -18745,6 +18751,14 @@ void CvPlayerAI::AI_doMilitary()
 
 				CvUnit* pDisbandUnit = getUnit(unit_values[iDisbandCount].second);
 				FAssert(pDisbandUnit);
+
+				// Civ4 Reimagined: The other guards of this city may already be gone. The last one has to stay.
+				if (pDisbandUnit->isMilitaryHappiness() && pDisbandUnit->plot()->isCity() && pDisbandUnit->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getID()) < 2)
+				{
+					iDisbandCount++;
+					continue;
+				}
+
 				if (gUnitLogLevel > 2)
 				{
 					CvWString aiTypeString;

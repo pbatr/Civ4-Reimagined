@@ -82,7 +82,7 @@ static void answer(HumanPlayer& human, const CvDiploParameters& contact, bool ac
 	checkTotals("answer to " + says);
 }
 
-enum Situation { PEACE, AI_IS_AHEAD, WAR_BETWEEN_AI, AI_IS_VASSAL, HUMAN_IS_VASSAL, AI_HAS_RIVAL, ALLIES, HUMAN_KNOWS_THE_WORLD, AI_CITY_NEAR_HUMAN };
+enum Situation { PEACE, AI_IS_AHEAD, WAR_BETWEEN_AI, AI_IS_VASSAL, HUMAN_IS_VASSAL, AI_HAS_RIVAL, ALLIES, HUMAN_KNOWS_THE_WORLD, AI_CITY_NEAR_HUMAN, MASTER_IS_AHEAD };
 
 static std::map<std::string, int> contacts(const char* era, int seed, int attitude, Situation situation = PEACE)
 {
@@ -99,14 +99,16 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 	if (situation == WAR_BETWEEN_AI)
 		team(1).declareWar((TeamTypes)2, true, WARPLAN_TOTAL);
 	if (situation == AI_IS_VASSAL)
-		team(1).assignVassal((TeamTypes)0, false);
-	if (situation == AI_IS_AHEAD)
+		team(0).assignVassal((TeamTypes)1, false);
+	if (situation == AI_IS_AHEAD || situation == MASTER_IS_AHEAD)
 		for (int tech = 0; tech < GC.getNumTechInfos(); tech++)
 			if (GC.getTechInfo((TechTypes)tech).getEra() <= GC.getGame().getStartEra() + 2 && !GC.getTechInfo((TechTypes)tech).isRepeat())
-				for (int ai = 1; ai < 4; ai++)
+				for (int ai = 1; ai < (situation == MASTER_IS_AHEAD ? 2 : 4); ai++)
 					team(ai).setHasTech((TechTypes)tech, true, (PlayerTypes)ai, false, false);
-	if (situation == HUMAN_IS_VASSAL)
-		team(0).assignVassal((TeamTypes)1, false);
+	if (situation == HUMAN_IS_VASSAL || situation == MASTER_IS_AHEAD)
+		team(1).assignVassal((TeamTypes)0, false);
+	if (situation == MASTER_IS_AHEAD)
+		team(1).assignVassal((TeamTypes)2, false);
 	if (situation == AI_HAS_RIVAL)
 		for (int ai = 1; ai < 4; ai++)
 			player(ai).AI_setAttitudeExtra((PlayerTypes)(ai % 3 + 1), -40);
@@ -284,4 +286,104 @@ TEST(contacts_with_ai_that_wants_maps)
 TEST(contacts_with_ai_that_gives_a_city)
 {
 	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 14, 10, AI_CITY_NEAR_HUMAN), "OFFER_CITY") > 0);
+}
+
+// Both the human and an AI player are vassals and get technologies for free.
+TEST(contacts_with_a_master_that_is_ahead)
+{
+	CHECK_USUAL(count(contacts("ERA_CLASSICAL", 15, 10, MASTER_IS_AHEAD), "GIVE_HELP") > 0);
+}
+
+TEST(contacts_with_ai_in_the_same_team)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	startGame("ERA_RENAISSANCE", 16, ONE_CONTINENT, rules);
+	playTurns(4);
+	connectEverybody();
+	HumanPlayer human(16);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	CvRandom random;
+	random.init(16);
+	CHECK_EQUAL(player(0).getTeam(), player(1).getTeam());
+	for (int turn = 0; turn < 8; turn++)
+	{
+		for (int i = 0; i < 4; i++)
+			for (int j = 0; j < 4; j++)
+			{
+				const BonusTypes bonus = (BonusTypes)random.get(GC.getNumBonusInfos());
+				CvCity* capital = player(i).getCapitalCity();
+				capital->changeFreeBonus(bonus, random.get(5) - capital->getFreeBonus(bonus));
+			}
+		for (int i = 0; i < 20; i++)
+		{
+			for (int ai = 1; ai < 4; ai++)
+				Access::talk(player(ai));
+			while (!user.contacts.empty())
+			{
+				const std::unique_ptr<CvDiploParameters> contact = std::move(user.contacts.front());
+				user.contacts.pop_front();
+				answer(human, *contact, random.get(3) > 0);
+			}
+		}
+		human.playTurns(1, 0);
+		user.contacts.clear();
+	}
+	checkTotals("contacts in a team");
+	CHECK_USUAL(count(human.done, "GIVE_HELP") > 0);
+}
+
+// Between AI players, a city whose land mostly belongs to a friend can change hands, without anything in return.
+TEST(ai_gives_a_city_to_another_ai)
+{
+	int gifts = 0;
+	for (int seed = 1; seed <= 3; seed++)
+	{
+		startGame("ERA_RENAISSANCE", seed);
+		playTurns(4);
+		connectEverybody();
+		CvPlayerAI& giver = player(1);
+		CvPlayerAI& receiver = player(2);
+		const CvPlot* home = receiver.getCapitalCity()->plot();
+		CvPlot* plot = NULL;
+		for (int i = 0; i < GC.getMap().numPlots() && !plot; i++)
+		{
+			CvPlot* near = GC.getMap().plotByIndex(i);
+			const int distance = plotDistance(near->getX(), near->getY(), home->getX(), home->getY());
+			if (distance >= 3 && distance <= 5 && near->area() == home->area() && giver.canFound(near->getX(), near->getY()))
+				plot = near;
+		}
+		if (!plot)
+			continue;
+		giver.found(plot->getX(), plot->getY());
+		CHECK(plot->isCity());
+		giver.AI_setAttitudeExtra(receiver.getID(), 20);
+		giver.AI_updateAttitudeCache();
+		CvCity* city = plot->getPlotCity();
+		city->setCulture(receiver.getID(), 5000, true, true);
+		for (int i = 0; i < NUM_CITY_PLOTS; i++) // The land around belongs to the friend.
+			if (CvPlot* around = plotCity(plot->getX(), plot->getY(), i))
+			{
+				around->setCulture(receiver.getID(), 100000, true, true);
+				if (i != CITY_HOME_PLOT)
+					around->setOwner(receiver.getID(), true, true);
+			}
+		if (city->getLiberationPlayer(false) != receiver.getID())
+			continue;
+		city->setGameTurnAcquired(GC.getGame().getGameTurn() - 4); // They think about it every 20 turns.
+		const int deals = GC.getGame().getNumDeals();
+		Access::talk(giver);
+		CHECK(plot->isCity());
+		CHECK_EQUAL(receiver.getID(), plot->getOwner());
+		CHECK_EQUAL(receiver.getID(), plot->getPlotCity()->getOwner());
+		CHECK(GC.getGame().getNumDeals() >= deals);
+		int loop;
+		for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+			CHECK(deal->getLengthFirstTrades() + deal->getLengthSecondTrades() > 0);
+		checkTotals("after the gift");
+		playTurns(3);
+		checkTotals("later");
+		gifts++;
+	}
+	CHECK_USUAL(gifts > 0);
 }

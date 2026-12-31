@@ -504,3 +504,65 @@ static void voteInManySituations(const char* building, int seed, int least)
 
 TEST(votes_in_many_situations_in_the_united_nations) { voteInManySituations("BUILDING_UNITED_NATIONS", 5, 8); }
 TEST(votes_in_many_situations_in_the_apostolic_palace) { voteInManySituations("BUILDING_APOSTOLIC_PALACE", 6, 8); }
+
+// The less somebody likes a player, the more they are for an embargo against that player. A vassal is always against it.
+TEST(those_who_dislike_a_player_vote_for_the_embargo)
+{
+	int yes = 0, no = 0;
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		start("BUILDING_UNITED_NATIONS", seed);
+		CvGame& game = GC.getGame();
+		const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_UNITED_NATIONS")).getVoteSourceType();
+		VoteSelectionSubData option;
+		option.iCityId = -1;
+		option.eOtherPlayer = NO_PLAYER;
+		for (int i = 0; i < GC.getNumVoteInfos(); i++)
+			if (GC.getVoteInfo((VoteTypes)i).isForceNoTrade() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
+				option.eVote = (VoteTypes)i;
+		const TeamTypes secretary = game.getSecretaryGeneral(source);
+		for (int target = 0; target < 4; target++)
+		{
+			option.ePlayer = (PlayerTypes)target;
+			for (int i = 0; i < 4; i++)
+			{
+				if (i == target || i == secretary || team(i).isAtWar((TeamTypes)target) || team(i).AI_getWarPlan((TeamTypes)target) != NO_WARPLAN)
+					continue;
+				if (!team(i).isOpenBorders((TeamTypes)target))
+					openBordersByDeal(i, target);
+				CHECK(player(i).canStopTradingWithTeam((TeamTypes)target));
+				bool liked = false;
+				for (int extra = -40; extra <= 40; extra += 5)
+				{
+					player(i).AI_setAttitudeExtra((PlayerTypes)target, extra);
+					player(i).AI_updateAttitudeCache((PlayerTypes)target);
+					for (const bool propose : {false, true})
+						if (player(i).AI_diploVote(option, source, propose) == PLAYER_VOTE_YES)
+						{
+							yes++;
+							if (liked && !propose)
+								failTest(__FILE__, __LINE__, "votes for the embargo with " + std::to_string(extra) + ", but not when the target is liked less");
+						}
+						else
+						{
+							no++;
+							liked |= !propose;
+						}
+				}
+			}
+		}
+		for (int i = 0; i < 4; i++)
+			for (int target = 0; target < 4; target++)
+				if (i != target && i != secretary && !team(i).isAVassal() && !team(target).isAVassal() && team(i).getVassalCount() == 0 && !team(i).isAtWar((TeamTypes)target))
+				{
+					team(target).assignVassal((TeamTypes)i, false);
+					player(i).AI_setAttitudeExtra((PlayerTypes)target, -40);
+					player(i).AI_updateAttitudeCache((PlayerTypes)target);
+					option.ePlayer = (PlayerTypes)target;
+					CHECK(team(i).isVassal((TeamTypes)target));
+					CHECK(player(i).AI_diploVote(option, source, false) != PLAYER_VOTE_YES);
+				}
+	}
+	CHECK_USUAL(yes > 20);
+	CHECK_USUAL(no > 20);
+}

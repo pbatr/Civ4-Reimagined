@@ -773,3 +773,55 @@ TEST(events_about_a_unit_happen_where_it_is)
 			failTest(__FILE__, __LINE__, std::string(name) + " found its unit only " + std::to_string(found) + " times");
 	}
 }
+
+// Whoever hides a fugitive makes the worst enemy of their neighbor angry, if there is one.
+TEST(a_fugitive_can_upset_the_worst_enemy_of_the_other_player)
+{
+	startGame("ERA_CLASSICAL", 5);
+	playTurns(2);
+	connectEverybody();
+	const EventTypes event = type<EventTypes>("EVENT_FUGITIVE_4");
+	const int change = GC.getEventInfo(event).getTheirEnemyAttitudeModifier();
+	CHECK(change < 0);
+	CvPlayerAI& hiding = GET_PLAYER((PlayerTypes)1);
+	CvPlayerAI& other = GET_PLAYER((PlayerTypes)2);
+	const auto hates = [&](int enemy)
+	{
+		for (int i = 0; i < 4; i++)
+			if (i != other.getID())
+				other.AI_setAttitudeExtra((PlayerTypes)i, i == enemy ? -100 : 100);
+		other.AI_updateAttitudeCache();
+		GET_TEAM(other.getTeam()).AI_updateWorstEnemy();
+		CHECK_EQUAL(enemy, GET_TEAM(other.getTeam()).AI_getWorstEnemy());
+	};
+	const auto possible = [&]
+	{
+		EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_FUGITIVE", hiding, other.getID());
+		const bool result = hiding.canDoEvent(event, *data);
+		hiding.deleteEventTriggered(data->getID());
+		return result;
+	};
+	hates(NO_TEAM);
+	CHECK(!possible());
+	hates(hiding.getTeam());
+	CHECK(!possible());
+	hates(3);
+	CHECK(possible());
+	CvPlayerAI& enemy = GET_PLAYER((PlayerTypes)3);
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_FUGITIVE", hiding, other.getID());
+	CvWStringBuffer help;
+	GAMETEXT.setEventHelp(help, event, data->getID(), hiding.getID());
+	CHECK(!help.isEmpty());
+	const int theirs = enemy.AI_getMemoryCount(hiding.getID(), MEMORY_EVENT_BAD_TO_US);
+	const int ours = hiding.AI_getMemoryCount(enemy.getID(), MEMORY_EVENT_BAD_TO_US);
+	const int uninvolved = other.AI_getMemoryCount(hiding.getID(), MEMORY_EVENT_BAD_TO_US);
+	const int attitude = enemy.AI_getAttitudeVal(hiding.getID(), false);
+	hiding.applyEvent(event, data->getID());
+	CHECK_EQUAL(theirs - change, enemy.AI_getMemoryCount(hiding.getID(), MEMORY_EVENT_BAD_TO_US));
+	CHECK_EQUAL(ours - change, hiding.AI_getMemoryCount(enemy.getID(), MEMORY_EVENT_BAD_TO_US));
+	CHECK_EQUAL(uninvolved, other.AI_getMemoryCount(hiding.getID(), MEMORY_EVENT_BAD_TO_US));
+	CHECK(enemy.AI_getAttitudeVal(hiding.getID(), false) <= attitude);
+	checkTotals("after the fugitive");
+	playTurns(3);
+	checkTotals("later");
+}
