@@ -18,12 +18,13 @@ def main():
         a.add_argument("--" + name, type=int, default=value)
     a.add_argument("--era", default="ERA_ANCIENT")
     a.add_argument("--experiments", default="", help="numbers of the changes to turn on for everyone, such as 1,2 (see arena.py)")
-    a.add_argument("--maps", help="folder with 1.txt, 2.txt ... from mapscripts/make_map.py: 32 civs on real Totestra maps")
+    a.add_argument("--maps", help="folder with 1.txt, 2.txt ... from mapscripts/make_map.py: 32 civs on real Totestra maps of the largest size, "
+                   "at Emperor difficulty and Online speed (250 turns are a whole game), without technology trading")
     a.add_argument("--xml", default=str(XML), help="another copy of Assets/xml, to try different effects")
     o = a.parse_args()
     if o.maps:
         o.players = 32
-    total, failed = collections.Counter(), 0
+    total, checks, rules, failed = collections.Counter(), collections.Counter(), set(), 0
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(o.workers) as pool:
         # A copy, so that somebody can change and build the code meanwhile
         program = shutil.copy(ROOT / "Tests/build/fast/tests", folder)
@@ -42,6 +43,8 @@ def main():
             if not lines:
                 failed += 1
                 print("PROBLEM: a game gave no result:", (result.stdout + result.stderr)[-500:])
+            checks.update(re.findall(r"^\s*(\S+\.(?:cpp|h):\d+: a check of the DLL failed: .{0,110})", result.stdout + result.stderr, re.M))
+            rules.update(re.findall(r"^WORLDSIZE_.*$", result.stdout, re.M))
             for name, value in lines:
                 total[name] += int(value)
             if number % max(1, o.games // 4) == 0:
@@ -49,7 +52,8 @@ def main():
 
     turns = [total[f"turns {e}"] for e in range(7)]
     used = [e for e in range(7) if turns[e]]
-    print(f"{o.games - failed} games, {o.players} civs, up to {o.turns} turns from {o.era}\n")
+    print(f"{o.games - failed} games, {o.players} civs, up to {o.turns} turns from {o.era}")
+    print("; ".join(sorted(rules)), "\n")
     print("Share of the turns with each civic, in percent of the turns in which it was possible")
     print(f"{'':22}" + "".join(f"{ERAS[e]:>9}" for e in used))
     order = re.findall(r"<Type>CIVIC_(\w+)</Type>", (XML / "GameInfo/CIV4CivicInfos.xml").read_text(encoding="latin1"))
@@ -91,6 +95,9 @@ def main():
             print(f"{kind:22}{n:5} ended, {dead} more civs died in one" + (f"; cities {total[f'cities_before {kind}'] / n:.1f} -> {total[f'cities_after {kind}'] / n:.1f}, "
                   f"population {total[f'population_before {kind}'] / n:.0f} -> {total[f'population_after {kind}'] / n:.0f}" if n else ""))
     print("civs that died without a crisis:", sum(total[f"died_otherwise {e}"] for e in range(7)))
+    print("\nChecks of the DLL that failed, each counted once per game:" if checks else "\nNo check of the DLL failed.")
+    for check, n in checks.most_common():
+        print(f"{n:5}  {check}")
 
 
 if __name__ == "__main__":

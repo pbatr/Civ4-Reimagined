@@ -110,6 +110,8 @@ TEST(civic_lab)
 			count["end_techs"] += GET_TEAM(p.getTeam()).isHasTech((TechTypes)j);
 	}
 	count["end_turn"] = GC.getGame().getGameTurn();
+	printf("%s, %s, %s, players at %s\n", GC.getWorldInfo(GC.getMap().getWorldSize()).getType(), GC.getHandicapInfo(GC.getGame().getHandicapType()).getType(),
+		GC.getGameSpeedInfo(GC.getGame().getGameSpeedType()).getType(), GC.getHandicapInfo(GET_PLAYER((PlayerTypes)1).getHandicapType()).getType());
 	for (const auto& entry : count)
 		printf("LAB %s %d\n", entry.first.c_str(), entry.second);
 }
