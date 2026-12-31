@@ -222,6 +222,51 @@ TEST(mercenaries_do_not_replace_resources_of_the_future)
 	CHECK(p.AI_civicValue(mercenaries) < before);
 }
 
+struct Victory : CvPlayerAI
+{
+	static void aim(CvPlayerAI& p, int strategy) { p.*&Victory::m_iVictoryStrategyHash = strategy; }
+};
+
+static CvCity* bigCity(int population)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"});
+	player(0).found(5, 5);
+	CvCity* city = GC.getMap().plot(5, 5)->getPlotCity();
+	city->setPopulation(population);
+	return city;
+}
+
+TEST(the_ai_values_slots_that_a_civic_would_double)
+{
+	CvCity* city = bigCity(10);
+	CvPlayerAI& p = player(0);
+	const CivicTypes caste = type<CivicTypes>("CIVIC_CASTE_SYSTEM"), slavery = type<CivicTypes>("CIVIC_SLAVERY");
+	const SpecialistTypes artist = type<SpecialistTypes>("SPECIALIST_ARTIST");
+	const int before = p.AI_civicValue(caste), other = p.AI_civicValue(slavery);
+	city->changeMaxSpecialistCount(artist, 1);
+	CHECK_EQUAL(0, city->getSpecialistCount(artist)); // Nobody works there yet.
+	const int one = p.AI_civicValue(caste);
+	CHECK(one > before);
+	city->changeMaxSpecialistCount(artist, 1);
+	const int two = p.AI_civicValue(caste);
+	CHECK(two > one);
+	city->changeMaxSpecialistCount(artist, 5);
+	CHECK_EQUAL(two, p.AI_civicValue(caste)); // not enough citizens for more
+	CHECK_EQUAL(other, p.AI_civicValue(slavery));
+}
+
+TEST(great_people_count_more_for_some_victories_whether_a_civic_helps_or_hurts)
+{
+	bigCity(10);
+	CvPlayerAI& p = player(0);
+	const CivicTypes individualism = type<CivicTypes>("CIVIC_INDIVIDUALISM"), oneParty = type<CivicTypes>("CIVIC_ONE_PARTY_STATE");
+	Victory::aim(p, 0);
+	const int helps = p.AI_civicValue(individualism), hurts = p.AI_civicValue(oneParty);
+	Victory::aim(p, AI_VICTORY_CULTURE2);
+	CHECK(p.AI_civicValue(individualism) > helps);
+	CHECK(p.AI_civicValue(oneParty) < hurts);
+}
+
 // When the AI compares civics, it takes out the current one first. What it was must not matter for the value of the others.
 static void compareValues(const char* era, int seed)
 {

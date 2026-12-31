@@ -15341,12 +15341,12 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		iTempValue *= 3 * (kCivic.isNoGreatPeople() ? (-100 - getGreatPeopleRateModifier()) : kCivic.getGreatPeopleRateModifier());
 
 		// Civ4 Reimagined: Great Engineers can hurry spaceship parts and culture victory wants artist birth
-		if (iTempValue < 0 && bSpaceRaceVictory)
+		if (bSpaceRaceVictory)
 		{
 			iTempValue *= 3;
 			iTempValue /= 2;
 		}
-		if (iTempValue < 0 && bCultureVictory)
+		if (bCultureVictory)
 		{
 			iTempValue *= 3;
 		}
@@ -17506,7 +17506,17 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			int iLoop;
 			for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
-				iTempValue += pLoopCity->getSpecialistCount((SpecialistTypes)iI);
+				// Civ4 Reimagined: The slots that the civic adds, as far as the city has citizens for them
+				int iSlots = pLoopCity->getMaxSpecialistCount((SpecialistTypes)iI);
+				if (iSlots == MAX_INT)
+				{
+					continue; // Unlimited anyway
+				}
+				if (isSpecialistValid((SpecialistTypes)iI))
+				{
+					iSlots /= 2; // Some civic already doubles them.
+				}
+				iTempValue += 2 * std::min(iSlots, pLoopCity->getPopulation() / 5);
 			}
 
 			if (AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY))

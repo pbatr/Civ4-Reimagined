@@ -3,6 +3,11 @@
 #include "engine/WholeGame.h"
 #include <map>
 
+struct Ratings : CvPlayerAI
+{
+	static int of(const CvPlayerAI& p, CivicTypes civic) { return (p.*&Ratings::AI_civicValue)(civic, false, p.getStateReligion() != NO_RELIGION, 1, p.getIdeology()); }
+};
+
 TEST(civic_lab)
 {
 	char era[50];
@@ -55,6 +60,37 @@ TEST(civic_lab)
 			count[std::string("ideology ") + std::to_string((int)p.getIdeology()) + in]++;
 			for (int j = 0; j < GC.getNumCivicOptionInfos(); j++)
 				count[std::string("civic ") + GC.getCivicInfo(p.getCivics((CivicOptionTypes)j)).getType() + in]++;
+			// How the AI rates each civic, compared with the best one of its column, in percent of its commerce
+			for (int option = 0; turn % 10 == 0 && !crisis && p.getNumCities() > 0 && option < GC.getNumCivicOptionInfos(); option++)
+			{
+				std::map<int, int> ratings;
+				int best = -MAX_INT;
+				for (int j = 0; j < GC.getNumCivicInfos(); j++)
+					if (GC.getCivicInfo((CivicTypes)j).getCivicOptionType() == option && p.canDoCivics((CivicTypes)j))
+					{
+						// The AI logs most parts of its rating as "... Value of <reason>: <number>".
+						const std::string name = std::string(GC.getCivicInfo((CivicTypes)j).getType()) + in + " ";
+						if (getenv("PARTS"))
+							TestEngine::onLog([&](const char* line)
+							{
+								const std::string text(line);
+								const size_t end = text.rfind(": ");
+								if (text.find("Value of ") != std::string::npos && end != std::string::npos)
+									count["part " + name + text.substr(text.find("Value of ") + 9, end - text.find("Value of ") - 9)] += atoi(text.c_str() + end + 2);
+							});
+						ratings[j] = Ratings::of(p, (CivicTypes)j);
+						TestEngine::onLog(NULL);
+						best = std::max(best, ratings[j]);
+						count["total " + name] += ratings[j];
+					}
+				for (const auto& rating : ratings)
+				{
+					const std::string name = std::string(GC.getCivicInfo((CivicTypes)rating.first).getType()) + in;
+					count["rated " + name]++;
+					count["best " + name] += rating.second == best;
+					count["behind " + name] += 100 * (best - rating.second) / std::max(1, p.calculateTotalYield(YIELD_COMMERCE));
+				}
+			}
 			for (int j = 0; j < GC.getNumCivicInfos(); j++)
 				count[std::string("possible ") + GC.getCivicInfo((CivicTypes)j).getType() + in] += p.canDoCivics((CivicTypes)j);
 		}

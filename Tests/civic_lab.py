@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays whole games and shows which civics the AI uses in each era and which crises it gets.
 
-Usage: python3 Tests/civic_lab.py [--games N] [--first N] [--turns N] [--players N] [--era ERA] [--workers N]
+Usage: python3 Tests/civic_lab.py [--games N] [--first N] [--turns N] [--players N] [--era ERA] [--workers N] [--experiments 1,2] [--xml FOLDER]
 Build the tests first: python3 Tests/run_tests.py --fast no_such_test
 """
 import argparse, collections, os, pathlib, re, shutil, subprocess, sys, tempfile
@@ -17,15 +17,17 @@ def main():
     for name, value in dict(games=24, first=1, turns=400, players=4, workers=6).items():
         a.add_argument("--" + name, type=int, default=value)
     a.add_argument("--era", default="ERA_ANCIENT")
+    a.add_argument("--experiments", default="", help="numbers of the changes to turn on for everyone, such as 1,2 (see arena.py)")
+    a.add_argument("--xml", default=str(XML), help="another copy of Assets/xml, to try different effects")
     o = a.parse_args()
     total, failed = collections.Counter(), 0
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(o.workers) as pool:
         # A copy, so that somebody can change and build the code meanwhile
         program = shutil.copy(ROOT / "Tests/build/fast/tests", folder)
-        data = shutil.copytree(XML, folder + "/xml")
+        data = shutil.copytree(o.xml, folder + "/xml")
 
         def play(seed):
-            environment = dict(os.environ, CIVIC_LAB=f"{o.era} {seed} {o.turns} {o.players}", PART="1 of 1")
+            environment = dict(os.environ, CIVIC_LAB=f"{o.era} {seed} {o.turns} {o.players}", PART="1 of 1", EXPERIMENTS=o.experiments)
             return subprocess.run([program, ROOT / "Tests/fixtures/xml", data, "civic_lab"], capture_output=True, text=True, errors="replace", env=environment, cwd=ROOT)
 
         games = [pool.submit(play, seed) for seed in range(o.first, o.first + o.games)]
@@ -53,6 +55,15 @@ def main():
         for e in used:
             possible = total[f"possible CIVIC_{civic} {e}"]
             cells.append(f"{100 * total[f'civic CIVIC_{civic} {e}'] / possible:8.0f}%" if possible else f"{'-':>9}")
+        print(f"{civic:22}" + "".join(cells))
+    print("\nThe AI's rating: how often it is the best of its column / how far behind the best on average, in percent of the commerce")
+    for number, civic in enumerate(order):
+        if number % 6 == 0:
+            print()
+        cells = []
+        for e in used:
+            n = total[f"rated CIVIC_{civic} {e}"]
+            cells.append(f"{100 * total[f'best CIVIC_{civic} {e}'] / n:4.0f}/{total[f'behind CIVIC_{civic} {e}'] / n:4.0f}" if n else f"{'-':>9}")
         print(f"{civic:22}" + "".join(cells))
     print()
     for i, ideology in enumerate(["Authoritarianism", "Liberalism", "Communism"]):
