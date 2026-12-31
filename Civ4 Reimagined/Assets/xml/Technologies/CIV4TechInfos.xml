@@ -5133,7 +5133,6 @@
 			<iWorkerSpeedModifier>0</iWorkerSpeedModifier>
 			<iFoodTransportRangeChange>3</iFoodTransportRangeChange>
 			<iFoodTransportLossChange>-2</iFoodTransportLossChange>
-			<iFoodTransportLossPerPlotChange>-1</iFoodTransportLossPerPlotChange>
 			<iTradeRoutes>0</iTradeRoutes>
 			<iHealth>0</iHealth>
 			<iHappiness>0</iHappiness>
@@ -5724,7 +5723,6 @@
 			<iFeatureProductionModifier>0</iFeatureProductionModifier>
 			<iWorkerSpeedModifier>0</iWorkerSpeedModifier>
 			<iFoodTransportRangeChange>1000</iFoodTransportRangeChange>
-			<iFoodTransportLossChange>-3</iFoodTransportLossChange>
 			<iFoodTransportLossPerPlotChange>-1</iFoodTransportLossPerPlotChange>
 			<iTradeRoutes>0</iTradeRoutes>
 			<iHealth>0</iHealth>
@@ -6014,7 +6012,7 @@
 			<FirstFreeUnitClass>NONE</FirstFreeUnitClass>
 			<iFeatureProductionModifier>0</iFeatureProductionModifier>
 			<iWorkerSpeedModifier>0</iWorkerSpeedModifier>
-			<iFoodTransportLossChange>-5</iFoodTransportLossChange>
+			<iFoodTransportLossChange>-3</iFoodTransportLossChange>
 			<iTradeRoutes>0</iTradeRoutes>
 			<iHealth>0</iHealth>
 			<iHappiness>0</iHappiness>

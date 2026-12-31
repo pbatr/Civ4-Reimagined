@@ -8829,18 +8829,28 @@ int CvCity::getFoodImportLimit() const
 }
 
 
-// Civ4 Reimagined: A city that can't grow without angry citizens only imports what it needs to feed its people.
+// Civ4 Reimagined: A city only imports food to grow if the next citizen wouldn't be angry and only few citizens would be
+// sick (they still work, but eat more). Otherwise it imports what it needs to feed its people. If there are already
+// angry or too many sick citizens, it doesn't get more than before.
 int CvCity::getFoodImportNeed() const
 {
 	const int iLimit = getFoodImportLimit();
+	const int iMinHealthRate = -GC.getDefineINT("FOOD_IMPORT_MAX_SICK_CITIZENS");
 
-	if (iLimit > 0 && angryPopulation(1) > 0)
+	if (iLimit <= 0 || (angryPopulation(1) <= 0 && healthRate(false, 1) >= iMinHealthRate))
 	{
-		const int iImport = std::max(0, getSharedFood());
-		return range(iImport - (getYieldRate(YIELD_FOOD) - foodConsumption()), 0, iLimit);
+		return iLimit;
 	}
 
-	return iLimit;
+	const int iImport = std::max(0, getSharedFood());
+	int iNeed = iImport - (getYieldRate(YIELD_FOOD) - foodConsumption());
+
+	if (angryPopulation() > 0 || healthRate() < iMinHealthRate)
+	{
+		iNeed = std::min(iNeed, std::max(iImport, m_iLostSupplyFood));
+	}
+
+	return range(iNeed, 0, iLimit);
 }
 
 

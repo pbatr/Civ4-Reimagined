@@ -14954,11 +14954,10 @@ void CvGameTextMgr::setFoodSharingHelp(CvWStringBuffer &szBuffer, const CvCity& 
 
 		szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_LIMIT", city.getFoodImportLimit()));
 
-		const int iModifier = GC.getCultureLevelInfo(kOwner.getFoodCultureLevel(&city)).getFoodImportModifier();
-		if (iModifier != 0)
+		if (city.getFoodImportNeed() < city.getFoodImportLimit())
 		{
 			szBuffer.append(NEWLINE);
-			szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_MODIFIER", iModifier));
+			szBuffer.append(gDLL->getText("TXT_KEY_FOOD_SHARING_FULL"));
 		}
 	}
 	else if (kOwner.getFoodImportPercent(&city) == 0)

@@ -18400,14 +18400,10 @@ int CvPlayer::getFoodTransportPercent(int iDistance) const
 }
 
 
-// Civ4 Reimagined: Culture makes more of the food that arrives. Therefore this can be more than 100.
+// Civ4 Reimagined
 int CvPlayer::getFoodArrivalPercent(const CvCity* pFrom, const CvCity* pTo) const
 {
-	const int iPercent = getFoodTransportPercent(plotDistance(pFrom->getX_INLINE(), pFrom->getY_INLINE(), pTo->getX_INLINE(), pTo->getY_INLINE()));
-	const CultureLevelTypes eCultureLevel = getFoodCultureLevel(pTo);
-	const int iModifier = eCultureLevel != NO_CULTURELEVEL ? GC.getCultureLevelInfo(eCultureLevel).getFoodImportModifier() : 0;
-
-	return iPercent * (100 + iModifier) / 100;
+	return getFoodTransportPercent(plotDistance(pFrom->getX_INLINE(), pFrom->getY_INLINE(), pTo->getX_INLINE(), pTo->getY_INLINE()));
 }
 
 
@@ -18634,10 +18630,17 @@ void CvPlayer::doFoodSharing()
 	for (size_t i = 0; i < centers.size(); i++)
 	{
 		CvCity* pCenter = centers[i].second;
-		const int iOldImport = std::max(0, pCenter->getSharedFood());
 		const int iArrivedFood = ROUND_DIVIDE(arrived[i], 100);
+
+		// Imports shrink slowly, so that nobody starves at once. A full city gives up the food it doesn't need right away, because it now feeds other cities.
+		int iMinImport = std::max(0, pCenter->getSharedFood()) - iMaxChange;
+		if (pCenter->getFoodImportNeed() < pCenter->getFoodImportLimit())
+		{
+			iMinImport = std::min(iMinImport, pCenter->getFoodImportNeed());
+		}
+
 		pCenter->doLostFoodSupply(iArrivedFood);
-		pCenter->setSharedFood(std::max(iOldImport - iMaxChange, iArrivedFood));
+		pCenter->setSharedFood(std::max(iMinImport, iArrivedFood));
 		pCenter->setFoodPartners(partners[i]);
 	}
 }

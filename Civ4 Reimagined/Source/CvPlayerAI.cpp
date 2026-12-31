@@ -16787,11 +16787,10 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			if (iImportPercent > 0)
 			{
 				const int iLevelChange = std::max(kCivic.getCapitalFoodCultureLevelChange(), eLegacyCivic != NO_CIVIC ? GC.getCivicInfo(eLegacyCivic).getCapitalFoodCultureLevelChange() : 0);
-				const CvCultureLevelInfo& kLevel = GC.getCultureLevelInfo(pCapital->getCultureLevel());
-				const CvCultureLevelInfo& kCivicLevel = GC.getCultureLevelInfo((CultureLevelTypes)std::min(pCapital->getCultureLevel() + iLevelChange, GC.getNumCultureLevelInfos() - 1));
+				const int iLimit = GC.getCultureLevelInfo(pCapital->getCultureLevel()).getFoodImport();
+				const int iCivicLimit = GC.getCultureLevelInfo((CultureLevelTypes)std::min(pCapital->getCultureLevel() + iLevelChange, GC.getNumCultureLevelInfos() - 1)).getFoodImport() * iImportPercent / 100;
 				const int iSupply = iCities * 2 / 3;
-				iCapitalFoodImport = std::min(kCivicLevel.getFoodImport() * iImportPercent / 100, iSupply * (100 + kCivicLevel.getFoodImportModifier()) / 100)
-					- std::min(kLevel.getFoodImport(), iSupply * (100 + kLevel.getFoodImportModifier()) / 100);
+				iCapitalFoodImport = std::min(iCivicLimit, iSupply) - std::min(iLimit, iSupply);
 			}
 		}
 

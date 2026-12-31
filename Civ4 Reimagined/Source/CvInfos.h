@@ -5636,7 +5636,6 @@ public:
 	int getCityDefenseModifier() const;		//	Exposed to Python
 	int getCommerceModifier() const; 	// Civ4 Reimagined
 	int getFoodImport() const; 	// Civ4 Reimagined
-	int getFoodImportModifier() const; 	// Civ4 Reimagined
 
 	int getSpeedThreshold(int i) const;		//	Exposed to Python
 
@@ -5648,7 +5647,6 @@ protected:
 	int m_iCityDefenseModifier;
 	int m_iCommerceModifier; // Civ4 Reimagined
 	int m_iFoodImport; // Civ4 Reimagined
-	int m_iFoodImportModifier; // Civ4 Reimagined
 
 	int* m_paiSpeedThreshold;
 

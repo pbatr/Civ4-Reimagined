@@ -506,15 +506,19 @@
 	</Define>
 	<Define>
 		<DefineName>FOOD_TRANSPORT_LOSS</DefineName>
-		<iDefineIntVal>10</iDefineIntVal> <!-- Civ4 Reimagined: Percentage of the sent food that is lost, no matter how far -->
+		<iDefineIntVal>5</iDefineIntVal> <!-- Civ4 Reimagined: Percentage of the sent food that is lost, no matter how far -->
 	</Define>
 	<Define>
 		<DefineName>FOOD_TRANSPORT_LOSS_PER_PLOT</DefineName>
-		<iDefineIntVal>2</iDefineIntVal> <!-- Civ4 Reimagined: Percentage of the sent food that is lost for each plot of distance -->
+		<iDefineIntVal>1</iDefineIntVal> <!-- Civ4 Reimagined: Percentage of the sent food that is lost for each plot of distance -->
 	</Define>
 	<Define>
 		<DefineName>FOOD_IMPORT_MAX_CHANGE</DefineName>
 		<iDefineIntVal>2</iDefineIntVal> <!-- Civ4 Reimagined: How much the imported food of a city can change each turn -->
+	</Define>
+	<Define>
+		<DefineName>FOOD_IMPORT_MAX_SICK_CITIZENS</DefineName>
+		<iDefineIntVal>2</iDefineIntVal> <!-- Civ4 Reimagined: Cities don't import food to grow if more citizens than this would be sick. Most large cities have one or two. -->
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_LOCK_TURNS</DefineName>
@@ -558,7 +562,7 @@
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_FOOD_PERCENT</DefineName>
-		<iDefineIntVal>70</iDefineIntVal> <!-- Civ4 Reimagined: How much of a breadbasket's possible surplus the AI expects to arrive -->
+		<iDefineIntVal>80</iDefineIntVal> <!-- Civ4 Reimagined: How much of a breadbasket's possible surplus the AI expects to arrive -->
 	</Define>
 	<Define>
 		<DefineName>BREADBASKET_AI_FOOD_VALUE_PERCENT</DefineName>

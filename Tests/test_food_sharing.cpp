@@ -40,6 +40,9 @@ static CvCity* foundCity(int x, int food, int culture = 0, int owner = 0)
 	return city;
 }
 
+// How many more citizens the city can have before some are angry
+static void setHappinessRoom(CvCity* city, int room) { city->changeExtraHappiness(room - city->happyLevel() + city->unhappyLevel()); }
+
 static void buildRoad(int from, int to)
 {
 	for (int x = from; x <= to; x++)
@@ -66,7 +69,7 @@ static void makeBreadbasket(CvCity* city)
 }
 static void giveTech(const char* tech) { GET_TEAM(player(0).getTeam()).setHasTech(type<TechTypes>(tech), true, (PlayerTypes)0, false, false); }
 
-static const int REFINED = 600, INFLUENTIAL = 6000;
+static const int DEVELOPING = 200, REFINED = 600, INFLUENTIAL = 6000;
 
 TEST(breadbaskets_feed_a_cultural_center)
 {
@@ -80,12 +83,12 @@ TEST(breadbaskets_feed_a_cultural_center)
 	CHECK(breadbasket->isBreadbasket());
 	shareFood();
 	CHECK_EQUAL(2, center->getSharedFood()); // imports grow slowly
-	CHECK_EQUAL(-2, breadbasket->getSharedFood()); // 80% arrive, and the culture makes 50% more of it
+	CHECK_EQUAL(-3, breadbasket->getSharedFood()); // 10% are lost
 	shareFood(3);
-	CHECK_EQUAL(4, center->getSharedFood()); // the limit of a refined city
-	CHECK_EQUAL(-4, breadbasket->getSharedFood());
-	CHECK_EQUAL(1 + 4, center->foodDifference(false, true));
-	CHECK_EQUAL(9 - 4, breadbasket->foodDifference(false, true));
+	CHECK_EQUAL(6, center->getSharedFood()); // the limit of a refined city
+	CHECK_EQUAL(-7, breadbasket->getSharedFood());
+	CHECK_EQUAL(1 + 6, center->foodDifference(false, true));
+	CHECK_EQUAL(9 - 7, breadbasket->foodDifference(false, true));
 }
 
 TEST(breadbaskets_only_send_what_they_have)
@@ -97,23 +100,31 @@ TEST(breadbaskets_only_send_what_they_have)
 	makeBreadbasket(breadbasket);
 	shareFood(5);
 	CHECK_EQUAL(-3, breadbasket->getSharedFood());
-	CHECK_EQUAL(5, center->getSharedFood()); // 4.8 rounded
+	CHECK_EQUAL(3, center->getSharedFood()); // 2.7 rounded
 	CHECK_EQUAL(0, breadbasket->foodDifference(false, true));
 }
 
-TEST(more_culture_makes_more_of_the_food)
+TEST(never_more_food_arrives_than_was_sent)
 {
-	startGame();
-	CvCity* center = foundCity(5, 1);
-	CvCity* breadbasket = foundCity(10, 3);
-	buildRoad(5, 10);
-	CHECK_EQUAL(80, player(0).getFoodArrivalPercent(breadbasket, center));
-	center->setCulture((PlayerTypes)0, REFINED, true, true);
-	CHECK_EQUAL(120, player(0).getFoodArrivalPercent(breadbasket, center));
-	center->setCulture((PlayerTypes)0, INFLUENTIAL, true, true);
-	CHECK_EQUAL(160, player(0).getFoodArrivalPercent(breadbasket, center));
-	center->setCulture((PlayerTypes)0, 100000, false, true);
-	CHECK_EQUAL(200, player(0).getFoodArrivalPercent(breadbasket, center));
+	const int cultures[] = {DEVELOPING, REFINED, INFLUENTIAL, 100000};
+	const int limits[] = {3, 6, 10, 16};
+	for (int i = 0; i < 4; i++)
+	{
+		startGame();
+		CvCity* center = foundCity(5, 1);
+		CvCity* breadbasket = foundCity(10, 30);
+		buildRoad(5, 10);
+		CHECK_EQUAL(0, center->getFoodImportLimit());
+		center->setCulture((PlayerTypes)0, cultures[i], false, true);
+		makeBreadbasket(breadbasket);
+		for (int turn = 0; turn < 10; turn++)
+		{
+			shareFood();
+			CHECK(center->getSharedFood() <= -breadbasket->getSharedFood());
+		}
+		CHECK_EQUAL(limits[i], center->getSharedFood());
+		CHECK_EQUAL(90, player(0).getFoodArrivalPercent(breadbasket, center));
+	}
 }
 
 TEST(breadbaskets_do_not_grow)
@@ -162,14 +173,37 @@ TEST(the_center_with_the_most_culture_eats_first)
 {
 	startGame();
 	CvCity* small = foundCity(5, 1, REFINED);
-	CvCity* breadbasket = foundCity(9, 4);
+	CvCity* breadbasket = foundCity(9, 8);
 	CvCity* big = foundCity(13, 1, INFLUENTIAL);
 	buildRoad(5, 13);
 	makeBreadbasket(breadbasket);
 	shareFood(6);
-	CHECK_EQUAL(-4, breadbasket->getSharedFood());
-	CHECK_EQUAL(7, big->getSharedFood()); // 6.56, below its limit of 8
+	CHECK_EQUAL(-8, breadbasket->getSharedFood());
+	CHECK_EQUAL(7, big->getSharedFood()); // 7.28, below its limit of 10
 	CHECK_EQUAL(0, small->getSharedFood());
+}
+
+TEST(a_full_center_leaves_its_food_to_the_next_one)
+{
+	startGame();
+	CvCity* small = foundCity(5, 1, REFINED);
+	CvCity* breadbasket = foundCity(9, 7);
+	CvCity* big = foundCity(13, 1, INFLUENTIAL);
+	buildRoad(5, 13);
+	makeBreadbasket(breadbasket);
+	shareFood(6);
+	CHECK_EQUAL(6, big->getSharedFood());
+	CHECK_EQUAL(0, small->getSharedFood());
+	setHappinessRoom(big, 0);
+	setSurplus(big, 4);
+	for (int turn = 0; turn < 4; turn++)
+	{
+		shareFood();
+		CHECK_EQUAL(2, big->getSharedFood()); // what it eats
+		CHECK(big->getSharedFood() + small->getSharedFood() <= -breadbasket->getSharedFood());
+	}
+	CHECK_EQUAL(0, big->foodDifference(false, true));
+	CHECK_EQUAL(4, small->getSharedFood());
 }
 
 TEST(food_needs_a_connection)
@@ -196,11 +230,11 @@ TEST(technologies_extend_the_range_and_reduce_the_losses)
 		CHECK_EQUAL(near, player(0).getFoodTransportPercent(1));
 		CHECK_EQUAL(far, player(0).getFoodTransportPercent(6));
 	};
-	check(6, 88, 78);
+	check(6, 94, 89);
 	giveTech("TECH_ENGINEERING");
-	check(9, 91, 86);
+	check(9, 96, 91);
 	giveTech("TECH_RAILROAD");
-	check(100, 95, 95);
+	check(100, 97, 97);
 	giveTech("TECH_REFRIGERATION");
 	check(100, 100, 100);
 	CHECK_EQUAL(0, 100 - player(0).getFoodTransportPercent(50));
@@ -214,11 +248,11 @@ TEST(lost_imports_shrink_slowly)
 	buildRoad(5, 10);
 	makeBreadbasket(breadbasket);
 	shareFood(5);
-	CHECK_EQUAL(8, center->getSharedFood());
+	CHECK_EQUAL(10, center->getSharedFood());
 	GC.getMap().plot(7, 10)->setRouteType(NO_ROUTE, true);
 	shareFood();
 	CHECK_EQUAL(0, breadbasket->getSharedFood());
-	CHECK_EQUAL(6, center->getSharedFood());
+	CHECK_EQUAL(8, center->getSharedFood());
 	shareFood(4);
 	CHECK_EQUAL(0, center->getSharedFood());
 }
@@ -230,14 +264,67 @@ TEST(full_centers_only_import_what_they_eat)
 	CvCity* breadbasket = foundCity(10, 12);
 	buildRoad(5, 10);
 	makeBreadbasket(breadbasket);
-	center->changeExtraHappiness(-60);
-	CHECK(center->angryPopulation(1) > 0);
+	setHappinessRoom(center, 0);
+	CHECK(center->angryPopulation(1) > 0 && center->angryPopulation() == 0);
 	shareFood(3);
 	CHECK_EQUAL(0, center->getSharedFood()); // it has a surplus of its own
 	center->changeBaseYieldRate(YIELD_FOOD, -4);
 	shareFood(5);
 	CHECK_EQUAL(3, center->getSharedFood());
 	CHECK_EQUAL(0, center->foodDifference(false, true));
+	setHappinessRoom(center, 1);
+	shareFood(5);
+	CHECK_EQUAL(10, center->getSharedFood());
+}
+
+TEST(centers_at_their_health_limit_only_import_what_they_eat)
+{
+	startGame();
+	CvCity* center = foundCity(5, 1, INFLUENTIAL);
+	CvCity* breadbasket = foundCity(10, 12);
+	buildRoad(5, 10);
+	makeBreadbasket(breadbasket);
+	center->changeExtraHealth(center->badHealth() - center->goodHealth() - 2); // One or two sick citizens are normal.
+	CHECK(center->healthRate() == -2 && center->healthRate(false, 1) == -3);
+	setSurplus(center, 1);
+	shareFood(3);
+	CHECK_EQUAL(0, center->getSharedFood());
+	setSurplus(center, -3);
+	shareFood(5);
+	CHECK_EQUAL(3, center->getSharedFood());
+	center->changeExtraHealth(1);
+	shareFood(5);
+	CHECK_EQUAL(10, center->getSharedFood());
+}
+
+// Angry citizens don't work, and sick ones eat more. More food would only make this worse.
+TEST(struggling_centers_do_not_get_more_food)
+{
+	for (int sick = 0; sick < 2; sick++)
+	{
+		startGame();
+		CvCity* center = foundCity(5, 1, INFLUENTIAL);
+		CvCity* breadbasket = foundCity(10, 12);
+		buildRoad(5, 10);
+		makeBreadbasket(breadbasket);
+		if (sick)
+			center->changeExtraHealth(center->badHealth() - center->goodHealth() - 3);
+		else
+			setHappinessRoom(center, -1);
+		CHECK_EQUAL(sick ? 0 : 1, center->angryPopulation());
+		CHECK_EQUAL(sick ? -3 : 0, center->healthRate());
+		setSurplus(center, -3);
+		shareFood(5);
+		CHECK_EQUAL(0, center->getSharedFood());
+		// What it already gets keeps feeding its people.
+		center->setSharedFood(4);
+		setSurplus(center, -3);
+		shareFood(5);
+		CHECK_EQUAL(4, center->getSharedFood());
+		setSurplus(center, 2);
+		shareFood(5);
+		CHECK_EQUAL(2, center->getSharedFood());
+	}
 }
 
 TEST(foreign_culture_keeps_its_share_of_the_food)
@@ -267,9 +354,9 @@ TEST(imported_food_does_not_build_settlers)
 	const int before = center->getCurrentProductionDifference(false, false);
 	makeBreadbasket(breadbasket);
 	shareFood(3);
-	CHECK_EQUAL(4, center->getSharedFood());
+	CHECK_EQUAL(6, center->getSharedFood());
 	CHECK_EQUAL(before, center->getCurrentProductionDifference(false, false));
-	CHECK_EQUAL(4, center->foodDifference(false)); // so it still grows with the imports
+	CHECK_EQUAL(6, center->foodDifference(false)); // so it still grows with the imports
 }
 
 TEST(breadbaskets_send_food_while_they_build_settlers)
@@ -281,8 +368,8 @@ TEST(breadbaskets_send_food_while_they_build_settlers)
 	makeBreadbasket(breadbasket);
 	breadbasket->pushOrder(ORDER_TRAIN, type<UnitTypes>("UNIT_SETTLER"), -1, false, true, false);
 	shareFood(3);
-	CHECK_EQUAL(4, center->getSharedFood());
-	CHECK_EQUAL(-4, breadbasket->getSharedFood());
+	CHECK_EQUAL(6, center->getSharedFood());
+	CHECK_EQUAL(-7, breadbasket->getSharedFood());
 }
 
 TEST(the_role_is_locked_for_some_turns)
@@ -388,18 +475,18 @@ TEST(only_the_capital_imports_food_under_dynasticism)
 	startGame();
 	CvCity* capital = foundCity(5, 1, REFINED);
 	CvCity* center = foundCity(9, 1, INFLUENTIAL);
-	CvCity* breadbasket = foundCity(13, 14);
+	CvCity* breadbasket = foundCity(13, 24);
 	buildRoad(5, 13);
 	CHECK(capital->isCapital());
-	CHECK_EQUAL(4, capital->getFoodImportLimit());
-	CHECK_EQUAL(8, center->getFoodImportLimit());
+	CHECK_EQUAL(6, capital->getFoodImportLimit());
+	CHECK_EQUAL(10, center->getFoodImportLimit());
 	adopt("CIVIC_DYNASTICISM");
-	CHECK_EQUAL(16, capital->getFoodImportLimit()); // twice the limit of the next culture level
+	CHECK_EQUAL(20, capital->getFoodImportLimit()); // twice the limit of the next culture level
 	CHECK_EQUAL(0, center->getFoodImportLimit());
 	giveTech("TECH_ENGINEERING");
 	makeBreadbasket(breadbasket);
-	shareFood(8);
-	CHECK_EQUAL(16, capital->getSharedFood());
+	shareFood(10);
+	CHECK_EQUAL(20, capital->getSharedFood());
 	CHECK_EQUAL(0, center->getSharedFood());
 }
 
@@ -407,21 +494,19 @@ TEST(the_capital_imports_food_earlier_under_dynasticism)
 {
 	startGame();
 	CvCity* capital = foundCity(5, 1);
-	CvCity* breadbasket = foundCity(10, 3);
-	buildRoad(5, 10);
-	const auto check = [&](int culture, int limit, int arrival)
+	const auto check = [&](int culture, int limit)
 	{
 		capital->setCulture((PlayerTypes)0, culture, false, true);
 		CHECK_EQUAL(limit, capital->getFoodImportLimit());
-		CHECK_EQUAL(arrival, player(0).getFoodArrivalPercent(breadbasket, capital));
 	};
-	check(200, 0, 80); // Developing
+	check(20, 0); // Fledgling
 	adopt("CIVIC_DYNASTICISM");
-	check(200, 8, 120);
-	check(0, 0, 80);
-	check(REFINED, 16, 160);
-	check(INFLUENTIAL, 32, 200);
-	check(100000, 32, 200); // there is no higher level
+	check(0, 0);
+	check(20, 6);
+	check(DEVELOPING, 12);
+	check(REFINED, 20);
+	check(INFLUENTIAL, 32);
+	check(100000, 32); // there is no higher level
 }
 
 TEST(dynasticism_gives_no_free_food)
@@ -441,8 +526,8 @@ TEST(a_dynastic_legacy_helps_the_capital_without_starving_the_other_centers)
 	CvCity* capital = foundCity(5, 1, REFINED);
 	CvCity* center = foundCity(9, 1, INFLUENTIAL);
 	player(0).setLegacyCivic(type<CivicTypes>("CIVIC_DYNASTICISM"));
-	CHECK_EQUAL(16, capital->getFoodImportLimit());
-	CHECK_EQUAL(8, center->getFoodImportLimit());
+	CHECK_EQUAL(20, capital->getFoodImportLimit());
+	CHECK_EQUAL(10, center->getFoodImportLimit());
 }
 
 struct Growth : CvCity
@@ -495,7 +580,7 @@ static Supply startSupply()
 	buildRoad(5, 10);
 	makeBreadbasket(s.breadbasket);
 	shareFood(5);
-	CHECK_EQUAL(4, s.center->getSharedFood());
+	CHECK_EQUAL(6, s.center->getSharedFood());
 	CHECK_EQUAL(1, (int)s.center->getFoodPartners().size());
 	CHECK_EQUAL(s.breadbasket->getID(), s.center->getFoodPartners()[0]);
 	CHECK_EQUAL(s.center->getID(), s.breadbasket->getFoodPartners()[0]);
@@ -508,8 +593,8 @@ TEST(a_blocked_supply_causes_instability_for_some_turns)
 	declareWar();
 	CHECK_EQUAL(0, instabilityAfter(3));
 	cutTheRoad(7);
-	CHECK_EQUAL(2, instabilityAfter(1)); // 4 food are missing
-	CHECK_EQUAL(18, instabilityAfter(30)); // for 9 more turns
+	CHECK_EQUAL(3, instabilityAfter(1)); // 6 food are missing
+	CHECK_EQUAL(27, instabilityAfter(30)); // for 9 more turns
 	CHECK_EQUAL(0, instabilityAfter(5));
 	CHECK_EQUAL(0, s.center->getSharedFood());
 }
@@ -530,7 +615,7 @@ TEST(the_instability_ends_when_the_supply_is_back)
 	CHECK(instabilityAfter(2) > 0);
 	buildRoad(5, 10);
 	shareFood(3);
-	CHECK_EQUAL(4, s.center->getSharedFood());
+	CHECK_EQUAL(6, s.center->getSharedFood());
 	CHECK_EQUAL(0, instabilityAfter(10));
 }
 
@@ -542,7 +627,7 @@ TEST(a_conquered_breadbasket_causes_instability)
 	CvCity* city = GC.getMap().plot(10, 10)->getPlotCity();
 	CHECK_EQUAL(0, city ? city->getSharedFood() : 0);
 	CHECK(s.center->getLostFoodSupplyTurns() > 0);
-	CHECK_EQUAL(20, instabilityAfter(30));
+	CHECK_EQUAL(30, instabilityAfter(30));
 	CHECK_EQUAL(0, s.center->getSharedFood());
 }
 
@@ -613,7 +698,7 @@ TEST(the_ai_uses_full_cities_as_breadbaskets)
 	CHECK(s.breadbasket->isBreadbasket());
 	CHECK(!s.center->isBreadbasket());
 	shareFood(5);
-	CHECK_EQUAL(4, s.center->getSharedFood());
+	CHECK_EQUAL(6, s.center->getSharedFood());
 }
 
 // The city could send as much food as the one above, but would lose all of its production.
@@ -652,7 +737,7 @@ TEST(the_ai_lets_small_cities_grow_first)
 TEST(the_ai_only_uses_cities_that_are_almost_full)
 {
 	Supply s = startAiSupply();
-	const auto setRoom = [&s](int room) { s.breadbasket->changeExtraHappiness(room - s.breadbasket->happyLevel() + s.breadbasket->unhappyLevel()); };
+	const auto setRoom = [&s](int room) { setHappinessRoom(s.breadbasket, room); };
 	setRoom(3);
 	setSurplus(s.breadbasket, 0); // even though it can't grow at the moment
 	letAiChoose();
@@ -743,9 +828,13 @@ TEST(the_city_screen_explains_shared_food)
 	Supply s = startSupply();
 	s.center->setName(L"Thebes", false);
 	s.breadbasket->setName(L"Memphis", false);
-	CHECK(has(foodText(s.center), L"4") && has(foodText(s.center), L"from Memphis"));
+	CHECK(has(foodText(s.center), L"Gets 6") && has(foodText(s.center), L"from Memphis"));
 	CHECK(has(foodText(s.breadbasket), L"to Thebes"));
 	CHECK(!has(foodText(s.center), L"enemy"));
+	CHECK(!has(foodText(s.center), L"angry or sick"));
+	setHappinessRoom(s.center, 0);
+	CHECK(has(foodText(s.center), L"angry or sick"));
+	setHappinessRoom(s.center, 5);
 	declareWar();
 	cutTheRoad(7);
 	shareFood();
@@ -761,7 +850,7 @@ TEST(the_breadbasket_button_explains_the_role)
 {
 	Supply s = startSupply();
 	s.center->setName(L"Thebes", false);
-	CHECK(has(buttonText(s.breadbasket), L"Thebes (120%)"));
+	CHECK(has(buttonText(s.breadbasket), L"Thebes (90%)"));
 	CHECK(has(buttonText(s.breadbasket), L"final"));
 	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 3);
 	CHECK(has(buttonText(s.breadbasket), L"changed again in 7"));
@@ -778,7 +867,7 @@ TEST(techs_and_civics_explain_their_effect_on_breadbaskets)
 	const auto tech = [](const char* name) { CvWStringBuffer text; GAMETEXT.setTechHelp(text, type<TechTypes>(name)); return std::wstring(text.getCString()); };
 	CHECK(has(tech("TECH_ENGINEERING"), L"+3 Range"));
 	CHECK(has(tech("TECH_RAILROAD"), L"every connected city"));
-	CHECK(has(tech("TECH_REFRIGERATION"), L"-5%"));
+	CHECK(has(tech("TECH_REFRIGERATION"), L"-3%"));
 	CHECK(!has(tech("TECH_MYSTICISM"), L"Breadbasket"));
 	CvWStringBuffer civic;
 	GAMETEXT.parseCivicInfo(civic, type<CivicTypes>("CIVIC_DYNASTICISM"));

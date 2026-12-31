@@ -21429,7 +21429,6 @@ CvCultureLevelInfo::CvCultureLevelInfo() :
 m_iCityDefenseModifier(0),
 m_iCommerceModifier(0),
 m_iFoodImport(0),
-m_iFoodImportModifier(0),
 m_paiSpeedThreshold(NULL)
 {
 }
@@ -21455,12 +21454,6 @@ int CvCultureLevelInfo::getFoodImport() const
 	return m_iFoodImport;
 }
 
-// Civ4 Reimagined: How much more of the sent food arrives, in percent
-int CvCultureLevelInfo::getFoodImportModifier() const
-{
-	return m_iFoodImportModifier;
-}
-
 int CvCultureLevelInfo::getSpeedThreshold(int i) const
 {
 	FAssert(i < GC.getNumGameSpeedInfos());
@@ -21478,7 +21471,6 @@ bool CvCultureLevelInfo::read(CvXMLLoadUtility* pXml)
 	pXml->GetChildXmlValByName(&m_iCityDefenseModifier, "iCityDefenseModifier");
 	pXml->GetChildXmlValByName(&m_iCommerceModifier, "iCommerceModifier");
 	pXml->GetChildXmlValByName(&m_iFoodImport, "iFoodImport");
-	pXml->GetChildXmlValByName(&m_iFoodImportModifier, "iFoodImportModifier");
 
 	pXml->SetVariableListTagPair(&m_paiSpeedThreshold, "SpeedThresholds", sizeof(GC.getGameSpeedInfo((GameSpeedTypes)0)), GC.getNumGameSpeedInfos());
 

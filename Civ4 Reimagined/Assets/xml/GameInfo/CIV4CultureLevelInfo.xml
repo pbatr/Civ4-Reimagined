@@ -95,6 +95,7 @@
 			<Description>TXT_KEY_CULTURELEVEL_DEVELOPING</Description>
 			<iCityDefenseModifier>5</iCityDefenseModifier>
 			<iCommerceModifier>10</iCommerceModifier>
+			<iFoodImport>3</iFoodImport>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>
@@ -123,8 +124,7 @@
 			<Description>TXT_KEY_CULTURELEVEL_REFINED</Description>
 			<iCityDefenseModifier>10</iCityDefenseModifier>
 			<iCommerceModifier>20</iCommerceModifier>
-			<iFoodImport>4</iFoodImport>
-			<iFoodImportModifier>50</iFoodImportModifier>
+			<iFoodImport>6</iFoodImport>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>
@@ -153,8 +153,7 @@
 			<Description>TXT_KEY_CULTURELEVEL_INFLUENTIAL</Description>
 			<iCityDefenseModifier>15</iCityDefenseModifier>
 			<iCommerceModifier>30</iCommerceModifier>
-			<iFoodImport>8</iFoodImport>
-			<iFoodImportModifier>100</iFoodImportModifier>
+			<iFoodImport>10</iFoodImport>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>
@@ -184,7 +183,6 @@
 			<iCityDefenseModifier>20</iCityDefenseModifier>
 			<iCommerceModifier>40</iCommerceModifier>
 			<iFoodImport>16</iFoodImport>
-			<iFoodImportModifier>150</iFoodImportModifier>
 			<SpeedThresholds>
 				<SpeedThreshold>
 					<GameSpeedType>GAMESPEED_MARATHON</GameSpeedType>
