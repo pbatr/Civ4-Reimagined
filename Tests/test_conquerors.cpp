@@ -65,3 +65,31 @@ TEST(cultural_cities_only_matter_in_wars_if_the_cultural_victory_is_possible)
 		CHECK_EQUAL(usual, spoils(false, cities, 60));
 	}
 }
+
+// Nobody wants to be the vassal of a player who then wins by domination. That can't happen if this victory is switched off.
+TEST(vassals_only_fear_domination_if_it_is_possible)
+{
+	for (const bool domination : {true, false})
+	{
+		TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND", "CIVILIZATION_ROME"}, "ERA_RENAISSANCE", 24);
+		GC.getInitCore().setVictory(type<VictoryTypes>("VICTORY_DOMINATION"), domination);
+		player(1).found(12, 12);
+		player(2).found(16, 12);
+		player(3).found(16, 18);
+		for (int i = 1; i < 4; i++)
+			for (int j = 1; j < i; j++)
+				GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+		at(12, 12)->getPlotCity()->setPopulation(20);
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (!plot->isWater() && !plot->isOwned())
+				plot->setOwner((PlayerTypes)1, false, false);
+		}
+		for (int i = 0; i < 40; i++)
+			player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), 12, 12);
+		player(2).AI_setAttitudeExtra((PlayerTypes)1, 50);
+		const DenialTypes denial = GET_TEAM((TeamTypes)2).AI_surrenderTrade((TeamTypes)1, 100);
+		CHECK_EQUAL(domination ? (int)DENIAL_POWER_YOU : (int)NO_DENIAL, (int)denial);
+	}
+}

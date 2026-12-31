@@ -2841,6 +2841,12 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 
 		for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		{
+			// Civ4 Reimagined
+			if (!GC.getGameINLINE().isVictoryValid((VictoryTypes)i))
+			{
+				continue;
+			}
+
 			bool bPopulationThreat = true;
 			if (GC.getGameINLINE().getAdjustedPopulationPercent((VictoryTypes)i) > 0)
 			{
