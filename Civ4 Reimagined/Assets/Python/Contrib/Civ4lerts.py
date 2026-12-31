@@ -493,14 +493,15 @@ class CityHappiness(AbstractCityTestAlert):
 			iExtra = 0
 		iHappy = city.happyLevel()
 		iUnhappy = city.unhappyLevel(iExtra)
+		# Civ4 Reimagined: The timers count down before the next turn, and one citizen calms down with every full length that's over
 		if (iUnhappy > 0 and city.getHurryAngerTimer() > 0 
-		and city.getHurryAngerTimer() % city.flatHurryAngerLength() == 0):
+		and (city.getHurryAngerTimer() - 1) % city.flatHurryAngerLength() == 0):
 			iUnhappy -= 1
 		if (iUnhappy > 0 and city.getConscriptAngerTimer()
-		and city.getConscriptAngerTimer() % city.flatConscriptAngerLength() == 0):
+		and (city.getConscriptAngerTimer() - 1) % city.flatConscriptAngerLength() == 0):
 			iUnhappy -= 1
 		if (iUnhappy > 0 and city.getDefyResolutionAngerTimer() > 0
-		and city.getDefyResolutionAngerTimer() % city.flatDefyResolutionAngerLength() == 0):
+		and (city.getDefyResolutionAngerTimer() - 1) % city.flatDefyResolutionAngerLength() == 0):
 			iUnhappy -= 1
 		if (iUnhappy > 0 and city.getEspionageHappinessCounter() > 0):
 			iUnhappy -= 1
@@ -635,9 +636,9 @@ class AbstractCanHurry(AbstractCityTestAlert):
 		eventManager.addEventHandler("cityBuildingProject", self.onCityBuildingProject)
 		eventManager.addEventHandler("cityBuildingProcess", self.onCityBuildingProcess)
 	
-	def init(self, szHurryType):
+	def init(self, szPayment):
 		AbstractCityAlert.init(self)
-		self.keHurryType = gc.getInfoTypeForString(szHurryType)
+		self.szPayment = szPayment
 
 	def onCityBuildingUnit(self, argsList):
 		city, iUnit = argsList
@@ -660,7 +661,7 @@ class AbstractCanHurry(AbstractCityTestAlert):
 			self.discardCity(city)
 	
 	def _passesTest(self, city):
-		return city.canHurry(self.keHurryType, False)
+		return city.canHurry(CityUtil.getHurryType(city, self.szPayment), False)
 	
 	def _getAlertMessageIcon(self, city, passes):
 		if (passes):
@@ -690,14 +691,15 @@ class CanHurryPopulation(AbstractCanHurry):
 		AbstractCanHurry.__init__(self, eventManager)
 		
 	def init(self):
-		AbstractCanHurry.init(self, "HURRY_POPULATION")
+		AbstractCanHurry.init(self, "POPULATION")
 		
 	def _isShowAlert(self, passes):
 		return passes and Civ4lertsOpt.isShowCityCanHurryPopAlert()
 	
 	def _getAlertMessage(self, city, info):
-		iPop = city.hurryPopulation(self.keHurryType)
-		iOverflow = city.hurryProduction(self.keHurryType) - city.productionLeft()
+		eHurry = CityUtil.getHurryType(city, self.szPayment)
+		iPop = city.hurryPopulation(eHurry)
+		iOverflow = city.hurryProduction(eHurry) - city.productionLeft()
 		if Civ4lertsOpt.isWhipAssistOverflowCountCurrentProduction():
 			iOverflow = iOverflow + city.getCurrentProductionDifference(True, False)
 		iAnger = city.getHurryAngerTimer() + city.flatHurryAngerLength()
@@ -717,13 +719,13 @@ class CanHurryGold(AbstractCanHurry):
 		AbstractCanHurry.__init__(self, eventManager)
 
 	def init(self):
-		AbstractCanHurry.init(self, "HURRY_GOLD")
+		AbstractCanHurry.init(self, "GOLD")
 
 	def _isShowAlert(self, passes):
 		return passes and Civ4lertsOpt.isShowCityCanHurryGoldAlert()
 	
 	def _getAlertMessage(self, city, info):
-		iGold = city.hurryGold(self.keHurryType)
+		iGold = city.hurryGold(CityUtil.getHurryType(city, self.szPayment))
 		return localText.getText("TXT_KEY_CIV4LERTS_ON_CITY_CAN_HURRY_GOLD", 
 								 (city.getName(), info.getDescription(), iGold))
 

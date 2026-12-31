@@ -46,3 +46,11 @@ bool isExperiment(int player, int number);
 int experimentValue(const char* name, int normal);
 #define EXPERIMENT(player, number) isExperiment(player, number)
 #define EXPERIMENT_VALUE(name, normal) ([]{ static const int value = experimentValue(name, normal); return value; }())
+
+// The DLL's own checks: outside of Windows, FAssert.h calls this.
+void failedCheck(const char* file, int line);
+inline void FAssert(bool ok, const char* file = __builtin_FILE(), int line = __builtin_LINE())
+{
+	if (!ok)
+		failedCheck(file, line);
+}

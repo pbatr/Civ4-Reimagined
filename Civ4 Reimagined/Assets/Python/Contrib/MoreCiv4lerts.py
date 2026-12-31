@@ -20,8 +20,6 @@ PyPlayer = PyHelpers.PyPlayer
 PyCity = PyHelpers.PyCity
 PyInfo = PyHelpers.PyInfo
 
-PEACE_TREATY_LENGTH = gc.getGame().getPeaceDealLength()
-
 class MoreCiv4lerts:
 
 	def __init__(self, eventManager):
@@ -195,29 +193,17 @@ class MoreCiv4lertsEvent( AbstractMoreCiv4lertsEvent):
 
 		if (self.getCheckForDomPopVictory() or (BeginTurn and self.getCheckForCityBorderExpansion())):
 			# Check for cultural expansion and population growth
-			teamPlayerList = []
-			teamPlayerList = PyGame.getCivTeamList(PyGame.getActiveTeam())
-			teamPlayerList.append(PyPlayer(iActivePlayer))
-			for loopPlayer in range(len(teamPlayerList)):
-				lCity = []
-				# EF: This looks very wrong. Above the list of players will not be 0, 1, ...
-				#     but here it uses loopPlayer which is 0, 1, ...
-				lCity = PyPlayer(loopPlayer).getCityList()
-				for loopCity in range(len(lCity)):
-					city = gc.getPlayer(loopPlayer).getCity(loopCity)
+			# Civ4 Reimagined: Numbers of players and cities aren't positions in a list
+			for loopPlayer in PlayerUtil.teamPlayers(PlayerUtil.getActiveTeamID(), True):
+				for city in PlayerUtil.playerCities(loopPlayer):
 					if (city.getFoodTurnsLeft() == 1 and not city.isFoodProduction()) and not city.AI_isEmphasize(5):
 						popGrowthCount = popGrowthCount + 1
 					if (BeginTurn and self.getCheckForCityBorderExpansion()):
 						if (city.getCultureLevel() != gc.getNumCultureLevelInfos() - 1):
-							if ((city.getCulture(loopPlayer) + city.getCommerceRate(CommerceTypes.COMMERCE_CULTURE)) >= city.getCultureThreshold()):
+							if ((city.getCulture(loopPlayer.getID()) + city.getCommerceRate(CommerceTypes.COMMERCE_CULTURE)) >= city.getCultureThreshold()):
 								message = localText.getText("TXT_KEY_MORECIV4LERTS_CITY_TO_EXPAND",(city.getName(),))
 								icon = "Art/Interface/Buttons/General/Warning_popup.dds"
-								self._addMessageAtCity(loopPlayer, message, icon, city)
-							else: pass
-						else: pass #expand check
-					else: pass #message check
-				else: pass #end city loop
-			else: pass #end activePlayer loop
+								self._addMessageAtCity(loopPlayer.getID(), message, icon, city)
 		else: pass # end expansion check / pop count
 
 		# Check Domination Limit
@@ -523,7 +509,7 @@ class MoreCiv4lertsEvent( AbstractMoreCiv4lertsEvent):
 		iPlayerID = player.getID()
 		tradeData = TradeData()
 		tradeData.ItemType = TradeableItems.TRADE_PEACE_TREATY
-		tradeData.iData = PEACE_TREATY_LENGTH
+		tradeData.iData = gc.getGame().getPeaceDealLength() # Civ4 Reimagined: depends on the speed of the game
 		currentTrades = set()
 		for loopPlayer in TradeUtil.getPeaceTradePartners(player):
 			if (loopPlayer.canTradeItem(iPlayerID, tradeData, False)):

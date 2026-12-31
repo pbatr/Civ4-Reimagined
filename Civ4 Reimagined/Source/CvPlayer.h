@@ -318,6 +318,7 @@ public:
 	int calculateCivicChangeGold(int iPercent) const;
 	IdeologyTypes computeIdeologyFromCivics(CivicTypes* paeCivics) const;
 	bool canAdoptIdeology(IdeologyTypes eNewIdeology) const;
+	int getMinTurnsBetweenChanges(const char* szDefine) const; // Civ4 Reimagined
 	DllExport int getReligionAnarchyLength() const;	// Exposed to Python
 
 	DllExport int unitsRequiredForGoldenAge() const;	// Exposed to Python
@@ -920,6 +921,7 @@ public:
 	void setLastStateReligion(ReligionTypes eNewValue);	// Exposed to Python
 	PlayerTypes getParent() const;
 	void setParent(PlayerTypes eParent);
+	int getFormerColonyCommerceModifier() const; // Civ4 Reimagined
 
 	DllExport TeamTypes getTeam() const;	// Exposed to Python	
 	void setTeam(TeamTypes eTeam);	
@@ -1774,6 +1776,7 @@ protected:
 	int m_iNumNukeUnits;
 	int m_iNumOutsideUnits;
 	int m_iFreeWorkers; // Civ4 Reimagined
+	bool m_bComparingCivics; // Civ4 Reimagined: The AI applies civics for a moment to compare them. Not saved.
 	int m_iBaseFreeUnits;
 	int m_iBaseFreeMilitaryUnits;
 	int m_iFreeUnitsPopulationPercent;

@@ -16,6 +16,16 @@ gc = CyGlobalContext()
 
 ## Growth and Starvation
 
+# Civ4 Reimagined
+def getHurryType(city, szPayment):
+	"""
+	Returns how the city can hurry what it produces now, by paying with "GOLD" or "POPULATION".
+	There are different types for units and buildings.
+	"""
+	if city.isProductionUnit():
+		return gc.getInfoTypeForString("HURRY_" + szPayment + "_UNITS")
+	return gc.getInfoTypeForString("HURRY_" + szPayment + "_BUILDINGS")
+
 def willGrowThisTurn(city):
 	"""
 	Returns True if <city> will increase its population due to growth this turn.

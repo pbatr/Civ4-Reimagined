@@ -108,3 +108,38 @@ TEST(trade_items_have_no_random_bytes)
 	setTradeItem(&same, TRADE_GOLD, 5);
 	CHECK(memcmp(&item, &same, sizeof(TradeData)) == 0);
 }
+
+// A leader who should stop trading with a rival only loses the deals with that rival.
+TEST(the_price_for_an_embargo_only_contains_deals_with_the_rival)
+{
+	start(4);
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+		deal->kill();
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
+				GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
+	const auto price = [] { return player(0).AI_stopTradingTradeVal((TeamTypes)2, (PlayerTypes)1); };
+	const auto give = [](int from, int to)
+	{
+		CLinkList<TradeData> ours, theirs;
+		TradeData gold;
+		setTradeItem(&gold, TRADE_GOLD_PER_TURN, 60);
+		ours.insertAtEnd(gold);
+		GC.getGame().implementDeal((PlayerTypes)from, (PlayerTypes)to, &ours, &theirs);
+	};
+	give(3, 1);
+	CHECK_EQUAL(1, GC.getGame().getNumDeals());
+	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + GC.getGame().getPeaceDealLength()); // Now it can be cancelled.
+	const int withThird = price();
+	GC.getGame().firstDeal(&loop)->kill();
+	const int without = price();
+	CHECK_EQUAL(without, withThird);
+	give(2, 1);
+	CHECK_EQUAL(without, price()); // It can't be cancelled yet.
+	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + GC.getGame().getPeaceDealLength());
+	const int withRival = price();
+	GC.getGame().firstDeal(&loop)->kill();
+	CHECK(withRival > price() + 100);
+}

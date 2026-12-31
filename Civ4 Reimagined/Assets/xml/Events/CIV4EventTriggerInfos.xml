@@ -11129,10 +11129,10 @@
 			</OrPreReqs>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_CORPORATION</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>                                                                  
+				<ObsoleteTech>TECH_MILITARY_TRADITION</ObsoleteTech>
+				<ObsoleteTech>TECH_CHEMISTRY</ObsoleteTech>
+				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
+				<ObsoleteTech>TECH_ABSOLUTISM</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -11220,10 +11220,10 @@
 			<OrPreReqs/>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_CORPORATION</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>
+				<ObsoleteTech>TECH_MILITARY_TRADITION</ObsoleteTech>
+				<ObsoleteTech>TECH_CHEMISTRY</ObsoleteTech>
+				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
+				<ObsoleteTech>TECH_ABSOLUTISM</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -11305,10 +11305,9 @@
 			</OrPreReqs>
 			<AndPreReqs/>
 			<ObsoleteTechs>
+				<ObsoleteTech>TECH_DEMOCRACY</ObsoleteTech>
+				<ObsoleteTech>TECH_MEDICINE</ObsoleteTech>
 				<ObsoleteTech>TECH_STEAM_POWER</ObsoleteTech>
-				<ObsoleteTech>TECH_STEEL</ObsoleteTech>
-				<ObsoleteTech>TECH_SCIENTIFIC_METHOD</ObsoleteTech>
-				<ObsoleteTech>TECH_ARTILLERY</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -11396,10 +11395,9 @@
 			<OrPreReqs/>
 			<AndPreReqs/>
 			<ObsoleteTechs>
+				<ObsoleteTech>TECH_DEMOCRACY</ObsoleteTech>
+				<ObsoleteTech>TECH_MEDICINE</ObsoleteTech>
 				<ObsoleteTech>TECH_STEAM_POWER</ObsoleteTech>
-				<ObsoleteTech>TECH_STEEL</ObsoleteTech>
-				<ObsoleteTech>TECH_SCIENTIFIC_METHOD</ObsoleteTech>
-				<ObsoleteTech>TECH_ARTILLERY</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -11481,10 +11479,10 @@
 			</OrPreReqs>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_CORPORATION</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>
+				<ObsoleteTech>TECH_MILITARY_TRADITION</ObsoleteTech>
+				<ObsoleteTech>TECH_CHEMISTRY</ObsoleteTech>
+				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
+				<ObsoleteTech>TECH_ABSOLUTISM</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -11572,10 +11570,10 @@
 			<OrPreReqs/>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_CORPORATION</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>
+				<ObsoleteTech>TECH_MILITARY_TRADITION</ObsoleteTech>
+				<ObsoleteTech>TECH_CHEMISTRY</ObsoleteTech>
+				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
+				<ObsoleteTech>TECH_ABSOLUTISM</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -12005,10 +12003,10 @@
 			</OrPreReqs>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_CORPORATION</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>
+				<ObsoleteTech>TECH_MILITARY_TRADITION</ObsoleteTech>
+				<ObsoleteTech>TECH_CHEMISTRY</ObsoleteTech>
+				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
+				<ObsoleteTech>TECH_ABSOLUTISM</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -12094,10 +12092,10 @@
 			<OrPreReqs/>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_CORPORATION</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>
+				<ObsoleteTech>TECH_MILITARY_TRADITION</ObsoleteTech>
+				<ObsoleteTech>TECH_CHEMISTRY</ObsoleteTech>
+				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
+				<ObsoleteTech>TECH_ABSOLUTISM</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -14059,9 +14057,8 @@
 			</OrPreReqs>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_MONARCHY</ObsoleteTech>
-				<ObsoleteTech>TECH_LITERATURE</ObsoleteTech>
-				<ObsoleteTech>TECH_CODE_OF_LAWS</ObsoleteTech>
+				<ObsoleteTech>TECH_MEDITATION</ObsoleteTech>
+				<ObsoleteTech>TECH_MONOTHEISM</ObsoleteTech>
 				<ObsoleteTech>TECH_AESTHETICS</ObsoleteTech>
 				<ObsoleteTech>TECH_MATHEMATICS</ObsoleteTech>
 				<ObsoleteTech>TECH_HORSEBACK_RIDING</ObsoleteTech>
@@ -14152,10 +14149,11 @@
 			<AndPreReqs/>
 			<ObsoleteTechs>
 				<ObsoleteTech>TECH_MEDITATION</ObsoleteTech>
-				<ObsoleteTech>TECH_COMPASS</ObsoleteTech>
+				<ObsoleteTech>TECH_MONOTHEISM</ObsoleteTech>
 				<ObsoleteTech>TECH_AESTHETICS</ObsoleteTech>
 				<ObsoleteTech>TECH_MATHEMATICS</ObsoleteTech>
 				<ObsoleteTech>TECH_HORSEBACK_RIDING</ObsoleteTech>
+				<ObsoleteTech>TECH_IRON_WORKING</ObsoleteTech>
 				<ObsoleteTech>TECH_METAL_CASTING</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
@@ -14238,11 +14236,13 @@
 			</OrPreReqs>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_MACHINERY</ObsoleteTech>
-				<ObsoleteTech>TECH_FEUDALISM</ObsoleteTech>
+				<ObsoleteTech>TECH_CIVIL_SERVICE</ObsoleteTech>
 				<ObsoleteTech>TECH_MUSIC</ObsoleteTech>
+				<ObsoleteTech>TECH_GUILDS</ObsoleteTech>
+				<ObsoleteTech>TECH_DIVINE_RIGHT</ObsoleteTech>
+				<ObsoleteTech>TECH_CROP_ROTATION</ObsoleteTech>
 				<ObsoleteTech>TECH_PHILOSOPHY</ObsoleteTech>
-				<ObsoleteTech>TECH_THEOLOGY</ObsoleteTech>
+				<ObsoleteTech>TECH_ENGINEERING</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -14327,11 +14327,13 @@
 			<OrPreReqs/>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_MACHINERY</ObsoleteTech>
-				<ObsoleteTech>TECH_FEUDALISM</ObsoleteTech>
+				<ObsoleteTech>TECH_CIVIL_SERVICE</ObsoleteTech>
 				<ObsoleteTech>TECH_MUSIC</ObsoleteTech>
+				<ObsoleteTech>TECH_GUILDS</ObsoleteTech>
+				<ObsoleteTech>TECH_DIVINE_RIGHT</ObsoleteTech>
+				<ObsoleteTech>TECH_CROP_ROTATION</ObsoleteTech>
 				<ObsoleteTech>TECH_PHILOSOPHY</ObsoleteTech>
-				<ObsoleteTech>TECH_THEOLOGY</ObsoleteTech>
+				<ObsoleteTech>TECH_ENGINEERING</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -14498,11 +14500,7 @@
 			<OrPreReqs/>
 			<AndPreReqs/>
 			<ObsoleteTechs>
-				<ObsoleteTech>TECH_NATIONALISM</ObsoleteTech>
-				<ObsoleteTech>TECH_PRINTING_PRESS</ObsoleteTech>
-				<ObsoleteTech>TECH_EDUCATION</ObsoleteTech>
-				<ObsoleteTech>TECH_ASTRONOMY</ObsoleteTech>
-				<ObsoleteTech>TECH_GUNPOWDER</ObsoleteTech>
+				<ObsoleteTech>TECH_GUILDS</ObsoleteTech>
 			</ObsoleteTechs>
 			<bRecurring>0</bRecurring>
 			<bTeam>0</bTeam>
@@ -17316,7 +17314,7 @@
 			<bOtherPlayerAI>0</bOtherPlayerAI>
 			<iOtherPlayerShareBorders>0</iOtherPlayerShareBorders>
 			<OtherPlayerHasTech>NONE</OtherPlayerHasTech>
-			<bPickCity>0</bPickCity>
+			<bPickCity>1</bPickCity>
 			<bPickOtherPlayerCity>0</bPickOtherPlayerCity>
 			<bShowPlot>0</bShowPlot>
 			<iCityFoodWeight>0</iCityFoodWeight>
@@ -17740,7 +17738,7 @@
 			<bOtherPlayerAI>0</bOtherPlayerAI>
 			<iOtherPlayerShareBorders>0</iOtherPlayerShareBorders>
 			<OtherPlayerHasTech>NONE</OtherPlayerHasTech>
-			<bPickCity>0</bPickCity>
+			<bPickCity>1</bPickCity>
 			<bPickOtherPlayerCity>0</bPickOtherPlayerCity>
 			<bShowPlot>0</bShowPlot>
 			<iCityFoodWeight>0</iCityFoodWeight>
@@ -17907,7 +17905,7 @@
 			<bOtherPlayerAI>0</bOtherPlayerAI>
 			<iOtherPlayerShareBorders>0</iOtherPlayerShareBorders>
 			<OtherPlayerHasTech>NONE</OtherPlayerHasTech>
-			<bPickCity>0</bPickCity>
+			<bPickCity>1</bPickCity>
 			<bPickOtherPlayerCity>0</bPickOtherPlayerCity>
 			<bShowPlot>0</bShowPlot>
 			<iCityFoodWeight>0</iCityFoodWeight>

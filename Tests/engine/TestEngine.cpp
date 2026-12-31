@@ -1,4 +1,5 @@
 #include "TestEngine.h"
+#include "DealOrders.h"
 #include "CvArtFileMgr.h"
 #include "CvEventReporter.h"
 #include "CvInfos.h"
@@ -6,21 +7,28 @@
 #include "CvXMLLoadUtility.h"
 #include "TestTexts.h"
 #include "compat/fastar/FAStar.h"
+#include <random>
 #include <stdexcept>
 
 namespace
 {
 	TestEngine::UserInterface user;
+	std::set<std::string> conditions;
 
 	class TestInterface : public StubInterface
 	{
 	public:
 		int getLengthSelectionList() override { return user.unit ? 1 : 0; }
+		void addMessage(PlayerTypes, bool, int, CvWString text, LPCTSTR, InterfaceMessageTypes, LPCSTR, ColorTypes, int, int, bool, bool) override
+		{
+			user.news.push_back(text.c_str());
+		}
 		CvSelectionGroup* getSelectionList() override { return user.unit ? user.unit->getGroup() : NULL; }
 		CvUnit* getHeadSelectedUnit() override { return user.unit; }
 		CvUnit* getSelectionUnit(int i) override { return i == 0 ? user.unit : NULL; }
 		CvPlot* getSelectionPlot() override { return user.unit ? user.unit->plot() : NULL; }
 		CvCity* getHeadSelectedCity() override { return user.city; }
+		bool isCitySelected(CvCity* city) override { return city == user.city; }
 		CLLNode<IDInfo>* headSelectedCitiesNode() override
 		{
 			cities.clear();
@@ -70,6 +78,19 @@ namespace
 		CLinkList<IDInfo> cities;
 	};
 
+	class TestEntity : public StubEntity
+	{
+	public:
+		// The DLL never looks into an entity, so the unit itself is good enough.
+		void createUnitEntity(CvUnit* unit) override { unit->setEntity(reinterpret_cast<CvEntity*>(unit)); }
+		void destroyEntity(CvEntity*& entity, bool) override { entity = NULL; }
+		bool IsSelected(const CvEntity* entity) const override
+		{
+			const CvUnit* unit = reinterpret_cast<const CvUnit*>(entity);
+			return unit && user.unit && (unit == user.unit || (unit->getOwner() == user.unit->getOwner() && unit->getGroupID() == user.unit->getGroupID()));
+		}
+	};
+
 	class TestMapView : public StubEngine
 	{
 	public:
@@ -82,18 +103,77 @@ namespace
 	{
 	public:
 		using StubPython::callFunction;
+		PyObject* MakeFunctionArgs(void** args, int count) override
+		{
+			arguments.assign(args, args + count);
+			return NULL;
+		}
 		bool callFunction(const char* moduleName, const char* functionName, void*, long* result) override
 		{
 			const std::string function = functionName ? functionName : "";
-			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
-				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
+			if (function == "calculateScore")
+				*result = score((int)(intptr_t)arguments[0], arguments[1] != NULL, arguments[2] != NULL);
+			if (function == "doCityCaptureGold")
+				*result = captureGold(*(CyCity*)arguments[0]);
+			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate")
 				*result = 0;
+			if (moduleName && std::string(moduleName) == PYRandomEventModule)
+				*result = conditions.count(function);
 			// These are the answers of BugGameUtils.py.
 			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
 				*result = 1;
-			if (function == "getOptionBOOL" || function == "getOptionINT")
-				*result = user.bugOptions ? 1 : 0;
+			if (function == "getOptionBOOL")
+				*result = user.bugOptions && !(user.bugOptions == 2 && ++user.bugQuestions % 5 == 0);
+			if (function == "getOptionINT")
+				*result = user.bugOptions;
 			return false;
+		}
+
+	private:
+		std::vector<void*> arguments;
+
+		// Like getScoreComponent in the mod's CvUtil.py
+		static int part(int value, int start, int most, const char* factor, bool exponential, bool final, bool victory)
+		{
+			CvGame& game = GC.getGame();
+			if (game.getEstimateEndTurn() == 0)
+				return 0;
+			double highest = most;
+			if (final && victory)
+			{
+				const double time = (double)game.getGameTurn() / game.getEstimateEndTurn();
+				highest = exponential && start != 0 ? start * pow((double)(most / start), time) : start + time * (most - start);
+			}
+			const double free = GC.getDefineINT("SCORE_FREE_PERCENT") * highest / 100;
+			double result = GC.getDefineINT(factor);
+			if (free + highest != 0)
+				result = floor(result * (value + free) / (free + highest));
+			if (victory)
+				result = (100 + GC.getDefineINT("SCORE_VICTORY_PERCENT")) * result / 100;
+			if (final)
+				result = (100 + GC.getDefineINT("SCORE_HANDICAP_PERCENT_OFFSET") + game.getHandicapType() * GC.getDefineINT("SCORE_HANDICAP_PERCENT_PER")) * result / 100;
+			return (int)result;
+		}
+
+		// These two follow the game's CvGameUtils.py.
+		static int score(int id, bool final, bool victory)
+		{
+			CvGame& game = GC.getGame();
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)id);
+			return part(player.getPopScore(), game.getInitPopulation(), game.getMaxPopulation(), "SCORE_POPULATION_FACTOR", true, final, victory)
+				+ part(player.getLandScore(), game.getInitLand(), game.getMaxLand(), "SCORE_LAND_FACTOR", true, final, victory)
+				+ part(player.getTechScore(), game.getInitTech(), game.getMaxTech(), "SCORE_TECH_FACTOR", true, final, victory)
+				+ part(player.getWondersScore(), game.getInitWonders(), game.getMaxWonders(), "SCORE_WONDER_FACTOR", false, final, victory);
+		}
+
+		static int captureGold(CyCity& city)
+		{
+			CvGame& game = GC.getGame();
+			int gold = GC.getDefineINT("BASE_CAPTURE_GOLD") + city.getPopulation() * GC.getDefineINT("CAPTURE_GOLD_PER_POPULATION");
+			gold += game.getSorenRandNum(GC.getDefineINT("CAPTURE_GOLD_RAND1"), "Capture Gold 1");
+			gold += game.getSorenRandNum(GC.getDefineINT("CAPTURE_GOLD_RAND2"), "Capture Gold 2");
+			const int turns = GC.getDefineINT("CAPTURE_GOLD_MAX_TURNS");
+			return turns > 0 ? gold * range(game.getGameTurn() - city.getGameTurnAcquired(), 0, turns) / turns : gold;
 		}
 	};
 
@@ -159,6 +239,11 @@ namespace
 			if (user.plays)
 				user.orders.push_back(std::move(order));
 		}
+		void sendImplementDealMessage(PlayerTypes otherPlayer, CLinkList<TradeData>* ourList, CLinkList<TradeData>* theirList) override
+		{
+			sendMessageData(new SignDeal(GC.getGame().getActivePlayer(), otherPlayer, ourList, theirList));
+		}
+		void sendKillDeal(int deal, bool) override { sendMessageData(new CancelDeal(deal)); }
 		bool getGraphicOption(GraphicOptionTypes) override { return true; }
 		int getChtLvl() override { return user.cheats ? 1 : 0; }
 		bool isDiplomacy() override { return user.diplomacy != NO_PLAYER; }
@@ -182,7 +267,7 @@ namespace
 		uint getNumForms(CvWString) override { return 1; }
 
 	private:
-		CvDLLEntityIFaceBase entity;
+		TestEntity entity;
 		TestInterface interface_;
 		TestMapView engine;
 		StubIniParser iniParser;
@@ -215,8 +300,27 @@ int findType(const char* name)
 }
 
 TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+std::set<std::string>& TestEngine::fulfilledConditions() { return conditions; }
+
+void TestEngine::selectSomething()
+{
+	CvPlayer& player = GET_PLAYER(GC.getGame().getActivePlayer());
+	const int turn = GC.getGame().getGameTurn();
+	int loop, i = 0;
+	user.unit = NULL;
+	user.city = NULL;
+	for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+		if (i++ <= turn % std::max(1, player.getNumUnits()))
+			user.unit = unit;
+	i = 0;
+	for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+		if (i++ <= turn % std::max(1, player.getNumCities()))
+			user.city = city;
+	user.shift = turn % 2; // without the city screen
+}
 void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
+void TestEngine::addText(const char* tag, const wchar_t* text) { utility.texts.add(tag, text); }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
 const std::set<std::string>& TestEngine::missingXmlFiles() { return utility.xml.missingFiles; }
 
@@ -243,10 +347,54 @@ void TestEngine::loadMod(const std::vector<std::string>& xmlFolders)
 	GAMETEXT.assignFontIds(0x2100, 25);
 }
 
-void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed)
+TestEngine::GameRules TestEngine::GameRules::random(int seed)
 {
+	std::mt19937 generator(seed); // the game's own generator would give similar rules for similar seeds
+	const auto random = [&](int limit) { return (int)(generator() % limit); };
+	GameRules rules;
+	rules.speed = GC.getGameSpeedInfo((GameSpeedTypes)random(GC.getNumGameSpeedInfos())).getType();
+	rules.handicap = GC.getHandicapInfo((HandicapTypes)random(GC.getNumHandicapInfos())).getType();
+	rules.worldSize = GC.getWorldInfo((WorldSizeTypes)random(GC.getNumWorldInfos())).getType();
+	rules.leader = random(3);
+	const int frequency = 2 + random(5);
+	for (int i = 0; i < NUM_GAMEOPTION_TYPES; i++)
+	{
+		if (i == GAMEOPTION_ADVANCED_START) // has its own tests
+			continue;
+		if (random(frequency) == 0)
+			rules.options.push_back((GameOptionTypes)i);
+	}
+	rules.wrapsX = random(4) != 0;
+	rules.wrapsY = random(4) == 0;
+	return rules;
+}
+
+std::string TestEngine::GameRules::describe() const
+{
+	std::string text = std::string(speed) + " " + handicap + " " + worldSize + " leader " + std::to_string(leader) + (wrapsX ? " wraps X" : "") + (wrapsY ? " wraps Y" : "");
+	for (GameOptionTypes option : options)
+		text += std::string(" ") + GC.getGameOptionInfo(option).getType();
+	return text;
+}
+
+void TestEngine::newGame(const std::vector<const char*>& civilizations, const char* startEra, int mapSize, int seed, const GameRules& chosenRules)
+{
+	GameRules rules = chosenRules;
+	if (getenv("ALL_RULES"))
+	{
+		rules = GameRules::random(atoi(getenv("ALL_RULES")));
+		rules.options.erase(std::remove(rules.options.begin(), rules.options.end(), GAMEOPTION_ONE_CITY_CHALLENGE), rules.options.end()); // most tests need several cities
+	}
+	if (getenv("TEAMS")) // players in each team, for every test
+		rules.playersPerTeam = std::max(1, atoi(getenv("TEAMS")));
+	if (const char* wraps = getenv("WRAPS")) // "X", "Y" or "XY": for every test
+	{
+		rules.wrapsX = strchr(wraps, 'X') != NULL;
+		rules.wrapsY = strchr(wraps, 'Y') != NULL;
+	}
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
+	conditions.clear();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
 	for (int i = 0; i < MAX_TEAMS; i++)
@@ -254,11 +402,13 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	initCore.init(GAMEMODE_NORMAL);
 	initCore.setType(GAME_SP_NEW);
-	initCore.setWorldSize(type<WorldSizeTypes>("WORLDSIZE_STANDARD"));
+	initCore.setWorldSize(type<WorldSizeTypes>(rules.worldSize));
 	initCore.setClimate((ClimateTypes)GC.getDefineINT("STANDARD_CLIMATE"));
 	initCore.setSeaLevel((SeaLevelTypes)GC.getDefineINT("STANDARD_SEALEVEL"));
 	initCore.setEra(type<EraTypes>(startEra));
-	initCore.setGameSpeed(type<GameSpeedTypes>("GAMESPEED_NORMAL"));
+	initCore.setGameSpeed(type<GameSpeedTypes>(rules.speed));
+	for (GameOptionTypes option : rules.options)
+		initCore.setOption(option, true);
 	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
 	initCore.setSyncRandSeed(seed);
 	initCore.setMapRandSeed(seed);
@@ -268,11 +418,13 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 		const PlayerTypes player = (PlayerTypes)i;
 		const CivilizationTypes civilization = type<CivilizationTypes>(civilizations[i]);
 		initCore.setCiv(player, civilization);
-		for (int leader = GC.getNumLeaderHeadInfos() - 1; leader >= 0; leader--)
+		std::vector<LeaderHeadTypes> leaders;
+		for (int leader = 0; leader < GC.getNumLeaderHeadInfos(); leader++)
 			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
-				initCore.setLeader(player, (LeaderHeadTypes)leader);
-		initCore.setTeam(player, (TeamTypes)i);
-		initCore.setHandicap(player, type<HandicapTypes>("HANDICAP_NOBLE"));
+				leaders.push_back((LeaderHeadTypes)leader);
+		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
+		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam));
+		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
 	}
@@ -285,8 +437,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setActivePlayer((PlayerTypes)0);
 
 	CvEventReporter::getInstance().resetStatistics();
-	GC.getGame().init(type<HandicapTypes>("HANDICAP_NOBLE"));
-	CvMapInitData mapData(mapSize, mapSize);
+	GC.getGame().init(type<HandicapTypes>(rules.handicap));
+	CvMapInitData mapData(mapSize, mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
 	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);
@@ -302,5 +454,6 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 		plot->setTerrainType(type<TerrainTypes>(water ? "TERRAIN_COAST" : "TERRAIN_GRASS"), false, false);
 	}
 	GC.getMap().recalculateAreas();
+	GC.getGame().initScoreCalculation();
 	GC.getGame().setFinalInitialized(true);
 }

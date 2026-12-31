@@ -278,7 +278,7 @@ class SevoPediaMain(CvPediaScreen.CvPediaScreen):
 		info = gc.getNewConceptInfo(iItem)
 		BugUtil.debug("NewConcept itme %d is %s" % (iItem, info.getDescription()))
 		if (self.isTraitInfo(info)):
-			return SevoScreenEnums.PEDIA_TRAITS
+			return SevoScreenEnums.PEDIA_LEADERS
 		if (self.isShortcutInfo(info)):
 			return SevoScreenEnums.PEDIA_SHORTCUTS
 		return SevoScreenEnums.PEDIA_BTS_CONCEPTS
@@ -751,7 +751,7 @@ class SevoPediaMain(CvPediaScreen.CvPediaScreen):
 		elif (szLink == "PEDIA_MAIN_LEADER"):
 			return self.pediaJump(SevoScreenEnums.PEDIA_MAIN, SevoScreenEnums.PEDIA_LEADERS, True, True)
 		elif (szLink == "PEDIA_MAIN_TRAIT"):
-			return self.pediaJump(SevoScreenEnums.PEDIA_MAIN, SevoScreenEnums.PEDIA_TRAITS, True, True)
+			return self.pediaJump(SevoScreenEnums.PEDIA_MAIN, SevoScreenEnums.PEDIA_LEADERS, True, True)
 		elif (szLink == "PEDIA_MAIN_CIVIC"):
 			return self.pediaJump(SevoScreenEnums.PEDIA_MAIN, SevoScreenEnums.PEDIA_CIVICS, True, True)
 		elif (szLink == "PEDIA_MAIN_RELIGION"):

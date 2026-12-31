@@ -772,7 +772,7 @@ void CvArea::changeNumRevealedTiles(TeamTypes eIndex, int iChange)
 	FAssertMsg(eIndex < MAX_TEAMS, "eIndex is expected to be < MAX_TEAMS");
 
 	// Civ4 Reimagined
-	if (m_aiNumRevealedTiles[eIndex] == 0 && iChange > 0 && !isWater() && getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+	if (m_aiNumRevealedTiles[eIndex] == 0 && iChange > 0 && !isWater() && getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 	{
 		GET_TEAM(eIndex).changeNumRevealedContinents(1);
 	}
@@ -914,7 +914,7 @@ void CvArea::changeYieldRateModifier(PlayerTypes eIndex1, YieldTypes eIndex2, in
 		
 		GET_PLAYER(eIndex1).invalidateYieldRankCache(eIndex2);
 
-		if (eIndex2 == YIELD_COMMERCE)
+		if (eIndex2 == YIELD_COMMERCE || eIndex2 == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			GET_PLAYER(eIndex1).updateCommerce();
 		}
