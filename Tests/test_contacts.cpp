@@ -82,7 +82,7 @@ static void answer(HumanPlayer& human, const CvDiploParameters& contact, bool ac
 	checkTotals("answer to " + says);
 }
 
-enum Situation { PEACE, AI_IS_AHEAD, WAR_BETWEEN_AI, AI_IS_VASSAL, HUMAN_IS_VASSAL, AI_HAS_RIVAL, ALLIES, HUMAN_KNOWS_THE_WORLD, AI_CITY_NEAR_HUMAN };
+enum Situation { PEACE, AI_IS_AHEAD, WAR_BETWEEN_AI, AI_IS_VASSAL, HUMAN_IS_VASSAL, AI_HAS_RIVAL, ALLIES, HUMAN_KNOWS_THE_WORLD, AI_CITY_NEAR_HUMAN, MASTER_IS_AHEAD };
 
 static std::map<std::string, int> contacts(const char* era, int seed, int attitude, Situation situation = PEACE)
 {
@@ -100,13 +100,15 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 		team(1).declareWar((TeamTypes)2, true, WARPLAN_TOTAL);
 	if (situation == AI_IS_VASSAL)
 		team(1).assignVassal((TeamTypes)0, false);
-	if (situation == AI_IS_AHEAD)
+	if (situation == AI_IS_AHEAD || situation == MASTER_IS_AHEAD)
 		for (int tech = 0; tech < GC.getNumTechInfos(); tech++)
 			if (GC.getTechInfo((TechTypes)tech).getEra() <= GC.getGame().getStartEra() + 2 && !GC.getTechInfo((TechTypes)tech).isRepeat())
-				for (int ai = 1; ai < 4; ai++)
+				for (int ai = 1; ai < (situation == MASTER_IS_AHEAD ? 2 : 4); ai++)
 					team(ai).setHasTech((TechTypes)tech, true, (PlayerTypes)ai, false, false);
-	if (situation == HUMAN_IS_VASSAL)
+	if (situation == HUMAN_IS_VASSAL || situation == MASTER_IS_AHEAD)
 		team(0).assignVassal((TeamTypes)1, false);
+	if (situation == MASTER_IS_AHEAD)
+		team(2).assignVassal((TeamTypes)1, false);
 	if (situation == AI_HAS_RIVAL)
 		for (int ai = 1; ai < 4; ai++)
 			player(ai).AI_setAttitudeExtra((PlayerTypes)(ai % 3 + 1), -40);
@@ -284,4 +286,49 @@ TEST(contacts_with_ai_that_wants_maps)
 TEST(contacts_with_ai_that_gives_a_city)
 {
 	CHECK_USUAL(count(contacts("ERA_RENAISSANCE", 14, 10, AI_CITY_NEAR_HUMAN), "OFFER_CITY") > 0);
+}
+
+// Both the human and an AI player are vassals and get technologies for free.
+TEST(contacts_with_a_master_that_is_ahead)
+{
+	CHECK_USUAL(count(contacts("ERA_CLASSICAL", 15, 10, MASTER_IS_AHEAD), "GIVE_HELP") > 0);
+}
+
+TEST(contacts_with_ai_in_the_same_team)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	startGame("ERA_RENAISSANCE", 16, ONE_CONTINENT, rules);
+	playTurns(4);
+	connectEverybody();
+	HumanPlayer human(16);
+	TestEngine::UserInterface& user = TestEngine::userInterface();
+	CvRandom random;
+	random.init(16);
+	CHECK_EQUAL(player(0).getTeam(), player(1).getTeam());
+	for (int turn = 0; turn < 8; turn++)
+	{
+		for (int i = 0; i < 4; i++)
+			for (int j = 0; j < 4; j++)
+			{
+				const BonusTypes bonus = (BonusTypes)random.get(GC.getNumBonusInfos());
+				CvCity* capital = player(i).getCapitalCity();
+				capital->changeFreeBonus(bonus, random.get(5) - capital->getFreeBonus(bonus));
+			}
+		for (int i = 0; i < 20; i++)
+		{
+			for (int ai = 1; ai < 4; ai++)
+				Access::talk(player(ai));
+			while (!user.contacts.empty())
+			{
+				const std::unique_ptr<CvDiploParameters> contact = std::move(user.contacts.front());
+				user.contacts.pop_front();
+				answer(human, *contact, random.get(3) > 0);
+			}
+		}
+		human.playTurns(1, 0);
+		user.contacts.clear();
+	}
+	checkTotals("contacts in a team");
+	CHECK_USUAL(count(human.done, "GIVE_HELP") > 0);
 }
