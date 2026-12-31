@@ -566,3 +566,32 @@ TEST(those_who_dislike_a_player_vote_for_the_embargo)
 	CHECK_USUAL(yes > 20);
 	CHECK_USUAL(no > 20);
 }
+
+// A vassal goes to war together with the master. So the question is whether the master can declare it, for every member of the vassal's team.
+TEST(all_members_of_a_team_give_the_same_answer)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	startCrowdedGame("ERA_MODERN", 5, 6, ONE_CONTINENT, rules);
+	playTurns(3);
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < i; j++)
+			team(i).meet((TeamTypes)j, false);
+	const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_UNITED_NATIONS")).getVoteSourceType();
+	VoteSelectionSubData war;
+	war.eVote = type<VoteTypes>("VOTE_UN_FORCE_WAR");
+	war.ePlayer = (PlayerTypes)4;
+	war.iCityId = -1;
+	war.eOtherPlayer = NO_PLAYER;
+	for (int master = 0; master < 2; master++)
+	{
+		const int vassal = 1 - master;
+		team(master).assignVassal((TeamTypes)vassal, false);
+		CHECK(team(vassal).isVassal((TeamTypes)master));
+		CHECK(!team(vassal).canDeclareWar((TeamTypes)2));
+		CHECK(team(master).canDeclareWar((TeamTypes)2));
+		for (int i = 0; i < 4; i++)
+			CHECK(player(i).canDoResolution(source, war));
+		team(master).freeVassal((TeamTypes)vassal);
+	}
+}

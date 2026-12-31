@@ -26413,7 +26413,7 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 				TeamTypes eMaster = getTeam();
 				for (int iMaster = 0; iMaster < MAX_CIV_TEAMS; ++iMaster)
 				{
-					if (iMaster != getID() && kOurTeam.isVassal((TeamTypes)iMaster))
+					if (iMaster != getTeam() && kOurTeam.isVassal((TeamTypes)iMaster))
 					{
 						if (GET_TEAM((TeamTypes)iMaster).isVotingMember(eVoteSource))
 						{
@@ -26440,7 +26440,7 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 			TeamTypes eMaster = getTeam();
 			for (int iMaster = 0; iMaster < MAX_CIV_TEAMS; ++iMaster)
 			{
-				if (iMaster != getID() && kOurTeam.isVassal((TeamTypes)iMaster))
+				if (iMaster != getTeam() && kOurTeam.isVassal((TeamTypes)iMaster))
 				{
 					if (GET_TEAM((TeamTypes)iMaster).isVotingMember(eVoteSource))
 					{
