@@ -1,0 +1,82 @@
+#include "engine/WholeGame.h"
+
+// Options that only matter when a game starts.
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
+
+static void startWith(GameOptionTypes option, int seed)
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(option);
+	startCrowdedGame("ERA_ANCIENT", seed, 9, ONE_CONTINENT, rules);
+}
+
+// Everybody behaves like somebody else, but keeps the name, the traits and the favorite civic of the leader.
+TEST(random_personalities_differ_from_the_leaders)
+{
+	int changed = 0, same = 0;
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		startWith(GAMEOPTION_RANDOM_PERSONALITIES, seed);
+		std::set<LeaderHeadTypes> personalities;
+		for (int i = 0; i < 9; i++)
+		{
+			const LeaderHeadTypes personality = player(i).getPersonalityType();
+			CHECK(personality != NO_LEADER && personality != GC.getDefineINT("BARBARIAN_LEADER"));
+			same += !personalities.insert(personality).second;
+			changed += personality != player(i).getLeaderType();
+			for (int j = 0; j < GC.getNumTraitInfos(); j++)
+				CHECK_EQUAL(GC.getLeaderHeadInfo(player(i).getLeaderType()).hasTrait(j), player(i).hasTrait((TraitTypes)j));
+		}
+		playTurns(5);
+	}
+	CHECK(changed > 25);
+	CHECK(same <= 4); // The game avoids that two leaders behave the same way.
+
+	startWith(GAMEOPTION_NO_ESPIONAGE, 1);
+	for (int i = 0; i < 9; i++)
+		CHECK_EQUAL((int)player(i).getLeaderType(), (int)player(i).getPersonalityType());
+}
+
+// The difficulty of a multiplayer game is the average of the human players.
+TEST(multiplayer_games_use_the_average_difficulty)
+{
+	const struct { int first, second, average; } cases[] = {{2, 4, 3}, {8, 8, 8}, {0, 0, 0}, {3, 4, 4}, {0, 8, 4}};
+	for (const auto& test : cases)
+	{
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME", "CIVILIZATION_FRANCE"});
+		GC.getInitCore().setSlotStatus((PlayerTypes)1, SS_TAKEN);
+		CHECK(player(0).isHuman() && player(1).isHuman() && !player(2).isHuman());
+		GC.getInitCore().setHandicap((PlayerTypes)0, (HandicapTypes)test.first);
+		GC.getInitCore().setHandicap((PlayerTypes)1, (HandicapTypes)test.second);
+		GC.getInitCore().setType(GAME_MP_NEW);
+		GC.getGame().setInitialItems();
+		CHECK_EQUAL(test.average, (int)GC.getGame().getHandicapType());
+		GC.getInitCore().setType(GAME_SP_NEW);
+	}
+}
+
+// With an advanced start, some may already have cities next to each other, so everybody has to keep peace for some turns.
+TEST(peace_after_an_advanced_start)
+{
+	for (const bool advanced : {false, true})
+	{
+		TestEngine::GameRules rules;
+		if (advanced)
+			rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME", "CIVILIZATION_FRANCE"}, "ERA_ANCIENT", 20, 1, rules);
+		for (int i = 0; i < 3; i++)
+			for (int j = 0; j < 3; j++)
+				if (i != j)
+				{
+					CHECK_EQUAL(advanced, team(i).isForcePeace((TeamTypes)j));
+					team(i).meet((TeamTypes)j, false);
+					CHECK_EQUAL(!advanced, team(i).canDeclareWar((TeamTypes)j));
+				}
+		CHECK(team(0).isAtWar(BARBARIAN_TEAM));
+		while (GC.getGame().getGameTurn() < GC.getDefineINT("PEACE_TREATY_LENGTH"))
+			GC.getGame().incrementGameTurn();
+		CHECK(!team(0).isAtWar((TeamTypes)1));
+	}
+}

@@ -15,6 +15,7 @@ struct Computer
 };
 
 static TestEngine::GameRules rules;
+static bool simultaneousTurns = false;
 
 // Saves the game as it would look like for the first player.
 static void saveAsFirstPlayer(SavedGame& saved)
@@ -76,6 +77,7 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 {
 	std::vector<unsigned long> randomNumbers;
 	startGame(era, seed, map, rules);
+	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, simultaneousTurns);
 	GC.getGame().setActivePlayer(computer.activePlayer);
 	GC.getASyncRand().reseed(computer.localRandomNumbers);
 	for (int turn = 0; turn < turns; turn++)
@@ -113,6 +115,7 @@ static void playTogether(const char* era, int turns, int seed, MapKind map = ONE
 static void startNetworkGame(const char* era, int seed, MapKind map)
 {
 	startGame(era, seed, map, rules);
+	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, simultaneousTurns);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
 	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
@@ -225,7 +228,7 @@ TEST(multiplayer_with_teams)
 	rules = TestEngine::GameRules();
 }
 
-// For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands); RANDOM_RULES=1
+// For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands); RANDOM_RULES=1; SIMULTANEOUS=1
 TEST(multiplayer_on_demand)
 {
 	char era[50];
@@ -234,7 +237,20 @@ TEST(multiplayer_on_demand)
 		return;
 	if (getenv("RANDOM_RULES"))
 		rules = TestEngine::GameRules::random(seed);
+	simultaneousTurns = getenv("SIMULTANEOUS") != NULL;
 	playWithHuman(era, turns, clicks, seed, islands ? ISLANDS : ONE_CONTINENT);
 	playTogether(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
+	simultaneousTurns = false;
 	rules = TestEngine::GameRules();
+}
+
+// Everybody moves at the same time. The order of the players changes every turn, but has to be the same on every computer.
+TEST(multiplayer_with_simultaneous_turns)
+{
+	simultaneousTurns = true;
+	playTogether("ERA_MEDIEVAL", 10, 10);
+	playWithHuman("ERA_RENAISSANCE", 6, 60, 9);
+	CHECK(GC.getGame().isMPOption(MPOPTION_SIMULTANEOUS_TURNS));
+	simultaneousTurns = false;
+	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, false);
 }
