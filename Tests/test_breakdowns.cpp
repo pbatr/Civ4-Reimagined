@@ -653,6 +653,20 @@ static void compareList(CvCity& city, BuildingTypes building, std::map<std::stri
 			wrong[std::string(info.getType()) + " " + value.first] = "shown " + std::to_string(value.second.first) + ", got " + std::to_string(value.second.second) + " " + GC.getCivilizationInfo(player(city.getOwner()).getCivilizationType()).getType();
 }
 
+// The city screen shows hundredths for every resource. Together, they are what the city gets, apart from rounding.
+static void compareResources(const CvCity& city)
+{
+	int happiness = 0, health = 0;
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		if (city.hasBonus((BonusTypes)i))
+		{
+			happiness += city.getBonusHappiness((BonusTypes)i);
+			health += city.getBonusHealth((BonusTypes)i);
+		}
+	CHECK(std::abs(happiness - 100 * (city.getBonusGoodHappiness() + city.getBonusBadHappiness())) < 100);
+	CHECK(std::abs(health - 100 * (city.getBonusGoodHealth() + city.getBonusBadHealth())) < 100);
+}
+
 static void checkList(const char* era, int turns, int seed)
 {
 	startAnyGame(era, seed, TestEngine::GameRules());
@@ -669,9 +683,12 @@ static void checkList(const char* era, int turns, int seed)
 				changeSomething(player);
 			int loop;
 			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			{
+				compareResources(*city);
 				for (int j = 0; j < GC.getNumBuildingInfos() && !city->isDisorder(); j++)
 					if (city->getNumBuilding((BuildingTypes)j) == 0 && city->canConstruct((BuildingTypes)j))
 						compareList(*city, (BuildingTypes)j, wrong);
+			}
 		}
 	for (const auto& entry : wrong)
 		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
