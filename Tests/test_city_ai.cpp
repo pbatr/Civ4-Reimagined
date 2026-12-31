@@ -9,6 +9,14 @@ struct CityAccess : CvCityAI
 	{
 		return (static_cast<const CvCityAI*>(city)->*&CityAccess::AI_countGoodSpecialists)(true);
 	}
+	static int plotValue(const CvCity* city, CvPlot* plot, bool withPlans)
+	{
+		return (static_cast<const CvCityAI*>(city)->*&CityAccess::AI_getPlotMagicValue)(plot, true, withPlans);
+	}
+	static void plan(CvCity* city, const CvPlot* plot, BuildTypes build)
+	{
+		(static_cast<CvCityAI*>(city)->*&CityAccess::m_aeBestBuild)[city->getCityPlotIndex(plot)] = build;
+	}
 };
 
 // Medieval Khmer cities with a temple of the state religion can have any number of priests.
@@ -144,4 +152,29 @@ TEST(the_ai_builds_weaker_units_when_a_resource_is_missing)
 		}
 	}
 	CHECK(withoutResource > 20);
+}
+
+// Before it grows, a city counts the good tiles it could work, including those that workers will improve.
+TEST(planned_improvements_count_as_much_as_finished_ones)
+{
+	for (const char* improvement : {"", "IMPROVEMENT_COTTAGE"})
+	{
+		TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_EGYPT"});
+		CvCity* city = player(0).initCity(10, 10, true, true);
+		CvPlot* plot = GC.getMap().plot(11, 10);
+		plot->setPlotType(PLOT_LAND);
+		plot->setFeatureType(NO_FEATURE);
+		plot->setTerrainType(type<TerrainTypes>("TERRAIN_GRASS"));
+		plot->setBonusType(type<BonusTypes>("BONUS_WHEAT"));
+		plot->setImprovementType(*improvement ? type<ImprovementTypes>(improvement) : NO_IMPROVEMENT);
+		CHECK_EQUAL((void*)city, (void*)plot->getWorkingCity());
+
+		const BuildTypes farm = type<BuildTypes>("BUILD_FARM");
+		CityAccess::plan(city, plot, farm);
+		const int planned = CityAccess::plotValue(city, plot, true);
+		plot->changeBuildProgress(farm, 1000000, plot->getTeam());
+		CHECK_EQUAL(type<ImprovementTypes>("IMPROVEMENT_FARM"), plot->getImprovementType());
+		CHECK_EQUAL(CityAccess::plotValue(city, plot, false), planned);
+		CHECK(planned > 50); // what a city counts as a good tile
+	}
 }
