@@ -99,16 +99,16 @@ static std::map<std::string, int> contacts(const char* era, int seed, int attitu
 	if (situation == WAR_BETWEEN_AI)
 		team(1).declareWar((TeamTypes)2, true, WARPLAN_TOTAL);
 	if (situation == AI_IS_VASSAL)
-		team(1).assignVassal((TeamTypes)0, false);
+		team(0).assignVassal((TeamTypes)1, false);
 	if (situation == AI_IS_AHEAD || situation == MASTER_IS_AHEAD)
 		for (int tech = 0; tech < GC.getNumTechInfos(); tech++)
 			if (GC.getTechInfo((TechTypes)tech).getEra() <= GC.getGame().getStartEra() + 2 && !GC.getTechInfo((TechTypes)tech).isRepeat())
 				for (int ai = 1; ai < (situation == MASTER_IS_AHEAD ? 2 : 4); ai++)
 					team(ai).setHasTech((TechTypes)tech, true, (PlayerTypes)ai, false, false);
 	if (situation == HUMAN_IS_VASSAL || situation == MASTER_IS_AHEAD)
-		team(0).assignVassal((TeamTypes)1, false);
+		team(1).assignVassal((TeamTypes)0, false);
 	if (situation == MASTER_IS_AHEAD)
-		team(2).assignVassal((TeamTypes)1, false);
+		team(1).assignVassal((TeamTypes)2, false);
 	if (situation == AI_HAS_RIVAL)
 		for (int ai = 1; ai < 4; ai++)
 			player(ai).AI_setAttitudeExtra((PlayerTypes)(ai % 3 + 1), -40);
