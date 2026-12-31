@@ -58,6 +58,10 @@ private:
 			::playTurns(1);
 		}
 		GC.getGame().setAIAutoPlay(0);
+		CvTeamAI& team = GET_TEAM(GET_PLAYER((PlayerTypes)0).getTeam());
+		for (int i = 0; i < MAX_CIV_TEAMS; i++)
+			if (i != team.getID() && !team.isAtWar((TeamTypes)i))
+				team.AI_setWarPlan((TeamTypes)i, NO_WARPLAN); // The AI might be about to declare war. That is up to the human now.
 		return GET_PLAYER((PlayerTypes)0);
 	}
 

@@ -17354,7 +17354,9 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 						// Not for resources of the future, such as oil in the Classical Era
 						if (!pCapital->hasBonus((BonusTypes)iI) && GC.getBonusInfo((BonusTypes)iI).getBonusClassType() != BONUSCLASS_WONDER && GET_TEAM(getTeam()).isHasTech((TechTypes)GC.getBonusInfo((BonusTypes)iI).getTechReveal()))
 						{
-							iBonusValue += std::max(0, AI_baseBonusVal((BonusTypes)iI, true) - (GC.getBonusInfo((BonusTypes)iI).getHappiness() * 100) - (GC.getBonusInfo((BonusTypes)iI).getHealth() * 100));
+							const int iMissing = AI_baseBonusVal((BonusTypes)iI, true) - (GC.getBonusInfo((BonusTypes)iI).getHappiness() * 100) - (GC.getBonusInfo((BonusTypes)iI).getHealth() * 100);
+							// Only the best one, because many resources are for the same units, such as copper and iron
+							iBonusValue = std::max(iBonusValue, iMissing);
 						}
 					}
 					if (gPlayerLogLevel > 2) logBBAI("		Value for Mercenaries that require boni: %d", iBonusValue/2);

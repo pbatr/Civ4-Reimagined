@@ -222,6 +222,34 @@ TEST(mercenaries_do_not_replace_resources_of_the_future)
 	CHECK(p.AI_civicValue(mercenaries) < before);
 }
 
+// Copper and iron are mostly for the same units. If both are missing, mercenaries don't help twice.
+TEST(mercenaries_replace_only_the_best_missing_resource)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_CLASSICAL");
+	CvPlayerAI& p = player(0);
+	CvCity* city = p.initCity(5, 5, false, false);
+	int values[2];
+	for (int i = 0; i < 2; i++)
+	{
+		const BonusTypes bonus = type<BonusTypes>(i == 0 ? "BONUS_COPPER" : "BONUS_IRON");
+		GET_TEAM((TeamTypes)0).setHasTech((TechTypes)GC.getBonusInfo(bonus).getTechReveal(), true, (PlayerTypes)0, false, false);
+	}
+	city->changeNumBonuses(type<BonusTypes>("BONUS_HORSE"), 1);
+	for (int i = 0; i < 2; i++)
+		values[i] = p.AI_baseBonusVal(type<BonusTypes>(i == 0 ? "BONUS_COPPER" : "BONUS_IRON"), true);
+	const BonusTypes best = type<BonusTypes>(values[0] > values[1] ? "BONUS_COPPER" : "BONUS_IRON");
+	const BonusTypes other = type<BonusTypes>(values[0] > values[1] ? "BONUS_IRON" : "BONUS_COPPER");
+	const CivicTypes mercenaries = type<CivicTypes>("CIVIC_MERCENARIES");
+	const int before = p.AI_civicValue(mercenaries);
+	if (getenv("SHOW_TURNS"))
+		printf("copper %d, iron %d, mercenaries %d\n", values[0], values[1], before);
+	CHECK(values[0] > 0 && values[1] > 0 && values[0] != values[1]);
+	city->changeNumBonuses(other, 1);
+	CHECK_EQUAL(p.AI_civicValue(mercenaries), before);
+	city->changeNumBonuses(best, 1);
+	CHECK(p.AI_civicValue(mercenaries) < before);
+}
+
 struct Victory : CvPlayerAI
 {
 	static void aim(CvPlayerAI& p, int strategy) { p.*&Victory::m_iVictoryStrategyHash = strategy; }
