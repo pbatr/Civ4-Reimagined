@@ -83,3 +83,38 @@ TEST(ships_leave_the_waters_of_a_new_enemy)
 		playTurns(2);
 	}
 }
+
+// Ships on patrol attack enemies who loot fishing boats next to them, if they are strong enough.
+TEST(patrols_stop_looters_at_sea)
+{
+	const PlayerTypes us = (PlayerTypes)1, them = (PlayerTypes)2;
+	const ImprovementTypes boats = type<ImprovementTypes>("IMPROVEMENT_FISHING_BOATS");
+	for (int i = 0; i < 4; i++)
+	{
+		const bool patrols = i > 0, strong = i != 2, invisible = i == 3;
+		startGame("ERA_MODERN", 6, ISLANDS);
+		CvTeamAI& ourTeam = GET_TEAM(GET_PLAYER(us).getTeam());
+		ourTeam.meet(GET_PLAYER(them).getTeam(), false);
+		CvPlot* water = ownWater(them, 1);
+		CHECK(water != NULL);
+		if (!water)
+			return;
+		if (!ourTeam.isAtWar(GET_PLAYER(them).getTeam()))
+			ourTeam.declareWar(GET_PLAYER(them).getTeam(), false, WARPLAN_LIMITED);
+		water->setImprovementType(boats);
+		const int looter = create(us, "UNIT_FRIGATE", water)->getID();
+		CvUnit* guard = create(them, invisible ? "UNIT_SUBMARINE" : "UNIT_DESTROYER", plotXY(water->getX(), water->getY(), 1, 0));
+		if (!strong)
+			guard->setBaseCombatStr(1);
+		if (patrols)
+			guard->getGroup()->setActivityType(ACTIVITY_PATROL);
+		CHECK(GET_PLAYER(us).getUnit(looter)->canPillage(water));
+
+		const bool looted = GET_PLAYER(us).getUnit(looter)->pillage();
+		const bool stopped = patrols && strong && !invisible;
+		CHECK_EQUAL(!stopped, looted);
+		CHECK_EQUAL(stopped, water->getImprovementType() == boats);
+		CHECK_EQUAL(stopped, GET_PLAYER(us).getUnit(looter) == NULL || GET_PLAYER(us).getUnit(looter)->getDamage() > 0);
+		checkTotals("after the attempt");
+	}
+}
