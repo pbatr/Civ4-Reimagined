@@ -817,8 +817,29 @@ static void checkAreas(const std::string& when)
 	}
 }
 
+// Every plot knows the trade network that it belongs to, and every network knows its plots.
+static void checkTradeNetworks(const std::string& when)
+{
+	const CvMap& map = GC.getMap();
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		const CvPlayer& p = GET_PLAYER((PlayerTypes)i);
+		if (!p.isAlive())
+			continue;
+		std::map<CvPlotGroup*, int> plots;
+		for (int j = 0; j < map.numPlots(); j++)
+			if (CvPlotGroup* group = map.plotByIndex(j)->getPlotGroup((PlayerTypes)i))
+				plots[group]++;
+		int loop;
+		for (CvPlotGroup* group = p.firstPlotGroup(&loop); group; group = p.nextPlotGroup(&loop))
+			if (plots[group] != group->getLengthPlots())
+				failTest(__FILE__, __LINE__, when + ", player " + std::to_string(i) + ": " + std::to_string(plots[group]) + " plots belong to a trade network that knows " + std::to_string(group->getLengthPlots()));
+	}
+}
+
 void checkTotals(const std::string& when)
 {
+	checkTradeNetworks(when);
 	CvMap& map = GC.getMap();
 	checkPlots(when);
 	checkAreas(when);

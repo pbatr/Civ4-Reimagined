@@ -413,6 +413,14 @@ void CvPlayer::initInGame(PlayerTypes eID)
 	int ipBestValue;
 	int iI, iJ;
 
+	// Civ4 Reimagined: If a dead player had this slot before, the area must not count its start any longer.
+	setStartingPlot(NULL, false);
+	// And the plots must forget the trade networks. The new ones start with the same IDs, so they would seem to contain plots that are far away.
+	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+	{
+		GC.getMapINLINE().plotByIndexINLINE(iI)->setPlotGroup(eID, NULL);
+	}
+
 	//--------------------------------
 	// Init saved data
 	reset(eID);
