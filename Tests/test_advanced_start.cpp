@@ -107,3 +107,77 @@ static void checkAdvancedStartOfTheAI(const char* era, int seed, int points, Map
 
 TEST(advanced_start_of_the_ai_in_the_ancient_era) { checkAdvancedStartOfTheAI("ERA_ANCIENT", 3, 600, ONE_CONTINENT); }
 TEST(advanced_start_of_the_ai_in_the_renaissance) { checkAdvancedStartOfTheAI("ERA_RENAISSANCE", 5, 3000, ISLANDS); }
+
+// Players can also click on a plot with something else than what they have selected. Then that is returned, but only if it is their own.
+TEST(advanced_start_returns_only_what_belongs_to_the_player)
+{
+	startGame("ERA_RENAISSANCE", 5);
+	GC.getGame().setOption(GAMEOPTION_ADVANCED_START, true);
+	playTurns(3);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	CvPlayer& other = GET_PLAYER((PlayerTypes)1);
+	const RouteTypes road = type<RouteTypes>("ROUTE_ROAD"), railroad = type<RouteTypes>("ROUTE_RAILROAD");
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER"), warrior = type<UnitTypes>("UNIT_WARRIOR");
+	const auto freePlot = [](PlayerTypes owner)
+	{
+		CvPlot* result = NULL;
+		for (int i = 0; i < GC.getMap().numPlots() && !result; i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (plot->getOwner() == owner && !plot->isWater() && !plot->isImpassable() && !plot->isCity() && plot->getNumUnits() == 0)
+				result = plot;
+		}
+		return result;
+	};
+	const auto take = [&](AdvancedStartActionTypes action, const CvPlot* plot, int data) // the points for it
+	{
+		const int before = player.getAdvancedStartPoints();
+		player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, false);
+		return player.getAdvancedStartPoints() - before;
+	};
+	CvPlot* theirs = freePlot((PlayerTypes)1);
+	CvPlot* ours = freePlot((PlayerTypes)0);
+	CHECK(theirs && ours);
+	if (!theirs || !ours)
+		return;
+	player.setAdvancedStartPoints(1000);
+
+	// Units of others stay, on their land and on ours.
+	for (CvPlot* plot : {theirs, ours})
+	{
+		const int foreign = other.initUnit(worker, plot->getX(), plot->getY())->getID();
+		CHECK_EQUAL(0, take(ADVANCEDSTARTACTION_UNIT, plot, worker));
+		CHECK_EQUAL(0, take(ADVANCEDSTARTACTION_UNIT, plot, warrior));
+		CHECK(other.getUnit(foreign) != NULL && !other.getUnit(foreign)->isDead());
+	}
+	// Our own unit next to it can be returned.
+	const int own = player.initUnit(worker, ours->getX(), ours->getY())->getID();
+	CHECK(take(ADVANCEDSTARTACTION_UNIT, ours, warrior) > 0);
+	CHECK(player.getUnit(own) == NULL || player.getUnit(own)->isDead());
+	CHECK_EQUAL(0, take(ADVANCEDSTARTACTION_UNIT, ours, warrior));
+
+	for (int i = 0; i < GC.getNumUnitInfos(); i++) // What nobody can buy stays.
+		if (player.getAdvancedStartUnitCost((UnitTypes)i, false) < 0 && GC.getUnitInfo((UnitTypes)i).getDomainType() == DOMAIN_LAND)
+		{
+			const int free = player.initUnit((UnitTypes)i, ours->getX(), ours->getY())->getID();
+			CHECK_EQUAL(0, take(ADVANCEDSTARTACTION_UNIT, ours, warrior));
+			CHECK(player.getUnit(free) != NULL && !player.getUnit(free)->isDead());
+			break;
+		}
+
+	theirs->setRouteType(road, true);
+	ours->setRouteType(road, true);
+	CHECK_EQUAL(0, take(ADVANCEDSTARTACTION_ROUTE, theirs, railroad));
+	CHECK_EQUAL(road, theirs->getRouteType());
+	take(ADVANCEDSTARTACTION_ROUTE, ours, railroad);
+	CHECK_EQUAL(NO_ROUTE, ours->getRouteType());
+
+	const ImprovementTypes farm = type<ImprovementTypes>("IMPROVEMENT_FARM"), mine = type<ImprovementTypes>("IMPROVEMENT_MINE");
+	theirs->setImprovementType(farm);
+	ours->setImprovementType(farm);
+	CHECK_EQUAL(0, take(ADVANCEDSTARTACTION_IMPROVEMENT, theirs, mine));
+	CHECK_EQUAL(farm, theirs->getImprovementType());
+	take(ADVANCEDSTARTACTION_IMPROVEMENT, ours, mine);
+	CHECK_EQUAL(NO_IMPROVEMENT, ours->getImprovementType());
+	checkTotals("after the returns");
+}

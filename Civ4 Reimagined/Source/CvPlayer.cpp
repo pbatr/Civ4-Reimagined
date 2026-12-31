@@ -19687,7 +19687,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 						CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
 						pUnitNode = pPlot->nextUnitNode(pUnitNode);
 
-						if (pLoopUnit->getUnitType() == eUnit)
+						if (pLoopUnit->getUnitType() == eUnit && pLoopUnit->getOwnerINLINE() == getID()) // Civ4 Reimagined: only our own units
 						{
 							pLoopUnit->kill(false);
 							changeAdvancedStartPoints(iCost);
@@ -19697,15 +19697,22 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				}
 
 				// Proper unit not found above, delete first found
-				CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode();
-				if (pUnitNode != NULL)
+				// Civ4 Reimagined: only our own units
+				for (CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode(); pUnitNode != NULL; pUnitNode = pPlot->nextUnitNode(pUnitNode))
 				{
 					CvUnit* pUnit = ::getUnit(pUnitNode->m_data);
 
-					iCost = getAdvancedStartUnitCost(pUnit->getUnitType(), false);
-					FAssertMsg(iCost != -1, "If this is -1 then that means it's going to try to delete a unit which shouldn't exist");
-					pUnit->kill(false);
-					changeAdvancedStartPoints(iCost);
+					if (pUnit->getOwnerINLINE() == getID())
+					{
+						iCost = getAdvancedStartUnitCost(pUnit->getUnitType(), false);
+						if (iCost < 0)
+						{
+							continue; // can't be bought, so it can't be returned either
+						}
+						pUnit->kill(false);
+						changeAdvancedStartPoints(iCost);
+						break;
+					}
 				}
 			}
 
@@ -19957,7 +19964,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				if (pPlot->getRouteType() != eRoute)
 				{
 					eRoute = pPlot->getRouteType();
-					iCost = getAdvancedStartRouteCost(eRoute, bAdd);
+					iCost = getAdvancedStartRouteCost(eRoute, bAdd, pPlot); // Civ4 Reimagined: only on our own land
 				}
 				
 				if (iCost < 0)
