@@ -21,7 +21,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | City States | Code of Laws | High | +2 happiness in the largest cities (4-6, depending on map size) · +2 commerce per specialist in those cities if they work at most 6 tiles · +100% domestic trade · +100% maintenance from distance, number of cities and colonies | Political +25% |
 | Theocracy | Monotheism | High | +2 happiness from the state religion, -1 per other religion in a city · +1 gold from each state religion building · Double priest slots, +1 production per priest | Political -15% |
 | Republic | Democracy | Medium | Cottages grow 50% faster · 15% of culture is added as research · Unhappiness in civs that aren't a Republic | Political -25% |
-| One-Party State | Assembly Line | Medium | +15% production in all cities · Double spy slots · -50% great people | Political -10% |
+| One-Party State | Assembly Line | Medium | +25% production in all cities · Double spy slots · -25% great people | Political -10% |
 
 ## Organization
 
@@ -39,7 +39,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Civic | Technology | Upkeep | Effects | Crisis |
 |---|---|---|---|---|
 | Slavery | Start | Medium | Slaves from conquered cities and new colonies · Sacrifice population to finish buildings, from the start of the game · +1 commerce from plantations · Can spread the Royal African Company and the East India Company · -10% research | Political +25% |
-| Caste System | Priesthood | Low | Double artist and merchant slots · +1 happiness in all cities · Cottages grow 50% slower | Political -15% |
+| Caste System | Priesthood | Low | Double artist and merchant slots · +1 happiness in all cities · Cottages grow 25% slower | Political -15% |
 | Manorialism | Crop Rotation | Low | +1 commerce from farms, +1 food from pastures · Double production speed for granaries · Cottages grow 25% slower | Health -20% |
 | Individualism | Liberalism | Medium | +1 commerce from towns · +50% great people | Economic +15% |
 | Collectivism | Assembly Line | Medium | +1 production from workshops · Workers build 50% faster · Double engineer slots · Double production speed for factories, coal plants and industrial parks | Economic -15% |
@@ -190,7 +190,7 @@ All other effects exist already and only need XML.
 - Is sacrificing population from the first turn too strong?
 - Everybody starts with Slavery, and ending it boosts the Liberalism technology. Is that too easy now?
 - Greece can choose every government after Writing. Is One-Party State too strong that early?
-- Autocracy and Caste System together stop the growth of cottages. Is that too harsh?
+- Autocracy and Caste System together let cottages grow 75% slower. Is that too harsh?
 - Is Autocracy still used in the late game, but not by everyone?
 - Do small civs survive a civil war? In a test game, a civ with three cities was wiped out within seven turns.
 - Does the easy way from a monarchy to a modern dictatorship need a higher price?

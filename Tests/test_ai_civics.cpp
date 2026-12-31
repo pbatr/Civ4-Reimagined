@@ -198,7 +198,7 @@ TEST(the_ai_looks_at_the_best_cities_for_great_people)
 	if (getenv("SHOW_TURNS"))
 		printf("scholasticism %d -> %d, one party %d -> %d\n", before, p.AI_civicValue(scholasticism), onePartyBefore, p.AI_civicValue(oneParty));
 	CHECK(p.AI_civicValue(scholasticism) > before + 20); // more great people
-	CHECK(p.AI_civicValue(oneParty) < onePartyBefore - 10); // half as many great people
+	CHECK(p.AI_civicValue(oneParty) < onePartyBefore - 5); // fewer great people
 }
 
 TEST(mercenaries_do_not_replace_resources_of_the_future)
