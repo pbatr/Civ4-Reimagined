@@ -3842,7 +3842,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 		if (NULL != pTradeCity)
 		{
 			// Civ4 Reimagined
-			if (pTradeCity->getOwnerINLINE() != getID())
+			if (pTradeCity->getTeam() != getTeam())
 			{
 				iForeignTradeRoutes++;
 			}
