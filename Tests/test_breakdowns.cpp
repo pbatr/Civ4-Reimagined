@@ -584,3 +584,39 @@ static void checkIncome(const char* era, int turns, int seed, const char* civic)
 TEST(cities_know_their_income_in_an_ancient_game) { checkIncome("ERA_ANCIENT", 80, 4, NULL); }
 TEST(cities_know_their_income_in_a_modern_game) { checkIncome("ERA_MODERN", 15, 5, NULL); }
 TEST(cities_know_their_income_under_absolutism) { checkIncome("ERA_RENAISSANCE", 30, 6, "CIVIC_ABSOLUTISM"); }
+
+// France's unique power gives engineer points for a cathedral of the state religion, once per city.
+TEST(cathedrals_give_france_the_announced_points)
+{
+	startGame("ERA_RENAISSANCE", 6);
+	playTurns(3);
+	CvPlayerAI& france = player(0);
+	CvCity& city = *france.getCapitalCity();
+	france.changeGreatEngineerPointsFromCathedrals(6 - france.getGreatEngineerPointsFromCathedrals());
+	if (!france.isStateReligion())
+		france.changeStateReligionCount(1);
+	std::vector<BuildingTypes> cathedrals;
+	for (const char* name : {"BUILDING_CHRISTIAN_CATHEDRAL", "BUILDING_JEWISH_CATHEDRAL"})
+	{
+		cathedrals.push_back(type<BuildingTypes>(name));
+		city.setHasReligion((ReligionTypes)GC.getBuildingInfo(cathedrals.back()).getReligionType(), true, false, false);
+		city.setNumRealBuilding(cathedrals.back(), 0);
+	}
+	int gains = 0;
+	for (int state = -1; state < 2; state++)
+	{
+		france.setLastStateReligion(state < 0 ? NO_RELIGION : (ReligionTypes)GC.getBuildingInfo(cathedrals[state]).getReligionType());
+		for (int first = 0; first < 2; first++)
+			for (int already = 0; already < 2; already++)
+			{
+				city.setNumRealBuilding(cathedrals[1 - first], already);
+				const int announced = city.getAdditionalGreatPeopleRateByBuilding(cathedrals[first]), before = city.getGreatPeopleRate();
+				city.setNumRealBuilding(cathedrals[first], 1);
+				CHECK_EQUAL(city.getGreatPeopleRate() - before, announced);
+				gains += announced > 0;
+				city.setNumRealBuilding(cathedrals[first], 0);
+				city.setNumRealBuilding(cathedrals[1 - first], 0);
+			}
+	}
+	CHECK(gains > 0 && gains < 12);
+}

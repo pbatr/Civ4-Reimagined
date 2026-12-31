@@ -127,6 +127,15 @@ TEST(mongols_heal_by_pillaging)
 		CHECK(unit->pillage());
 		CHECK(town->getImprovementType() != type<ImprovementTypes>("IMPROVEMENT_TOWN"));
 		CHECK_EQUAL(player(0).getPillageHeal() > 0 ? 20 : 50, unit->getDamage());
+
+		// Forts have no gold, and the random amount can be 0 elsewhere.
+		foreignTown(11, 14)->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FORT"));
+		unit = create(0, "UNIT_WARRIOR", 11, 14);
+		unit->setDamage(50, NO_PLAYER);
+		const int gold = player(0).getGold();
+		CHECK(unit->pillage());
+		CHECK_EQUAL(gold, player(0).getGold());
+		CHECK_EQUAL(player(0).getPillageHeal() > 0 ? 20 : 50, unit->getDamage());
 	}
 }
 
@@ -340,7 +349,9 @@ TEST(aztecs_sacrifice_slaves_at_the_altar)
 	city->setNumRealBuilding(type<BuildingTypes>("BUILDING_AZTEC_SACRIFICIAL_ALTAR"), 1);
 	CHECK(slave->canSacrifice(slave->plot()));
 	const int culture = city->getCultureTimes100((PlayerTypes)0), expected = 100 * slave->getGreatWorkCulture(slave->plot());
+	city->setOccupationTimer(3);
 	CHECK(slave->sacrifice());
+	CHECK(!city->isOccupation());
 	CHECK_EQUAL(culture + expected, city->getCultureTimes100((PlayerTypes)0));
 	CHECK_EQUAL(50, player(0).getGold());
 	CHECK(city->getHappinessTimer() > 0);

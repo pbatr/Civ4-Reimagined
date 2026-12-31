@@ -186,3 +186,40 @@ static void answerEveryEvent(const char* era, int turns, int seed)
 
 TEST(every_answer_to_every_event_in_the_renaissance) { answerEveryEvent("ERA_RENAISSANCE", 8, 4); }
 TEST(every_answer_to_every_event_in_the_modern_era) { answerEveryEvent("ERA_MODERN", 5, 6); }
+
+static std::wstring missionHelp(CvUnit* unit, MissionTypes mission, int data = -1)
+{
+	TestEngine::userInterface().unit = unit;
+	for (int i = 0; i < GC.getNumActionInfos(); i++)
+		if (GC.getActionInfo(i).getMissionType() == mission && (data == -1 || GC.getActionInfo(i).getMissionData() == data))
+		{
+			CvWidgetDataStruct button = { i, 0, false, WIDGET_ACTION };
+			CvWStringBuffer text;
+			CvDLLWidgetData::getInstance().parseHelp(text, button);
+			TestEngine::userInterface().unit = NULL;
+			return text.getCString();
+		}
+	failTest(__FILE__, __LINE__, "There's no button for this mission");
+	return L"";
+}
+
+TEST(the_button_of_executives_shows_no_price)
+{
+	startAsHuman("ERA_MODERN", 2, 6);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	CvCity* city = player.getCapitalCity();
+	int shown = 0;
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+		for (int j = 0; j < GC.getNumCorporationInfos(); j++)
+			if (GC.getUnitInfo((UnitTypes)i).getCorporationSpreads(j) > 0)
+			{
+				CvUnit* unit = player.initUnit((UnitTypes)i, city->getX(), city->getY());
+				CHECK_EQUAL(0, unit->spreadCorporationCost((CorporationTypes)j, city)); // If it costs something again, the button and the AI have to know it.
+				const std::wstring help = missionHelp(unit, MISSION_SPREAD_CORPORATION, j);
+				CHECK(!help.empty());
+				CHECK(help.find(L"\n0 ") == std::wstring::npos);
+				unit->kill(false);
+				shown++;
+			}
+	CHECK(shown > 0);
+}

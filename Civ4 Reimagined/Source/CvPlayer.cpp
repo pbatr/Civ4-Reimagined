@@ -6660,7 +6660,12 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 	//Civ4 Reimagined goodies start
 	if (pUnit != NULL && GC.getGoodyInfo(eGoody).isUpgrade())
 	{
-		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SPEARMAN");
+		// Greece, the Maya and the Zulu have their own spearmen.
+		eUnit = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(GC.getInfoTypeForString("UNITCLASS_SPEARMAN"));
+		if (eUnit == NO_UNIT)
+		{
+			eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SPEARMAN");
+		}
 		
 		CvUnit* pUpgradeUnit;
 		
@@ -26438,7 +26443,7 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 				TeamTypes eMaster = getTeam();
 				for (int iMaster = 0; iMaster < MAX_CIV_TEAMS; ++iMaster)
 				{
-					if (iMaster != getID() && kOurTeam.isVassal((TeamTypes)iMaster))
+					if (iMaster != getTeam() && kOurTeam.isVassal((TeamTypes)iMaster))
 					{
 						if (GET_TEAM((TeamTypes)iMaster).isVotingMember(eVoteSource))
 						{
@@ -26465,7 +26470,7 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 			TeamTypes eMaster = getTeam();
 			for (int iMaster = 0; iMaster < MAX_CIV_TEAMS; ++iMaster)
 			{
-				if (iMaster != getID() && kOurTeam.isVassal((TeamTypes)iMaster))
+				if (iMaster != getTeam() && kOurTeam.isVassal((TeamTypes)iMaster))
 				{
 					if (GET_TEAM((TeamTypes)iMaster).isVotingMember(eVoteSource))
 					{

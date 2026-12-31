@@ -6624,7 +6624,8 @@ int CvCity::getAdditionalBaseGreatPeopleRateByBuilding(BuildingTypes eBuilding) 
 	// Civ4 Reimagined: France UP
 	if (kBuilding.getReligionType() != NO_RELIGION && kBuilding.getStateReligion() != NO_RELIGION && !isWorldWonderClass(((BuildingClassTypes)kBuilding.getBuildingClassType())))
 	{
-		if (isHasReligion((ReligionTypes)kBuilding.getReligionType()))
+		// Only for the state religion, and only the first cathedral of the city counts, see getGreatEngineerPointsFromCathedrals.
+		if (isHasReligion((ReligionTypes)kBuilding.getReligionType()) && GET_PLAYER(getOwnerINLINE()).getStateReligion() == kBuilding.getReligionType() && getGreatEngineerPointsFromCathedrals() == 0)
 		{
 			iExtraRate += GET_PLAYER(getOwnerINLINE()).getGreatEngineerPointsFromCathedrals();
 		}
