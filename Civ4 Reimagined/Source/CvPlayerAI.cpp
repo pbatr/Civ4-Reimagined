@@ -1804,7 +1804,8 @@ void CvPlayerAI::AI_conquerCity(CvCity* pCity)
 		int iCloseness = pCity->AI_playerCloseness(getID());
 
 		// Reasons to always raze
-		if( 2*pCity->getCulture(pCity->getPreviousOwner()) > pCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()) )
+		// Civ4 Reimagined: Without the cultural victory the threshold is 1 and no cities are needed, so this was true for nearly every city.
+		if( GC.getGameINLINE().culturalVictoryValid() && 2*pCity->getCulture(pCity->getPreviousOwner()) > pCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()) )
 		{
 			CvCity* pLoopCity;
 			int iLoop;
