@@ -181,3 +181,49 @@ TEST(advanced_start_returns_only_what_belongs_to_the_player)
 	CHECK_EQUAL(NO_IMPROVEMENT, ours->getImprovementType());
 	checkTotals("after the returns");
 }
+
+// A whole game that begins with it: nobody has units at first, but everybody gets points, sees the land and builds something.
+TEST(games_with_an_advanced_start)
+{
+	int defenders = 0;
+	for (const char* era : {"ERA_ANCIENT", "ERA_MEDIEVAL"})
+	{
+		TestEngine::GameRules rules;
+		rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		startCrowdedGame(era, 2, 6, ONE_CONTINENT, rules);
+		const int range = GC.getDefineINT("ADVANCED_START_SIGHT_RANGE");
+		int points = 0;
+		for (int i = 0; i < 6; i++)
+		{
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			CHECK_EQUAL(0, player.getNumUnits());
+			CHECK(player.getAdvancedStartPoints() > 0);
+			points += player.getAdvancedStartPoints();
+			const CvPlot* start = player.getStartingPlot();
+			for (int j = 0; j < GC.getMap().numPlots(); j++)
+			{
+				const CvPlot* plot = GC.getMap().plotByIndex(j);
+				if (plotDistance(plot->getX(), plot->getY(), start->getX(), start->getY()) <= range)
+					CHECK(plot->isRevealed(player.getTeam(), false));
+			}
+		}
+		playTurns(1);
+		checkTotals("after an advanced start");
+		int left = 0;
+		for (int i = 0; i < 6; i++)
+		{
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			CHECK(player.getNumCities() > 0);
+			int loop;
+			for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+				defenders += unit->canFight() && unit->getUnitInfo().getUnitAIType(UNITAI_CITY_DEFENSE);
+			left += std::max(0, player.getAdvancedStartPoints());
+		}
+		if (getenv("SHOW_TURNS"))
+			printf("%s: %d points, %d left, %d defenders\n", era, points, left, defenders);
+		CHECK_EQUAL(0, left);
+		playTurns(10);
+		checkTotals("ten turns later");
+	}
+	CHECK(defenders > 8); // In the ancient era, the AI often spends everything on cities and gets its first unit later.
+}
