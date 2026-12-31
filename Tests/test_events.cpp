@@ -825,3 +825,37 @@ TEST(a_fugitive_can_upset_the_worst_enemy_of_the_other_player)
 	playTurns(3);
 	checkTotals("later");
 }
+
+// For example the palace makes more people happy after "Little Princess". When it moves, that must not stay behind.
+TEST(happiness_and_health_from_events_disappear_with_the_building)
+{
+	startGame("ERA_CLASSICAL", 3);
+	playTurns(2);
+	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
+	CvCity* city = p.getCapitalCity();
+	const BuildingTypes granary = type<BuildingTypes>("BUILDING_GRANARY");
+	const BuildingClassTypes granaries = (BuildingClassTypes)GC.getBuildingInfo(granary).getBuildingClassType();
+	CHECK_EQUAL((int)granary, (int)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(granaries));
+	city->setNumRealBuilding(granary, 0);
+	for (const int change : {2, -2})
+	{
+		const int goodHappiness = city->getBuildingGoodHappiness(), badHappiness = city->getBuildingBadHappiness();
+		const int goodHealth = city->getBuildingGoodHealth(), badHealth = city->getBuildingBadHealth();
+		city->setNumRealBuilding(granary, 1);
+		city->setBuildingHappyChange(granaries, change);
+		city->setBuildingHealthChange(granaries, change);
+		checkTotals("after the event");
+		city->setNumRealBuilding(granary, 0);
+		checkTotals("without the building");
+		CHECK_EQUAL(goodHappiness, city->getBuildingGoodHappiness());
+		CHECK_EQUAL(badHappiness, city->getBuildingBadHappiness());
+		CHECK_EQUAL(goodHealth, city->getBuildingGoodHealth());
+		CHECK_EQUAL(badHealth, city->getBuildingBadHealth());
+		city->setNumRealBuilding(granary, 1); // It comes back with the building, like yields and commerce from events.
+		checkTotals("with the building again");
+		city->setBuildingHappyChange(granaries, 0);
+		city->setBuildingHealthChange(granaries, 0);
+		city->setNumRealBuilding(granary, 0);
+		checkTotals("without everything");
+	}
+}
