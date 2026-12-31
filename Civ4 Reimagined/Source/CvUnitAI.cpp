@@ -5660,6 +5660,10 @@ bool CvUnitAI::AI_greatPersonMove()
 	ProjectTypes eBestProject = NO_PROJECT;
 	int iBestValue = 1;
 	int iBestPathTurns = MAX_INT; // just used as a tie-breaker.
+	// Civ4 Reimagined: the part of the space ship that this great person can speed up the most
+	CvPlot* pSpaceshipPlot = NULL;
+	ProjectTypes eSpaceshipPart = NO_PROJECT;
+	int iSpaceshipTurns = 4; // fewer saved turns aren't worth a great person
 	int iMoveFlags = alwaysInvisible() ? 0 : MOVE_NO_ENEMY_TERRITORY;
 	bool bCanHurry = m_pUnitInfo->getBaseHurry() > 0 || m_pUnitInfo->getHurryMultiplier() > 0;
 
@@ -5785,6 +5789,17 @@ bool CvUnitAI::AI_greatPersonMove()
 
 							int iValue = pLoopCity->AI_projectValue(eProject) * 100 * iFraction / 100;
 
+							if (kPlayer.AI_isDoVictoryStrategy(AI_VICTORY_SPACE4))
+							{
+								const int iTurnsSaved = std::min(iHurryProduction, iCost - iProgress) / std::max(1, pLoopCity->getCurrentProductionDifference(false, false)) - iPathTurns;
+								if (iTurnsSaved > iSpaceshipTurns)
+								{
+									iSpaceshipTurns = iTurnsSaved;
+									pSpaceshipPlot = getPathEndTurnPlot();
+									eSpaceshipPart = eProject;
+								}
+							}
+
 							if (iValue > iBestValue || (iValue == iBestValue && iPathTurns < iBestPathTurns))
 							{
 								iBestValue = iValue;
@@ -5884,6 +5899,15 @@ bool CvUnitAI::AI_greatPersonMove()
 		if (gUnitLogLevel > 2) logBBAI("    %S GP slow modifier: %d, value: %d", GET_PLAYER(getOwnerINLINE()).getCivilizationDescription(0), range(30 + iModifier/2, 20, 80), iSlowValue);
 		iSlowValue *= (75 + kPlayer.AI_getStrategyRand(6) % 51);
 		iSlowValue /= 100;
+		if (eSpaceshipPart != NO_PROJECT)
+		{
+			// Nothing is better than winning the game sooner.
+			pBestPlot = pSpaceshipPlot;
+			eBestSpecialist = NO_SPECIALIST;
+			eBestBuilding = NO_BUILDING;
+			eBestProject = eSpaceshipPart;
+			iSlowValue = MAX_INT;
+		}
 		missions.push_back(std::pair<int, int>(iSlowValue, GP_SLOW));
 	}
 
@@ -6031,7 +6055,7 @@ bool CvUnitAI::AI_greatPersonMove()
 						FAssert(pCity);
 
 						if (pCity->getProductionProject() != eBestProject)
-							pCity->pushOrder(ORDER_CONSTRUCT, eBestProject);
+							pCity->pushOrder(ORDER_CREATE, eBestProject);
 
 						if (pCity->getProductionProject() == eBestProject && canHurry(plot()))
 						{
