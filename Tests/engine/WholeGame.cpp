@@ -569,9 +569,56 @@ static void checkCivics(const CvPlayer& p, const std::string& when)
 	}
 }
 
+// Plots remember how many cities can use them, how many rivers surround them and which planes explore them.
+static void checkPlots(const std::string& when)
+{
+	CvMap& map = GC.getMap();
+	int loop;
+	std::vector<std::map<int, int> > cities(map.numPlots());
+	std::map<const CvPlot*, int> explorers;
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		const CvPlayer& p = GET_PLAYER((PlayerTypes)i);
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+			for (int j = 0; j < NUM_CITY_PLOTS; j++)
+				if (const CvPlot* plot = plotCity(city->getX(), city->getY(), j))
+					cities[map.plotNum(plot->getX(), plot->getY())][i]++;
+		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
+			if (unit->getReconPlot())
+				explorers[unit->getReconPlot()]++;
+	}
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		const CvPlot* plot = map.plotByIndex(i);
+		const auto check = [&](const std::string& what, int counted, int stored)
+		{
+			if (counted != stored)
+				failTest(__FILE__, __LINE__, when + ", plot " + std::to_string(i) + ", " + what + ": " + std::to_string(stored) + " instead of " + std::to_string(counted));
+		};
+		int all = 0, rivers = 0;
+		for (int j = 0; j < MAX_PLAYERS; j++)
+		{
+			const int own = cities[i].count(j) ? cities[i][j] : 0;
+			all += own;
+			check("cities of player " + std::to_string(j), own, plot->getPlayerCityRadiusCount((PlayerTypes)j));
+		}
+		check("cities", all, plot->getCityRadiusCount());
+		for (int j = 0; j < NUM_DIRECTION_TYPES; j++)
+			rivers += plot->isRiverCrossing((DirectionTypes)j);
+		check("rivers", rivers, plot->getRiverCrossingCount());
+		check("explorers", explorers.count(plot) ? explorers[plot] : 0, plot->getReconCount());
+		if (const CvCity* city = plot->getWorkingCity())
+		{
+			check("owner of the city that uses it", plot->getOwner(), city->getOwner());
+			check("can the city use it", true, city->getCityPlotIndex(plot) >= 0);
+		}
+	}
+}
+
 void checkTotals(const std::string& when)
 {
 	CvMap& map = GC.getMap();
+	checkPlots(when);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		if (GET_TEAM((TeamTypes)i).isAlive())
 			checkTechs(GET_TEAM((TeamTypes)i), when);
