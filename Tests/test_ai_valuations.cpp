@@ -305,3 +305,47 @@ TEST(the_ai_does_not_overrate_less_inflation)
 	CHECK(value >= saved);
 	CHECK(value <= (saved + GC.getEventInfo(event).getAIValue()) * 6 / 5); // some of it is random
 }
+
+// The IDs of cities and players are different numbers, but the AI compared them. So it also took its own cities for foreign ones.
+TEST(the_ai_only_likes_bonuses_for_foreign_trade_where_there_is_some)
+{
+	CvBuildingInfo& info = GC.getBuildingInfo(type<BuildingTypes>("BUILDING_MARKET"));
+	int domestic = 0, foreign = 0;
+	const auto look = [&](CvPlayerAI& ai, const std::string& who)
+	{
+		int loop;
+		for (CvCity* city = ai.firstCity(&loop); city; city = ai.nextCity(&loop))
+		{
+			int routes = 0, foreignRoutes = 0;
+			for (int i = 0; i < city->getTradeRoutes(); i++)
+				if (const CvCity* other = city->getTradeCity(i))
+				{
+					routes++;
+					foreignRoutes += other->getTeam() != city->getTeam();
+				}
+			if (routes == 0)
+				continue;
+			(foreignRoutes > 0 ? foreign : domestic)++;
+			std::map<std::string, Tally> tally;
+			for (const auto& bonus : Building::bonuses())
+				if (std::string(bonus.first) == "ForeignTradeRouteModifier")
+					tryBonuses<CvBuildingInfo>(info, {bonus}, who, [&]
+					{
+						static_cast<CvCityAI*>(city)->AI_ClearConstructionValueCache();
+						return static_cast<CvCityAI*>(city)->AI_buildingValue(type<BuildingTypes>("BUILDING_MARKET"));
+					}, tally);
+			const Tally& result = tally["ForeignTradeRouteModifier"];
+			CHECK_EQUAL(0, result.less);
+			if (foreignRoutes == 0 && result.more > 0)
+				failTest(__FILE__, __LINE__, who + ": a city that only trades with cities of its team wants a bonus for foreign trade");
+			if (foreignRoutes > 0 && !ai.isNoForeignTrade())
+				CHECK_USUAL(result.more > 0);
+		}
+	};
+	playSomeGames(look, ISLANDS);
+	playSomeGames(look, ONE_CONTINENT);
+	CHECK_USUAL(domestic > 0);
+	CHECK_USUAL(foreign > 0);
+	if (getenv("SHOW_TURNS"))
+		printf("%d cities with domestic and %d with foreign trade\n", domestic, foreign);
+}

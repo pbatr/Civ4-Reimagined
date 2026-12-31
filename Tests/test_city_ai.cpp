@@ -311,6 +311,7 @@ TEST(leaders_only_avoid_the_buildings_that_they_dislike)
 			if (isDisliked)
 			{
 				CHECK(now < before);
+				CHECK(now > 0); // The Ziggurat of Sumeria is religious, too.
 				disliked++;
 			}
 			else if (now < before / 2)
