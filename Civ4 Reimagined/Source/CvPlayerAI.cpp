@@ -18711,6 +18711,14 @@ void CvPlayerAI::AI_doMilitary()
 
 				CvUnit* pDisbandUnit = getUnit(unit_values[iDisbandCount].second);
 				FAssert(pDisbandUnit);
+
+				// Civ4 Reimagined: The other guards of this city may already be gone. The last one has to stay.
+				if (pDisbandUnit->isMilitaryHappiness() && pDisbandUnit->plot()->isCity() && pDisbandUnit->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getID()) < 2)
+				{
+					iDisbandCount++;
+					continue;
+				}
+
 				if (gUnitLogLevel > 2)
 				{
 					CvWString aiTypeString;
