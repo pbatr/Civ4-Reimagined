@@ -78,6 +78,7 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 	std::vector<unsigned long> randomNumbers;
 	startGame(era, seed, map, rules);
 	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, simultaneousTurns);
+	GC.getInitCore().setType(GAME_MP_NEW);
 	GC.getGame().setActivePlayer(computer.activePlayer);
 	GC.getASyncRand().reseed(computer.localRandomNumbers);
 	for (int turn = 0; turn < turns; turn++)
@@ -90,6 +91,7 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 		TestEngine::userInterface() = TestEngine::UserInterface();
 		randomNumbers.push_back(GC.getGame().getSorenRand().getSeed());
 	}
+	GC.getInitCore().setType(GAME_SP_NEW);
 	saveAsFirstPlayer(result);
 	return randomNumbers;
 }
