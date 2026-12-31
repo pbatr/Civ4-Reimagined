@@ -6843,9 +6843,11 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 		iYield += GC.getImprovementInfo(eImprovement).getHillsYieldChange(eYield);
 	}
 
-	if ((bOptimal) ? true : isIrrigationAvailable())
+	// Looking for water around the plot is slow, and most improvements get nothing from it.
+	const int iIrrigatedYieldChange = GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield);
+	if (iIrrigatedYieldChange != 0 && (bOptimal || isIrrigationAvailable()))
 	{
-		iYield += GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield);
+		iYield += iIrrigatedYieldChange;
 	}
 
 	if (bOptimal)
@@ -6866,7 +6868,14 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 		if( bBestRoute && ePlayer != NO_PLAYER )
 		{
 			//eRoute = GET_PLAYER(ePlayer).getBestRoute(GC.getMapINLINE().plotSorenINLINE(getX_INLINE(), getY_INLINE()));
-			eRoute = GET_PLAYER(ePlayer).getBestRoute(this); // K-Mod. (obvious?)
+			// Finding the best route is slow, and most improvements get nothing from any route.
+			bool bRouteMatters = false;
+			for (iI = 0; iI < GC.getNumRouteInfos() && !bRouteMatters; ++iI)
+			{
+				bRouteMatters = (GC.getImprovementInfo(eImprovement).getRouteYieldChanges(iI, eYield) != 0);
+			}
+
+			eRoute = bRouteMatters ? GET_PLAYER(ePlayer).getBestRoute(this) : NO_ROUTE; // K-Mod. (obvious?)
 		}
 
 		if (eRoute != NO_ROUTE)
