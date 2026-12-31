@@ -25209,6 +25209,12 @@ CvUnit* CvPlayer::pickTriggerUnit(EventTriggerTypes eTrigger, CvPlot* pPlot, boo
 	int ipBestValue = MIN_INT;
 	for (CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
 	{
+		// Civ4 Reimagined: the event has to happen where the unit is
+		if (bPickPlot && NULL != pPlot && GC.getEventTriggerInfo(eTrigger).isUnitsOnPlot() && !pLoopUnit->atPlot(pPlot))
+		{
+			continue;
+		}
+
 		int iValue = pLoopUnit->getTriggerValue(eTrigger, pPlot, bPickPlot);
 
 		if (iValue >= ipBestValue && iValue != MIN_INT)

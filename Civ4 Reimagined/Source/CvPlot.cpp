@@ -10561,7 +10561,7 @@ bool CvPlot::canTrigger(EventTriggerTypes eTrigger, PlayerTypes ePlayer) const
 
 			if (pLoopUnit->getOwnerINLINE() == ePlayer)
 			{
-				if (-1 != pLoopUnit->getTriggerValue(eTrigger, this, false))
+				if (MIN_INT != pLoopUnit->getTriggerValue(eTrigger, this, false)) // Civ4 Reimagined: was -1, so that every unit counted
 				{
 					bFoundValid = true;
 					break;
