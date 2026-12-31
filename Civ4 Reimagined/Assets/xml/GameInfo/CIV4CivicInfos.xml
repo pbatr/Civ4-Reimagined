@@ -117,6 +117,8 @@
 			<iWarWearinessModifier>0</iWarWearinessModifier>
 			<iFreeSpecialist>0</iFreeSpecialist>
 			<iTradeRoutes>0</iTradeRoutes>
+			<iCapitalFoodImportPercent>200</iCapitalFoodImportPercent>
+			<iCapitalFoodCultureLevelChange>1</iCapitalFoodCultureLevelChange>
 			<bNoForeignTrade>0</bNoForeignTrade>
 			<bNoCorporations>0</bNoCorporations>
 			<bNoForeignCorporations>0</bNoForeignCorporations>
@@ -130,11 +132,6 @@
 			<iStateReligionFreeExperience>0</iStateReligionFreeExperience>
 			<YieldModifiers/>
 			<ExtraYields/>
-			<CapitalExtraYieldFromCityPercent>
-				<iYield>40</iYield>
-				<iYield>0</iYield>
-				<iYield>0</iYield>
-			</CapitalExtraYieldFromCityPercent>
 			<CapitalYieldModifiers/>
 			<TradeYieldModifiers/>
 			<CommerceModifiers/>

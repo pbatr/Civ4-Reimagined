@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Builds the DLL's sources together with the tests in this folder and runs them.
 
-Usage: python3 Tests/run_tests.py [--sanitize | --coverage] [only run tests whose name contains this]
+Usage: python3 Tests/run_tests.py [--sanitize | --coverage | --fast] [--part=1/4] [only run tests whose name contains this]
 
 --sanitize also stops at memory errors, such as using something that was already deleted, and reports calculations with
 undefined results, such as a number that gets too big.
 --coverage also writes Tests/build/coverage/report, which shows how often each line of the DLL ran.
+The DLL's own checks (FAssert) are on. If one fails, so does the test, unless it's in known_checks.txt.
+--fast lets the compiler optimize, which helps with long simulations.
+--part=1/4 only runs every fourth test, so that several computers can share the work.
 
 Runs on Linux and Mac. Needs clang++ (on a Mac: xcode-select --install), but not the game.
 """
@@ -16,26 +19,44 @@ import re
 import subprocess
 import sys
 
+import check_calls
+import check_names
+import check_python
+import check_strategies
 import check_texts
 
 TESTS = pathlib.Path(__file__).resolve().parent
 MOD = TESTS.parent / "Civ4 Reimagined"
+OPTIMIZED = ["-fno-optimize-sibling-calls"]  # MemoryStream::compare needs to know who called
+# The game crashes when it divides by zero, but ARM processors just return 0.
+NO_DIVISION_BY_ZERO = ["-fsanitize=integer-divide-by-zero", "-fno-sanitize-recover=integer-divide-by-zero"]
 MODES = {
-    "normal": [],
-    "sanitize": ["-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return"],
+    "normal": NO_DIVISION_BY_ZERO,
+    "sanitize": ["-O1", "-fno-omit-frame-pointer", *OPTIMIZED,
+                 "-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
+                 f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
+    "fast": ["-O2", *OPTIMIZED, *NO_DIVISION_BY_ZERO],
     "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
+COMPUTER, COMPUTERS = next((map(int, arg.removeprefix("--part=").split("/")) for arg in sys.argv if arg.startswith("--part=")), (1, 1))
 BUILD = TESTS / "build" / MODE
 
 # Not built: the glue code that publishes the DLL's classes to Python
 SKIPPED = {"CvDLLPython.cpp", "CvTextScreens.cpp"}
 
+# Warnings that found real mistakes in the past, such as a + b > 0 ? 1 : 0 without parentheses, or x += x += 5
+MISTAKES = [f"-Werror={name}" for name in [
+    "non-pod-varargs", "parentheses", "constant-logical-operand", "unsequenced", "uninitialized", "sometimes-uninitialized",
+    "int-in-bool-context", "tautological-overlap-compare", "empty-body", "return-type", "infinite-recursion", "division-by-zero",
+    "array-bounds", "sizeof-pointer-memaccess", "mismatched-new-delete", "nonnull", "for-loop-analysis",
+]] + ["-Wno-logical-op-parentheses", "-Wno-bitwise-op-parentheses", "-Wno-parentheses-equality"]
+
 FLAGS = [
     # Accept what Visual C++ accepts
     "-std=gnu++20", "-fms-extensions", "-fms-compatibility", "-fms-compatibility-version=19.40", "-fgnuc-version=4.2.1",
-    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-Werror=non-pod-varargs", "-ferror-limit=0",
-    "-O0", "-g", "-DNDEBUG", "-DFINAL_RELEASE", "-DLOG_AI", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
+    "-fdelayed-template-parsing", "-fsigned-char", "-ffp-contract=off", "-Wno-everything", "-ferror-limit=0", *MISTAKES,
+    "-O0", "-g", "-DNDEBUG", "-DFASSERT_ENABLE", "-DFINAL_RELEASE", "-DLOG_AI", "-DLOG_COMBAT_OUTCOMES", "-DCVGAMECOREDLL_EXPORTS", "-D_USRDLL",
     f"-I{TESTS}", f"-I{TESTS / 'engine'}", f"-I{TESTS / 'stubs'}", f"-I{TESTS / 'compat/posix'}", f"-I{TESTS / 'compat'}",
     f"-I{BUILD / 'source'}", "-include", str(TESTS / "stubs/prelude.h"), *MODES[MODE],
 ]
@@ -108,8 +129,8 @@ def run_program(program, only):
 
     def run(part):
         # The mod's data stays in memory until the program ends, which isn't a leak worth reporting.
-        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
-               "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{part} of {parts}"}
+        env = {**os.environ, "ASAN_OPTIONS": "detect_leaks=0:alloc_dealloc_mismatch=1", "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+               "LLVM_PROFILE_FILE": str(BUILD / f"tests{part}.profraw"), "PART": f"{(part - 1) * COMPUTERS + COMPUTER} of {parts * COMPUTERS}"}
         return subprocess.run([program, TESTS / "fixtures/xml", MOD / "Assets/xml", *only], env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 
@@ -141,11 +162,11 @@ def main():
         if link.returncode != 0:
             return "Linking failed"
     only = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
-    wrong_texts = not only and check_texts.main()
+    wrong_checks = not only and any([check_texts.main(), check_python.main(), check_names.main(), check_calls.main(), check_strategies.main()])
     passed = run_program(program, only)
     if MODE == "coverage":
         write_coverage_report(program)
-    return not passed or wrong_texts
+    return not passed or wrong_checks
 
 
 if __name__ == "__main__":

@@ -318,6 +318,7 @@ public:
 	int calculateCivicChangeGold(int iPercent) const;
 	IdeologyTypes computeIdeologyFromCivics(CivicTypes* paeCivics) const;
 	bool canAdoptIdeology(IdeologyTypes eNewIdeology) const;
+	int getMinTurnsBetweenChanges(const char* szDefine) const; // Civ4 Reimagined
 	DllExport int getReligionAnarchyLength() const;	// Exposed to Python
 
 	DllExport int unitsRequiredForGoldenAge() const;	// Exposed to Python
@@ -920,6 +921,7 @@ public:
 	void setLastStateReligion(ReligionTypes eNewValue);	// Exposed to Python
 	PlayerTypes getParent() const;
 	void setParent(PlayerTypes eParent);
+	int getFormerColonyCommerceModifier() const; // Civ4 Reimagined
 
 	DllExport TeamTypes getTeam() const;	// Exposed to Python	
 	void setTeam(TeamTypes eTeam);	
@@ -962,6 +964,16 @@ public:
 	void changeTownAdjacencyBonus(YieldTypes eIndex, int iChange); // Civ4 Reimagined
 	
 	// Civ4 Reimagined
+	// Civ4 Reimagined: Food sharing
+	int getFoodTransportRange() const; // MAX_FOOD_TRANSPORT_RANGE or more: every connected city
+	int getFoodTransportPercent(int iDistance) const;
+	int getFoodArrivalPercent(const CvCity* pFrom, const CvCity* pTo) const;
+	bool canTransportFood(const CvCity* pFrom, const CvCity* pTo) const;
+	bool isFoodCenterInRange(const CvCity* pCity) const;
+	int calculateBreadbasketFoodValue(const CvCity* pBreadbasket) const;
+	int getFoodImportPercent(const CvCity* pCity) const;
+	CultureLevelTypes getFoodCultureLevel(const CvCity* pCity) const;
+
 	int getCapitalExtraYieldFromCityPercent(YieldTypes eIndex) const;
 	void changeCapitalExtraYieldFromCityPercent(YieldTypes eIndex, int iChange);
 
@@ -1589,6 +1601,7 @@ public:
 	bool isIgnoreForeignTradeBan() const; // Civ4 Reimagined
 	void setIsIgnoreForeignTradeBan(bool bNewValue); // Civ4 Reimagined
 	bool isAlwaysReceiveGreatPeopleLateTechs() const; // Civ4 Reimagined
+	bool isAlwaysReceiveTechFreeUnit(TechTypes eTech) const; // Civ4 Reimagined
 	void setIsAlwaysReceiveGreatPeopleLateTechs(bool bNewValue); // Civ4 Reimagined
 	bool isCanGoldenAgeWithSamePeople() const; // Civ4 Reimagined
 	void setIsCanGoldenAgeWithSamePeople(bool bNewValue); // Civ4 Reimagined
@@ -1763,6 +1776,7 @@ protected:
 	int m_iNumNukeUnits;
 	int m_iNumOutsideUnits;
 	int m_iFreeWorkers; // Civ4 Reimagined
+	bool m_bComparingCivics; // Civ4 Reimagined: The AI applies civics for a moment to compare them. Not saved.
 	int m_iBaseFreeUnits;
 	int m_iBaseFreeMilitaryUnits;
 	int m_iFreeUnitsPopulationPercent;
@@ -2133,6 +2147,7 @@ protected:
 	CvTurnScoreMap m_mapCultureHistory;
 	CvTurnScoreMap m_mapEspionageHistory;
 
+	void doFoodSharing(); // Civ4 Reimagined
 	void doGold();
 	void doResearch();
 	void doEspionagePoints();

@@ -317,6 +317,9 @@ public:
 	int getEra() const;										// Exposed to Python
 	int getTradeRoutes() const;						// Exposed to Python
 	int getFeatureProductionModifier() const;	// Exposed to Python
+	int getFoodTransportRangeChange() const;		// Civ4 Reimagined
+	int getFoodTransportLossChange() const;		// Civ4 Reimagined
+	int getFoodTransportLossPerPlotChange() const;		// Civ4 Reimagined
 	int getWorkerSpeedModifier() const;		// Exposed to Python
 	int getFirstFreeUnitClass() const;		// Exposed to Python
 	int getHealth() const;								// Exposed to Python
@@ -386,6 +389,9 @@ protected:
 	int m_iEra;
 	int m_iTradeRoutes;
 	int m_iFeatureProductionModifier;
+	int m_iFoodTransportRangeChange; // Civ4 Reimagined
+	int m_iFoodTransportLossChange; // Civ4 Reimagined
+	int m_iFoodTransportLossPerPlotChange; // Civ4 Reimagined
 	int m_iWorkerSpeedModifier;
 	int m_iFirstFreeUnitClass;
 	int m_iHealth;
@@ -1404,6 +1410,8 @@ public:
 	int getDomesticTradeModifier() const; //Civ4 Reimagined
 	int getColonyTradeModifier() const; //Civ4 Reimagined
 	int getCapitalTradeModifier() const; //Civ4 Reimagined
+	int getCapitalFoodImportPercent() const; // Civ4 Reimagined: if not 0, only the capital imports food
+	int getCapitalFoodCultureLevelChange() const; // Civ4 Reimagined: the capital imports food as if it had this many more culture levels
 	int getUnitUpgradeCostModifier() const; //Civ4 Reimagined
 	int getForeignUnitSupply() const; //Civ4 Reimagined
 	int getPillageGainModifier() const; //Civ4 Reimagined
@@ -1556,6 +1564,8 @@ protected:
 	int m_iDomesticTradeModifier; //Civ4 Reimagined
 	int m_iColonyTradeModifier; //Civ4 Reimagined
 	int m_iCapitalTradeModifier; //Civ4 Reimagined
+	int m_iCapitalFoodImportPercent; // Civ4 Reimagined
+	int m_iCapitalFoodCultureLevelChange; // Civ4 Reimagined
 	int m_iUnitUpgradeCostModifier; //Civ4 Reimagined
 	int m_iForeignUnitSupply; //Civ4 Reimagined
 	int m_iPillageGainModifier; //Civ4 Reimagined
@@ -5625,6 +5635,7 @@ public:
 
 	int getCityDefenseModifier() const;		//	Exposed to Python
 	int getCommerceModifier() const; 	// Civ4 Reimagined
+	int getFoodImport() const; 	// Civ4 Reimagined
 
 	int getSpeedThreshold(int i) const;		//	Exposed to Python
 
@@ -5635,6 +5646,7 @@ protected:
 
 	int m_iCityDefenseModifier;
 	int m_iCommerceModifier; // Civ4 Reimagined
+	int m_iFoodImport; // Civ4 Reimagined
 
 	int* m_paiSpeedThreshold;
 

@@ -64,6 +64,8 @@
 #endif
 
 #define MAX_CIV_TEAMS													(MAX_CIV_PLAYERS)
+#define MAX_FOOD_TRANSPORT_RANGE (1000) // Civ4 Reimagined: further than any map
+
 #define MAX_PLAYERS														(MAX_CIV_PLAYERS + 1)
 #define MAX_TEAMS															(MAX_PLAYERS)
 #define BARBARIAN_PLAYER											((PlayerTypes)MAX_CIV_PLAYERS)

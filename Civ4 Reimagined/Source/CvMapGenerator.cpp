@@ -1136,7 +1136,7 @@ int CvMapGenerator::getRiverValueAtPlot(CvPlot* pPlot)
 		}
 	}
 
-	riverRand.init((pPlot->getX_INLINE() * 43251267) + (pPlot->getY_INLINE() * 8273903));
+	riverRand.init(((unsigned int)pPlot->getX_INLINE() * 43251267) + ((unsigned int)pPlot->getY_INLINE() * 8273903));
 
 	iSum += (riverRand.get(10, "River Rand"));
 

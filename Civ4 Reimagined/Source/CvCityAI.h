@@ -66,6 +66,7 @@ public:
 /* 	BETTER_BTS_AI_MOD						END								    */
 /********************************************************************************/
 	bool AI_isDanger();
+	int AI_potentialSurplusFood(int& iCost) const; // Civ4 Reimagined
 
 	int AI_neededDefenders();
 	int AI_neededAirDefenders();
@@ -75,6 +76,7 @@ public:
 
 	int AI_getEmphasizeAvoidGrowthCount() const;
 	bool AI_isEmphasizeAvoidGrowth() const;
+	int AI_growthValuePerFood() const;
 
 	int AI_getEmphasizeGreatPeopleCount() const;
 	bool AI_isEmphasizeGreatPeople() const;
@@ -133,6 +135,7 @@ public:
 	int AI_countNumImprovableBonuses( bool bIncludeNeutral, TechTypes eExtraTech = NO_TECH, bool bLand = true, bool bWater = false ); // BBAI
 
 	int AI_playerCloseness(PlayerTypes eIndex, int iMaxDistance);
+	void AI_cachePlayerCloseness(int iMaxDistance);
 	int AI_highestTeamCloseness(TeamTypes eTeam); // K-Mod
 	bool AI_isFrontlineCity() const; // K-Mod
 	int AI_cityThreat(bool bDangerPercent = false);
@@ -221,7 +224,6 @@ protected:
 	bool AI_finalImprovementYieldDifference(CvPlot* pPlot, short* piYields) const; // difference between current yields and yields after plot improvement reaches final upgrade.
 	bool AI_timeWeightedImprovementYields(CvPlot const* pPlot, ImprovementTypes eImprovement, int time_scale, std::vector<float>& weighted_yields) const; // time-weighted yields for improvements which have upgrades
 	int AI_specialPlotImprovementValue(CvPlot* pPlot) const; // value for working a plot in addition to its yields
-	int AI_growthValuePerFood() const;
 	// K-mod end
 
 	int AI_experienceWeight();
@@ -244,7 +246,7 @@ protected:
 	//int AI_buildingSpecialYieldChangeValue(BuildingTypes kBuilding, YieldTypes eYield) const;
 	int AI_buildingSeaYieldChangeWeight(BuildingTypes eBuilding, bool bGrowing = true) const; // K-Mod
 
-	void AI_cachePlayerCloseness(int iMaxDistance);
+	int AI_calculatePlayerCloseness(PlayerTypes ePlayer, int iMaxDistance) const; // Civ4 Reimagined
 	void AI_updateWorkersNeededHere();
 
 	// Civ4 Reimagined

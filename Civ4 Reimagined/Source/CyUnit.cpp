@@ -179,6 +179,12 @@ bool CyUnit::canSeaPatrol(CyPlot* pPlot)
 	return m_pUnit ? m_pUnit->canSeaPatrol(pPlot->getPlot()) : false;
 }
 
+// Civ4 Reimagined
+int CyUnit::healTurns(CyPlot* pPlot)
+{
+	return (m_pUnit && pPlot && pPlot->getPlot()) ? m_pUnit->healTurns(pPlot->getPlot()) : 0;
+}
+
 bool CyUnit::canHeal(CyPlot* pPlot)
 {
 	return m_pUnit ? m_pUnit->canHeal(pPlot->getPlot()) : false;
@@ -316,7 +322,7 @@ bool CyUnit::canSpread(CyPlot* pPlot, int /*ReligionTypes*/ eReligion, bool bTes
 
 bool CyUnit::canJoin(CyPlot* pPlot, int /*SpecialistTypes*/ eSpecialist)
 {
-	return m_pUnit ? m_pUnit->canFound(pPlot->getPlot(), (SpecialistTypes) eSpecialist) : false;
+	return m_pUnit ? m_pUnit->canJoin(pPlot->getPlot(), (SpecialistTypes) eSpecialist) : false;
 }
 
 bool CyUnit::canConstruct(CyPlot* pPlot, int /*BuildingTypes*/ eBuilding)

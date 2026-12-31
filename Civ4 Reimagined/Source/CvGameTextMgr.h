@@ -143,6 +143,9 @@ public:
 	DllExport void buildFreeUnitString( CvWStringBuffer& szBuffer, TechTypes eTech, bool bList = false, bool bPlayerContext = false );
 	DllExport void buildFeatureProductionString( CvWStringBuffer& szBuffer, TechTypes eTech, bool bList = false, bool bPlayerContext = false );
 	DllExport void buildWorkerRateString( CvWStringBuffer& szBuffer, TechTypes eTech, bool bList = false, bool bPlayerContext = false );
+	void buildFoodTransportString(CvWStringBuffer& szBuffer, TechTypes eTech); // Civ4 Reimagined
+	void setFoodSharingHelp(CvWStringBuffer& szBuffer, const CvCity& city); // Civ4 Reimagined
+	void setBreadbasketHelp(CvWStringBuffer& szBuffer, const CvCity& city); // Civ4 Reimagined
 	DllExport void buildTradeRouteString( CvWStringBuffer& szBuffer, TechTypes eTech, bool bList = false, bool bPlayerContext = false );
 	DllExport void buildHealthRateString( CvWStringBuffer& szBuffer, TechTypes eTech, bool bList = false, bool bPlayerContext = false );
 	DllExport void buildHappinessRateString( CvWStringBuffer& szBuffer, TechTypes eTech, bool bList = false, bool bPlayerContext = false );

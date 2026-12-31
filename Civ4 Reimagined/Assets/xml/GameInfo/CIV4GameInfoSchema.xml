@@ -741,6 +741,8 @@
 	<ElementType name="iDomesticTradeModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iColonyTradeModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="iCapitalTradeModifier" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
+	<ElementType name="iCapitalFoodImportPercent" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
+	<ElementType name="iCapitalFoodCultureLevelChange" content="textOnly" dt:type="int"/> <!-- Civ4 Reimagined -->
 	<ElementType name="bNoForeignTrade" content="textOnly" dt:type="boolean"/>
 	<ElementType name="bNoCorporations" content="textOnly" dt:type="boolean"/>
 	<ElementType name="bNoForeignCorporations" content="textOnly" dt:type="boolean"/>
@@ -1035,6 +1037,8 @@
 		<element type="iDomesticTradeModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iColonyTradeModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iCapitalTradeModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iCapitalFoodImportPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iCapitalFoodCultureLevelChange" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="bNoForeignTrade"/>
 		<element type="bNoCorporations"/>
 		<element type="bNoForeignCorporations"/>
@@ -1200,6 +1204,7 @@
 	</ElementType>
 	<ElementType name="iCityDefenseModifier" content="textOnly" dt:type="int"/>
 	<ElementType name="iCommerceModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iFoodImport" content="textOnly" dt:type="int"/>
 	<ElementType name="GameSpeedType" content="textOnly"/>
 	<ElementType name="SpeedThreshold" content="eltOnly">
 		<element type="GameSpeedType"/>
@@ -1213,6 +1218,7 @@
 		<element type="Description"/>
 		<element type="iCityDefenseModifier"/>
 		<element type="iCommerceModifier"/>
+		<element type="iFoodImport" minOccurs="0"/>
 	</ElementType>
 	<ElementType name="CultureLevelInfos" content="eltOnly">
 		<element type="CultureLevelInfo" maxOccurs="*"/>

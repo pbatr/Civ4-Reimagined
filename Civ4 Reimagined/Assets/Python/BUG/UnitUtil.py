@@ -316,7 +316,8 @@ def getTrainableUnits(playerOrID, knowableUnits, checkCities=True, military=None
 			BugUtil.debug("  %s -> wrong state religion", unitInfo.getDescription())
 			continue
 		# nukes
-		if (game.isNoNukes() or not game.isNukesValid()) and unitInfo.getNukeRange() != -1:
+		# Civ4 Reimagined: A ban only forbids new research centers, but not the weapons of those who have one.
+		if not game.isNukesValid() and unitInfo.getNukeRange() != -1:
 			BugUtil.debug("  %s -> no nukes", unitInfo.getDescription())
 			continue
 		# getSpecialUnitType, game.isSpecialUnitValid

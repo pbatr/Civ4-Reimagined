@@ -135,7 +135,7 @@ public:
 	int getProductionModifier(ProjectTypes eProject) const;												// Exposed to Python
 
 	int getOverflowProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, int iDiff, int iModifiedProduction) const;
-	int getProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, bool bFoodProduction, bool bOverflow, int iProductionMultiplier) const;
+	int getProductionDifference(int iProductionNeeded, int iProduction, int iProductionModifier, bool bFoodProduction, bool bOverflow, int iProductionMultiplier, UnitTypes eUnit) const;
 	int getCurrentProductionDifference(bool bIgnoreFood, bool bOverflow) const;				// Exposed to Python
 	int getExtraProductionDifference(int iExtra) const;																					// Exposed to Python
 
@@ -164,6 +164,7 @@ public:
 	int getFeatureCommerce(CommerceTypes eIndex) const; // Civ4 Reimagined
 	
 	//Civ4 Reimagined
+	void checkRailroadBoost(); // Civ4 Reimagined
 	void processBonus(BonusTypes eBonus, int iChange, bool bChangeValue = true, bool YieldModifier = true);
 	void processBuilding(BuildingTypes eBuilding, int iChange, bool bObsolete = false);
 	void processProcess(ProcessTypes eProcess, int iChange);
@@ -330,6 +331,7 @@ public:
 
 	int getBaseGreatPeopleRate() const;																		// Exposed to Python
 	int getGreatPeopleRate() const;																				// Exposed to Python
+	int getGreatPeopleRateWithoutModifier() const; // Civ4 Reimagined
 	int getTotalGreatPeopleRateModifier() const;													// Exposed to Python
 	void changeBaseGreatPeopleRate(int iChange);										// Exposed to Python
 
@@ -554,6 +556,24 @@ public:
 
 	int getMaxFoodKeptPercent() const;																		// Exposed to Python
 	void changeMaxFoodKeptPercent(int iChange);
+
+	// Civ4 Reimagined: Breadbaskets send their surplus food to cultural centers, see CvPlayer::doFoodSharing
+	bool isBreadbasket() const;
+	void setBreadbasket(EmphasizeTypes eEmphasize, bool bNewValue);
+	int getBreadbasketLockTurns() const;
+	static int getBreadbasketLockLength();
+	int getBreadbasketTurn() const;
+	int getFoodImportLimit() const;
+	int getFoodImportNeed() const;
+	int getSharedFood() const;
+	void setSharedFood(int iNewValue);
+	int getBreadbasketFoodValue() const;
+	void setBreadbasketFoodValue(int iNewValue);
+	const std::vector<int>& getFoodPartners() const;
+	void setFoodPartners(const std::vector<int>& cityIDs);
+	void loseFoodSupply(const CvCity* pBreadbasket);
+	void doLostFoodSupply(int iArrivedFood);
+	int getLostFoodSupplyTurns() const;
 
 	int getOverflowProduction() const;																		// Exposed to Python
 	void setOverflowProduction(int iNewValue);											// Exposed to Python
@@ -794,6 +814,7 @@ public:
 // BUG - Building Additional Commerce - start
 	int getAdditionalCommerceByBuilding(CommerceTypes eIndex, BuildingTypes eBuilding) const;
 	int getAdditionalCommerceTimes100ByBuilding(CommerceTypes eIndex, BuildingTypes eBuilding) const;
+	int getAdditionalCommerceTimes100ByBuildingImpl(CommerceTypes eIndex, BuildingTypes eBuilding) const; // Civ4 Reimagined
 	int getAdditionalBaseCommerceRateByBuilding(CommerceTypes eIndex, BuildingTypes eBuilding) const;
 	int getAdditionalBaseCommerceRateByBuildingImpl(CommerceTypes eIndex, BuildingTypes eBuilding) const;
 	int getAdditionalCommerceRateModifierByBuilding(CommerceTypes eIndex, BuildingTypes eBuilding) const;
@@ -806,8 +827,9 @@ public:
 // BUG - Specialist Additional Commerce - start
 	int getAdditionalCommerceBySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;				// Exposed to Python
 	int getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;		// Exposed to Python
+	int getAdditionalCommerceTimes100BySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const; // Civ4 Reimagined
 	int getAdditionalBaseCommerceRateBySpecialist(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;		// Exposed to Python
-	int getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1) const;
+	int getAdditionalBaseCommerceRateBySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange = 1, bool bFree = false) const;
 // BUG - Specialist Additional Commerce - end
 
 	int getReligionCommerce(CommerceTypes eIndex) const;																				// Exposed to Python
@@ -819,6 +841,8 @@ public:
 	int getCorporationCommerce(CommerceTypes eIndex) const;																				// Exposed to Python
 	int getCorporationCommerceByCorporation(CommerceTypes eIndex, CorporationTypes eCorporation) const;			// Exposed to Python
 	int getCorporationYield(YieldTypes eIndex) const;																				// Exposed to Python
+	int countCorporationBonuses(CorporationTypes eCorporation, bool bHeadquarters) const; // Civ4 Reimagined
+	int calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const; // Civ4 Reimagined
 	int getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const;			// Exposed to Python
 	void updateCorporation();
 	void updateCorporationCommerce(CommerceTypes eIndex);
@@ -1169,6 +1193,7 @@ public:
 	virtual void AI_setCultureWeight(int iWeight) = 0; // K-Mod
 	virtual int AI_playerCloseness(PlayerTypes eIndex, int iMaxDistance = 7) = 0;
 	virtual int AI_highestTeamCloseness(TeamTypes eTeam) = 0; // K-Mod
+	virtual void AI_cachePlayerCloseness(int iMaxDistance) = 0; // Civ4 Reimagined
 	virtual int AI_cityThreat(bool bDangerPercent = false) = 0;
 	virtual BuildingTypes AI_bestAdvancedStartBuilding(int iPass) = 0;
 	
@@ -1250,6 +1275,12 @@ protected:
 	int m_iBuildingOnlyHealthyCount;
 	int m_iFood;
 	int m_iFoodKept;
+	int m_iSharedFood; // Civ4 Reimagined: imported food each turn, negative if the city sends food
+	int m_iBreadbasketTurn; // Civ4 Reimagined: turn of the last change that locks the role, or -1
+	int m_iLostSupplyFood; // Civ4 Reimagined: food that the city imported before an enemy cut it off
+	int m_iLostSupplyTurns; // Civ4 Reimagined: turns that the loss still causes instability
+	std::vector<int> m_foodPartners; // Civ4 Reimagined: IDs of the cities that this city sends food to or gets food from
+	int m_iBreadbasketFoodValue; // Civ4 Reimagined: what the governor of a breadbasket thinks food is worth, 0 if nobody needs it
 	int m_iMaxFoodKeptPercent;
 	int m_iOverflowProduction;
 	int m_iFeatureProduction;

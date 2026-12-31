@@ -3211,7 +3211,7 @@ class CvMainInterface:
 					screen.setBarPercentage( szResearchBar, InfoBarTypes.INFOBAR_STORED, float(researchProgress + overflowResearch) / researchCost )
 
 					# Civ4 Reimagined
-					if ( gc.getTeam(gc.getPlayer(ePlayer).getTeam()).isTechBoostable(gc.getPlayer(ePlayer).getCurrentResearch())):
+					if ( researchCost > researchProgress + researchRate + overflowResearch and gc.getTeam(gc.getPlayer(ePlayer).getTeam()).isTechBoostable(gc.getPlayer(ePlayer).getCurrentResearch())):
 						# TODO: Adapt to Sumer UP
 						screen.setBarPercentage( szResearchBar, InfoBarTypes.INFOBAR_RATE_EXTRA, float(researchCost * 0.4) / (researchCost - researchProgress - researchRate - overflowResearch ) )
 					else:
@@ -3629,12 +3629,15 @@ class CvMainInterface:
 					screen.setHitTest( "PopulationText", HitTestTypes.HITTEST_NOHIT )
 					screen.show( "PopulationText" )
 
+				iSharedFood = pHeadSelectedCity.getSharedFood() # Civ4 Reimagined
+
 				if (not pHeadSelectedCity.isDisorder() and not pHeadSelectedCity.isFoodProduction()):
 				
 # BUG - Food Assist - start
+					# Civ4 Reimagined: imported food counts as food and not as less consumption, sent food is gone
+					iFoodYield = pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD) + iSharedFood
+					iFoodEaten = pHeadSelectedCity.foodConsumption(False, 0) + iSharedFood
 					if (CityScreenOpt.isShowFoodAssist()):
-						iFoodYield = pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD)
-						iFoodEaten = pHeadSelectedCity.foodConsumption(False, 0)
 						if iFoodYield == iFoodEaten:
 							szBuffer = localText.getText("INTERFACE_CITY_FOOD_STAGNATE", (iFoodYield, iFoodEaten))
 						elif iFoodYield > iFoodEaten:
@@ -3642,7 +3645,7 @@ class CvMainInterface:
 						else:
 							szBuffer = localText.getText("INTERFACE_CITY_FOOD_SHRINK", (iFoodYield, iFoodEaten, iFoodYield - iFoodEaten))
 					else:
-						szBuffer = u"%d%c - %d%c" %(pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD), gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar(), pHeadSelectedCity.foodConsumption(False, 0), CyGame().getSymbolID(FontSymbols.EATEN_FOOD_CHAR))
+						szBuffer = u"%d%c - %d%c" %(iFoodYield, gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar(), iFoodEaten, CyGame().getSymbolID(FontSymbols.EATEN_FOOD_CHAR))
 # BUG - Food Assist - end
 # BUG - Food Rate Hover - start
 					# draw label below
@@ -3651,8 +3654,12 @@ class CvMainInterface:
 					szBuffer = u"%d%c" %(iFoodDifference, gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar())
 					# draw label below
 
+				# Civ4 Reimagined: food that comes from breadbaskets or goes to cultural centers
+				if (iSharedFood != 0):
+					szBuffer = u"(%+d) %s" %(iSharedFood, szBuffer)
+
 				screen.setLabel( "PopulationInputText", "Background", szBuffer, CvUtil.FONT_RIGHT_JUSTIFY, iCityCenterRow1X - 6, iCityCenterRow1Y, -0.3, FontTypes.GAME_FONT, 
-						*BugDll.widget("WIDGET_FOOD_MOD_HELP", -1, -1) )
+						WidgetTypes.WIDGET_HELP_FOOD_SHARING, -1, -1 )
 				screen.show( "PopulationInputText" )
 # BUG - Food Rate Hover - end
 
@@ -3706,6 +3713,8 @@ class CvMainInterface:
 # BUG - Whip Assist - start
 					else:
 						HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_BUILDINGS")
+						if pHeadSelectedCity.isProductionUnit():
+							HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_UNITS") # Civ4 Reimagined: Zulu
 						HURRY_BUY_UNIT = gc.getInfoTypeForString("HURRY_GOLD_UNITS") #Leoreth
 						HURRY_BUY_BUILDING = gc.getInfoTypeForString("HURRY_GOLD_BUILDINGS") #Leoreth
 						if (CityScreenOpt.isShowWhipAssist() and pHeadSelectedCity.canHurry(HURRY_WHIP, False)):
@@ -3813,6 +3822,8 @@ class CvMainInterface:
 						self.pBarProductionBar.drawTickMarks(screen, pHeadSelectedCity.getProduction(), pHeadSelectedCity.getProductionNeeded(), iFirst, iRate, False)
 
 						HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_BUILDINGS")
+						if pHeadSelectedCity.isProductionUnit():
+							HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_UNITS") # Civ4 Reimagined: Zulu
 						if pHeadSelectedCity.canHurry(HURRY_WHIP, True): # K-Mod, changed from False to True
 							iRate = pHeadSelectedCity.hurryProduction(HURRY_WHIP) / pHeadSelectedCity.hurryPopulation(HURRY_WHIP)
 							self.pBarProductionBar_Whip.drawTickMarks(screen, pHeadSelectedCity.getProduction(), pHeadSelectedCity.getProductionNeeded(), iFirst, iRate, True)

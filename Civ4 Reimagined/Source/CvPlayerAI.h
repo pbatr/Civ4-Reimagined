@@ -42,6 +42,7 @@ public:
 	void updateCacheData(); // K-Mod
 
 	void AI_doTurnPre();
+	void AI_updateBreadbaskets(); // Civ4 Reimagined
 	void AI_doTurnPost();
 	void AI_doTurnUnitsPre();
 	void AI_doTurnUnitsPost();
@@ -91,6 +92,11 @@ public:
 		bool bSeafaring; // special affection for coast cities due to unique building or unit.
 		bool bExpansive; // willing to place cities further apart. (not based on the expansive trait)
 		bool bAllSeeing; // doesn't need vision of a plot to know what's there.
+
+		// Civ4 Reimagined: the value of the first resource of a type. It's the same for all plots, so it's only calculated once.
+		int getBonusValue(const CvPlayerAI& kPlayer, BonusTypes eBonus) const;
+	private:
+		mutable std::vector<int> m_aiBonusValues;
 	};
 	short AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet) const;
 	// K-Mod end
@@ -133,6 +139,7 @@ public:
 	int AI_techValue(TechTypes eTech, int iPathLength, bool bIgnoreCost, bool bAsync, const std::vector<int>& viBonusClassRevealed, const std::vector<int>& viBonusClassUnrevealed, const std::vector<int>& viBonusClassHave) const;
 	int uniquePowerAIEraValueMult(EraTypes eEra) const; // Civ4 Reimagined
 	int uniquePowerAITechValueMult(TechTypes eTech) const; // Civ4 Reimagined
+	int AI_slavePointsValue(int iSlavePoints, CvArea* pArea) const; // Civ4 Reimagined
 	int AI_obsoleteBuildingPenalty(TechTypes eTech, bool bConstCache) const; // K-Mod
 	int AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bEnablesWonder) const; // Rewritten for K-Mod
 	int AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const; // Civ4 Reimagined
@@ -158,9 +165,8 @@ public:
 	int AI_getAttitudeVal(PlayerTypes ePlayer, bool bForced = true) const;
 	static AttitudeTypes AI_getAttitudeFromValue(int iAttitudeVal);
 
-	int AI_calculateStolenCityRadiusPlots(PlayerTypes ePlayer) const;
 	void AI_updateCloseBorderAttitudeCache(); // K-Mod
-	void AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer); // K-Mod
+	void AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer, int iStolenPlots, int iAdjacentLandPlots); // K-Mod
 	int AI_getCloseBordersAttitude(PlayerTypes ePlayer) const;
 
 	int AI_getWarAttitude(PlayerTypes ePlayer) const;
@@ -442,6 +448,8 @@ public:
 	int AI_bestCityUnitAIValue(UnitAITypes eUnitAI, CvCity* pCity, UnitTypes* peBestUnitType = NULL) const;
 
 	int AI_calculateTotalBombard(DomainTypes eDomain) const;
+	int AI_siegeDemand(UnitTypes eSiege) const; // Civ4 Reimagined
+	int AI_expectedCityDefence(CvCity* pCity) const; // Civ4 Reimagined
 
 	void AI_updateBonusValue(BonusTypes eBonus);
 	void AI_updateBonusValue();
