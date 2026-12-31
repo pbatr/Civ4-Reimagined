@@ -297,3 +297,58 @@ TEST(everybody_remembers_who_attacked_a_friend)
 	}
 	CHECK(betrayals > 0 && others > 0);
 }
+
+TEST(slaves_leave_with_slavery)
+{
+	startGame("ERA_MEDIEVAL", 7);
+	playTurns(3);
+	CvPlayerAI& owner = player(0);
+	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
+	const UnitClassTypes slave = type<UnitClassTypes>("UNITCLASS_SLAVE");
+	if (!owner.hasSlavery())
+		owner.changeEnableSlavesCount(1);
+	owner.initSlave(owner.getCapitalCity(), false);
+	owner.initSlave(owner.getCapitalCity(), false);
+	CHECK(owner.getNumSlaveUnits() >= 2);
+	CHECK_EQUAL(owner.getNumSlaveUnits(), owner.getUnitClassCount(slave));
+	const int others = owner.getNumUnits() - owner.getNumSlaveUnits();
+	team(0).setTechBoosted(liberalism, (PlayerTypes)0, false);
+	owner.changeEnableSlavesCount(1); // A second reason to have slaves
+	owner.changeEnableSlavesCount(-1);
+	CHECK(owner.getNumSlaveUnits() >= 2);
+	CHECK(!team(0).isTechBoosted(liberalism));
+	owner.changeEnableSlavesCount(-1);
+	CHECK(!owner.hasSlavery());
+	CHECK_EQUAL(0, owner.getNumSlaveUnits());
+	CHECK_EQUAL(0, owner.getUnitClassCount(slave));
+	CHECK_EQUAL(others, owner.getNumUnits());
+	CHECK(team(0).isTechBoosted(liberalism));
+
+	team(0).setTechBoosted(liberalism, (PlayerTypes)0, false); // Without slaves, nobody becomes free.
+	owner.changeEnableSlavesCount(1);
+	CHECK_EQUAL(GC.getDefineINT("SLAVE_THRESHOLD_START"), owner.getNewSlaveThreshold());
+	owner.changeEnableSlavesCount(-1);
+	CHECK(!team(0).isTechBoosted(liberalism));
+}
+
+TEST(large_nuclear_arsenals_deter)
+{
+	startGame("ERA_MODERN", 3);
+	playTurns(2);
+	connectEverybody();
+	CvCity* capital = player(0).getCapitalCity();
+	const BuildingTypes center = type<BuildingTypes>("BUILDING_NUCLEAR_RESEARCH_CENTER"); // Only its owner counts as a nuclear power.
+	const int cities = team(1).getNumCities(), missiles = team(0).getNumNukeUnits();
+	CHECK_EQUAL(0, missiles);
+	for (int i = 0; i <= cities / 2 + 1; i++)
+	{
+		capital->setNumRealBuilding(center, 0);
+		CHECK_EQUAL(team(0).getPower(true), team(0).getDefensivePower((TeamTypes)1, false));
+		capital->setNumRealBuilding(center, 1);
+		const int units = team(0).getPower(true), alone = team(0).getPower(false);
+		CHECK_EQUAL(units, team(0).getDefensivePower((TeamTypes)1, true));
+		CHECK_EQUAL(units, team(0).getDefensivePower());
+		CHECK_EQUAL(units + (i > cities / 2 ? 5 * alone : 0), team(0).getDefensivePower((TeamTypes)1, false));
+		player(0).initUnit(type<UnitTypes>("UNIT_ICBM"), capital->getX(), capital->getY());
+	}
+}
