@@ -2474,7 +2474,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 			{
 				if (pMissionCity != NULL)
 				{
-					if (!(pMissionCity->isProductionBuilding()))
+					if (!pMissionCity->isProductionBuilding() && !pMissionCity->isProductionProject()) // Civ4 Reimagined: can hurry projects
 					{
 						szBuffer.append(NEWLINE);
 						szBuffer.append(gDLL->getText("TXT_KEY_ACTION_BUILDING_HURRY"));
@@ -2617,7 +2617,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 						{
 							pSelectedUnit = ::getUnit(pSelectedUnitNode->m_data);
 
-							if (pSelectedUnit->canEspionage(pMissionPlot))
+							if (pSelectedUnit->canInfiltrate(pMissionPlot)) // Civ4 Reimagined: Great Spies can't do missions of normal spies.
 							{
 								szTempBuffer.Format(L"%s+%d%c", NEWLINE, pSelectedUnit->getEspionagePoints(pMissionPlot), GC.getCommerceInfo(COMMERCE_ESPIONAGE).getChar());
 								szBuffer.append(szTempBuffer);
