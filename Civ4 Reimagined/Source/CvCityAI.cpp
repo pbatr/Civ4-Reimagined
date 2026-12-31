@@ -13680,7 +13680,7 @@ int CvCityAI::AI_pirateValue()
 	{
 		const CvPlayer& kOther = GET_PLAYER((PlayerTypes)iI);
 
-		if (!kOther.isAlive() || iI == getID() || !kTeam.isHasMet(kOther.getTeam()) || kOther.isBarbarian())
+		if (!kOther.isAlive() || iI == getOwnerINLINE() || !kTeam.isHasMet(kOther.getTeam()) || kOther.isBarbarian())
 			continue;
 
 		if(!kOther.hasCoastalCitiesByWaterArea(pArea))
