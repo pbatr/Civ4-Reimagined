@@ -15132,8 +15132,8 @@ bool CvUnitAI::AI_exploreRange(int iRange)
 	CvPlot* pBestExplorePlot;
 	int iSearchRange;
 	int iPathTurns;
-	int iValue;
-	int iBestValue;
+	__int64 iValue; // Civ4 Reimagined: too large for an int on maps without edges, see iDirectionModifier
+	__int64 iBestValue;
 	int iDX, iDY;
 	int iI;
 
@@ -15219,7 +15219,7 @@ bool CvUnitAI::AI_exploreRange(int iRange)
 										
 										if (!isHuman())
 										{
-											int iDirectionModifier = 100;
+											__int64 iDirectionModifier = 100;
 
 											if (AI_getUnitAIType() == UNITAI_EXPLORE_SEA && iImpassableCount == 0)
 											{

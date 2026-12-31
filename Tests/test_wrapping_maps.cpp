@@ -282,6 +282,54 @@ TEST(who_circles_the_globe_gets_faster_ships)
 	CHECK_EQUAL(shipMoves + 1, ship->baseMoves());
 }
 
+struct ExplorerAccess : CvUnitAI
+{
+	static bool explore(CvUnitAI& unit, int range) { return (unit.*&ExplorerAccess::AI_exploreRange)(range); }
+};
+
+// Half of the ships look for the way around the world in the east, the others in the west. On maps without any edge, it's the same with north and south.
+// The farther they get in this direction and the more they see there, the better.
+TEST(exploring_ships_sail_into_unknown_waters)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_INCA"}, "ERA_ANCIENT", 40, 1, wrapping(true, true));
+	CvMap& map = GC.getMap();
+	for (int i = 0; i < map.numPlots(); i++)
+		map.plotByIndex(i)->setPlotType(PLOT_OCEAN, false, false);
+	map.recalculateAreas();
+	for (int i = 0; i < 2; i++)
+		GC.getGame().incrementElapsedGameTurns();
+	CHECK(GC.getGame().circumnavigationAvailable());
+	std::set<std::pair<int, int>> directions;
+	int unknown = 0;
+	for (int i = 0; i < 80; i++)
+	{
+		CvUnitAI* ship = static_cast<CvUnitAI*>(player(1).initUnit(type<UnitTypes>("UNIT_GALLEON"), i % map.getGridWidth(), 7 * i % map.getGridHeight(), UNITAI_EXPLORE_SEA));
+		CHECK_EQUAL(0, player(1).AI_unitImpassableCount(ship->getUnitType()));
+		const int east = ship->AI_getBirthmark() % 2 == 0 ? 1 : -1, north = (ship->AI_getBirthmark() >> 1) % 2 == 0 ? 1 : -1;
+		const CvPlot* start = ship->plot();
+		map.setRevealedPlots((TeamTypes)1, true);
+		for (int dx = 3; dx <= 8; dx++) // unknown waters in all four directions
+			for (int dy = 3; dy <= 8; dy++)
+				for (int corner = 0; corner < 4; corner++)
+					plotXY(start->getX(), start->getY(), corner % 2 ? dx : -dx, corner / 2 ? dy : -dy)->setRevealed((TeamTypes)1, false, false, NO_TEAM, false);
+		CHECK(ExplorerAccess::explore(*ship, 1));
+		const CvPlot* target = ship->getGroup()->AI_getMissionAIPlot();
+		CHECK(target != NULL);
+		const int dx = dxWrap(target->getX() - start->getX()) * east, dy = dyWrap(target->getY() - start->getY()) * north;
+		CHECK(dx > 0 && dy > 0);
+		directions.insert({east, north});
+		if (east > 0 && north > 0)
+		{
+			CHECK(dx >= 3 && dy >= 3);
+			unknown++;
+		}
+		if (i % 4 == 3) // The direction depends on how many ships are already exploring.
+			player(1).killUnits();
+	}
+	CHECK_EQUAL(4, (int)directions.size());
+	CHECK_EQUAL(20, unknown);
+}
+
 TEST(a_map_with_edges_has_no_globe_to_circle)
 {
 	TestEngine::newGame({"CIVILIZATION_ENGLAND"});
