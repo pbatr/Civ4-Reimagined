@@ -967,6 +967,12 @@ TEST(news_are_only_for_those_who_know_both_sides)
 		data->m_eTrigger = trigger;
 		data->m_ePlayer = (PlayerTypes)0;
 		data->m_eOtherPlayer = (PlayerTypes)1;
+		data->m_iTurn = GC.getGame().getGameTurn();
+		data->m_iCityId = data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+		data->m_iPlotX = data->m_iPlotY = INVALID_PLOT_COORD;
+		data->m_eReligion = NO_RELIGION;
+		data->m_eCorporation = NO_CORPORATION;
+		data->m_eBuilding = NO_BUILDING;
 		data->m_szGlobalText = L"Something happened.";
 		std::vector<std::wstring>& news = TestEngine::userInterface().news;
 		news.clear();

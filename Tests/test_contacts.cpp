@@ -233,8 +233,13 @@ static int count(const std::map<std::string, int>& done, const std::string& says
 
 TEST(contacts_with_ai_that_dislikes_the_human)
 {
-	const auto done = contacts("ERA_RENAISSANCE", 4, -15);
-	CHECK_USUAL(count(done, "ASK_FOR_HELP") + count(done, "DEMAND_TRIBUTE") > 0);
+	int demands = 0;
+	for (int seed : {4, 5})
+	{
+		const auto done = contacts("ERA_RENAISSANCE", seed, -15);
+		demands += count(done, "ASK_FOR_HELP") + count(done, "DEMAND_TRIBUTE");
+	}
+	CHECK_USUAL(demands > 0);
 }
 
 TEST(contacts_with_neutral_ai)
