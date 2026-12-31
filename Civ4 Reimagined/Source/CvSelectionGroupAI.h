@@ -43,7 +43,8 @@ public:
 	//int AI_sumStrength(const CvPlot* pAttackedPlot = NULL, DomainTypes eDomainType = NO_DOMAIN, bool bCheckCanAttack = false, bool bCheckCanMove = false) const;
 	// K-Mod
 	int AI_compareStacks(const CvPlot* pPlot, bool bCheckCanAttack = false) const;
-	int AI_sumStrength(const CvPlot* pAttackedPlot = NULL, DomainTypes eDomainType = NO_DOMAIN, bool bCheckCanAttack = false) const;
+	int AI_sumStrength(const CvPlot* pAttackedPlot = NULL, DomainTypes eDomainType = NO_DOMAIN, bool bCheckCanAttack = false, int iTypicalDefence = 0) const; // Civ4 Reimagined: added iTypicalDefence
+	bool AI_isAttackHopeless(const CvPlot* pPlot) const; // Civ4 Reimagined
 	// K-Mod end
 	void AI_queueGroupAttack(int iX, int iY);
 	inline void AI_cancelGroupAttack() { m_bGroupAttack = false; } // K-Mod (made inline)

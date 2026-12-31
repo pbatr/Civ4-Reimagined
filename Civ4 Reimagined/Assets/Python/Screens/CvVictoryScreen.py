@@ -732,10 +732,10 @@ class CvVictoryScreen:
 		print "%i %i %i" % (iVoteReq, iVoteTotal, iVoteCand)
 		if not bWinner:
 			return -1
-		if (iVoteCand > iVoteReq
+		if (iVoteCand >= iVoteReq
 		and bVictoryVote):
 			return ColorUtil.keyToType("COLOR_RED")
-		if iVoteTotal > iVoteReq:
+		if iVoteTotal >= iVoteReq:
 			return ColorUtil.keyToType("COLOR_GREEN")
 		return -1
 

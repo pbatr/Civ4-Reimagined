@@ -304,6 +304,7 @@ TEST(struggling_centers_do_not_get_more_food)
 	{
 		startGame();
 		CvCity* center = foundCity(5, 1, INFLUENTIAL);
+		center->setPopulation(6);
 		CvCity* breadbasket = foundCity(10, 12);
 		buildRoad(5, 10);
 		makeBreadbasket(breadbasket);
@@ -711,7 +712,8 @@ TEST(the_ai_keeps_productive_cities)
 			{
 				plot->setImprovementType(NO_IMPROVEMENT);
 				GC.getGame().setPlotExtraYield(plot->getX(), plot->getY(), YIELD_PRODUCTION, 10);
-				s.breadbasket->setWorkingPlot(i, true);
+				if (plot->getWorkingCity() == s.breadbasket)
+					s.breadbasket->setWorkingPlot(i, true);
 			}
 	int cost;
 	CHECK(static_cast<CvCityAI*>(s.breadbasket)->AI_potentialSurplusFood(cost) >= 3);

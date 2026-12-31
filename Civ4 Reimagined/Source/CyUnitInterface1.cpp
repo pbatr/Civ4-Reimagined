@@ -55,6 +55,7 @@ void CyUnitPythonInterface1(python::class_<CyUnit>& x)
 		.def("canAirPatrol", &CyUnit::canAirPatrol, "bool (CyPlot* pPlot)")
 		.def("canSeaPatrol", &CyUnit::canSeaPatrol, "bool (CyPlot* pPlot)")
 		.def("canHeal", &CyUnit::canHeal, "bool (CyPlot* pPlot)")
+		.def("healTurns", &CyUnit::healTurns, "int (CyPlot* pPlot) - turns until the unit is healed, a huge number if it doesn't heal here")
 		.def("canSentry", &CyUnit::canSentry, "bool (CyPlot* pPlot)")
 
 		.def("canAirlift", &CyUnit::canAirlift, "bool (CyPlot* pPlot)")
@@ -67,8 +68,8 @@ void CyUnitPythonInterface1(python::class_<CyUnit>& x)
 		.def("canRecon", &CyUnit::canRecon, "bool ()")
 		.def("canReconAt", &CyUnit::canReconAt, "bool (CyPlot* pPlot, int iX, int iY)")
 
-		.def("canRecon", &CyUnit::canParadrop, "bool ()")
-		.def("canReconAt", &CyUnit::canParadropAt, "bool (CyPlot* pPlot, int iX, int iY)")
+		.def("canParadrop", &CyUnit::canParadrop, "bool ()")
+		.def("canParadropAt", &CyUnit::canParadropAt, "bool (CyPlot* pPlot, int iX, int iY)")
 
 		.def("canAirBomb", &CyUnit::canAirBomb, "bool ()")
 		.def("canAirBombAt", &CyUnit::canAirBombAt, "bool (CyPlot* pPlot, int iX, int iY)")

@@ -72,6 +72,7 @@ import BugConfigTracker
 import BugCore
 import BugPath
 import BugUtil
+import CityUtil
 import FontUtil
 import GameUtil
 
@@ -406,8 +407,6 @@ class CvCustomizableDomesticAdvisor:
 		if(self.runtimeInitDone):
 			return
 		
-		self.HURRY_TYPE_POP = gc.getInfoTypeForString("HURRY_POPULATION")
-		self.HURRY_TYPE_GOLD = gc.getInfoTypeForString("HURRY_GOLD")
 		
 		self.angryIcon = u"%c" % CyGame().getSymbolID(FontSymbols.ANGRY_POP_CHAR)
 		self.commerceIcon = u"%c" %(gc.getYieldInfo(YieldTypes.YIELD_COMMERCE).getChar())
@@ -616,6 +615,7 @@ class CvCustomizableDomesticAdvisor:
 				self.COLUMNS_LIST.append((key, 22, "bldg", None, None, 0, self.calculateBuilding, i, "u\"%s\"" % desc))
 
 		# Hurry types
+		hurryTypes = {} # Civ4 Reimagined: units and buildings have different types, but share a column
 		for i in range(gc.getNumHurryInfos()):
 			header = "self.hammerIcon"
 			name = "CAN_HURRY_"
@@ -630,7 +630,11 @@ class CvCustomizableDomesticAdvisor:
 				header += " + self.happyIcon"
 				name += "VOLUNTEERS"
 
-			self.COLUMNS_LIST.append((name, 50, "text", None, None, 0, self.canHurry, i, header))
+			if name in hurryTypes:
+				hurryTypes[name].append(i)
+			else:
+				hurryTypes[name] = [i]
+				self.COLUMNS_LIST.append((name, 50, "text", None, None, 0, self.canHurry, hurryTypes[name], header))
 
 		# Resources ("bonuses") -- presence
 		for i in range(gc.getNumBonusInfos()):
@@ -1461,8 +1465,8 @@ class CvCustomizableDomesticAdvisor:
 
 	def calculateWhipPopulation (self, city, szKey, arg):
 		
-		if (city.canHurry(self.HURRY_TYPE_POP, False)):
-			return unicode(city.hurryPopulation(self.HURRY_TYPE_POP))
+		if (city.canHurry(CityUtil.getHurryType(city, "POPULATION"), False)):
+			return unicode(city.hurryPopulation(CityUtil.getHurryType(city, "POPULATION")))
 		else:
 			return self.objectNotPossible
 
@@ -1476,8 +1480,8 @@ class CvCustomizableDomesticAdvisor:
 
 	def calculateWhipOverflow (self, city, szKey, arg):
 		
-		if (city.canHurry(self.HURRY_TYPE_POP, False)):
-			iOverflow = city.hurryProduction(self.HURRY_TYPE_POP) - city.productionLeft()
+		if (city.canHurry(CityUtil.getHurryType(city, "POPULATION"), False)):
+			iOverflow = city.hurryProduction(CityUtil.getHurryType(city, "POPULATION")) - city.productionLeft()
 			if CityScreenOpt.isWhipAssistOverflowCountCurrentProduction():
 				iOverflow = iOverflow + city.getCurrentProductionDifference(True, False)
 			iMaxOverflow = min(city.getProductionNeeded(), iOverflow)
@@ -1490,15 +1494,15 @@ class CvCustomizableDomesticAdvisor:
 	def calculateWhipAnger (self, city, szKey, arg):
 		
 		iAnger = city.getHurryAngerTimer()
-		if (iAnger > 0 or city.canHurry(self.HURRY_TYPE_POP, False)):
+		if (iAnger > 0 or city.canHurry(CityUtil.getHurryType(city, "POPULATION"), False)):
 			return iAnger
 		else:
 			return self.objectNotPossible
 
 	def calculateHurryGoldCost (self, city, szKey, arg):
 		
-		if (city.canHurry(self.HURRY_TYPE_GOLD, False)):
-			return unicode(city.hurryGold(self.HURRY_TYPE_GOLD))
+		if (city.canHurry(CityUtil.getHurryType(city, "GOLD"), False)):
+			return unicode(city.hurryGold(CityUtil.getHurryType(city, "GOLD")))
 		else:
 			return self.objectNotPossible
 
@@ -1633,10 +1637,10 @@ class CvCustomizableDomesticAdvisor:
 
 	def canHurry (self, city, szKey, arg):
 
-		if city.canHurry(arg, False):
-			return self.objectHave
-		else:
-			return self.objectNotPossible
+		for eHurry in arg:
+			if city.canHurry(eHurry, False):
+				return self.objectHave
+		return self.objectNotPossible
 
 	def canLiberate (self, city, szKey, arg):
 
@@ -1748,6 +1752,20 @@ class CvCustomizableDomesticAdvisor:
 		else:
 			return self.objectNotPossible
 
+	def formatHundredths (self, iValue, szGoodIcon, szBadIcon):
+		"""Civ4 Reimagined: Resources give happiness and health in hundredths"""
+		if (iValue == 0):
+			return u""
+		szIcon = szGoodIcon
+		if (iValue < 0):
+			iValue = -iValue
+			szIcon = szBadIcon
+		if (iValue == 100):
+			return u"%s " % (szIcon)
+		if (iValue % 100 == 0):
+			return u"%d%s " % (iValue / 100, szIcon)
+		return u"%d.%02d%s " % (iValue / 100, iValue % 100, szIcon)
+
 	def calculateBonus (self, city, szKey, arg):
 		
 		# Determine the effects of the given bonus (health, happiness, commerce)
@@ -1755,21 +1773,8 @@ class CvCustomizableDomesticAdvisor:
 			return self.objectNotPossible
 		
 		szEffects = u""
-		iEffect = city.getBonusHappiness(arg)
-		if (iEffect == 1):
-			szEffects += u"%s " % (self.happyIcon)
-		elif (iEffect > 1):
-			szEffects += u"%d%s " % (iEffect, self.happyIcon)
-		elif (iEffect < 0):
-			szEffects += u"%d%s " % (-iEffect, self.unhappyIcon)
-		
-		iEffect = city.getBonusHealth(arg)
-		if (iEffect == 1):
-			szEffects += u"%s " % (self.healthIcon)
-		elif (iEffect > 1):
-			szEffects += u"%d%s " % (iEffect, self.healthIcon)
-		elif (iEffect < 0):
-			szEffects += u"%d%s " % (-iEffect, self.sickIcon)
+		szEffects += self.formatHundredths(city.getBonusHappiness(arg), self.happyIcon, self.unhappyIcon)
+		szEffects += self.formatHundredths(city.getBonusHealth(arg), self.healthIcon, self.sickIcon)
 		
 		for eYieldType in range(YieldTypes.NUM_YIELD_TYPES):
 			iEffect = city.getBonusYieldRateModifier(eYieldType, arg)
@@ -1779,6 +1784,8 @@ class CvCustomizableDomesticAdvisor:
 #				szEffects += u"%d%s " % (iEffect, self.yieldIcons[eYieldType])
 		
 		iNumBonuses = city.getNumBonuses(arg)
+		# Civ4 Reimagined: Corporations get less from resources that are rare in the empire
+		iBonusValue = city.getBonusValueTimes100(1)
 		if (self.bonusCorpYields.has_key(arg)):
 			yields = self.bonusCorpYields[arg]
 			for eYield in range(YieldTypes.NUM_YIELD_TYPES):
@@ -1786,7 +1793,7 @@ class CvCustomizableDomesticAdvisor:
 					iEffect = 0
 					for eCorp, iValue in yields[eYield].iteritems():
 						if (city.isActiveCorporation(eCorp)):
-							iEffect += iValue * iNumBonuses * self.corpMaintPercent / 100
+							iEffect += iValue * iNumBonuses * iBonusValue * self.corpMaintPercent / 10000
 					iEffect = (iEffect + 99) / 100
 					if (iEffect == 1):
 						szEffects += u"%s " % self.yieldIcons[eYield]
@@ -1800,7 +1807,7 @@ class CvCustomizableDomesticAdvisor:
 					iEffect = 0
 					for eCorp, iValue in commerces[eCommerce].iteritems():
 						if (city.isActiveCorporation(eCorp)):
-							iEffect += iValue * iNumBonuses * self.corpMaintPercent / 100
+							iEffect += iValue * iNumBonuses * iBonusValue * self.corpMaintPercent / 10000
 					iEffect = (iEffect + 99) / 100
 					if (iEffect == 1):
 						szEffects += u"%s " % self.commerceIcons[eCommerce]
@@ -2445,7 +2452,7 @@ class CvCustomizableDomesticAdvisor:
 	def updateScreen(self):
 		""" Updates the screen."""
 
-		self.drawContents()
+		self.drawContents(self.currentPage)
 
 		return
 

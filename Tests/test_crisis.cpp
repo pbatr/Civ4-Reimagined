@@ -727,9 +727,9 @@ TEST(starving_cities_shrink_faster_during_a_famine)
 static CvPlayer& newGameWithUnits()
 {
 	newGame();
-	foundCity(1, 5, 5, 5);
-	giveUnits(1, "UNIT_WARRIOR", 60, 5, 5);
-	return player(1);
+	foundCity(0, 5, 5, 5);
+	giveUnits(0, "UNIT_WARRIOR", 60, 5, 5);
+	return player(0); // a human player, because the AI avoids strikes
 }
 
 struct PlayerAccess : CvPlayer
@@ -742,10 +742,10 @@ static int unitsLost(CvPlayer& p, bool strike)
 {
 	const int units = p.getNumUnits();
 	p.setGold(0);
-	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? -1000 : 1000);
+	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? -1000 : 1000);
 	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 1);
 	(p.*&PlayerAccess::doGold)();
-	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? 1000 : -1000);
+	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? 1000 : -1000);
 	CHECK(p.isStrike() == strike);
 	return units - p.getNumUnits();
 }

@@ -1,0 +1,140 @@
+#include "engine/WholeGame.h"
+
+// The game looks for good places for all civilizations, and changes the map around them a little.
+
+static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
+
+struct Access : CvGame
+{
+	static void assign(CvGame& game) { (game.*&Access::assignStartingPlots)(); }
+	static void swap(CvGame& game) { (game.*&Access::assignStartingPlotLocationsWithBias)(); }
+	static void swapForTeams(CvGame& game) { (game.*&Access::normalizeStartingPlotLocations)(); }
+	static int score(CvGame& game, CvPlot* plot, CivilizationTypes civilization) { return (game.*&Access::calculateStartingPlotBiasScore)(plot, civilization); }
+};
+
+static void start(int players, int size, MapKind kind, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules())
+{
+	std::vector<const char*> playable, civilizations;
+	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
+		if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable())
+			playable.push_back(GC.getCivilizationInfo((CivilizationTypes)i).getType());
+	for (int i = 0; i < players; i++)
+		civilizations.push_back(playable[(seed * 7 + i) % playable.size()]);
+	TestEngine::newGame(civilizations, "ERA_ANCIENT", size, seed, rules);
+	createMap(kind);
+}
+
+static void checkPositions(int players, const std::string& when)
+{
+	std::set<CvPlot*> places;
+	for (int i = 0; i < players; i++)
+	{
+		CvPlot* plot = player(i).getStartingPlot();
+		if (!plot)
+			printf("%s: player %d has no starting position\n", when.c_str(), i);
+		CHECK(plot);
+		if (!plot)
+			continue;
+		CHECK(places.insert(plot).second);
+		CHECK(!plot->isWater() && !plot->isPeak());
+		for (int j = 0; j < i; j++)
+			if (CvPlot* other = player(j).getStartingPlot())
+				if (stepDistance(plot->getX(), plot->getY(), other->getX(), other->getY()) <= 2)
+					printf("%s: players %d and %d start next to each other\n", when.c_str(), i, j);
+	}
+}
+
+TEST(everybody_gets_a_place_to_start)
+{
+	for (int seed = 1; seed <= 6; seed++)
+	{
+		const int players = 2 + seed * 2;
+		TestEngine::GameRules rules;
+		rules.wrapsX = seed % 2 == 0;
+		start(players, 28 + 4 * seed, seed % 3 ? ONE_CONTINENT : ISLANDS, seed, rules);
+		const std::string when = "game " + std::to_string(seed);
+		Access::assign(GC.getGame());
+		checkPositions(players, when);
+		GC.getGame().setInitialItems();
+		checkPositions(players, when + " after changing the map");
+		for (int i = 0; i < players; i++)
+			CHECK(player(i).getNumUnits() > 0);
+		GC.getGame().setAIAutoPlay(1000);
+		playTurns(3);
+		for (int i = 0; i < players; i++)
+			CHECK_EQUAL(1, player(i).getNumCities());
+	}
+}
+
+// Civilizations swap their places when both together like the new ones better.
+TEST(civilizations_get_the_landscape_they_like)
+{
+	int improved = 0;
+	for (int seed = 1; seed <= 5; seed++)
+	{
+		const int players = 10;
+		start(players, 48, ONE_CONTINENT, seed);
+		CvGame& game = GC.getGame();
+		Access::assign(game);
+		std::multiset<CvPlot*> before, after;
+		int scoreBefore = 0, scoreAfter = 0;
+		for (int i = 0; i < players; i++)
+		{
+			before.insert(player(i).getStartingPlot());
+			scoreBefore += Access::score(game, player(i).getStartingPlot(), player(i).getCivilizationType());
+		}
+		Access::swap(game);
+		for (int i = 0; i < players; i++)
+		{
+			after.insert(player(i).getStartingPlot());
+			scoreAfter += Access::score(game, player(i).getStartingPlot(), player(i).getCivilizationType());
+		}
+		CHECK(before == after); // the same places, in another order
+		checkPositions(players, "after swapping");
+		CHECK(scoreAfter >= scoreBefore);
+		improved += scoreAfter > scoreBefore;
+	}
+	CHECK(improved > 0);
+}
+
+static int distanceInTeams(int players)
+{
+	int sum = 0;
+	for (int i = 0; i < players; i++)
+		for (int j = 0; j < i; j++)
+			if (player(i).getTeam() == player(j).getTeam())
+				sum += GC.getMap().calculatePathDistance(player(i).getStartingPlot(), player(j).getStartingPlot());
+	return sum;
+}
+
+TEST(members_of_a_team_start_near_each_other)
+{
+	for (int seed = 1; seed <= 3; seed++)
+	{
+		const int players = 8;
+		TestEngine::GameRules rules;
+		rules.playersPerTeam = 2;
+		start(players, 44, ONE_CONTINENT, seed, rules);
+		CvGame& game = GC.getGame();
+		CHECK(game.isTeamGame());
+		CHECK_EQUAL(player(0).getTeam(), player(1).getTeam());
+		Access::assign(game);
+		checkPositions(players, "teams");
+		const int before = distanceInTeams(players);
+		Access::swapForTeams(game);
+		checkPositions(players, "teams after swapping");
+		CHECK(distanceInTeams(players) <= before);
+	}
+}
+
+TEST(the_ai_plays_in_teams)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	startGame("ERA_MEDIEVAL", 4, ONE_CONTINENT, rules);
+	CHECK(GC.getGame().isTeamGame());
+	checkTotals("at the start");
+	playTurns(25);
+	checkTotals("at the end");
+	showExplanations();
+}

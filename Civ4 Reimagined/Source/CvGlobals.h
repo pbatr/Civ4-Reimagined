@@ -710,6 +710,25 @@ public:
 	DllExport void setDefineSTRING( const char * szName, const char * szValue );
 
 	inline int getEXTRA_YIELD() { return m_iEXTRA_YIELD; } // K-Mod (why aren't all these functions inline?)
+	// Civ4 Reimagined
+	inline int getUPKEEP_POPULATION_OFFSET() const { return m_iUPKEEP_POPULATION_OFFSET; }
+	inline int getUPKEEP_CITY_OFFSET() const { return m_iUPKEEP_CITY_OFFSET; }
+	inline int getINITIAL_FREE_OUTSIDE_UNITS() const { return m_iINITIAL_FREE_OUTSIDE_UNITS; }
+	inline int getINITIAL_OUTSIDE_UNIT_GOLD_PERCENT() const { return m_iINITIAL_OUTSIDE_UNIT_GOLD_PERCENT; }
+	inline int getUNIT_PRODUCTION_PERCENT() const { return m_iUNIT_PRODUCTION_PERCENT; }
+	inline int getBASE_CITY_GROWTH_THRESHOLD() const { return m_iBASE_CITY_GROWTH_THRESHOLD; }
+	inline int getCITY_GROWTH_MULTIPLIER() const { return m_iCITY_GROWTH_MULTIPLIER; }
+	inline int getNUM_WARNING_REVOLTS() const { return m_iNUM_WARNING_REVOLTS; }
+	inline int getHURRY_POP_ANGER() const { return m_iHURRY_POP_ANGER; }
+	inline int getCULTURE_PERCENT_ANGER() const { return m_iCULTURE_PERCENT_ANGER; }
+	inline int getRELIGION_PERCENT_ANGER() const { return m_iRELIGION_PERCENT_ANGER; }
+	inline int getMAX_TRADE_ROUTES() const { return m_iMAX_TRADE_ROUTES; }
+	inline int getCOLONY_TRADE_MODIFIER() const { return m_iCOLONY_TRADE_MODIFIER; }
+	inline int getCONNECTION_TO_CAPITAL_TRADE_MODIFIER() const { return m_iCONNECTION_TO_CAPITAL_TRADE_MODIFIER; }
+	inline int getCAPITAL_TRADE_MODIFIER() const { return m_iCAPITAL_TRADE_MODIFIER; }
+	inline int getOVERSEAS_TRADE_MODIFIER() const { return m_iOVERSEAS_TRADE_MODIFIER; }
+	inline int getMINIMUM_NUM_TILES_FOR_CONTINENT() const { return m_iMINIMUM_NUM_TILES_FOR_CONTINENT; }
+	inline int getOWNERSHIP_SCORE_DURATION_THRESHOLD() const { return m_iOWNERSHIP_SCORE_DURATION_THRESHOLD; }
 	int getMOVE_DENOMINATOR();
 	int getNUM_UNIT_PREREQ_OR_BONUSES();
 	int getNUM_BUILDING_PREREQ_OR_BONUSES();
@@ -1159,6 +1178,25 @@ protected:
 	FVariableSystem* m_VarSystem;
 
 	int m_iEXTRA_YIELD; // K-Mod
+	// Civ4 Reimagined
+	int m_iUPKEEP_POPULATION_OFFSET;
+	int m_iUPKEEP_CITY_OFFSET;
+	int m_iINITIAL_FREE_OUTSIDE_UNITS;
+	int m_iINITIAL_OUTSIDE_UNIT_GOLD_PERCENT;
+	int m_iUNIT_PRODUCTION_PERCENT;
+	int m_iBASE_CITY_GROWTH_THRESHOLD;
+	int m_iCITY_GROWTH_MULTIPLIER;
+	int m_iNUM_WARNING_REVOLTS;
+	int m_iHURRY_POP_ANGER;
+	int m_iCULTURE_PERCENT_ANGER;
+	int m_iRELIGION_PERCENT_ANGER;
+	int m_iMAX_TRADE_ROUTES;
+	int m_iCOLONY_TRADE_MODIFIER;
+	int m_iCONNECTION_TO_CAPITAL_TRADE_MODIFIER;
+	int m_iCAPITAL_TRADE_MODIFIER;
+	int m_iOVERSEAS_TRADE_MODIFIER;
+	int m_iMINIMUM_NUM_TILES_FOR_CONTINENT;
+	int m_iOWNERSHIP_SCORE_DURATION_THRESHOLD;
 	int m_iMOVE_DENOMINATOR;
 	int m_iNUM_UNIT_PREREQ_OR_BONUSES;
 	int m_iNUM_BUILDING_PREREQ_OR_BONUSES;
