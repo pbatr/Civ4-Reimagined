@@ -13217,12 +13217,10 @@ void CvCity::alterSpecialistCount(SpecialistTypes eIndex, int iChange)
 			{
 				for (iI = 0; iI < iChange; iI++)
 				{
-					if ((extraPopulation() > 0) || AI_removeWorstCitizen(eIndex))
+					// Civ4 Reimagined: look for a free place first, otherwise somebody loses their job for nothing
+					if (isSpecialistValid(eIndex, 1) && ((extraPopulation() > 0) || AI_removeWorstCitizen(eIndex)))
 					{
-						if (isSpecialistValid(eIndex, 1))
-						{
-							changeSpecialistCount(eIndex, 1);
-						}
+						changeSpecialistCount(eIndex, 1);
 					}
 				}
 			}
