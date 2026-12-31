@@ -6073,7 +6073,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 					if (iLeaderFlavour >= 0)
 						iFlavour += std::min(iLeaderFlavour, kBuilding.getFlavorValue(iI)); // K-Mod
 					else
-						iFlavour -= std::min(-iLeaderFlavour, kBuilding.getFlavorValue(iI));
+						iFlavour -= std::min(-iLeaderFlavour, kBuilding.getFlavorValue(iI)) / 2; // up to -50%. With 0, Sumeria would never build its Ziggurats.
 				}
 				iValue = iValue * (10 + iFlavour) / 10; // K-Mod. (This will give +100% for 10-10 flavour matchups.)
 			}
