@@ -513,6 +513,11 @@
 		<French>[ICON_BULLET]1 Technologie de l'�re actuelle gratuite</French>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_COMMERCE_FORMER_COLONY</Tag>
+		<English>[ICON_BULLET]%D1%%%F2 as a Former Colony</English>
+		<French>[ICON_BULLET]%D1%%%F2 en tant qu'ancienne colonie</French>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_TRADE_ROUTE_MOD_COLONY</Tag>
 		<English>%D1%%: for Colony Trade</English>
 		<French>%D1%%: pour le commerce vers les colonies</French>
@@ -1478,6 +1483,10 @@
 		<English>[ICON_BULLET]%D1_Change%F2_HappOrUnhapp in Cities with a %s3_ImprovementName in City Radius</English>
 	</TEXT>	
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_IMPROVEMENT_PLOT_CULTURE</Tag>
+		<English>[ICON_BULLET]+%d1_Change%F2_Culture per Turn on the Plot of every %s3_ImprovementName</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_HAPPY_FEATURES</Tag>
 		<English>+%d1_Change[ICON_HAPPY]: "The surrounding landscape and structures make us happy!"</English>
 	</TEXT>
@@ -1584,5 +1593,13 @@
 		<Tag>TXT_KEY_MISC_CIVIC_CHANGE_REQUIREMENTS</Tag>
 		<English> (Check gold cost and ideology restrictions)</English>
 		<French> (Vérifiez le coût en or et les restrictions d'idéologie)</French>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_ACTION_CORPORATION_NEEDS_COAST</Tag>
+		<English>%s1_corporation can only spread to coastal cities</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_UNIT_REQUIRES_OBSOLETE_BUILDING</Tag>
+		<English>[COLOR_WARNING_TEXT]Requires [LINK=literal]%s1_building[\LINK], which is obsolete[COLOR_REVERT]</English>
 	</TEXT>
 </Civ4GameText>

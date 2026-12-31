@@ -41,7 +41,7 @@ PopupReturn::PopupReturn(const PopupReturn &popupReturn)
 
 	for (iI = 0; iI < popupReturn.getSpinBoxSize(); iI++)
 	{
-		CvPopup_SetAtGrow(m_aiSpinBoxID, iI, popupReturn.getSpinnerWidgetValue( iI ));
+		CvPopup_SetAtGrow(m_aiSpinBoxID, iI, popupReturn.getCurrentSpinBoxValue( iI ));
 	}
 
 	for (iI = 0; iI < popupReturn.getButtonSize(); iI++)
@@ -87,7 +87,7 @@ PopupReturn &PopupReturn::operator=(const PopupReturn &source)
 
 	for (iI = 0; iI < source.getSpinBoxSize(); iI++)
 	{
-		CvPopup_SetAtGrow(m_aiSpinBoxID, iI, source.getSpinnerWidgetValue( iI ));
+		CvPopup_SetAtGrow(m_aiSpinBoxID, iI, source.getCurrentSpinBoxValue( iI ));
 	}
 
 	for (iI = 0; iI < source.getButtonSize(); iI++)

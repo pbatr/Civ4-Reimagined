@@ -3,15 +3,30 @@
 	<RouteInfos>
 		<RouteInfo>
 			<Type>ROUTE_ROAD</Type>
+			<iValue>1</iValue>
 			<iAdvancedStartCost>12</iAdvancedStartCost>
 			<iMovement>30</iMovement>
 			<iFlatMovement>30</iFlatMovement>
+			<BonusType>NONE</BonusType>
+			<PrereqOrBonuses/>
+			<TechMovementChanges>
+				<TechMovementChange>
+					<PrereqTech>TECH_ENGINEERING</PrereqTech>
+					<iMovementChange>-10</iMovementChange>
+				</TechMovementChange>
+			</TechMovementChanges>
 		</RouteInfo>
 		<RouteInfo>
 			<Type>ROUTE_RAILROAD</Type>
-			<iAdvancedStartCost>60</iAdvancedStartCost>
-			<iMovement>6</iMovement>
+			<iValue>2</iValue>
+			<iAdvancedStartCost>18</iAdvancedStartCost>
+			<iMovement>20</iMovement>
 			<iFlatMovement>6</iFlatMovement>
+			<BonusType>NONE</BonusType>
+			<PrereqOrBonuses>
+				<PrereqOrBonus>BONUS_COAL</PrereqOrBonus>
+				<PrereqOrBonus>BONUS_OIL</PrereqOrBonus>
+			</PrereqOrBonuses>
 		</RouteInfo>
 	</RouteInfos>
 </Civ4RouteInfos>

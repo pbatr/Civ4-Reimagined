@@ -133,6 +133,7 @@ public:
 	int AI_countNumImprovableBonuses( bool bIncludeNeutral, TechTypes eExtraTech = NO_TECH, bool bLand = true, bool bWater = false ); // BBAI
 
 	int AI_playerCloseness(PlayerTypes eIndex, int iMaxDistance);
+	void AI_cachePlayerCloseness(int iMaxDistance);
 	int AI_highestTeamCloseness(TeamTypes eTeam); // K-Mod
 	bool AI_isFrontlineCity() const; // K-Mod
 	int AI_cityThreat(bool bDangerPercent = false);
@@ -244,7 +245,7 @@ protected:
 	//int AI_buildingSpecialYieldChangeValue(BuildingTypes kBuilding, YieldTypes eYield) const;
 	int AI_buildingSeaYieldChangeWeight(BuildingTypes eBuilding, bool bGrowing = true) const; // K-Mod
 
-	void AI_cachePlayerCloseness(int iMaxDistance);
+	int AI_calculatePlayerCloseness(PlayerTypes ePlayer, int iMaxDistance) const; // Civ4 Reimagined
 	void AI_updateWorkersNeededHere();
 
 	// Civ4 Reimagined

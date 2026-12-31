@@ -43,6 +43,7 @@ struct DllExport CombatDetails					// Exposed to Python
 	int iTerrainDefenseModifier;
 	int iHomeAreaOwnBordersModifier; // Civ4 Reimagined
 	int iAgainstInjuredModifier; // Civ4 Reimagined
+	int iRangedCombatModifier; // Civ4 Reimagined
 	int iCityAttackModifier;
 	int iDomainDefenseModifier;
 	int iCityBarbarianDefenseModifier;

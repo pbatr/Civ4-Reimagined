@@ -3211,7 +3211,7 @@ class CvMainInterface:
 					screen.setBarPercentage( szResearchBar, InfoBarTypes.INFOBAR_STORED, float(researchProgress + overflowResearch) / researchCost )
 
 					# Civ4 Reimagined
-					if ( gc.getTeam(gc.getPlayer(ePlayer).getTeam()).isTechBoostable(gc.getPlayer(ePlayer).getCurrentResearch())):
+					if ( researchCost > researchProgress + researchRate + overflowResearch and gc.getTeam(gc.getPlayer(ePlayer).getTeam()).isTechBoostable(gc.getPlayer(ePlayer).getCurrentResearch())):
 						# TODO: Adapt to Sumer UP
 						screen.setBarPercentage( szResearchBar, InfoBarTypes.INFOBAR_RATE_EXTRA, float(researchCost * 0.4) / (researchCost - researchProgress - researchRate - overflowResearch ) )
 					else:
@@ -3706,6 +3706,8 @@ class CvMainInterface:
 # BUG - Whip Assist - start
 					else:
 						HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_BUILDINGS")
+						if pHeadSelectedCity.isProductionUnit():
+							HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_UNITS") # Civ4 Reimagined: Zulu
 						HURRY_BUY_UNIT = gc.getInfoTypeForString("HURRY_GOLD_UNITS") #Leoreth
 						HURRY_BUY_BUILDING = gc.getInfoTypeForString("HURRY_GOLD_BUILDINGS") #Leoreth
 						if (CityScreenOpt.isShowWhipAssist() and pHeadSelectedCity.canHurry(HURRY_WHIP, False)):
@@ -3813,6 +3815,8 @@ class CvMainInterface:
 						self.pBarProductionBar.drawTickMarks(screen, pHeadSelectedCity.getProduction(), pHeadSelectedCity.getProductionNeeded(), iFirst, iRate, False)
 
 						HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_BUILDINGS")
+						if pHeadSelectedCity.isProductionUnit():
+							HURRY_WHIP = gc.getInfoTypeForString("HURRY_POPULATION_UNITS") # Civ4 Reimagined: Zulu
 						if pHeadSelectedCity.canHurry(HURRY_WHIP, True): # K-Mod, changed from False to True
 							iRate = pHeadSelectedCity.hurryProduction(HURRY_WHIP) / pHeadSelectedCity.hurryPopulation(HURRY_WHIP)
 							self.pBarProductionBar_Whip.drawTickMarks(screen, pHeadSelectedCity.getProduction(), pHeadSelectedCity.getProductionNeeded(), iFirst, iRate, True)
