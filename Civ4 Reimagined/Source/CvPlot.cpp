@@ -6616,6 +6616,12 @@ void CvPlot::updateWorkingCity()
 			}
 		}
 	}
+	else if (pBestCity == NULL)
+	{
+		// Civ4 Reimagined: The old city may be deleted already. If we kept its ID, a colony that takes over the slot of the dead player
+		// would get this plot for a city that is far away.
+		m_workingCity.reset();
+	}
 }
 
 
