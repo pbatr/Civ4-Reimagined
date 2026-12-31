@@ -93,7 +93,7 @@ def showHallOfFame(argsList):
 	hallOfFameScreen.interfaceScreen(argsList[0])
 
 civicScreen = CvCivicsScreen.CvCivicsScreen()
-def showCivicsScreen():
+def showCivicsScreen(argsList=None): # Civ4 Reimagined: the DLL opens it with arguments
 	if (-1 != CyGame().getActivePlayer()):
 		civicScreen.interfaceScreen()
 

@@ -240,6 +240,20 @@ private:
 	ReligionTypes m_eSlotReligion;
 }; 
 
+// Civ4 Reimagined
+class CvNetCrisisReward : public CvMessageData
+{
+public:
+	CvNetCrisisReward(PlayerTypes ePlayer = NO_PLAYER, int iReward = -1);
+	DllExport virtual void Debug(char* szAddendum);
+	DllExport virtual void Execute();
+	DllExport virtual void PutInBuffer(FDataStreamBase* pStream);
+	DllExport virtual void SetFromBuffer(FDataStreamBase* pStream);
+private:
+	PlayerTypes m_ePlayer;
+	int m_iReward;
+};
+
 class CvNetLaunchSpaceship : public CvMessageData
 {
 public:

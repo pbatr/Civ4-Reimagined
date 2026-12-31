@@ -318,6 +318,7 @@ public:
 	int calculateCivicChangeGold(int iPercent) const;
 	IdeologyTypes computeIdeologyFromCivics(CivicTypes* paeCivics) const;
 	bool canAdoptIdeology(IdeologyTypes eNewIdeology) const;
+	int getMinTurnsBetweenChanges(const char* szDefine) const; // Civ4 Reimagined
 	DllExport int getReligionAnarchyLength() const;	// Exposed to Python
 
 	DllExport int unitsRequiredForGoldenAge() const;	// Exposed to Python
@@ -920,6 +921,7 @@ public:
 	void setLastStateReligion(ReligionTypes eNewValue);	// Exposed to Python
 	PlayerTypes getParent() const;
 	void setParent(PlayerTypes eParent);
+	int getFormerColonyCommerceModifier() const; // Civ4 Reimagined
 
 	DllExport TeamTypes getTeam() const;	// Exposed to Python	
 	void setTeam(TeamTypes eTeam);	
@@ -1589,6 +1591,7 @@ public:
 	bool isIgnoreForeignTradeBan() const; // Civ4 Reimagined
 	void setIsIgnoreForeignTradeBan(bool bNewValue); // Civ4 Reimagined
 	bool isAlwaysReceiveGreatPeopleLateTechs() const; // Civ4 Reimagined
+	bool isAlwaysReceiveTechFreeUnit(TechTypes eTech) const; // Civ4 Reimagined
 	void setIsAlwaysReceiveGreatPeopleLateTechs(bool bNewValue); // Civ4 Reimagined
 	bool isCanGoldenAgeWithSamePeople() const; // Civ4 Reimagined
 	void setIsCanGoldenAgeWithSamePeople(bool bNewValue); // Civ4 Reimagined
@@ -1617,6 +1620,16 @@ public:
 	int getCrisisTurns() const;
 	void changeCrisisTurns(int iChange);
 	void resetCrisisTurns();
+	void endCrisis(CrisisTypes eCrisis);
+	bool isChoosingCrisisReward() const;
+	bool canChooseCrisisReward(int iReward) const;
+	void chooseCrisisReward(int iReward, bool bDuringDoTurn = false);
+	int getCrisisRewardGold(int iReward) const;
+	int getCrisisRewardResearch(int iReward) const;
+	int getCrisisRewardUnits(int iReward) const;
+	int getCrisisRewardInstability(int iReward) const;
+	bool hasFreeCivicChange() const;
+	void setHasFreeCivicChange(bool bNewValue);
 	int getCrisisCount() const;
 	void changeCrisisCount(int iChange);
 	bool isCivilWarCrisis() const;
@@ -1763,6 +1776,7 @@ protected:
 	int m_iNumNukeUnits;
 	int m_iNumOutsideUnits;
 	int m_iFreeWorkers; // Civ4 Reimagined
+	bool m_bComparingCivics; // Civ4 Reimagined: The AI applies civics for a moment to compare them. Not saved.
 	int m_iBaseFreeUnits;
 	int m_iBaseFreeMilitaryUnits;
 	int m_iFreeUnitsPopulationPercent;
@@ -1932,6 +1946,8 @@ protected:
 	int m_iTechBulbModifier; // Civ4 Reimagined
 	int m_iCrisisTurns; // Civ4 Reimagined
 	int m_iCrisisCount; // Civ4 Reimagined
+	CrisisTypes m_eCrisisToReward; // Civ4 Reimagined: The player still has to choose a reward for this crisis
+	bool m_bFreeCivicChange; // Civ4 Reimagined
 	int m_iInstabilityProgress; // Civ4 Reimagined
 	int m_iPoliticalInstabilityProgress; // Civ4 Reimagined
 	int m_iEconomicInstabilityProgress; // Civ4 Reimagined

@@ -114,7 +114,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CONCEPT_INSTABILITY_PEDIA</Tag>
-		<English>[H1]Instability System[\H1][PARAGRAPH:2][BOLD]Overview[\BOLD][PARAGRAPH:2]The Instability System in Civ4 Reimagined represents the internal challenges that civilizations face as they grow and develop. High instability can lead to three types of crises: Political, Economic, and Health. Each type accumulates independently and can trigger devastating consequences if left unchecked.[PARAGRAPH:1]Political instability represents civil unrest, government corruption, and institutional failures. Economic instability represents financial crises, market failures, and economic mismanagement. Health instability represents public health crises, famines, and disease outbreaks.[PARAGRAPH:1]Different ideologies face unique instability challenges. Authoritarian regimes (Conservatism and Fascism) suffer political instability from technological progress. Liberal democracies are vulnerable to economic stagnation. Communist regimes are vulnerable to food shortages.[PARAGRAPH:1][H2]Political instability sources:[\H2][NEWLINE]. Technology advances (authoritarian regimes only)[NEWLINE]. Angry population[NEWLINE]. Using Slavery[NEWLINE]. Foreign religion spread[NEWLINE]. Barbarian units in empire[NEWLINE]. Cultural conflicts[NEWLINE]. Colonial unrest[NEWLINE]. Losing capital[NEWLINE]. Losing ideological influence by changing Civics[PARAGRAPH:1][H2]Economic instability sources:[\H2][NEWLINE]. Economic stagnation (liberalism only)[NEWLINE]. Negative income[NEWLINE]. Rapid economic growth[NEWLINE]. Currency devaluation: When gold reserves are low relative to economic activity[NEWLINE]. City blockades[NEWLINE]. Foreign corporation spread[NEWLINE]. Negative treasury[PARAGRAPH:1][H2]Health instability sources:[\H2][NEWLINE]. Food shortages (communism only)[NEWLINE]. Founding or conquering a city[NEWLINE]. Population growth[NEWLINE]. Unhealthy population[NEWLINE]. Pillaged improvements</English>
+		<English>[H1]Instability System[\H1][PARAGRAPH:2][BOLD]Overview[\BOLD][PARAGRAPH:2]The Instability System in Civ4 Reimagined represents the internal challenges that civilizations face as they grow and develop. High instability can lead to three types of crises: Political, Economic, and Health. Each type accumulates independently and can trigger devastating consequences if left unchecked.[PARAGRAPH:1]Political instability represents civil unrest, government corruption, and institutional failures. Economic instability represents financial crises, market failures, and economic mismanagement. Health instability represents public health crises, famines, and disease outbreaks.[PARAGRAPH:1]Different ideologies face unique instability challenges. Authoritarian regimes (Conservatism and Fascism) suffer political instability from technological progress. Liberal democracies are vulnerable to economic stagnation. Communist regimes are vulnerable to food shortages.[PARAGRAPH:1][H2]Political instability sources:[\H2][NEWLINE]. Technology advances (authoritarian regimes only)[NEWLINE]. Angry population[NEWLINE]. Using Slavery[NEWLINE]. Foreign religion spread[NEWLINE]. Barbarian units in empire[NEWLINE]. Cultural conflicts[NEWLINE]. Colonial unrest[NEWLINE]. Losing capital[NEWLINE]. Losing ideological influence by changing Civics[NEWLINE]. Ending a crisis with an Iron Fist[PARAGRAPH:1][H2]Economic instability sources:[\H2][NEWLINE]. Economic stagnation (liberalism only)[NEWLINE]. Negative income[NEWLINE]. Rapid economic growth[NEWLINE]. Currency devaluation: When gold reserves are low relative to economic activity[NEWLINE]. City blockades[NEWLINE]. Foreign corporation spread[NEWLINE]. Negative treasury[PARAGRAPH:1][H2]Health instability sources:[\H2][NEWLINE]. Food shortages (communism only)[NEWLINE]. Founding or conquering a city[NEWLINE]. Population growth[NEWLINE]. Unhealthy population[NEWLINE]. Pillaged improvements[PARAGRAPH:1][H2]After a crisis[\H2][NEWLINE]At the end of a crisis you choose how your empire recovers:[NEWLINE]. National Revival starts a Golden Age.[NEWLINE]. Reform gives research and lets you change any number of Civics once at no cost. This is the only way to switch to another Ideology by changing Civics.[NEWLINE]. Iron Fist gives gold and units, but causes political instability.[PARAGRAPH:1]Instability does not grow during a crisis or a Golden Age.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CRISIS_POLITICAL_HEADER</Tag>
@@ -139,5 +139,65 @@
 	<TEXT>
 		<Tag>TXT_KEY_CRISIS_HEALTH_BODY</Tag>
 		<English>Your empire is suffering from a catastrophic famine! Food production has completely collapsed, and the population is starving to death. The health infrastructure has failed, and disease is spreading rapidly through the malnourished population. The very survival of your nation is at stake.[NEWLINE][NEWLINE]Yet throughout history, the most devastating health crises have often triggered the most profound societal transformations. When death becomes commonplace, old social hierarchies crumble, labor becomes scarce and valuable, and people demand fundamental changes in how society is organized. This crisis can become the catalyst for building a more just, inclusive, and resilient society.[NEWLINE][NEWLINE]Effects:[NEWLINE]• Food production reduced by 1 from all tiles[NEWLINE]• 150% increase in unhealthy population[NEWLINE]• Units may desert due to lack of food and pay (roughly 7% chance per turn)[NEWLINE]• Cities may lose multiple population from starvation[NEWLINE]• Resource distribution is much less efficient</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HEADER</Tag>
+		<English>The crisis is over!</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_BODY</Tag>
+		<English>The worst is behind us, but nothing will be as it was before. How shall our empire recover?</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_NATIONAL_REVIVAL</Tag>
+		<English>National Revival</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_NATIONAL_REVIVAL_STRATEGY</Tag>
+		<English>The people are tired of chaos and long for order. Peace returns, and with it prosperity.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_REFORM</Tag>
+		<English>Reform</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_REFORM_STRATEGY</Tag>
+		<English>The old institutions have failed. We build new ones from the ground up.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_IRON_FIST</Tag>
+		<English>Iron Fist</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_IRON_FIST_STRATEGY</Tag>
+		<English>We seize the property of those who failed us and arm the loyal. The people will not forget it.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HELP_GOLDEN_AGE</Tag>
+		<English>Golden Age for %d1 turns</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HELP_FREE_CIVIC_CHANGE</Tag>
+		<English>Change any number of Civics once at no cost, even to a new Ideology</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HELP_GOLD</Tag>
+		<English>+%d1[ICON_GOLD]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HELP_RESEARCH</Tag>
+		<English>+%d1[ICON_RESEARCH] for the current technology</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HELP_UNITS</Tag>
+		<English>%d1 free %s2 in the capital</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CRISIS_REWARD_HELP_INSTABILITY</Tag>
+		<English>+%d1 political instability (%d2% of the next crisis)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_FREE_CIVIC_CHANGE</Tag>
+		<English>The time for reform has come! Your next change of Civics is free and can change your Ideology.</English>
 	</TEXT>
 </Civ4GameText> 

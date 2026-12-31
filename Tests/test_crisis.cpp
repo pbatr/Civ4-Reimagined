@@ -474,11 +474,27 @@ TEST(the_kind_of_instability_decides_the_kind_of_crisis)
 TEST(no_crisis_starts_during_a_golden_age)
 {
 	newGame();
-	player(0).changeGoldenAgeTurns(5);
 	player(0).changePoliticalInstabilityProgress(1000, "test");
+	player(0).changeGoldenAgeTurns(5);
 	player(0).checkInstabilityProgressThreshold();
 	CHECK(!player(0).isCrisis());
 	CHECK_EQUAL(1000, player(0).getInstabilityProgress());
+}
+
+TEST(instability_does_not_grow_during_a_golden_age)
+{
+	newGame();
+	player(0).changePoliticalInstabilityProgress(10, "test");
+	player(0).changeGoldenAgeTurns(1);
+	player(0).changePoliticalInstabilityProgress(1, "test");
+	player(0).changeEconomicInstabilityProgress(1, "test");
+	player(0).changeHealthInstabilityProgress(1, "test");
+	CHECK_EQUAL(10, player(0).getInstabilityProgress());
+	player(0).changePoliticalInstabilityProgress(-4, "test");
+	CHECK_EQUAL(6, player(0).getInstabilityProgress());
+	player(0).changeGoldenAgeTurns(-1);
+	player(0).changeHealthInstabilityProgress(1, "test");
+	CHECK_EQUAL(7, player(0).getInstabilityProgress());
 }
 
 TEST(the_length_of_a_crisis_depends_on_the_game_speed)
@@ -490,7 +506,7 @@ TEST(the_length_of_a_crisis_depends_on_the_game_speed)
 	CHECK_EQUAL(base * 3, GC.getGame().getCrisisLength());
 }
 
-TEST(a_crisis_ends_with_a_golden_age)
+TEST(a_crisis_ends_with_a_choice)
 {
 	for (int kind = 0; kind < 3; kind++)
 	{
@@ -510,11 +526,12 @@ TEST(a_crisis_ends_with_a_golden_age)
 			CHECK(player(0).isCrisis());
 			CHECK_EQUAL(turn, player(0).getCrisisTurns());
 		}
-		CHECK(!player(0).isGoldenAge());
+		CHECK(!player(0).isChoosingCrisisReward());
 		player(0).doTurn();
 		CHECK(!player(0).isCrisis());
 		CHECK_EQUAL(0, player(0).getCrisisTurns());
-		CHECK(player(0).isGoldenAge());
+		CHECK(player(0).isChoosingCrisisReward());
+		CHECK(!player(0).isGoldenAge());
 		CHECK_EQUAL(health, player(0).getUnhealthyPopulationModifier());
 	}
 }
@@ -727,9 +744,9 @@ TEST(starving_cities_shrink_faster_during_a_famine)
 static CvPlayer& newGameWithUnits()
 {
 	newGame();
-	foundCity(1, 5, 5, 5);
-	giveUnits(1, "UNIT_WARRIOR", 60, 5, 5);
-	return player(1);
+	foundCity(0, 5, 5, 5);
+	giveUnits(0, "UNIT_WARRIOR", 60, 5, 5);
+	return player(0); // a human player, because the AI avoids strikes
 }
 
 struct PlayerAccess : CvPlayer
@@ -742,10 +759,10 @@ static int unitsLost(CvPlayer& p, bool strike)
 {
 	const int units = p.getNumUnits();
 	p.setGold(0);
-	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? -1000 : 1000);
+	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? -1000 : 1000);
 	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 1);
 	(p.*&PlayerAccess::doGold)();
-	p.changeGoldPerTurnByPlayer((PlayerTypes)0, strike ? 1000 : -1000);
+	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? 1000 : -1000);
 	CHECK(p.isStrike() == strike);
 	return units - p.getNumUnits();
 }

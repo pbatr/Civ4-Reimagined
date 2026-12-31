@@ -938,6 +938,12 @@ void CvSelectionGroup::startMission()
 				case MISSION_SKIP:
 					// If the unit has some particular purpose for its 'skip' mission, automatically unload it.
 					// (eg. if a unit in a boat wants to do MISSIONAI_GUARD_CITY; we should unload it here.)
+					// Civ4 Reimagined: Only for the AI. The group of a human can still have a purpose from an AI that played before.
+					if (!AI_isControlled())
+					{
+						pUnitNode = 0;
+						break;
+					}
 					switch (AI_getMissionAIType())
 					{
 					case NO_MISSIONAI:
@@ -4321,6 +4327,10 @@ void CvSelectionGroup::setAutomateType(AutomateTypes eNewValue)
 		// if canceling automation, cancel on cargo as well
 		if (eNewValue == NO_AUTOMATE)
 		{
+			// Civ4 Reimagined: The plans of the automation end with it. Otherwise other automated units would still count on them,
+			// and "skip" could unload the group from its ship.
+			AI_setMissionAI(NO_MISSIONAI, NULL, NULL);
+
 			CvPlot* pPlot = plot();
 			if (pPlot != NULL)
 			{
@@ -4692,7 +4702,22 @@ CvSelectionGroup* CvSelectionGroup::splitGroup(int iSplitSize, CvUnit* pNewHeadU
 		aiNewGroupAIs[i] = x;
 		FAssert(iCarry >= -iGroupSize && iCarry <= iGroupSize);
 	}
-	FAssert(iCarry == 0);
+
+	// Civ4 Reimagined: The limits above can lose units to rounding. Fill the new group up to the size that was asked for,
+	// but still leave a unit of the old AI type to lead the remainder group.
+	int iMissing = iSplitSize;
+	for (int i = 0; i < NUM_UNITAI_TYPES; i++)
+		iMissing -= aiNewGroupAIs[i];
+	for (int i = 0; i < NUM_UNITAI_TYPES && iMissing > 0; i++)
+	{
+		const int iExtra = std::min(iMissing, aiTotalAIs[i] - aiNewGroupAIs[i] - (i == eOldHeadAI ? 1 : 0));
+		if (iExtra > 0)
+		{
+			aiNewGroupAIs[i] += iExtra;
+			iMissing -= iExtra;
+		}
+	}
+	FAssert(iMissing == 0);
 
 	// make the new group for the new head
 	pNewHeadUnit->joinGroup(0);

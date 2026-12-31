@@ -95,6 +95,7 @@ void CvDLLWidgetData::parseHelp(CvWStringBuffer &szBuffer, CvWidgetDataStruct &w
 
 	case WIDGET_MENU_ICON:
 		szBuffer.append(gDLL->getText("TXT_KEY_MAIN_MENU"));
+		break;
 
 	case WIDGET_CONSCRIPT:
 		parseConscriptHelp(widgetDataStruct, szBuffer);
@@ -694,6 +695,7 @@ bool CvDLLWidgetData::executeAction( CvWidgetDataStruct &widgetDataStruct )
 
 	case WIDGET_MENU_ICON:
 		doMenu();
+		break;
 
 	case WIDGET_CONSCRIPT:
 		doConscript();
@@ -1924,7 +1926,7 @@ void CvDLLWidgetData::parseHurryHelp(CvWidgetDataStruct &widgetDataStruct, CvWSt
 		if (iHurryAngerLength > 0)
 		{
 			szBuffer.append(NEWLINE);
-			szBuffer.append(gDLL->getText("TXT_KEY_MISC_ANGER_TURNS", GC.getDefineINT("HURRY_POP_ANGER"), (iHurryAngerLength + pHeadSelectedCity->getHurryAngerTimer())));
+			szBuffer.append(gDLL->getText("TXT_KEY_MISC_ANGER_TURNS", GC.getHURRY_POP_ANGER(), (iHurryAngerLength + pHeadSelectedCity->getHurryAngerTimer())));
 		}
 
 		if (!(pHeadSelectedCity->isProductionUnit()) && !(pHeadSelectedCity->isProductionBuilding()))
@@ -2336,8 +2338,13 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 						}
 					}
 
-					szTempBuffer.Format(L"%s%d %c", NEWLINE, pHeadSelectedUnit->spreadCorporationCost(eCorporation, pMissionCity), GC.getCommerceInfo(COMMERCE_GOLD).getChar());
-					szBuffer.append(szTempBuffer);
+					// Civ4 Reimagined: It's free at the moment.
+					const int iSpreadCost = pHeadSelectedUnit->spreadCorporationCost(eCorporation, pMissionCity);
+					if (iSpreadCost > 0)
+					{
+						szTempBuffer.Format(L"%s%d %c", NEWLINE, iSpreadCost, GC.getCommerceInfo(COMMERCE_GOLD).getChar());
+						szBuffer.append(szTempBuffer);
+					}
 
 					if (!pHeadSelectedUnit->canSpreadCorporation(pMissionPlot, eCorporation))
 					{
@@ -2345,6 +2352,13 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 						{
 							szBuffer.append(NEWLINE);
 							szBuffer.append(gDLL->getText("TXT_KEY_ACTION_CORPORATION_NOT_ACTIVE", GC.getCorporationInfo(eCorporation).getTextKeyWide(), GET_PLAYER(pMissionCity->getOwnerINLINE()).getCivilizationAdjective()));
+						}
+
+						// Civ4 Reimagined
+						if (GC.getCorporationInfo(eCorporation).isCoastal() && !pMissionCity->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+						{
+							szBuffer.append(NEWLINE);
+							szBuffer.append(gDLL->getText("TXT_KEY_ACTION_CORPORATION_NEEDS_COAST", GC.getCorporationInfo(eCorporation).getTextKeyWide()));
 						}
 
 						CorporationTypes eCompetition = NO_CORPORATION;
@@ -2667,35 +2681,16 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 				eRoute = ((RouteTypes)(GC.getBuildInfo(eBuild).getRoute()));
 				eBonus = pMissionPlot->getBonusType(pHeadSelectedUnit->getTeam());
 
+				// Civ4 Reimagined: exactly what changes, including railroads, rivers and removed improvements
+				const PlayerTypes eYieldPlayer = (pMissionPlot->getOwnerINLINE() != NO_PLAYER) ? pMissionPlot->getOwnerINLINE() : pHeadSelectedUnit->getOwnerINLINE();
+
 				for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
 				{
-					iYield = 0;
-
-					if (eImprovement != NO_IMPROVEMENT)
-					{
-						iYield += pMissionPlot->calculateImprovementYieldChange(eImprovement, ((YieldTypes)iI), pHeadSelectedUnit->getOwnerINLINE());
-						if (pMissionPlot->getImprovementType() != NO_IMPROVEMENT)
-						{
-							iYield -= pMissionPlot->calculateImprovementYieldChange(pMissionPlot->getImprovementType(), ((YieldTypes)iI), pHeadSelectedUnit->getOwnerINLINE());
-						}
-					}
-
-					if (NO_FEATURE != pMissionPlot->getFeatureType())
-					{
-						if (GC.getBuildInfo(eBuild).isFeatureRemove(pMissionPlot->getFeatureType()))
-						{
-							iYield -= GC.getFeatureInfo(pMissionPlot->getFeatureType()).getYieldChange(iI);
-
-							if (pMissionPlot->getOwnerINLINE() != NO_PLAYER)
-							{
-								iYield -= GET_PLAYER(pMissionPlot->getOwnerINLINE()).getFeatureExtraYield(pMissionPlot->getFeatureType(), (YieldTypes)iI);
-							}
-						}
-					}
+					iYield = pMissionPlot->calculateYieldWithBuild(eBuild, (YieldTypes)iI, eYieldPlayer, false) - pMissionPlot->calculateYieldWithBuild(NO_BUILD, (YieldTypes)iI, eYieldPlayer, false);
 
 					if (iYield != 0)
 					{
-						szTempBuffer.Format(L", %s%d%c", ((iYield > 0) ? "+" : ""), iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
+						szTempBuffer.Format(L", %s%d%c", ((iYield > 0) ? L"+" : L""), iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
 						szBuffer.append(szTempBuffer);
 					}
 				}
@@ -4928,31 +4923,32 @@ void CvDLLWidgetData::parseBonusRatioHelp(CvWidgetDataStruct &widgetDataStruct, 
 		
 		int iBaseRatio = iTechValue / iTotalPopulation;
 		int iBonusValueModifier = GET_PLAYER(pHeadSelectedCity->getOwnerINLINE()).getBonusValueModifier();
-		if (iBonusValueModifier != 0)
+		// The ideology counts even without a bonus from civics or traits.
+		const IdeologyTypes eIdeology = GET_PLAYER(pHeadSelectedCity->getOwnerINLINE()).getIdeology();
+		const int iIdeologyBonusModifier = GC.getGameINLINE().getIdeologyCount(eIdeology) * GET_PLAYER(pHeadSelectedCity->getOwnerINLINE()).getBonusRatioModifierPerIdeologyCiv(eIdeology);
+
+		if (iBonusValueModifier != 0 || iIdeologyBonusModifier != 0)
 		{
 			szBuffer.append(L"\n-----------------------\n");
 			CvWString szBaseRatioString = CvWString::format(L"%d.%02d", iBaseRatio/100, iBaseRatio%100);
 			szBuffer.append(gDLL->getText("TXT_KEY_MISC_BONUS_RATIO_BASE_RATIO", szBaseRatioString.GetCString()));
-			szBuffer.append(NEWLINE);
 			if (iBonusValueModifier > 0)
 			{
+				szBuffer.append(NEWLINE);
 				szBuffer.append(gDLL->getText("TXT_KEY_MISC_BONUS_RATIO_MULTIPLIER_POSITIVE", iBonusValueModifier));
 			}
-			else
+			else if (iBonusValueModifier < 0)
 			{
+				szBuffer.append(NEWLINE);
 				szBuffer.append(gDLL->getText("TXT_KEY_MISC_BONUS_RATIO_MULTIPLIER_NEGATIVE", iBonusValueModifier));
 			}
-			
-			const IdeologyTypes eIdeology = GET_PLAYER(pHeadSelectedCity->getOwnerINLINE()).getIdeology();
-			const int iIdeologyBonusModifier = GC.getGameINLINE().getIdeologyCount(eIdeology) * GET_PLAYER(pHeadSelectedCity->getOwnerINLINE()).getBonusRatioModifierPerIdeologyCiv(eIdeology);
-
 			if (iIdeologyBonusModifier != 0)
 			{
 				szBuffer.append(NEWLINE);
 				szBuffer.append(gDLL->getText("TXT_KEY_MISC_BONUS_RATIO_IDEOLOGY_MODIFIER", iIdeologyBonusModifier));
 			}
 		}
-		
+
 		szBuffer.append(L"\n-----------------------\n");
 		const int iBonusRatioModifer = GET_PLAYER(pHeadSelectedCity->getOwnerINLINE()).calculateBonusRatioModifier();
 		int iTotalRatio = iBaseRatio * (100 + iBonusRatioModifer);

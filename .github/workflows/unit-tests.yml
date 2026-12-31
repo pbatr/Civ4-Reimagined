@@ -2,6 +2,7 @@ name: Unit tests
 
 on:
   push:
+    branches: [master]  # Pull requests have their own run below
     paths:
       - 'Civ4 Reimagined/Source/**'
       - 'Civ4 Reimagined/Assets/xml/**'
@@ -21,8 +22,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - name: Build and run the tests
-        run: python3 Tests/run_tests.py --sanitize
+        run: python3 Tests/run_tests.py --sanitize --part=${{ matrix.part }}/4

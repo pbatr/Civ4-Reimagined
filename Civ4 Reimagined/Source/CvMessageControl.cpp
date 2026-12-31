@@ -110,6 +110,12 @@ void CvMessageControl::sendFoundReligion(PlayerTypes ePlayer, ReligionTypes eRel
 	gDLL->sendMessageData(new CvNetFoundReligion(ePlayer, eReligion, eSlotReligion));
 }
 
+// Civ4 Reimagined
+void CvMessageControl::sendCrisisReward(PlayerTypes ePlayer, int iReward)
+{
+	gDLL->sendMessageData(new CvNetCrisisReward(ePlayer, iReward));
+}
+
 void CvMessageControl::sendLaunch(PlayerTypes ePlayer, VictoryTypes eVictory)
 {
 	gDLL->sendMessageData(new CvNetLaunchSpaceship(ePlayer, eVictory));

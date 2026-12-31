@@ -6883,4 +6883,54 @@ protected:
 	std::string m_szLoading;
 	std::string m_szLoadingSlideshow;
 };
+
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+//
+//  class : CvCrisisRewardInfo
+//
+//  DESC:   Crisis reward information
+//
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+class CvCrisisRewardInfo : public CvHotkeyInfo
+{
+	//---------------------------------------PUBLIC INTERFACE----------------------------------------
+public:
+
+	DllExport CvCrisisRewardInfo();
+	DllExport virtual ~CvCrisisRewardInfo();
+
+	DllExport virtual void reset();
+
+	DllExport int getDuration() const;								// Exposed to Python
+	DllExport void setDuration(int i);			
+	bool isGoldenAge() const;											// Exposed to Python
+	bool isFreeCivicChange() const;										// Exposed to Python
+	int getGoldPerPopulation() const;									// Exposed to Python
+	int getResearchPerPopulation() const;								// Exposed to Python
+	int getCitiesPerUnit() const;										// Exposed to Python
+	int getInstabilityPercent() const;									// Exposed to Python
+	bool isAvailableAfter(CrisisTypes eCrisis) const;
+
+	DllExport const TCHAR* getCrisisType() const;						// Exposed to Python
+	DllExport void setCrisisType(const TCHAR* szVal);	
+	DllExport const TCHAR* getRewardType() const;						// Exposed to Python
+	DllExport void setRewardType(const TCHAR* szVal);			
+
+	DllExport bool read(CvXMLLoadUtility* pXML);
+
+	//---------------------------------------PROTECTED MEMBER VARIABLES---------------------------------
+protected:
+
+	int m_iDuration;					
+	bool m_bGoldenAge;
+	bool m_bFreeCivicChange;
+	int m_iGoldPerPopulation;
+	int m_iResearchPerPopulation;
+	int m_iCitiesPerUnit;
+	int m_iInstabilityPercent;
+
+	CvString m_szCrisisType;
+	CvString m_szRewardType;
+};
+
 #endif

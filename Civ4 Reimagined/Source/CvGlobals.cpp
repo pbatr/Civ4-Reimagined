@@ -142,6 +142,24 @@ m_aeTurnRightDirection(NULL),
 m_Profiler(NULL),
 m_VarSystem(NULL),
 m_iEXTRA_YIELD(0), // K-Mod
+m_iUPKEEP_POPULATION_OFFSET(0),
+m_iUPKEEP_CITY_OFFSET(0),
+m_iINITIAL_FREE_OUTSIDE_UNITS(0),
+m_iINITIAL_OUTSIDE_UNIT_GOLD_PERCENT(0),
+m_iUNIT_PRODUCTION_PERCENT(0),
+m_iBASE_CITY_GROWTH_THRESHOLD(0),
+m_iCITY_GROWTH_MULTIPLIER(0),
+m_iNUM_WARNING_REVOLTS(0),
+m_iHURRY_POP_ANGER(0),
+m_iCULTURE_PERCENT_ANGER(0),
+m_iRELIGION_PERCENT_ANGER(0),
+m_iMAX_TRADE_ROUTES(0),
+m_iCOLONY_TRADE_MODIFIER(0),
+m_iCONNECTION_TO_CAPITAL_TRADE_MODIFIER(0),
+m_iCAPITAL_TRADE_MODIFIER(0),
+m_iOVERSEAS_TRADE_MODIFIER(0),
+m_iMINIMUM_NUM_TILES_FOR_CONTINENT(0),
+m_iOWNERSHIP_SCORE_DURATION_THRESHOLD(0),
 m_iMOVE_DENOMINATOR(0),
 m_iNUM_UNIT_PREREQ_OR_BONUSES(0),
 m_iNUM_BUILDING_PREREQ_OR_BONUSES(0),
@@ -2183,6 +2201,23 @@ CvCorporationInfo& CvGlobals::getCorporationInfo(CorporationTypes eCorporationNu
 	return *(m_paCorporationInfo[eCorporationNum]);
 }
 
+int CvGlobals::getNumCrisisRewardInfos()
+{
+	return (int)m_paCrisisRewardInfo.size();
+}
+
+std::vector<CvCrisisRewardInfo*>& CvGlobals::getCrisisRewardInfo()	// For Moose - XML Load Util, CvInfos
+{
+	return m_paCrisisRewardInfo;
+}
+
+CvCrisisRewardInfo& CvGlobals::getCrisisRewardInfo(int iIndex)
+{
+	FAssert(iIndex > -1);
+	FAssert(iIndex < GC.getNumCrisisRewardInfos());
+	return *(m_paCrisisRewardInfo[iIndex]);
+}
+
 int CvGlobals::getNumSpecialistInfos()
 {
 	return (int)m_paSpecialistInfo.size();
@@ -2668,6 +2703,25 @@ FVariableSystem* CvGlobals::getDefinesVarSystem()
 void CvGlobals::cacheGlobals()
 {
 	m_iEXTRA_YIELD = getDefineINT("EXTRA_YIELD"); // K-Mod
+	// Civ4 Reimagined
+	m_iUPKEEP_POPULATION_OFFSET = getDefineINT("UPKEEP_POPULATION_OFFSET");
+	m_iUPKEEP_CITY_OFFSET = getDefineINT("UPKEEP_CITY_OFFSET");
+	m_iINITIAL_FREE_OUTSIDE_UNITS = getDefineINT("INITIAL_FREE_OUTSIDE_UNITS");
+	m_iINITIAL_OUTSIDE_UNIT_GOLD_PERCENT = getDefineINT("INITIAL_OUTSIDE_UNIT_GOLD_PERCENT");
+	m_iUNIT_PRODUCTION_PERCENT = getDefineINT("UNIT_PRODUCTION_PERCENT");
+	m_iBASE_CITY_GROWTH_THRESHOLD = getDefineINT("BASE_CITY_GROWTH_THRESHOLD");
+	m_iCITY_GROWTH_MULTIPLIER = getDefineINT("CITY_GROWTH_MULTIPLIER");
+	m_iNUM_WARNING_REVOLTS = getDefineINT("NUM_WARNING_REVOLTS");
+	m_iHURRY_POP_ANGER = getDefineINT("HURRY_POP_ANGER");
+	m_iCULTURE_PERCENT_ANGER = getDefineINT("CULTURE_PERCENT_ANGER");
+	m_iRELIGION_PERCENT_ANGER = getDefineINT("RELIGION_PERCENT_ANGER");
+	m_iMAX_TRADE_ROUTES = getDefineINT("MAX_TRADE_ROUTES");
+	m_iCOLONY_TRADE_MODIFIER = getDefineINT("COLONY_TRADE_MODIFIER");
+	m_iCONNECTION_TO_CAPITAL_TRADE_MODIFIER = getDefineINT("CONNECTION_TO_CAPITAL_TRADE_MODIFIER");
+	m_iCAPITAL_TRADE_MODIFIER = getDefineINT("CAPITAL_TRADE_MODIFIER");
+	m_iOVERSEAS_TRADE_MODIFIER = getDefineINT("OVERSEAS_TRADE_MODIFIER");
+	m_iMINIMUM_NUM_TILES_FOR_CONTINENT = getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT");
+	m_iOWNERSHIP_SCORE_DURATION_THRESHOLD = getDefineINT("OWNERSHIP_SCORE_DURATION_THRESHOLD");
 	m_iMOVE_DENOMINATOR = getDefineINT("MOVE_DENOMINATOR");
 	m_iNUM_UNIT_PREREQ_OR_BONUSES = getDefineINT("NUM_UNIT_PREREQ_OR_BONUSES");
 	m_iNUM_BUILDING_PREREQ_OR_BONUSES = getDefineINT("NUM_BUILDING_PREREQ_OR_BONUSES");
@@ -3549,6 +3603,7 @@ void CvGlobals::deleteInfoArrays()
 	deleteInfoArray(m_paReligionInfo);
 	deleteInfoArray(m_paIdeologyInfo); // Civ4 Reimagined
 	deleteInfoArray(m_paCorporationInfo);
+	deleteInfoArray(m_paCrisisRewardInfo); // Civ4 Reimagined
 	deleteInfoArray(m_paCommerceInfo);
 	deleteInfoArray(m_paEmphasizeInfo);
 	deleteInfoArray(m_paUpkeepInfo);

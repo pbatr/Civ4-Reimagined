@@ -1640,6 +1640,42 @@
 	<ElementType name="Civ4EspionageMissionInfo" content="eltOnly">
 		<element type="EspionageMissionInfos" minOccurs="0" maxOccurs="*"/>
 	</ElementType>
+	
+	<!-- Crisis Reward Info Elements -->
+	<ElementType name="CrisisType" content="textOnly"/>
+	<ElementType name="RewardType" content="textOnly"/>
+	<ElementType name="Duration" content="textOnly" dt:type="int"/>
+	<ElementType name="bGoldenAge" content="textOnly" dt:type="boolean"/>
+	<ElementType name="bFreeCivicChange" content="textOnly" dt:type="boolean"/>
+	<ElementType name="iGoldPerPopulation" content="textOnly" dt:type="int"/>
+	<ElementType name="iResearchPerPopulation" content="textOnly" dt:type="int"/>
+	<ElementType name="iCitiesPerUnit" content="textOnly" dt:type="int"/>
+	<ElementType name="iInstabilityPercent" content="textOnly" dt:type="int"/>
+
+	<ElementType name="CrisisRewardInfo" content="eltOnly">
+		<element type="Type"/>
+		<element type="Description"/>
+		<element type="Civilopedia" minOccurs="0"/>
+		<element type="Strategy"/>
+		<element type="CrisisType"/>
+		<element type="RewardType" minOccurs="0"/>
+		<element type="Duration" minOccurs="0"/>
+		<element type="bGoldenAge" minOccurs="0"/>
+		<element type="bFreeCivicChange" minOccurs="0"/>
+		<element type="iGoldPerPopulation" minOccurs="0"/>
+		<element type="iResearchPerPopulation" minOccurs="0"/>
+		<element type="iCitiesPerUnit" minOccurs="0"/>
+		<element type="iInstabilityPercent" minOccurs="0"/>
+	</ElementType>
+
+	<ElementType name="CrisisRewards" content="eltOnly">
+		<element type="CrisisRewardInfo" maxOccurs="*"/>
+	</ElementType>
+
+	<ElementType name="Civ4CrisisRewards" content="eltOnly">
+		<element type="CrisisRewards"/>
+	</ElementType>
+	
 	<ElementType name="Civ4GameInfo" content="eltOnly">
 		<element type="WorldInfos"/>
 		<element type="ClimateInfos"/>
@@ -1653,6 +1689,7 @@
 		<element type="HandicapInfos" minOccurs="0" maxOccurs="*"/>
 		<element type="HurryInfos" minOccurs="0" maxOccurs="*"/>
 		<element type="CommerceInfos" minOccurs="0" maxOccurs="*"/>
+		<element type="CrisisRewards" minOccurs="0" maxOccurs="1"/>
 	</ElementType>
 	<ElementType name="Civ4VoteSourceInfos" content="eltOnly">
 		<element type="VoteSourceInfos"/>

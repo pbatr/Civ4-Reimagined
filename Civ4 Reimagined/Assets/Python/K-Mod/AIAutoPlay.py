@@ -8,6 +8,7 @@ import CvScreenEnums
 import CvTopCivs
 import CvUtil
 import PyHelpers
+import PlayerUtil
 import Popup as PyPopup
 
 import ChangePlayer
@@ -302,8 +303,7 @@ def doRefortify( iPlayer ) :
     
     CvUtil.pyPrint( "Refortifying units for player %d"%(iPlayer))
 
-    for groupID in range(0,pPlayer.getNumSelectionGroups()) :
-        pGroup = pPlayer.getSelectionGroup(groupID)
+    for pGroup in PlayerUtil.playerSelectionGroups(pPlayer) :
         if( pGroup.getNumUnits() > 0 ) :
 
             headUnit = pGroup.getHeadUnit()

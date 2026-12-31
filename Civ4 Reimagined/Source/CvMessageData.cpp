@@ -37,7 +37,9 @@ CvMessageData* CvMessageData::createMessage(GameMessageTypes eType)
 		return new CvNetEmpireSplit();
 	case GAMEMESSAGE_FOUND_RELIGION: 
 		return new CvNetFoundReligion();
-	case GAMEMESSAGE_LAUNCH_SPACESHIP: 
+	case GAMEMESSAGE_CRISIS_REWARD: // Civ4 Reimagined
+		return new CvNetCrisisReward();
+	case GAMEMESSAGE_LAUNCH_SPACESHIP:
 		return new CvNetLaunchSpaceship();
 	case GAMEMESSAGE_EVENT_TRIGGERED: 
 		return new CvNetEventTriggered();
@@ -638,6 +640,38 @@ void CvNetFoundReligion::SetFromBuffer(FDataStreamBase* pStream)
 	pStream->Read((int*)&m_ePlayer);
 	pStream->Read((int*)&m_eReligion);
 	pStream->Read((int*)&m_eSlotReligion);
+}
+
+// Civ4 Reimagined
+CvNetCrisisReward::CvNetCrisisReward(PlayerTypes ePlayer, int iReward) : CvMessageData(GAMEMESSAGE_CRISIS_REWARD),
+	m_ePlayer(ePlayer),
+	m_iReward(iReward)
+{
+}
+
+void CvNetCrisisReward::Debug(char* szAddendum)
+{
+	sprintf(szAddendum, "Crisis reward chosen");
+}
+
+void CvNetCrisisReward::Execute()
+{
+	if (m_ePlayer != NO_PLAYER)
+	{
+		GET_PLAYER(m_ePlayer).chooseCrisisReward(m_iReward);
+	}
+}
+
+void CvNetCrisisReward::PutInBuffer(FDataStreamBase* pStream)
+{
+	pStream->Write(m_ePlayer);
+	pStream->Write(m_iReward);
+}
+
+void CvNetCrisisReward::SetFromBuffer(FDataStreamBase* pStream)
+{
+	pStream->Read((int*)&m_ePlayer);
+	pStream->Read(&m_iReward);
 }
 
 CvNetLaunchSpaceship::CvNetLaunchSpaceship(PlayerTypes ePlayer, VictoryTypes eVictory) : CvMessageData(GAMEMESSAGE_LAUNCH_SPACESHIP),

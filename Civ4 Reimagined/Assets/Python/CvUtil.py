@@ -312,6 +312,16 @@ def combatDetailMessageBuilder(cdUnit, ePlayer, iChange):
 	if (cdUnit.iAgainstInjuredModifier != 0):
 		msg=localText.getText("TXT_KEY_COMBAT_MESSAGE_INJURED",(cdUnit.iAgainstInjuredModifier * iChange,))
 		CyInterface().addCombatMessage(ePlayer,msg)
+
+	# Civ4 Reimagined
+	if (cdUnit.iRangedCombatModifier != 0):
+		msg=localText.getText("TXT_KEY_COMBAT_MESSAGE_RANGED",(cdUnit.iRangedCombatModifier * iChange,))
+		CyInterface().addCombatMessage(ePlayer,msg)
+
+	# Civ4 Reimagined
+	if (cdUnit.iExtraCombatPercentAgainstWoodenShips != 0):
+		msg=localText.getText("TXT_KEY_COMBAT_MESSAGE_WOODEN_SHIPS",(cdUnit.iExtraCombatPercentAgainstWoodenShips * iChange,))
+		CyInterface().addCombatMessage(ePlayer,msg)
         
 	if (cdUnit.iHillsAttackModifier != 0):
 		msg=localText.getText("TXT_KEY_COMBAT_MESSAGE_HILLS_ATTACK",(cdUnit.iHillsAttackModifier * iChange,))

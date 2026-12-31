@@ -1,5 +1,4 @@
-<!-- Stands in for a file of the base game, which the mod doesn't contain. The numbers are plausible values
-     that nobody has compared with the original file, so don't write tests that depend on them. -->
+<!-- Stands in for a file of the base game, which the mod doesn't contain. The numbers are those of Beyond the Sword. -->
 <Civ4Defines>
 	<Define>
 		<DefineName>BASE_CITY_GROWTH_THRESHOLD</DefineName>
@@ -71,7 +70,7 @@
 	</Define>
 	<Define>
 		<DefineName>DEFY_RESOLUTION_ANGER_DIVISOR</DefineName>
-		<iDefineIntVal>10</iDefineIntVal>
+		<iDefineIntVal>20</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>HURRY_ANGER_DIVISOR</DefineName>
@@ -91,7 +90,7 @@
 	</Define>
 	<Define>
 		<DefineName>TEMP_HAPPY</DefineName>
-		<iDefineIntVal>10</iDefineIntVal>
+		<iDefineIntVal>1</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>VASSAL_HAPPINESS</DefineName>
@@ -167,7 +166,7 @@
 	</Define>
 	<Define>
 		<DefineName>PEAK_SEE_FROM_CHANGE</DefineName>
-		<iDefineIntVal>1</iDefineIntVal>
+		<iDefineIntVal>2</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>PEAK_SEE_THROUGH_CHANGE</DefineName>
@@ -175,7 +174,7 @@
 	</Define>
 	<Define>
 		<DefineName>SEAWATER_SEE_FROM_CHANGE</DefineName>
-		<iDefineIntVal>1</iDefineIntVal>
+		<iDefineIntVal>0</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>INITIAL_CITY_POPULATION</DefineName>
@@ -183,7 +182,7 @@
 	</Define>
 	<Define>
 		<DefineName>INITIAL_BASE_FREE_UNITS</DefineName>
-		<iDefineIntVal>5</iDefineIntVal>
+		<iDefineIntVal>4</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>INITIAL_BASE_FREE_MILITARY_UNITS</DefineName>
@@ -211,7 +210,7 @@
 	</Define>
 	<Define>
 		<DefineName>MAX_DISTANCE_CITY_MAINTENANCE</DefineName>
-		<iDefineIntVal>5</iDefineIntVal>
+		<iDefineIntVal>25</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>MAX_HIT_POINTS</DefineName>
@@ -271,7 +270,7 @@
 	</Define>
 	<Define>
 		<DefineName>PATH_DAMAGE_WEIGHT</DefineName>
-		<iDefineIntVal>500</iDefineIntVal>
+		<iDefineIntVal>0</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>PLOT_VISIBILITY_RANGE</DefineName>
@@ -283,7 +282,7 @@
 	</Define>
 	<Define>
 		<DefineName>RECON_VISIBILITY_RANGE</DefineName>
-		<iDefineIntVal>4</iDefineIntVal>
+		<iDefineIntVal>5</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>RIVER_ATTACK_MODIFIER</DefineName>
@@ -303,7 +302,7 @@
 	</Define>
 	<Define>
 		<DefineName>REVOLT_FREE_UNITS_PERCENT</DefineName>
-		<iDefineIntVal>0</iDefineIntVal>
+		<iDefineIntVal>15</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>SCORE_LAND_FACTOR</DefineName>
@@ -322,8 +321,44 @@
 		<iDefineIntVal>1000</iDefineIntVal>
 	</Define>
 	<Define>
+		<DefineName>SCORE_FREE_PERCENT</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>SCORE_VICTORY_PERCENT</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>SCORE_HANDICAP_PERCENT_OFFSET</DefineName>
+		<iDefineIntVal>-60</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>SCORE_HANDICAP_PERCENT_PER</DefineName>
+		<iDefineIntVal>20</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>BASE_CAPTURE_GOLD</DefineName>
+		<iDefineIntVal>20</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_PER_POPULATION</DefineName>
+		<iDefineIntVal>10</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_RAND1</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_RAND2</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>CAPTURE_GOLD_MAX_TURNS</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
 		<DefineName>SHIP_BLOCKADE_RANGE</DefineName>
-		<iDefineIntVal>2</iDefineIntVal>
+		<iDefineIntVal>3</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>START_YEAR</DefineName>
@@ -335,7 +370,7 @@
 	</Define>
 	<Define>
 		<DefineName>TECH_COST_EXTRA_TEAM_MEMBER_MODIFIER</DefineName>
-		<iDefineIntVal>30</iDefineIntVal>
+		<iDefineIntVal>50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>WEEKS_PER_MONTHS</DefineName>
@@ -347,7 +382,7 @@
 	</Define>
 	<Define>
 		<DefineName>THEIR_POPULATION_TRADE_PERCENT</DefineName>
-		<iDefineIntVal>5</iDefineIntVal>
+		<iDefineIntVal>50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>FOREIGN_TRADE_MODIFIER</DefineName>
@@ -371,7 +406,7 @@
 	</Define>
 	<Define>
 		<DefineName>UNIT_PRODUCTION_DECAY_PERCENT</DefineName>
-		<iDefineIntVal>2</iDefineIntVal>
+		<iDefineIntVal>98</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>BUILDING_PRODUCTION_DECAY_TIME</DefineName>
@@ -379,7 +414,7 @@
 	</Define>
 	<Define>
 		<DefineName>BUILDING_PRODUCTION_DECAY_PERCENT</DefineName>
-		<iDefineIntVal>1</iDefineIntVal>
+		<iDefineIntVal>99</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>NUM_UNIT_AND_TECH_PREREQS</DefineName>
@@ -399,7 +434,7 @@
 	</Define>
 	<Define>
 		<DefineName>NUM_ROUTE_PREREQ_OR_BONUSES</DefineName>
-		<iDefineIntVal>3</iDefineIntVal>
+		<iDefineIntVal>2</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>NUM_BUILDING_AND_TECH_PREREQS</DefineName>
@@ -411,7 +446,7 @@
 	</Define>
 	<Define>
 		<DefineName>MAX_NUM_LANGUAGES</DefineName>
-		<iDefineIntVal>1</iDefineIntVal>
+		<iDefineIntVal>100</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>CITY_AIR_UNIT_CAPACITY</DefineName>
@@ -431,7 +466,7 @@
 	</Define>
 	<Define>
 		<DefineName>MAX_ANARCHY_TURNS</DefineName>
-		<iDefineIntVal>5</iDefineIntVal>
+		<iDefineIntVal>100</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>DEEP_WATER_TERRAIN</DefineName>
@@ -451,11 +486,11 @@
 	</Define>
 	<Define>
 		<DefineName>LAND_IMPROVEMENT</DefineName>
-		<DefineTextVal>IMPROVEMENT_FARM</DefineTextVal>
+		<DefineTextVal>IMPROVEMENT_LAND_WORKED</DefineTextVal>
 	</Define>
 	<Define>
 		<DefineName>WATER_IMPROVEMENT</DefineName>
-		<DefineTextVal>IMPROVEMENT_FISHING_BOATS</DefineTextVal>
+		<DefineTextVal>IMPROVEMENT_WATER_WORKED</DefineTextVal>
 	</Define>
 	<Define>
 		<DefineName>RUINS_IMPROVEMENT</DefineName>
@@ -483,7 +518,7 @@
 	</Define>
 	<Define>
 		<DefineName>STANDARD_HANDICAP_QUICK</DefineName>
-		<DefineTextVal>HANDICAP_NOBLE</DefineTextVal>
+		<DefineTextVal>HANDICAP_CHIEFTAIN</DefineTextVal>
 	</Define>
 	<Define>
 		<DefineName>STANDARD_GAMESPEED</DefineName>
@@ -515,7 +550,7 @@
 	</Define>
 	<Define>
 		<DefineName>BARBARIAN_HANDICAP</DefineName>
-		<DefineTextVal>HANDICAP_NOBLE</DefineTextVal>
+		<DefineTextVal>HANDICAP_CHIEFTAIN</DefineTextVal>
 	</Define>
 	<Define>
 		<DefineName>BARBARIAN_CIVILIZATION</DefineName>
@@ -527,7 +562,7 @@
 	</Define>
 	<Define>
 		<DefineName>AIR_COMBAT_DAMAGE</DefineName>
-		<iDefineIntVal>25</iDefineIntVal>
+		<iDefineIntVal>30</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>BARBARIAN_MAX_XP_VALUE</DefineName>
@@ -535,7 +570,7 @@
 	</Define>
 	<Define>
 		<DefineName>BASE_OCCUPATION_TURNS</DefineName>
-		<iDefineIntVal>0</iDefineIntVal>
+		<iDefineIntVal>3</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>BASE_REVOLT_FREE_UNITS</DefineName>
@@ -543,11 +578,11 @@
 	</Define>
 	<Define>
 		<DefineName>BASE_SPY_DESTROY_COST</DefineName>
-		<iDefineIntVal>100</iDefineIntVal>
+		<iDefineIntVal>50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>BASE_SPY_SABOTAGE_COST</DefineName>
-		<iDefineIntVal>100</iDefineIntVal>
+		<iDefineIntVal>200</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>BASE_SPY_STEAL_PLANS_COST</DefineName>
@@ -571,7 +606,7 @@
 	</Define>
 	<Define>
 		<DefineName>CONSCRIPT_MIN_CULTURE_PERCENT</DefineName>
-		<iDefineIntVal>40</iDefineIntVal>
+		<iDefineIntVal>10</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>DEFY_RESOLUTION_POP_ANGER</DefineName>
@@ -587,7 +622,7 @@
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_CITY_POP_EACH_MOD</DefineName>
-		<iDefineIntVal>-5</iDefineIntVal>
+		<iDefineIntVal>0</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_CITY_TRADE_ROUTE_MOD</DefineName>
@@ -599,7 +634,7 @@
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_DISTANCE_MULTIPLIER_MOD</DefineName>
-		<iDefineIntVal>60</iDefineIntVal>
+		<iDefineIntVal>100</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_EACH_TURN_UNIT_COST_DECREASE</DefineName>
@@ -607,19 +642,19 @@
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_INTERCEPT_COUNTERESPIONAGE_MISSION</DefineName>
-		<iDefineIntVal>50</iDefineIntVal>
+		<iDefineIntVal>20</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_INTERCEPT_COUNTERSPY</DefineName>
-		<iDefineIntVal>50</iDefineIntVal>
+		<iDefineIntVal>15</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_INTERCEPT_RECENT_MISSION</DefineName>
-		<iDefineIntVal>25</iDefineIntVal>
+		<iDefineIntVal>15</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_INTERCEPT_SPENDING_MAX</DefineName>
-		<iDefineIntVal>20</iDefineIntVal>
+		<iDefineIntVal>25</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_SPENDING_MULTIPLIER</DefineName>
@@ -627,19 +662,19 @@
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_SPY_INTERCEPT_MOD</DefineName>
-		<iDefineIntVal>50</iDefineIntVal>
+		<iDefineIntVal>-75</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_SPY_MISSION_ESCAPE_MOD</DefineName>
-		<iDefineIntVal>50</iDefineIntVal>
+		<iDefineIntVal>-50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_SPY_NO_INTRUDE_INTERCEPT_MOD</DefineName>
-		<iDefineIntVal>-100</iDefineIntVal>
+		<iDefineIntVal>-90</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ESPIONAGE_SPY_REVEAL_IDENTITY_PERCENT</DefineName>
-		<iDefineIntVal>50</iDefineIntVal>
+		<iDefineIntVal>25</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>FEATURE_GROWTH_MODIFIER</DefineName>
@@ -647,7 +682,7 @@
 	</Define>
 	<Define>
 		<DefineName>FORCED_WAR_WAR_WEARINESS_MODIFIER</DefineName>
-		<iDefineIntVal>0</iDefineIntVal>
+		<iDefineIntVal>-50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>FORCE_UNOWNED_CITY_TIMER</DefineName>
@@ -675,7 +710,7 @@
 	</Define>
 	<Define>
 		<DefineName>HOLY_CITY_INFLUENCE</DefineName>
-		<iDefineIntVal>4</iDefineIntVal>
+		<iDefineIntVal>1</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>INITIAL_AI_CITY_PRODUCTION</DefineName>
@@ -683,7 +718,7 @@
 	</Define>
 	<Define>
 		<DefineName>INITIAL_FREE_MILITARY_UNITS_POPULATION_PERCENT</DefineName>
-		<iDefineIntVal>0</iDefineIntVal>
+		<iDefineIntVal>12</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>INITIAL_FREE_UNITS_POPULATION_PERCENT</DefineName>
@@ -715,11 +750,11 @@
 	</Define>
 	<Define>
 		<DefineName>MAX_INTERCEPTION_DAMAGE</DefineName>
-		<iDefineIntVal>80</iDefineIntVal>
+		<iDefineIntVal>50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>MIN_INTERCEPTION_DAMAGE</DefineName>
-		<iDefineIntVal>40</iDefineIntVal>
+		<iDefineIntVal>10</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>MIN_ANIMAL_STARTING_DISTANCE</DefineName>
@@ -727,15 +762,15 @@
 	</Define>
 	<Define>
 		<DefineName>MIN_BARBARIAN_CITY_STARTING_DISTANCE</DefineName>
-		<iDefineIntVal>5</iDefineIntVal>
+		<iDefineIntVal>2</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>MIN_BARBARIAN_STARTING_DISTANCE</DefineName>
-		<iDefineIntVal>6</iDefineIntVal>
+		<iDefineIntVal>2</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>MULTIPLAYER_WAR_WEARINESS_MODIFIER</DefineName>
-		<iDefineIntVal>-50</iDefineIntVal>
+		<iDefineIntVal>0</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>NEW_CITY_BUILDING_VALUE_MODIFIER</DefineName>
@@ -787,15 +822,15 @@
 	</Define>
 	<Define>
 		<DefineName>OCCUPATION_TURNS_POPULATION_PERCENT</DefineName>
-		<iDefineIntVal>100</iDefineIntVal>
+		<iDefineIntVal>50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>OWN_TEAM_STARTING_MODIFIER</DefineName>
-		<iDefineIntVal>70</iDefineIntVal>
+		<iDefineIntVal>80</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>RIVAL_TEAM_STARTING_MODIFIER</DefineName>
-		<iDefineIntVal>110</iDefineIntVal>
+		<iDefineIntVal>125</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>PLOTS_PER_RIVER_EDGE</DefineName>
@@ -819,7 +854,7 @@
 	</Define>
 	<Define>
 		<DefineName>REVOLT_DEFENSE_STATE_RELIGION_MODIFIER</DefineName>
-		<iDefineIntVal>100</iDefineIntVal>
+		<iDefineIntVal>-50</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>REVOLT_OFFENSE_STATE_RELIGION_MODIFIER</DefineName>
@@ -827,7 +862,7 @@
 	</Define>
 	<Define>
 		<DefineName>REVOLT_OCCUPATION_TURNS_PERCENT</DefineName>
-		<iDefineIntVal>40</iDefineIntVal>
+		<iDefineIntVal>3</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>REVOLT_TOTAL_CULTURE_MODIFIER</DefineName>
@@ -839,15 +874,15 @@
 	</Define>
 	<Define>
 		<DefineName>SPY_DESTROY_COST_MULTIPLIER</DefineName>
-		<iDefineIntVal>3</iDefineIntVal>
+		<iDefineIntVal>2</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>SPY_DESTROY_COST_MULTIPLIER_LIMITED</DefineName>
-		<iDefineIntVal>6</iDefineIntVal>
+		<iDefineIntVal>4</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>SPY_STEAL_PLANS_COST_MULTIPLIER</DefineName>
-		<iDefineIntVal>2</iDefineIntVal>
+		<iDefineIntVal>1</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>TEAM_VOTE_MIN_CANDIDATES</DefineName>
@@ -855,19 +890,19 @@
 	</Define>
 	<Define>
 		<DefineName>UNIT_MULTISELECT_MAX</DefineName>
-		<iDefineIntVal>99</iDefineIntVal>
+		<iDefineIntVal>5</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>UPKEEP_CITY_OFFSET</DefineName>
-		<iDefineIntVal>0</iDefineIntVal>
+		<iDefineIntVal>-1</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>UPKEEP_POPULATION_OFFSET</DefineName>
-		<iDefineIntVal>0</iDefineIntVal>
+		<iDefineIntVal>-8</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>VASSAL_REVOLT_MASTER_LOSSES_FACTOR</DefineName>
-		<iDefineIntVal>50</iDefineIntVal>
+		<iDefineIntVal>0</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>WAR_SUCCESS_ATTACKING</DefineName>
@@ -891,7 +926,7 @@
 	</Define>
 	<Define>
 		<DefineName>WE_LOVE_THE_KING_RAND</DefineName>
-		<iDefineIntVal>200</iDefineIntVal>
+		<iDefineIntVal>1000</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>WW_CAPTURED_CITY</DefineName>
@@ -931,7 +966,7 @@
 	</Define>
 	<Define>
 		<DefineName>WW_UNIT_KILLED_DEFENDING</DefineName>
-		<iDefineIntVal>1</iDefineIntVal>
+		<iDefineIntVal>2</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ADVANCED_START_ALLOW_UNITS_OUTSIDE_CITIES</DefineName>
@@ -951,7 +986,7 @@
 	</Define>
 	<Define>
 		<DefineName>ADVANCED_START_CULTURE_COST</DefineName>
-		<iDefineIntVal>110</iDefineIntVal>
+		<iDefineIntVal>25</iDefineIntVal>
 	</Define>
 	<Define>
 		<DefineName>ADVANCED_START_VISIBILITY_COST</DefineName>
@@ -959,6 +994,70 @@
 	</Define>
 	<Define>
 		<DefineName>ADVANCED_START_VISIBILITY_COST_INCREASE</DefineName>
+		<iDefineIntVal>3</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_CITY_COST</DefineName>
+		<iDefineIntVal>67</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_CITY_COST_INCREASE</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_CITY_PLACEMENT_MAX_RANGE</DefineName>
+		<iDefineIntVal>6</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>ADVANCED_START_SIGHT_RANGE</DefineName>
+		<iDefineIntVal>4</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>AI_SHOULDNT_MANAGE_PLOT_ASSIGNMENT</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>DIRTY_POWER_HEALTH_CHANGE</DefineName>
+		<iDefineIntVal>-2</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>GLOBAL_WARMING_FOREST</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>GLOBAL_WARMING_NUKE_WEIGHT</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>IGNORE_PLOT_GROUP_FOR_TRADE_ROUTES</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>LAND_UNITS_CAN_ATTACK_WATER_CITIES</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>MIN_TIMER_UNIT_DOUBLE_MOVES</DefineName>
+		<iDefineIntVal>32</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>NO_ESPIONAGE_CULTURE_LEVEL_MODIFIER</DefineName>
+		<iDefineIntVal>100</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>PLAYER_ALWAYS_RAZES_CITIES</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>RANGED_ATTACKS_USE_MOVES</DefineName>
+		<iDefineIntVal>0</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>RANGE_COMBAT_DAMAGE</DefineName>
+		<iDefineIntVal>30</iDefineIntVal>
+	</Define>
+	<Define>
+		<DefineName>USE_SPIES_NO_ENTER_BORDERS</DefineName>
 		<iDefineIntVal>0</iDefineIntVal>
 	</Define>
 </Civ4Defines>

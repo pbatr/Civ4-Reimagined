@@ -1,7 +1,14 @@
 #pragma once
 #include "../Python.h"
 namespace boost { namespace python {
-struct object { object() {} template<class T> object(const T&) {} PyObject* ptr() const { return 0; } };
+struct object
+{
+	object() : pointer(0) {}
+	template<class T> object(const T&) : pointer(0) {}
+	template<class T> object(T* wrapped) : pointer((PyObject*)wrapped) {}
+	PyObject* ptr() const { return pointer; }
+	PyObject* pointer; // whatever was passed to Python
+};
 struct tuple : object { tuple() {} tuple& operator+=(const object&) { return *this; } };
 struct list : object { list() {} template<class T> void append(const T&) {} };
 struct str : object { str() {} template<class T> str(const T&) {} };

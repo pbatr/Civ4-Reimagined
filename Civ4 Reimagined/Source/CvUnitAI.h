@@ -51,6 +51,7 @@ public:
 	void AI_setUnitAIType(UnitAITypes eNewValue);
 
 	int AI_sacrificeValue(const CvPlot* pPlot) const;
+	bool AI_canKill() const; // Civ4 Reimagined
 
 	void read(FDataStreamBase* pStream);
 	void write(FDataStreamBase* pStream);
