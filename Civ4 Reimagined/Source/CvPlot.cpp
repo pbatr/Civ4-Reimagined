@@ -6199,6 +6199,7 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 		}
 		
 		updateYield();
+		updateYieldOfNeighbors(); // Civ4 Reimagined: Russia UP
 
 		setLayoutDirty(true);
 		
@@ -7231,6 +7232,21 @@ void CvPlot::updateYield()
 	if (bChange)
 	{
 		updateSymbols();
+	}
+}
+
+
+// Civ4 Reimagined: Some improvements yield more next to other improvements or resources.
+void CvPlot::updateYieldOfNeighbors()
+{
+	for (int iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+	{
+		CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), (DirectionTypes)iI);
+
+		if (pAdjacentPlot != NULL)
+		{
+			pAdjacentPlot->updateYield();
+		}
 	}
 }
 

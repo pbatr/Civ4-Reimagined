@@ -6603,6 +6603,7 @@ void CvTeam::setForceRevealedBonus(BonusTypes eBonus, bool bRevealed)
 		if (pLoopPlot->getBonusType() == eBonus)
 		{
 			pLoopPlot->updateYield();
+			pLoopPlot->updateYieldOfNeighbors(); // Civ4 Reimagined: Russia UP
 			pLoopPlot->setLayoutDirty(true);
 		}
 	}
@@ -7128,6 +7129,12 @@ void CvTeam::processTech(TechTypes eTech, int iChange)
 
 		if (eBonus != NO_BONUS)
 		{
+			// Civ4 Reimagined: Maya UP
+			if (GC.getBonusInfo(eBonus).getTechCityTrade() == eTech && pLoopPlot->isCity())
+			{
+				pLoopPlot->updateYield();
+			}
+
 			if (GC.getBonusInfo(eBonus).getTechReveal() == eTech)
 			{
 				pLoopPlot->updateYield();
