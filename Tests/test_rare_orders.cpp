@@ -285,3 +285,59 @@ TEST(the_ai_uses_airports)
 	player(1).setTurnActive(false, false);
 	checkTotals("airlifts of the AI");
 }
+
+// Units on an island without cities wait at the coast until a ship fetches them.
+TEST(ships_rescue_stranded_units)
+{
+	start("ERA_RENAISSANCE", 1, ISLANDS);
+	const int ocean = GC.getMIN_WATER_SIZE_FOR_OCEAN();
+	const CvArea* land = player(1).getCapitalCity()->area();
+	CvCity* port = NULL;
+	const CvPlot* island = NULL;
+	CvMap& map = GC.getMap();
+	for (int i = 0; i < map.numPlots() && !port; i++)
+	{
+		CvPlot* plot = map.plotByIndex(i);
+		if (plot->area() == land && plot->isCoastalLand(ocean) && plot->getNumUnits() == 0 && player(1).canFound(plot->getX(), plot->getY()))
+		{
+			player(1).found(plot->getX(), plot->getY());
+			port = plot->getPlotCity();
+		}
+	}
+	CHECK_USUAL(port != NULL);
+	if (!port)
+		return;
+	const auto distance = [&](const CvPlot* plot) { return plotDistance(plot->getX(), plot->getY(), port->getX(), port->getY()); };
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		const CvPlot* plot = map.plotByIndex(i);
+		if (!plot->isWater() && !plot->isImpassable() && plot->area() != land && plot->area()->getNumCities() == 0 && plot->isCoastalLand(ocean) && plot->getNumUnits() == 0)
+			if (!island || distance(plot) < distance(island))
+				island = plot;
+	}
+	CHECK_USUAL(island != NULL);
+	if (!island)
+		return;
+	for (int i = 0; i < 2; i++)
+		player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), port->getX(), port->getY(), UNITAI_CITY_DEFENSE);
+	std::vector<IDInfo> stranded;
+	for (const UnitAITypes role : {UNITAI_ATTACK, UNITAI_COUNTER, UNITAI_WORKER})
+		stranded.push_back(player(1).initUnit(type<UnitTypes>(role == UNITAI_WORKER ? "UNIT_WORKER" : "UNIT_MUSKETMAN"), island->getX(), island->getY(), role)->getIDInfo());
+	player(1).initUnit(type<UnitTypes>("UNIT_GALLEON"), port->getX(), port->getY(), UNITAI_SETTLER_SEA);
+	player(1).initUnit(type<UnitTypes>("UNIT_GALLEON"), port->getX(), port->getY(), UNITAI_ASSAULT_SEA);
+	size_t waited = 0, home = 0;
+	for (int turn = 0; turn < 25 && home < stranded.size(); turn++)
+	{
+		playTurns(1);
+		home = 0;
+		for (const IDInfo& id : stranded)
+			if (const CvUnit* unit = getUnit(id))
+			{
+				waited += turn == 0 && unit->getGroup()->isStranded();
+				home += unit->area() == land;
+			}
+	}
+	CHECK_USUAL(waited == stranded.size());
+	CHECK_USUAL(home == stranded.size());
+	checkTotals("a rescue");
+}
