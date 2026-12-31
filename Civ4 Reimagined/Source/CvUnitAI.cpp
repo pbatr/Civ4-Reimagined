@@ -21147,8 +21147,8 @@ bool CvUnitAI::AI_handleStranded(int iFlags)
 	}
 
 	// ok.. so the group is standed.
-	// Try to get to the coast.
-	if (!plot()->isCoastalLand())
+	// Try to get to the coast. (Civ4 Reimagined: of the sea. No ship comes to a lake.)
+	if (!plot()->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 	{
 		// maybe we were already on our way?
 		CvPlot* pMissionPlot = 0;
@@ -21156,7 +21156,7 @@ bool CvUnitAI::AI_handleStranded(int iFlags)
 		if (getGroup()->AI_getMissionAIType() == MISSIONAI_STRANDED)
 		{
 			pMissionPlot = getGroup()->AI_getMissionAIPlot();
-			if (pMissionPlot && pMissionPlot->isCoastalLand() && !pMissionPlot->isVisibleEnemyUnit(this) && generatePath(pMissionPlot, iFlags, true))
+			if (pMissionPlot && pMissionPlot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && !pMissionPlot->isVisibleEnemyUnit(this) && generatePath(pMissionPlot, iFlags, true))
 			{
 				// The current mission looks good enough. Don't bother searching for a better option.
 				pEndTurnPlot = getPathEndTurnPlot();
@@ -21176,7 +21176,7 @@ bool CvUnitAI::AI_handleStranded(int iFlags)
 			{
 				CvPlot* pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(i);
 
-				if (pLoopPlot->getArea() == getArea() && pLoopPlot->isCoastalLand())
+				if (pLoopPlot->getArea() == getArea() && pLoopPlot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 				{
 					// TODO: check that the water isnt' blocked by ice.
 					int iPathTurns;

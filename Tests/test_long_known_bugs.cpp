@@ -15,6 +15,11 @@ struct PlanningCity : CvCityAI
 	static int magicValue(CvCity* city, CvPlot* plot, bool planned) { return (static_cast<CvCityAI*>(city)->*&PlanningCity::AI_getPlotMagicValue)(plot, true, planned); }
 };
 
+struct StrandedUnit : CvUnitAI
+{
+	static bool wait(CvUnit* unit) { return (static_cast<CvUnitAI*>(unit)->*&StrandedUnit::AI_handleStranded)(0); }
+};
+
 // The message used to come a second time when the celebration was over.
 TEST(cities_announce_only_the_start_of_a_celebration)
 {
@@ -181,4 +186,29 @@ TEST(cities_look_forward_to_planned_improvements)
 	city->AI_updateBestBuild();
 	CHECK(city->AI_getBestBuild(city->getCityPlotIndex(plot)) != NO_BUILD);
 	CHECK(PlanningCity::magicValue(city, plot, true) > PlanningCity::magicValue(city, plot, false));
+}
+
+// Units that can't leave their island wait for a ship at the coast. They used to go to the nearest lake, where no ship ever comes.
+TEST(stranded_units_wait_at_the_sea_and_not_at_a_lake)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
+	CvMap& map = GC.getMap();
+	for (int y = 0; y < 20; y++)
+		for (int x : {0, 7, 8, 19})
+			map.plot(x, y)->setPlotType(PLOT_OCEAN, false, false);
+	for (int x = 0; x < 20; x++)
+		for (int y : {0, 19})
+			map.plot(x, y)->setPlotType(PLOT_OCEAN, false, false);
+	map.plot(14, 10)->setPlotType(PLOT_OCEAN, false, false); // the lake
+	map.recalculateAreas();
+	player(1).found(3, 10);
+	for (int i = 0; i < map.numPlots(); i++)
+		map.plotByIndex(i)->setRevealed((TeamTypes)1, true, false, NO_TEAM, false);
+	CvUnit* unit = player(1).initUnit(type<UnitTypes>("UNIT_WORKER"), 14, 12);
+	CHECK_EQUAL(0, unit->area()->getNumCities());
+	CHECK(StrandedUnit::wait(unit));
+	const CvPlot* goal = unit->getGroup()->AI_getMissionAIPlot();
+	CHECK(goal != NULL);
+	if (goal)
+		CHECK(goal->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()));
 }
