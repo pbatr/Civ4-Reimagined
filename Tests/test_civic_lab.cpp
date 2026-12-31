@@ -14,7 +14,10 @@ TEST(civic_lab)
 	int seed, turns, players;
 	if (!getenv("CIVIC_LAB") || sscanf(getenv("CIVIC_LAB"), "%49s %d %d %d", era, &seed, &turns, &players) != 4)
 		return;
-	startCrowdedGame(era, seed, players);
+	if (getenv("MAP_FILE"))
+		startTotestraGame(era, seed, getenv("MAP_FILE"));
+	else
+		startCrowdedGame(era, seed, players);
 	std::map<std::string, int> count;
 	struct Watched { bool alive, crisis; int kind, start, cities, population; } last[MAX_CIV_PLAYERS] = {};
 	const char* kinds[] = {"political", "economic", "health"};
@@ -57,6 +60,10 @@ TEST(civic_lab)
 			w.crisis = crisis;
 			count["turns" + in]++;
 			count["in_crisis" + in] += crisis;
+			count["cities" + in] += p.getNumCities();
+			count["commerce" + in] += p.calculateTotalYield(YIELD_COMMERCE);
+			count["broke" + in] += p.getGold() <= 0 && p.calculateGoldRate() < 0;
+			count["at_war" + in] += GET_TEAM(p.getTeam()).getAtWarCount(true) > 0;
 			count[std::string("ideology ") + std::to_string((int)p.getIdeology()) + in]++;
 			for (int j = 0; j < GC.getNumCivicOptionInfos(); j++)
 				count[std::string("civic ") + GC.getCivicInfo(p.getCivics((CivicOptionTypes)j)).getType() + in]++;
@@ -95,6 +102,14 @@ TEST(civic_lab)
 				count[std::string("possible ") + GC.getCivicInfo((CivicTypes)j).getType() + in] += p.canDoCivics((CivicTypes)j);
 		}
 	}
+	for (int i = 0; i < players; i++)
+	{
+		const CvPlayerAI& p = GET_PLAYER((PlayerTypes)i);
+		count["end_alive"] += p.isAlive();
+		for (int j = 0; p.isAlive() && j < GC.getNumTechInfos(); j++)
+			count["end_techs"] += GET_TEAM(p.getTeam()).isHasTech((TechTypes)j);
+	}
+	count["end_turn"] = GC.getGame().getGameTurn();
 	for (const auto& entry : count)
 		printf("LAB %s %d\n", entry.first.c_str(), entry.second);
 }

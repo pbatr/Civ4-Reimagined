@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays whole games and shows which civics the AI uses in each era and which crises it gets.
 
-Usage: python3 Tests/civic_lab.py [--games N] [--first N] [--turns N] [--players N] [--era ERA] [--workers N] [--experiments 1,2] [--xml FOLDER]
+Usage: python3 Tests/civic_lab.py [--games N] [--first N] [--turns N] [--players N] [--era ERA] [--workers N] [--experiments 1,2] [--xml FOLDER] [--maps FOLDER]
 Build the tests first: python3 Tests/run_tests.py --fast no_such_test
 """
 import argparse, collections, os, pathlib, re, shutil, subprocess, sys, tempfile
@@ -18,8 +18,11 @@ def main():
         a.add_argument("--" + name, type=int, default=value)
     a.add_argument("--era", default="ERA_ANCIENT")
     a.add_argument("--experiments", default="", help="numbers of the changes to turn on for everyone, such as 1,2 (see arena.py)")
+    a.add_argument("--maps", help="folder with 1.txt, 2.txt ... from mapscripts/make_map.py: 32 civs on real Totestra maps")
     a.add_argument("--xml", default=str(XML), help="another copy of Assets/xml, to try different effects")
     o = a.parse_args()
+    if o.maps:
+        o.players = 32
     total, failed = collections.Counter(), 0
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(o.workers) as pool:
         # A copy, so that somebody can change and build the code meanwhile
@@ -28,6 +31,8 @@ def main():
 
         def play(seed):
             environment = dict(os.environ, CIVIC_LAB=f"{o.era} {seed} {o.turns} {o.players}", PART="1 of 1", EXPERIMENTS=o.experiments)
+            if o.maps:
+                environment["MAP_FILE"] = str(pathlib.Path(o.maps).resolve() / f"{seed}.txt")
             return subprocess.run([program, ROOT / "Tests/fixtures/xml", data, "civic_lab"], capture_output=True, text=True, errors="replace", env=environment, cwd=ROOT)
 
         games = [pool.submit(play, seed) for seed in range(o.first, o.first + o.games)]
@@ -68,6 +73,12 @@ def main():
     print()
     for i, ideology in enumerate(["Authoritarianism", "Liberalism", "Communism"]):
         print(f"{ideology:22}" + "".join(f"{100 * total[f'ideology {i} {e}'] / turns[e]:8.0f}%" for e in used))
+    print("\nEconomy for each civ")
+    for name, text in [("cities", "cities"), ("commerce", "commerce")]:
+        print(f"{text:22}" + "".join(f"{total[f'{name} {e}'] / turns[e]:9.1f}" for e in used))
+    for name, text in [("broke", "turns without gold"), ("at_war", "turns at war")]:
+        print(f"{text:22}" + "".join(f"{100 * total[f'{name} {e}'] / turns[e]:8.0f}%" for e in used))
+    print(f"at the end: {total['end_alive'] / max(1, o.games - failed):.1f} civs alive with {total['end_techs'] / max(1, total['end_alive']):.0f} technologies each")
     print("\nCrises for each civ in 100 turns")
     for kind in ["political", "economic", "health"]:
         print(f"{kind:22}" + "".join(f"{100 * total[f'crisis {kind} {e}'] / turns[e]:9.2f}" for e in used))

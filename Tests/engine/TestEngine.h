@@ -28,6 +28,7 @@ namespace TestEngine
 		const char* worldSize = "WORLDSIZE_STANDARD";
 		std::vector<GameOptionTypes> options;
 		int leader = 0; // the first or a later one of the civilization
+		int width = 0, height = 0; // 0: as large as the test wants
 		bool wrapsX = false, wrapsY = false; // Units that leave the map on one side come back on the other one, like on most maps.
 		int playersPerTeam = 1;
 		int teamDistance = 1; // 3: the first teams have the numbers 0, 3 and 6. Usually, players and their teams have the same number.

@@ -452,7 +452,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	CvEventReporter::getInstance().resetStatistics();
 	GC.getGame().init(type<HandicapTypes>(rules.handicap));
-	CvMapInitData mapData(mapSize, mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
+	CvMapInitData mapData(rules.width ? rules.width : mapSize, rules.height ? rules.height : mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
 	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);
