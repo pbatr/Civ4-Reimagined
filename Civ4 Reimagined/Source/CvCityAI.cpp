@@ -1174,7 +1174,8 @@ void CvCityAI::AI_chooseProduction()
 		if( !(bLandWar && iWarSuccessRating < -30) && !bDanger )
 		{
 			// Civ4 Reimagined
-			const int iNumSeaUnits = kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA);
+			// Also counts ships in ports and ships that a city is still building
+			const int iNumSeaUnits = kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_RESERVE_SEA);
 			const bool bShipsNeeded = iNumSeaUnits < kPlayer.countNumCoastalCitiesByArea(pWaterArea);
 
 			if (bShipsNeeded && (bWaterDanger || (bPrimaryArea && kPlayer.AI_countNumAreaHostileUnits(pWaterArea, true, false, false, false) > 0)))
