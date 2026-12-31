@@ -2526,7 +2526,7 @@ int plotGroupValid(FAStarNode* parent, FAStarNode* node, int data, const void* p
 	ePlayer = ((PlayerTypes)(gDLL->getFAStarIFace()->GetInfo(finder)));
 	TeamTypes eTeam = GET_PLAYER(ePlayer).getTeam();
 
-	if (pOldPlot->getPlotGroup(ePlayer) == pNewPlot->getPlotGroup(ePlayer))
+	if (pOldPlot->isSamePlotGroup(pNewPlot, ePlayer))
 	{
 		if (pNewPlot->isTradeNetwork(eTeam))
 		{

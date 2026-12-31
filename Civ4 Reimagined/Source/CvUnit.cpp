@@ -8146,6 +8146,13 @@ CvCity* CvUnit::getUpgradeCity(bool bSearch) const
 	
 	for (int iI = 0; iI < GC.getNumUnitInfos(); iI++)
 	{
+		// Civ4 Reimagined: Most units are no upgrade for this one, so check that before rating them
+		const UnitClassTypes eUnitClass = (UnitClassTypes)GC.getUnitInfo((UnitTypes)iI).getUnitClassType();
+		if (GC.getCivilizationInfo(kPlayer.getCivilizationType()).getCivilizationUnits(eUnitClass) != iI || !upgradeAvailable(getUnitType(), eUnitClass))
+		{
+			continue;
+		}
+
 		int iNewValue = kPlayer.AI_unitValue(((UnitTypes)iI), eUnitAI, pArea);
 		if (iNewValue > iCurrentValue)
 		{
@@ -15320,7 +15327,7 @@ void CvUnit::doPirateGold(UnitTypes eKilledUnit, CvPlot* pPlot)
 {
 	int iPirateGold = GC.getUnitInfo(eKilledUnit).getProductionCost();
 
-	iPirateGold *= GC.getDefineINT("UNIT_PRODUCTION_PERCENT");
+	iPirateGold *= GC.getUNIT_PRODUCTION_PERCENT();
 	iPirateGold /= 100;
 
 	iPirateGold *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getTrainPercent();

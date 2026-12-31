@@ -4079,7 +4079,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 
 			for (int iI = 0; iI < GC.getNumUnitCombatInfos(); iI++)
 			{
-				if (canTrain((UnitCombatTypes)iI))
+				if (kBuilding.getUnitCombatFreeExperience(iI) != 0 && canTrain((UnitCombatTypes)iI))
 				{
 					iValue += kBuilding.getUnitCombatFreeExperience(iI) * iWeight / 2;
 				}
@@ -8682,7 +8682,7 @@ void CvCityAI::AI_doHurry(bool bForce)
 		{
 			if (!isNoUnhappiness())
 			{
-				iHappyDiff = iHurryPopulation - GC.getDefineINT("HURRY_POP_ANGER");
+				iHappyDiff = iHurryPopulation - GC.getHURRY_POP_ANGER();
 
 				if (iHurryAngerLength > 0 && getHurryAngerTimer() > 1)
 					iHappyDiff -= ROUND_DIVIDE((kOwner.AI_getFlavorValue(FLAVOR_GROWTH) > 0 ? 4 : 3) * getHurryAngerTimer(), iHurryAngerLength);
@@ -8713,7 +8713,7 @@ void CvCityAI::AI_doHurry(bool bForce)
 				return;
 			}
 
-			iPopCost = AI_citizenSacrificeCost(iHurryPopulation, iHappy, GC.getDefineINT("HURRY_POP_ANGER"), iHurryAngerLength);
+			iPopCost = AI_citizenSacrificeCost(iHurryPopulation, iHappy, GC.getHURRY_POP_ANGER(), iHurryAngerLength);
 			iPopCost += std::max(0, 6 * -iHappyDiff) * iHurryAngerLength;
 
 			if (kOwner.isHuman())
@@ -11551,7 +11551,7 @@ int CvCityAI::AI_getHappyFromHurry(int iHurryPopulation) const
 {
 	PROFILE_FUNC();
 
-	int iHappyDiff = iHurryPopulation - GC.getDefineINT("HURRY_POP_ANGER");
+	int iHappyDiff = iHurryPopulation - GC.getHURRY_POP_ANGER();
 	if (iHappyDiff > 0)
 	{
 		if (getHurryAngerTimer() <= 1)
@@ -12437,6 +12437,7 @@ int CvCityAI::AI_calculateTargetCulturePerTurn() const
 int CvCityAI::AI_countGoodSpecialists(bool bHealthy) const
 {
 	CvPlayerAI& kPlayer = GET_PLAYER(getOwnerINLINE());
+	const int iDefaultSpecialist = GC.getDefineINT("DEFAULT_SPECIALIST");
 	int iCount = 0;
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
@@ -12459,7 +12460,7 @@ int CvCityAI::AI_countGoodSpecialists(bool bHealthy) const
 			//iCount += getMaxSpecialistCount(eSpecialist);
 			// K-Mod
 			// Civ4 Reimagined: Removed Specialist.isValid
-			if (eSpecialist == GC.getDefineINT("DEFAULT_SPECIALIST"))
+			if (eSpecialist == iDefaultSpecialist)
 				return getPopulation(); // unlimited
 
 			// Civ4 Reimagined: The maximum can be MAX_INT (unlimited).
