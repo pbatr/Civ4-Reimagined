@@ -159,9 +159,8 @@ public:
 	int AI_getAttitudeVal(PlayerTypes ePlayer, bool bForced = true) const;
 	static AttitudeTypes AI_getAttitudeFromValue(int iAttitudeVal);
 
-	int AI_calculateStolenCityRadiusPlots(PlayerTypes ePlayer) const;
 	void AI_updateCloseBorderAttitudeCache(); // K-Mod
-	void AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer); // K-Mod
+	void AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer, int iStolenPlots, int iAdjacentLandPlots); // K-Mod
 	int AI_getCloseBordersAttitude(PlayerTypes ePlayer) const;
 
 	int AI_getWarAttitude(PlayerTypes ePlayer) const;

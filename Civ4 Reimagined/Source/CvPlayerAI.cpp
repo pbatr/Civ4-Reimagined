@@ -8587,45 +8587,43 @@ int CvPlayerAI::AI_getAttitudeVal(PlayerTypes ePlayer, bool bForced) const
 }
 
 
-int CvPlayerAI::AI_calculateStolenCityRadiusPlots(PlayerTypes ePlayer) const
+void CvPlayerAI::AI_updateCloseBorderAttitudeCache()
 {
-	PROFILE_FUNC();
+	// Going over the map is slow, so count the plots of all players at once:
+	// how many they have in the reach of our cities, and how many land plots next to our team's land.
+	int aiStolenPlots[MAX_PLAYERS] = { 0 };
+	int aiAdjacentLandPlots[MAX_TEAMS] = { 0 };
 
-	CvPlot* pLoopPlot;
-	int iCount;
-	int iI;
-
-	FAssert(ePlayer != getID());
-
-	iCount = 0;
-
-	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+	if (isAlive())
 	{
-		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
-
-		if (pLoopPlot->getOwnerINLINE() == ePlayer)
+		for (int iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 		{
-			if (pLoopPlot->isPlayerCityRadius(getID()))
+			const CvPlot* pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
+
+			if (pLoopPlot->isOwned() && pLoopPlot->getTeam() != getTeam())
 			{
-				iCount++;
+				if (pLoopPlot->isPlayerCityRadius(getID()))
+				{
+					aiStolenPlots[pLoopPlot->getOwnerINLINE()]++;
+				}
+
+				if (!pLoopPlot->isWater() && pLoopPlot->isAdjacentTeam(getTeam(), true))
+				{
+					aiAdjacentLandPlots[pLoopPlot->getTeam()]++;
+				}
 			}
 		}
 	}
 
-	return iCount;
-}
-
-// K-Mod
-void CvPlayerAI::AI_updateCloseBorderAttitudeCache()
-{
 	for (PlayerTypes i = (PlayerTypes)0; i < MAX_PLAYERS; i=(PlayerTypes)(i+1))
 	{
-		AI_updateCloseBorderAttitudeCache(i);
+		const bool bAlive = GET_PLAYER(i).isAlive(); // Otherwise, there might be no team.
+		AI_updateCloseBorderAttitudeCache(i, aiStolenPlots[i], bAlive ? aiAdjacentLandPlots[GET_PLAYER(i).getTeam()] : 0);
 	}
 }
 
 // Most of this function has been moved directly from AI_getCloseBorderAttitude
-void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer)
+void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer, int iStolenPlots, int iAdjacentLandPlots)
 {
 	PROFILE_FUNC();
 
@@ -8641,11 +8639,11 @@ void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer)
 
 	//int iPercent = std::min(60, (AI_calculateStolenCityRadiusPlots(ePlayer) * 3));
 	//  Civ4 Reimagined
-	int iPercent = std::min(60, (AI_calculateStolenCityRadiusPlots(ePlayer) * 4));
+	int iPercent = std::min(60, (iStolenPlots * 4));
 
 	//if (GET_TEAM(getTeam()).AI_isLandTarget(GET_PLAYER(ePlayer).getTeam()))
 	// K-Mod. I've rewritten AI_isLandTarget. The condition I'm using here is equivalent to the original function.
-	if (kOurTeam.AI_hasCitiesInPrimaryArea(eTheirTeam) && kOurTeam.AI_calculateAdjacentLandPlots(eTheirTeam) >= 8)
+	if (iAdjacentLandPlots >= 8 && kOurTeam.AI_hasCitiesInPrimaryArea(eTheirTeam))
 	// K-Mod end
 	{
 		iPercent += 40;

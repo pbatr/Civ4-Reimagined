@@ -21086,6 +21086,12 @@ void CvPlayer::doWarnings()
 		gDLL->getEntityIFace()->updateEnemyGlow(pLoopUnit->getUnitEntity());
 	}
 
+	// The AI doesn't get messages, so it doesn't have to search the whole map for enemies.
+	if (!isHuman())
+	{
+		return;
+	}
+
 	//update enemy units close to your territory
 	iMaxCount = range(((getNumCities() + 4) / 7), 2, 5);
 	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
