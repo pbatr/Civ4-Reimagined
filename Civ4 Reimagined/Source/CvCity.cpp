@@ -10909,7 +10909,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	iBaseCommerceRate += m_aiFeatureCommerce[eIndex];
 	
 	// Civ4 Reimagined: Culture from Peaks
-	if (GET_PLAYER(getOwnerINLINE()).getFatcrossPeakCulture() > 0)
+	if (eIndex == COMMERCE_CULTURE && GET_PLAYER(getOwnerINLINE()).getFatcrossPeakCulture() > 0)
 	{
 		if (getNumPlotTypesInFatCross(PLOT_PEAK, false) > 0)
 		{

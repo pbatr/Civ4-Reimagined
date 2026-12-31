@@ -114,9 +114,50 @@ static void showBreakdowns(CvCity& city)
 			showProduction(city, ORDER_CREATE, i, GC.getProjectInfo((ProjectTypes)i).getType());
 }
 
-static void checkBreakdowns(const char* era, int turns, int seed)
+static TestEngine::GameRules withoutEspionage()
 {
-	startAnyGame(era, seed);
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_NO_ESPIONAGE);
+	return rules;
+}
+
+// Reasons for anger, happiness and income that only a few civilizations and situations have
+static void changeUniquePowers(CvPlayerAI& player)
+{
+	player.changeFatcrossPeakCulture(upTo(3) * 75 - player.getFatcrossPeakCulture());
+	player.changeFatcrossPeakHappiness(upTo(3) - 1 - player.getFatcrossPeakHappiness());
+	player.changeCivicHappiness(upTo(5) - 2 - player.getCivicHappiness());
+	player.changeBuildingHappiness(upTo(5) - 2 - player.getBuildingHappiness());
+	player.changeLargestCityHappiness(upTo(5) - 2 - player.getLargestCityHappiness());
+	player.changeHappyPerMilitaryUnit(upTo(3) - 1 - player.getHappyPerMilitaryUnit());
+	player.changeStateReligionHappiness(upTo(5) - 2 - player.getStateReligionHappiness());
+	player.changeNonStateReligionHappiness(upTo(5) - 2 - player.getNonStateReligionHappiness());
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+	{
+		const CommerceTypes commerce = (CommerceTypes)i;
+		player.changeStateReligionCommercePerPopulationOverThreshold(commerce, upTo(2) * 50 - player.getStateReligionCommercePerPopulationOverThreshold(commerce));
+		player.changeUniquePowerCommerceModifier(commerce, upTo(3) * 10 - player.getUniquePowerCommerceModifier(commerce));
+		player.changeFreeCityCommerce(commerce, upTo(3) - player.getFreeCityCommerce(commerce));
+		player.changeCommerceHappiness(commerce, upTo(3) * 10 - player.getCommerceHappiness(commerce));
+	}
+	for (int i = 0; i < GC.getNumFeatureInfos(); i++)
+		player.changeFeatureHappiness((FeatureTypes)i, upTo(3) - 1 - player.getFeatureHappiness((FeatureTypes)i));
+	int loop;
+	for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+	{
+		// Some citizens would rather belong to somebody else.
+		const PlayerTypes other = (PlayerTypes)((player.getID() + 1 + upTo(3)) % 4);
+		city->plot()->setCulture(other, upTo(3) * 1000, true, true);
+		city->setHasReligion((ReligionTypes)upTo(GC.getNumReligionInfos()), true, false, false);
+	}
+	// Absolutism's income depends on happiness. If only the happiness of the whole empire changes, the game updates it
+	// a bit later (see cities_know_their_income_under_absolutism). This is about the explanations, so do it at once.
+	player.updateCommerce();
+}
+
+static void checkBreakdowns(const char* era, int turns, int seed, const TestEngine::GameRules& rules = TestEngine::GameRules(), bool uniquePowers = false)
+{
+	startAnyGame(era, seed, rules);
 	playTurns(turns);
 	dice.init(seed);
 	shown = 0;
@@ -128,6 +169,8 @@ static void checkBreakdowns(const char* era, int turns, int seed)
 				player.changeAnarchyTurns(-player.getAnarchyTurns());
 			if (round > 0)
 				changeSomething(player);
+			if (round > 0 && uniquePowers)
+				changeUniquePowers(player);
 			int loop;
 			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
 				showBreakdowns(*city);
@@ -187,6 +230,9 @@ TEST(breakdowns_of_the_production_of_everything)
 TEST(breakdowns_in_an_ancient_game) { checkBreakdowns("ERA_ANCIENT", 40, 2); }
 TEST(breakdowns_in_a_medieval_game) { checkBreakdowns("ERA_MEDIEVAL", 8, 5); }
 TEST(breakdowns_in_a_modern_game) { checkBreakdowns("ERA_MODERN", 3, 11); }
+TEST(breakdowns_without_espionage) { checkBreakdowns("ERA_RENAISSANCE", 5, 6, withoutEspionage()); }
+TEST(breakdowns_with_the_powers_of_all_civilizations) { checkBreakdowns("ERA_MEDIEVAL", 8, 7, TestEngine::GameRules(), true); }
+TEST(breakdowns_with_all_powers_in_a_modern_game) { checkBreakdowns("ERA_MODERN", 3, 8, TestEngine::GameRules(), true); }
 
 // What the game says a building would give, and what it gives as soon as it's there
 
@@ -213,13 +259,6 @@ struct CityNumbers
 		}
 	}
 };
-
-static TestEngine::GameRules withoutEspionage()
-{
-	TestEngine::GameRules rules;
-	rules.options.push_back(GAMEOPTION_NO_ESPIONAGE);
-	return rules;
-}
 
 static bool onlyForSomeProduction(const CvBuildingInfo& info)
 {
@@ -496,3 +535,37 @@ TEST(parts_of_resources_add_up_after_many_changes)
 		}
 	}
 }
+
+// Cities remember their income. Every change that matters has to update it.
+static void checkIncome(const char* era, int turns, int seed, const char* civic)
+{
+	startAnyGame(era, seed);
+	std::map<std::string, int> wrong;
+	for (int turn = 0; turn < turns; turn++)
+	{
+		for (int i = 0; i < 4; i++)
+			if (civic && GET_PLAYER((PlayerTypes)i).isAlive())
+				player(i).setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>(civic)).getCivicOptionType(), type<CivicTypes>(civic));
+		preventBankruptcy();
+		playTurns(1);
+		for (int i = 0; i < 4; i++)
+		{
+			int loop;
+			for (CvCity* city = player(i).firstCity(&loop); city; city = player(i).nextCity(&loop))
+				for (int j = 0; j < NUM_COMMERCE_TYPES; j++)
+				{
+					const CommerceTypes commerce = (CommerceTypes)j;
+					const int real = city->isDisorder() ? 0 : city->getBaseCommerceRateTimes100(commerce) * city->getTotalCommerceRateModifier(commerce) / 100
+						+ city->getYieldRate(YIELD_PRODUCTION) * city->getProductionToCommerceModifier(commerce);
+					if (real != city->getCommerceRateTimes100(commerce))
+						wrong[std::string(GC.getCommerceInfo(commerce).getType()) + (city->isCapital() ? " of a capital" : " of a city")]++;
+				}
+		}
+	}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + " was outdated " + std::to_string(entry.second) + " times");
+}
+
+TEST(cities_know_their_income_in_an_ancient_game) { checkIncome("ERA_ANCIENT", 80, 4, NULL); }
+TEST(cities_know_their_income_in_a_modern_game) { checkIncome("ERA_MODERN", 15, 5, NULL); }
+TEST(cities_know_their_income_under_absolutism) { checkIncome("ERA_RENAISSANCE", 30, 6, "CIVIC_ABSOLUTISM"); }
