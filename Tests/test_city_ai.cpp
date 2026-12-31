@@ -269,3 +269,55 @@ TEST(a_ban_on_nuclear_weapons_only_stops_new_nuclear_powers)
 	GC.getGame().changeNoNukesCount(-1);
 	CHECK(second->canConstruct(center));
 }
+
+// Gilgamesh dislikes religion. That's no reason to build no libraries and barracks either.
+TEST(leaders_only_avoid_the_buildings_that_they_dislike)
+{
+	startGame("ERA_RENAISSANCE", 7);
+	playTurns(3);
+	CvPlayerAI& ai = GET_PLAYER((PlayerTypes)1);
+	CvCityAI& city = static_cast<CvCityAI&>(*ai.getCapitalCity());
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+		if (GC.getBuildingInfo((BuildingTypes)i).getProductionCost() > 0)
+			city.setNumRealBuilding((BuildingTypes)i, 0);
+	const auto value = [&](int building)
+	{
+		city.AI_ClearConstructionValueCache();
+		return city.AI_buildingValue((BuildingTypes)building);
+	};
+	const auto likes = [](int leader, int flavor) { return GC.getLeaderHeadInfo((LeaderHeadTypes)leader).getFlavorValue(flavor); };
+	int compared = 0, disliked = 0;
+	for (int leader = 0; leader < GC.getNumLeaderHeadInfos(); leader++)
+	{
+		bool dislikes = false;
+		for (int i = 0; i < GC.getNumFlavorTypes(); i++)
+			dislikes |= likes(leader, i) < 0;
+		if (!dislikes)
+			continue;
+		for (int building = 0; building < GC.getNumBuildingInfos(); building++)
+		{
+			const CvBuildingInfo& info = GC.getBuildingInfo((BuildingTypes)building);
+			if (info.getProductionCost() <= 0 || !city.canConstruct((BuildingTypes)building))
+				continue;
+			bool isDisliked = false;
+			for (int i = 0; i < GC.getNumFlavorTypes(); i++)
+				isDisliked |= likes(leader, i) < 0 && info.getFlavorValue(i) > 0;
+			ai.setPersonalityType(type<LeaderHeadTypes>("LEADER_BARBARIAN"));
+			const int before = value(building);
+			ai.setPersonalityType((LeaderHeadTypes)leader);
+			const int now = value(building);
+			if (before <= 10)
+				continue;
+			if (isDisliked)
+			{
+				CHECK(now < before);
+				disliked++;
+			}
+			else if (now < before / 2)
+				failTest(__FILE__, __LINE__, std::string(GC.getLeaderHeadInfo((LeaderHeadTypes)leader).getType()) + " rates " + info.getType() + " with " + std::to_string(now) + " instead of " + std::to_string(before));
+			compared++;
+		}
+	}
+	CHECK(compared > 10);
+	CHECK_USUAL(disliked > 0);
+}

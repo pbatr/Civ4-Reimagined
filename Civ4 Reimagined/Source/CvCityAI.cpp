@@ -6068,7 +6068,12 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 				for (int iI = 0; iI < GC.getNumFlavorTypes(); iI++)
 				{
 					//iValue += (kOwner.AI_getFlavorValue((FlavorTypes)iI) * kBuilding.getFlavorValue(iI));
-					iFlavour += std::min(kOwner.AI_getFlavorValue((FlavorTypes)iI), kBuilding.getFlavorValue(iI)); // K-Mod
+					// Civ4 Reimagined: Leaders can also dislike a flavour. That only lowers the value of buildings which have this flavour, and not of all others.
+					const int iLeaderFlavour = kOwner.AI_getFlavorValue((FlavorTypes)iI);
+					if (iLeaderFlavour >= 0)
+						iFlavour += std::min(iLeaderFlavour, kBuilding.getFlavorValue(iI)); // K-Mod
+					else
+						iFlavour -= std::min(-iLeaderFlavour, kBuilding.getFlavorValue(iI));
 				}
 				iValue = iValue * (10 + iFlavour) / 10; // K-Mod. (This will give +100% for 10-10 flavour matchups.)
 			}
