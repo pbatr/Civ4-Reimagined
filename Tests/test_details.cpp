@@ -128,3 +128,172 @@ TEST(global_warming_helps_with_ecology)
 	}
 	CHECK(mild > 0 && severe > 0);
 }
+
+// Every technology boost has exactly one cause here. Similar things don't help.
+TEST(similar_things_boost_nothing)
+{
+	startGame("ERA_ANCIENT", 5);
+	playTurns(3);
+	CvCity& city = *player(0).getCapitalCity();
+	const auto boosts = [&]()
+	{
+		std::string result;
+		for (const char* tech : {"TECH_MATHEMATICS", "TECH_MEDITATION", "TECH_CORPORATION", "TECH_ELECTRICITY", "TECH_SUPERCONDUCTORS", "TECH_THEOLOGY", "TECH_BRONZE_WORKING", "TECH_FISSION"})
+			if (team(0).isTechBoosted(type<TechTypes>(tech)))
+				result += std::string(tech + 5) + " ";
+		return result;
+	};
+	const auto forget = [&]()
+	{
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+			team(0).setTechBoosted((TechTypes)i, (PlayerTypes)0, false);
+	};
+	const struct { const char* person; const char* boost; } people[] = {{"UNIT_ARTIST", ""}, {"UNIT_SCIENTIST", "MATHEMATICS "}, {"UNIT_PROPHET", "MEDITATION "}, {"UNIT_MERCHANT", "CORPORATION "}, {"UNIT_ENGINEER", ""}};
+	for (const auto& entry : people)
+	{
+		forget();
+		city.createGreatPeople(type<UnitTypes>(entry.person), false, false);
+		CHECK_EQUAL(std::string(entry.boost), boosts());
+	}
+
+	const ReligionTypes religion = type<ReligionTypes>("RELIGION_HINDUISM");
+	city.setHasReligion(religion, true, false);
+	forget();
+	city.setHasReligion(religion, false, false);
+	CHECK_EQUAL(std::string(), boosts());
+
+	CvPlot& hill = *plotDirection(city.getX(), city.getY(), DIRECTION_NORTH);
+	hill.setPlotType(PLOT_HILLS, true, true);
+	hill.setFeatureType(NO_FEATURE);
+	hill.setOwner((PlayerTypes)0, false, false);
+	team(0).setHasTech(type<TechTypes>("TECH_MINING"), true, (PlayerTypes)0, false, false);
+	for (const char* bonus : {"", "BONUS_IRON", "BONUS_COPPER"})
+	{
+		hill.setImprovementType(NO_IMPROVEMENT);
+		hill.setBonusType(*bonus ? type<BonusTypes>(bonus) : NO_BONUS);
+		forget();
+		CvUnit* worker = player(0).initUnit(type<UnitTypes>("UNIT_WORKER"), hill.getX(), hill.getY());
+		const BuildTypes mine = type<BuildTypes>("BUILD_MINE");
+		for (int i = 0; i < 100 && hill.getImprovementType() == NO_IMPROVEMENT; i++)
+		{
+			worker->setMoves(0);
+			worker->build(mine);
+		}
+		CHECK(hill.getImprovementType() != NO_IMPROVEMENT);
+		CHECK_EQUAL(std::string(bonus) == "BONUS_COPPER" ? std::string("BRONZE_WORKING ") : std::string(), boosts());
+		worker->kill(false);
+	}
+
+	const TechTypes physics = type<TechTypes>("TECH_PHYSICS");
+	for (bool uranium : {false, true})
+	{
+		hill.setImprovementType(NO_IMPROVEMENT);
+		hill.setBonusType(uranium ? type<BonusTypes>("BONUS_URANIUM") : NO_BONUS);
+		team(0).setHasTech(physics, false, (PlayerTypes)0, false, false);
+		forget();
+		team(0).setHasTech(physics, true, (PlayerTypes)0, false, false);
+		const bool owned = player(0).countOwnedBonuses(type<BonusTypes>("BONUS_URANIUM")) > 0; // Physics reveals it.
+		CHECK_USUAL(owned == uranium);
+		CHECK_EQUAL(owned, team(0).isTechBoosted(type<TechTypes>("TECH_FISSION")));
+	}
+}
+
+TEST(corporations_cost_more_when_the_population_outgrows_the_technologies)
+{
+	startGame("ERA_INDUSTRIAL", 4);
+	playTurns(3);
+	const CorporationTypes corporation = type<CorporationTypes>("CORPORATION_1");
+	CvCity& city = *player(0).getCapitalCity();
+	const int techs = player(0).getTechValue();
+	const auto cost = [&](int population)
+	{
+		city.changePopulation(population - player(0).getTotalPopulation());
+		CHECK_EQUAL(population, player(0).getTotalPopulation());
+		return city.calculateCorporationMaintenanceTimes100(corporation);
+	};
+	const int others = player(0).getTotalPopulation() - city.getPopulation();
+	const int normal = cost(std::max(others + 1, std::min(techs, others + 5)));
+	CHECK(normal > 0);
+	if (others < techs)
+		CHECK_EQUAL(normal, cost(techs));
+	const int doubled = cost(2 * techs);
+	CHECK(doubled >= normal * 2 - 3 && doubled <= normal * 2 + 3);
+	const int tripled = cost(3 * techs);
+	CHECK(tripled >= normal * 3 - 4 && tripled <= normal * 3 + 4);
+}
+
+TEST(events_improve_only_the_buildings_that_they_name)
+{
+	startGame("ERA_MODERN", 4);
+	playTurns(3);
+	CvCity& city = *player(0).getCapitalCity();
+	const auto build = [&](int buildingClass, int count)
+	{
+		const BuildingTypes building = (BuildingTypes)GC.getCivilizationInfo(city.getCivilizationType()).getCivilizationBuildings(buildingClass);
+		if (city.getNumRealBuilding(building) != count)
+			city.setNumRealBuilding(building, count);
+	};
+	int happy = 0, healthy = 0;
+	for (int i = 0; i < GC.getNumEventInfos(); i++)
+	{
+		const CvEventInfo& event = GC.getEventInfo((EventTypes)i);
+		std::vector<int> classes;
+		for (int j = 0; j < GC.getNumBuildingClassInfos(); j++)
+			if (event.getBuildingHappyChange(j) != 0 || event.getBuildingHealthChange(j) != 0)
+				classes.push_back(j);
+		if (classes.empty())
+			continue;
+		classes.push_back(type<BuildingClassTypes>("BUILDINGCLASS_GRANARY"));
+		EventTriggeredData data;
+		data.m_iId = 0;
+		data.m_ePlayer = (PlayerTypes)0;
+		data.m_iCityId = city.getID();
+		for (int j : classes)
+		{
+			build(j, 1);
+			city.setBuildingHappyChange((BuildingClassTypes)j, 1);
+			city.setBuildingHealthChange((BuildingClassTypes)j, 2);
+			CHECK_EQUAL(1, city.getBuildingHappyChange((BuildingClassTypes)j));
+		}
+		city.applyEvent((EventTypes)i, data, false);
+		for (int j : classes)
+		{
+			CHECK_EQUAL(1 + event.getBuildingHappyChange(j), city.getBuildingHappyChange((BuildingClassTypes)j));
+			CHECK_EQUAL(2 + event.getBuildingHealthChange(j), city.getBuildingHealthChange((BuildingClassTypes)j));
+			happy += event.getBuildingHappyChange(j) != 0;
+			healthy += event.getBuildingHealthChange(j) != 0;
+			city.setBuildingHappyChange((BuildingClassTypes)j, 0);
+			city.setBuildingHealthChange((BuildingClassTypes)j, 0);
+		}
+	}
+	CHECK(happy > 3 && healthy > 0);
+	checkTotals("after events");
+}
+
+TEST(everybody_remembers_who_attacked_a_friend)
+{
+	int betrayals = 0, others = 0;
+	for (int seed = 1; seed <= 6; seed++)
+	{
+		startGame("ERA_MEDIEVAL", seed);
+		playTurns(3);
+		connectEverybody();
+		team(0).setVassal((TeamTypes)1, false, false);
+		const bool friends = seed % 2 == 0;
+		for (int i = 0; i < 4; i++)
+			for (int j = 0; j < 4; j++)
+				if (i != j)
+					player(i).AI_setAttitudeExtra((PlayerTypes)j, i == 0 && j == 1 && !friends ? -20 : 20);
+		const bool close = team(0).AI_getAttitude((TeamTypes)1) >= ATTITUDE_FRIENDLY;
+		CHECK_EQUAL(friends, close);
+		int before[4];
+		for (int i = 0; i < 4; i++)
+			before[i] = player(i).AI_getMemoryCount((PlayerTypes)0, MEMORY_BACKSTABBED_ALLY);
+		const bool witness = !team(2).isAtWar((TeamTypes)1) && team(2).AI_getAttitude((TeamTypes)1) >= ATTITUDE_ANNOYED;
+		team(0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+		CHECK_EQUAL(before[2] + (close && witness ? 10 : 0), player(2).AI_getMemoryCount((PlayerTypes)0, MEMORY_BACKSTABBED_ALLY));
+		CHECK_EQUAL(before[1], player(1).AI_getMemoryCount((PlayerTypes)0, MEMORY_BACKSTABBED_ALLY));
+		(close && witness ? betrayals : others)++;
+	}
+	CHECK(betrayals > 0 && others > 0);
+}
