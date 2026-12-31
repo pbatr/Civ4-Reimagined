@@ -3456,15 +3456,16 @@ int CvCity::getProductionModifier(UnitTypes eUnit) const
 	{
 		for (iI = 0; iI < GC.getNumBonusInfos(); iI++)
 		{
-			if (hasBonus((BonusTypes)iI))
+			// Civ4 Reimagined: Most resources don't change anything, so look at that first
+			const int iUnitModifier = GC.getUnitInfo(eUnit).getBonusProductionModifier(iI);
+			const int iMilitaryModifier = GC.getUnitInfo(eUnit).isMilitaryProduction() ? getBonusUnitProductionModifier((BonusTypes)iI) : 0;
+
+			if ((iUnitModifier != 0 || iMilitaryModifier != 0) && hasBonus((BonusTypes)iI))
 			{
 				// Civ4 Reimagined
 				int iBonusMultiplier = getBonusValueTimes100(getNumBonuses((BonusTypes)iI)); // Civ4 Reimagined
-				iMultiplier += GC.getUnitInfo(eUnit).getBonusProductionModifier(iI) * std::max(0, iBonusMultiplier) / 100; // Civ4 Reimagined: Added iBonusMultiplier / 100
-				if (GC.getUnitInfo(eUnit).isMilitaryProduction())
-				{
-					iMultiplier += getBonusUnitProductionModifier((BonusTypes)iI);
-				}
+				iMultiplier += iUnitModifier * std::max(0, iBonusMultiplier) / 100; // Civ4 Reimagined: Added iBonusMultiplier / 100
+				iMultiplier += iMilitaryModifier;
 			}
 		}
 	}
@@ -3532,12 +3533,15 @@ int CvCity::getProductionModifier(BuildingTypes eBuilding) const
 	
 	for (int iI = 0; iI < GC.getNumBonusInfos(); iI++)
 	{
-		if (hasBonus((BonusTypes)iI))
+		// Civ4 Reimagined: Most resources don't change anything, so look at that first
+		const int iBuildingModifier = GC.getBuildingInfo(eBuilding).getBonusProductionModifier(iI);
+
+		if ((iBuildingModifier != 0 || getBonusBuildingProductionModifier((BonusTypes)iI) != 0) && hasBonus((BonusTypes)iI))
 		{
 			// Civ4 Reimagined
 			iMultiplier += getBonusBuildingProductionModifier((BonusTypes)iI);
 			int iBonusMultiplier = getBonusValueTimes100(getNumBonuses((BonusTypes)iI)); // Civ4 Reimagined
-			iMultiplier += GC.getBuildingInfo(eBuilding).getBonusProductionModifier(iI) * std::max(0, iBonusMultiplier) / 100; // Civ4 Reimagined: Added iBonusMultiplier / 100
+			iMultiplier += iBuildingModifier * std::max(0, iBonusMultiplier) / 100; // Civ4 Reimagined: Added iBonusMultiplier / 100
 		}
 	}
 	
