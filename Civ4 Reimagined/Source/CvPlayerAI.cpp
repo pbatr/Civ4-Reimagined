@@ -17076,6 +17076,18 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		}
 
 		const CvBuildingInfo& kBuildingInfo = GC.getBuildingInfo(eBuilding);
+
+		// Checking if we can construct the building is slow, and most civics only change a few buildings.
+		bool bCivicMatters = (iTempHappiness != 0 || iTempProduction != 0 || kBuildingInfo.isPrereqCivic(eCivic));
+		for (int iJ = 0; iJ < NUM_YIELD_TYPES && !bCivicMatters; ++iJ)
+		{
+			bCivicMatters = (kCivic.getBuildingYieldChanges(iI, iJ) != 0);
+		}
+		if (!bCivicMatters)
+		{
+			continue;
+		}
+
 		/* original bts code
 		if (iTempValue != 0)
 		{
