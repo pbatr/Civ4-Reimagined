@@ -951,6 +951,10 @@ void CvCityAI::AI_chooseProduction()
 	int iProjectValue = -1;
 	// K-Mod end
 
+	// Civ4 Reimagined: In a war, the army comes before good buildings until it has used most of its budget.
+	const bool bAtWar = GET_TEAM(getTeam()).getAtWarCount(true) > 0;
+	const bool bArmyFirst = bAtWar && (bLandWar || bAssault) && iUnitSpending * 4 < kPlayer.AI_maxUnitCostPerMil(area(), AI_buildUnitProb()) * 3;
+
 	// K-Mod, short-circuit production choice if we already have something really good in mind
 	if (kPlayer.getNumCities() > 1) // don't use this short circuit if this is our only city.
 	{
@@ -968,7 +972,7 @@ void CvCityAI::AI_chooseProduction()
 		
 		if (!(bLandWar && iWarSuccessRating < -50))
 		{
-			int iOdds = std::max(0, 100 * iBestBuildingValue / (3 * iBestBuildingValue + 300) - 10);
+			int iOdds = bArmyFirst ? 0 : std::max(0, 100 * iBestBuildingValue / (3 * iBestBuildingValue + 300) - 10);
 			if (AI_chooseBuilding(0, INT_MAX, 0, iOdds))
 			{
 				if( gCityLogLevel >= 2 ) logBBAI("      City %S uses building value short-circuit 1 (odds: %d)", getName().GetCString(), iOdds);
@@ -1174,7 +1178,8 @@ void CvCityAI::AI_chooseProduction()
 		if( !(bLandWar && iWarSuccessRating < -30) && !bDanger )
 		{
 			// Civ4 Reimagined
-			const int iNumSeaUnits = kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA);
+			// Also counts ships in ports and ships that a city is still building
+			const int iNumSeaUnits = kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_RESERVE_SEA);
 			const bool bShipsNeeded = iNumSeaUnits < kPlayer.countNumCoastalCitiesByArea(pWaterArea);
 
 			if (bShipsNeeded && (bWaterDanger || (bPrimaryArea && kPlayer.AI_countNumAreaHostileUnits(pWaterArea, true, false, false, false) > 0)))
@@ -1872,7 +1877,7 @@ void CvCityAI::AI_chooseProduction()
 	// K-Mod, short-circuit 2 - a strong chance to build some high value buildings.
 	{
 		//int iOdds = std::max(0, (bLandWar || (bAssault && pWaterArea) ? 80 : 130) * iBestBuildingValue / (iBestBuildingValue + 20 + iBuildUnitProb) - 25);
-		int iOdds = std::max(0, (bLandWar || (bAssault && pWaterArea && bWaterAreaRelevant) ? 90 - iBuildUnitProb/4 : 150 - iBuildUnitProb/2) * 
+		int iOdds = bArmyFirst ? 0 : std::max(0, (bLandWar || (bAssault && pWaterArea && bWaterAreaRelevant) ? 90 - iBuildUnitProb/4 : 150 - iBuildUnitProb/2) * 
 			iBestBuildingValue / (iBestBuildingValue + 40 + iBuildUnitProb) - 20);
 		if (AI_chooseBuilding(0, INT_MAX, 0, iOdds))
 		{
@@ -2335,6 +2340,12 @@ void CvCityAI::AI_chooseProduction()
 				iTrainInvaderChance = (100 - ((100 - iTrainInvaderChance) / (bCrushStrategy ? 6 : 3)));
 			}        	
 
+			// Civ4 Reimagined: Attackers left half of their budget unused
+			if (bAtWar && bLandWar && !bDefenseWar)
+			{
+				iTrainInvaderChance *= 2;
+			}
+
 			if (AI_chooseBuilding(BUILDINGFOCUS_EXPERIENCE, 20, 0, bDefenseWar ? 10 : 30))
 			{
 				return;
@@ -2609,7 +2620,7 @@ void CvCityAI::AI_chooseProduction()
 
 	// Short-circuit 3 - a last chance to catch important buildings
 	{
-		int iOdds = std::max(0, (bLandWar ? 160 : 220) * iBestBuildingValue / (iBestBuildingValue + 32) - 100);
+		int iOdds = bArmyFirst ? 0 : std::max(0, (bLandWar ? 160 : 220) * iBestBuildingValue / (iBestBuildingValue + 32) - 100);
 		if (AI_chooseBuilding(0, INT_MAX, 0, iOdds))
 		{
 			if( gCityLogLevel >= 2 ) logBBAI("      City %S uses building value short-circuit 3 (odds: %d)", getName().GetCString(), iOdds);

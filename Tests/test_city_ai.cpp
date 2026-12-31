@@ -145,3 +145,74 @@ TEST(the_ai_builds_weaker_units_when_a_resource_is_missing)
 	}
 	CHECK(withoutResource > 20);
 }
+
+// How often does the AI choose these orders in all cities of a player, in percent?
+static int shareOfOrders(CvPlayerAI& p, bool (*isWanted)(const CvCity*), bool coastalOnly = false)
+{
+	int wanted = 0, all = 0, loop;
+	for (int i = 0; i < 50; i++) // the choice is partly random
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		{
+			if (coastalOnly && !city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+				continue;
+			city->clearOrderQueue();
+			city->AI_chooseProduction();
+			wanted += isWanted(city);
+			all++;
+		}
+	CHECK(all > 0);
+	return 100 * wanted / std::max(1, all);
+}
+
+// The AI used to leave half of its army budget unused in wars, because good buildings came first.
+TEST(an_attacker_builds_an_army_before_buildings)
+{
+	startGame("ERA_CLASSICAL", 3, ONE_CONTINENT);
+	playTurns(100);
+	CvPlayerAI& attacker = player(0);
+	GET_TEAM(attacker.getTeam()).meet((TeamTypes)1, false);
+	GET_TEAM(attacker.getTeam()).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+	attacker.changeBaseFreeUnits(100); // enough budget
+	GET_TEAM(attacker.getTeam()).AI_updateAreaStragies();
+	CHECK_EQUAL(AREAAI_OFFENSIVE, attacker.getCapitalCity()->area()->getAreaAIType(attacker.getTeam()));
+	CHECK(attacker.AI_unitCostPerMil() * 4 < attacker.AI_maxUnitCostPerMil(attacker.getCapitalCity()->area(), 10) * 3);
+	const int attackers = shareOfOrders(attacker, [](const CvCity* city)
+	{
+		const UnitAITypes task = city->isProductionUnit() ? city->getProductionUnitAI() : NO_UNITAI;
+		return task == UNITAI_ATTACK_CITY || task == UNITAI_ATTACK || task == UNITAI_COUNTER || task == UNITAI_PILLAGE;
+	});
+	CHECK(attackers >= 33); // was 22
+}
+
+// Cities that see an enemy ship build warships, but only until there is one for each port. The AI didn't count ships in ports.
+TEST(the_ai_counts_warships_in_ports)
+{
+	startGame("ERA_RENAISSANCE", 3, ISLANDS);
+	playTurns(60);
+	CvPlayerAI& p = player(0);
+	GET_TEAM(p.getTeam()).meet((TeamTypes)1, false);
+	GET_TEAM(p.getTeam()).declareWar((TeamTypes)1, true, WARPLAN_LIMITED);
+	int loop;
+	for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		if (city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+		{
+			city->setCulture(p.getID(), 5000, true, true); // it doesn't have to grow its borders
+			city->clearOrderQueue();
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++) // nothing more urgent to build
+				if (city->canConstruct((BuildingTypes)i))
+					city->setNumRealBuilding((BuildingTypes)i, 1);
+			for (int i = 0; i < 3; i++)
+				p.initUnit(type<UnitTypes>("UNIT_FRIGATE"), city->getX(), city->getY(), UNITAI_ATTACK_SEA);
+			for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+			{
+				CvPlot* plot = plotDirection(city->getX(), city->getY(), (DirectionTypes)i);
+				if (plot && plot->isWater() && plot->area() == city->waterArea(true) && plot->getNumUnits() == 0)
+				{
+					player(1).initUnit(type<UnitTypes>("UNIT_FRIGATE"), plot->getX(), plot->getY(), UNITAI_ATTACK_SEA);
+					break;
+				}
+			}
+		}
+	const int ships = shareOfOrders(p, [](const CvCity* city) { return city->isProductionUnit() && city->getProductionUnitAI() == UNITAI_ATTACK_SEA; }, true);
+	CHECK(ships < 30); // was 100
+}
