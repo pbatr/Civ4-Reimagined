@@ -1,4 +1,5 @@
 #include "engine/WholeGame.h"
+#include "CvGameTextMgr.h"
 
 // Nuclear weapons, fallout and accidents. After each of them, all totals of the DLL have to be right.
 
@@ -166,4 +167,26 @@ TEST(the_ai_answers_nuclear_attacks)
 		CHECK(play(rocketType, true, false));
 	}
 	CHECK(!play("UNIT_TACTICAL_NUKE", true, true)); // Nobody of those is near.
+}
+
+TEST(the_treaty_only_bans_research_centers)
+{
+	startGame("ERA_MODERN", 4, ONE_CONTINENT);
+	playTurns(2);
+	CvCity* city = player(0).getCapitalCity();
+	const UnitTypes rocket = type<UnitTypes>("UNIT_ICBM");
+	const BuildingTypes center = type<BuildingTypes>("BUILDING_NUCLEAR_RESEARCH_CENTER");
+	const auto unitHelp = [&] { CvWStringBuffer text; GAMETEXT.setUnitHelp(text, rocket, false, false, false, city); return std::wstring(text.getCString()); };
+	const auto buildingHelp = [&] { CvWStringBuffer text; GAMETEXT.setBuildingHelp(text, center, false, false, false, city); return std::wstring(text.getCString()); };
+
+	const bool possible = city->canTrain(rocket);
+	const std::wstring before = unitHelp();
+	CHECK(!possible); // Something else is missing.
+	CHECK(buildingHelp().find(L"NO_NUKES") == std::wstring::npos);
+	GC.getGame().changeNoNukesCount(1);
+	CHECK(!city->canConstruct(center));
+	CHECK(buildingHelp().find(L"NO_NUKES") != std::wstring::npos);
+	CHECK_EQUAL(possible, city->canTrain(rocket));
+	CHECK(unitHelp() == before); // The treaty isn't the reason.
+	GC.getGame().changeNoNukesCount(-1);
 }

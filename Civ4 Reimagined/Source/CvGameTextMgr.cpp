@@ -10056,17 +10056,7 @@ void CvGameTextMgr::setUnitHelp(CvWStringBuffer &szBuffer, UnitTypes eUnit, bool
 
 	if ((pCity == NULL) || !(pCity->canTrain(eUnit)))
 	{
-		if (pCity != NULL)
-		{
-			if (GC.getGameINLINE().isNoNukes())
-			{
-				if (GC.getUnitInfo(eUnit).getNukeRange() != -1)
-				{
-					szBuffer.append(NEWLINE);
-					szBuffer.append(gDLL->getText("TXT_KEY_UNIT_NO_NUKES"));
-				}
-			}
-		}
+		// Civ4 Reimagined: The treaty against nuclear weapons only bans research centers, so it is never the reason for a missing unit.
 
 		if (GC.getUnitInfo(eUnit).getHolyCity() != NO_RELIGION)
 		{
