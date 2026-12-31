@@ -4205,11 +4205,11 @@ int CvCity::getBonusPower(BonusTypes eBonus, bool bDirty) const
 
 	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
 	{
-		if (getNumActiveBuilding((BuildingTypes)iI) > 0)
+		if (GC.getBuildingInfo((BuildingTypes) iI).getPowerBonus() == eBonus)
 		{
-			if (GC.getBuildingInfo((BuildingTypes) iI).getPowerBonus() == eBonus)
+			if (GC.getBuildingInfo((BuildingTypes) iI).isDirtyPower() == bDirty)
 			{
-				if (GC.getBuildingInfo((BuildingTypes) iI).isDirtyPower() == bDirty)
+				if (getNumActiveBuilding((BuildingTypes)iI) > 0)
 				{
 					iCount += getNumActiveBuilding((BuildingTypes)iI);
 				}
@@ -4230,7 +4230,11 @@ int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) cons
 
 	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
 	{
-		iModifier += getNumActiveBuilding((BuildingTypes)iI) * GC.getBuildingInfo((BuildingTypes) iI).getBonusYieldModifier(eBonus, eIndex);
+		const int iBuildingModifier = GC.getBuildingInfo((BuildingTypes) iI).getBonusYieldModifier(eBonus, eIndex);
+		if (iBuildingModifier != 0)
+		{
+			iModifier += getNumActiveBuilding((BuildingTypes)iI) * iBuildingModifier;
+		}
 	}
 
 	return iModifier;
