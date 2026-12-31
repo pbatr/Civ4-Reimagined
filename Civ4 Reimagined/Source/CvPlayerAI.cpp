@@ -2686,7 +2686,17 @@ short CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarti
 	return AI_foundValue_bulk(iX, iY, kSet);
 }
 
-CvPlayerAI::CvFoundSettings::CvFoundSettings(const CvPlayerAI& kPlayer, bool bStartingLoc) : bStartingLoc(bStartingLoc)
+// Civ4 Reimagined
+int CvPlayerAI::CvFoundSettings::getBonusValue(const CvPlayerAI& kPlayer, BonusTypes eBonus) const
+{
+	if (m_aiBonusValues[eBonus] == MIN_INT)
+	{
+		m_aiBonusValues[eBonus] = kPlayer.AI_bonusVal(eBonus, 1, true);
+	}
+	return m_aiBonusValues[eBonus];
+}
+
+CvPlayerAI::CvFoundSettings::CvFoundSettings(const CvPlayerAI& kPlayer, bool bStartingLoc) : bStartingLoc(bStartingLoc), m_aiBonusValues(GC.getNumBonusInfos(), MIN_INT)
 {
 	iMinRivalRange = -1;
 	iGreed = 120;
@@ -3072,7 +3082,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 
 							if (eBonus != NO_BONUS)
 							{
-								if ((getNumTradeableBonuses(eBonus) == 0) || (AI_bonusVal(eBonus, 1, true) > 2) // Civ4 Reimagined, was 10
+								if ((getNumTradeableBonuses(eBonus) == 0) || (kSet.getBonusValue(*this, eBonus) > 2) // Civ4 Reimagined, was 10
 									|| (GC.getBonusInfo(eBonus).getYieldChange(YIELD_FOOD) > 0))
 								{
 									bHasGoodBonus = true;
@@ -3451,7 +3461,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 				{					
 					// Civ4 Reimagined
 					int iCount = viBonusCount[eBonus];
-					int iBonusValue = AI_bonusVal(eBonus, 1, true) * 12 / (1 + iCount);
+					int iBonusValue = kSet.getBonusValue(*this, eBonus) * 12 / (1 + iCount);
 					
 					/*
 					if (gPlayerLogLevel >= 3 && kSet.bStartingLoc)
@@ -11210,6 +11220,12 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 				pCoastalCity = pUnconnectedCoastalCity;
 			}
 
+			// Civ4 Reimagined: the value of our best unit for each role, or -1 if we didn't need it yet
+			int aiBestTypeValues[NUM_UNITAI_TYPES];
+			for (int iI = 0; iI < NUM_UNITAI_TYPES; iI++)
+			{
+				aiBestTypeValues[iI] = -1;
+			}
 
 			for (int iI = 0; iI < GC.getNumUnitClassInfos(); iI++)
 			{
@@ -11280,11 +11296,14 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						// devalue units for which we already have a better replacement.
 						UnitAITypes eDefaultAI = (UnitAITypes)kLoopUnit.getDefaultUnitAIType();
 						int iNewTypeValue = AI_unitValue(eLoopUnit, eDefaultAI, 0);
-						int iBestTypeValue = AI_bestAreaUnitAIValue(eDefaultAI, 0);
+						if (aiBestTypeValues[eDefaultAI] == -1)
+						{
+							aiBestTypeValues[eDefaultAI] = AI_bestAreaUnitAIValue(eDefaultAI, 0);
+						}
+						const int iBestTypeValue = aiBestTypeValues[eDefaultAI];
 						if (iBestTypeValue > 0)
 						{
-							int iNewValue = AI_unitValue(eLoopUnit, eDefaultAI, 0);
-							iUnitValue = iUnitValue * std::max(0, std::min(100, 120*iNewValue / iBestTypeValue - 20)) / 100;
+							iUnitValue = iUnitValue * std::max(0, std::min(100, 120*iNewTypeValue / iBestTypeValue - 20)) / 100;
 						}
 
 						// devalue units which are related to our current era. (but not if it is still our best unit!)
