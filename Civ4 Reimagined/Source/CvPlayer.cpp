@@ -10205,7 +10205,7 @@ int CvPlayer::specialistYield(SpecialistTypes eSpecialist, YieldTypes eYield) co
 	int specialistYield = GC.getSpecialistInfo(eSpecialist).getYieldChange(eYield) + getSpecialistExtraYield(eSpecialist, eYield);
 	
 	// Civ4 Reimagined
-	if (eYield == YIELD_FOOD)
+	if (eYield == YIELD_FOOD && getEarlyPriestExtraFood() != 0)
 	{
 		if (eSpecialist == (SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_PRIEST"))
 		{
@@ -10227,7 +10227,7 @@ int CvPlayer::specialistCommerce(SpecialistTypes eSpecialist, CommerceTypes eCom
 	specialistCommerce += getSpecialistCommerceChange(eSpecialist, eCommerce);
 	
 	// Civ4 Reimagined
-	if (eCommerce == COMMERCE_RESEARCH)
+	if (eCommerce == COMMERCE_RESEARCH && getEarlyScientistBonusCommerce() != 0)
 	{
 		if (eSpecialist == (SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_SCIENTIST"))
 		{

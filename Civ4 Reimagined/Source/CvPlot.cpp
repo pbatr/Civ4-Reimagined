@@ -2583,9 +2583,9 @@ bool CvPlot::canHaveImprovement(ImprovementTypes eImprovement, PlayerTypes ePlay
 	}
 
 	// Civ4 Reimagined: Dutch UP
-	if (eImprovement == (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_WINDMILL") && isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN())) 
+	if (ePlayer != NO_PLAYER && GET_PLAYER(ePlayer).canBuildWindmillsOnCoast())
 	{
-		if (ePlayer != NO_PLAYER && GET_PLAYER(ePlayer).canBuildWindmillsOnCoast())
+		if (eImprovement == (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_WINDMILL") && isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 		{
 			bValid = true;
 		}
@@ -2625,7 +2625,8 @@ bool CvPlot::canHaveImprovement(ImprovementTypes eImprovement, PlayerTypes ePlay
 
 	for (iI = 0; iI < NUM_YIELD_TYPES; ++iI)
 	{
-		if (calculateNatureYield(((YieldTypes)iI), ePlayer, false, /*ignore UP*/ true) < GC.getImprovementInfo(eImprovement).getPrereqNatureYield(iI))
+		const int iPrereqNatureYield = GC.getImprovementInfo(eImprovement).getPrereqNatureYield(iI);
+		if (iPrereqNatureYield > 0 && calculateNatureYield(((YieldTypes)iI), ePlayer, false, /*ignore UP*/ true) < iPrereqNatureYield)
 		{
 			return false;
 		}
@@ -6807,6 +6808,11 @@ int CvPlot::calculateNatureYield(YieldTypes eYield, PlayerTypes ePlayer, bool bI
 
 int CvPlot::calculateBestNatureYield(YieldTypes eIndex, PlayerTypes ePlayer, bool bIgnoreUniquePower) const
 {
+	if (getFeatureType() == NO_FEATURE)
+	{
+		return calculateNatureYield(eIndex, ePlayer, true, bIgnoreUniquePower); // Without a feature, both are the same.
+	}
+
 	return std::max(calculateNatureYield(eIndex, ePlayer, false, bIgnoreUniquePower), calculateNatureYield(eIndex, ePlayer, true, bIgnoreUniquePower));
 }
 
