@@ -192,6 +192,7 @@ namespace
 		TestTexts texts;
 		std::vector<std::string> messages;
 		std::function<void(const char*)> logListener;
+		std::function<void(const std::wstring&)> textListener;
 
 		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
 		CvDLLInterfaceIFaceBase* getInterfaceIFace() override { return &interface_; }
@@ -268,6 +269,8 @@ namespace
 			va_start(args, tag);
 			const std::wstring result = texts.format(tag.c_str(), args);
 			va_end(args);
+			if (textListener)
+				textListener(result);
 			return result.c_str();
 		}
 		CvWString getObjectText(CvWString tag, uint, bool) override { return getText(tag); }
@@ -326,6 +329,7 @@ void TestEngine::selectSomething()
 	user.shift = turn % 2; // without the city screen
 }
 void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
+void TestEngine::onText(std::function<void(const std::wstring&)> listener) { utility.textListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
 void TestEngine::addText(const char* tag, const wchar_t* text) { utility.texts.add(tag, text); }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
@@ -394,6 +398,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	}
 	if (getenv("TEAMS")) // players in each team, for every test
 		rules.playersPerTeam = std::max(1, atoi(getenv("TEAMS")));
+	if (getenv("TEAM_DISTANCE"))
+		rules.teamDistance = std::max(1, atoi(getenv("TEAM_DISTANCE")));
 	if (const char* wraps = getenv("WRAPS")) // "X", "Y" or "XY": for every test
 	{
 		rules.wrapsX = strchr(wraps, 'X') != NULL;
@@ -431,7 +437,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
 				leaders.push_back((LeaderHeadTypes)leader);
 		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
-		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam));
+		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam * rules.teamDistance));
 		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
