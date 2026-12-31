@@ -1,4 +1,5 @@
 #include "engine/WholeGame.h"
+#include "CvDLLWidgetData.h"
 
 // Small rules that no other test would miss if somebody deleted them. Found by switching off one line of the DLL after the other.
 
@@ -351,4 +352,70 @@ TEST(large_nuclear_arsenals_deter)
 		CHECK_EQUAL(units + (i > cities / 2 ? 5 * alone : 0), team(0).getDefensivePower((TeamTypes)1, false));
 		player(0).initUnit(type<UnitTypes>("UNIT_ICBM"), capital->getX(), capital->getY());
 	}
+}
+
+TEST(the_help_for_resources_shows_the_communist_manifesto)
+{
+	startGame("ERA_INDUSTRIAL", 3);
+	playTurns(1);
+	gDLL->addText("TXT_KEY_MISC_BONUS_RATIO_IDEOLOGY_MODIFIER", L"[ideology %d1]", L"", L"");
+	CvPlayerAI& owner = player(0);
+	TestEngine::userInterface().city = owner.getCapitalCity();
+	const auto help = []
+	{
+		CvWStringBuffer text;
+		CvWidgetDataStruct data = { -1, -1, false, WIDGET_HELP_BONUS_RATIO };
+		CvDLLWidgetData::getInstance().parseHelp(text, data);
+		return std::wstring(text.getCString());
+	};
+	owner.changeBonusValueModifier(-owner.getBonusValueModifier());
+	CHECK(help().find(L"[ideology") == std::wstring::npos);
+	team(0).setHasTech((TechTypes)GC.getIdeologyInfo(IDEOLOGY_COMMUNISM).getTechPrereq(), true, (PlayerTypes)0, false, false);
+	owner.changeIdeologyInfluence(IDEOLOGY_COMMUNISM, 1000);
+	owner.updateIdeology();
+	CHECK_EQUAL(IDEOLOGY_COMMUNISM, owner.getIdeology());
+	team(0).changeProjectCount(type<ProjectTypes>("PROJECT_COMMUNIST_MANIFESTO"), 1);
+	const int bonus = 10 * GC.getGame().getIdeologyCount(IDEOLOGY_COMMUNISM);
+	CHECK(bonus > 0);
+	CHECK_EQUAL(bonus, owner.calculateBonusRatioModifier());
+	const std::wstring line = L"[ideology " + std::to_wstring(bonus) + L"]";
+	CHECK(help().find(line) != std::wstring::npos);
+	owner.changeBonusValueModifier(25);
+	CHECK(help().find(line) != std::wstring::npos);
+}
+
+TEST(colonies_want_to_be_independent_in_modern_times)
+{
+	startGame("ERA_RENAISSANCE", 4, ISLANDS);
+	playTurns(2);
+	CvPlayerAI& owner = player(0);
+	CvCity* colony = NULL;
+	for (int i = 1; i < 4 && !colony; i++)
+	{
+		const CvPlot* plot = player(i).getCapitalCity()->plot();
+		player(i).getCapitalCity()->setPopulation(8);
+		owner.acquireCity(player(i).getCapitalCity(), true, false, true);
+		if (plot->getPlotCity() && plot->getPlotCity()->isColony())
+			colony = plot->getPlotCity();
+	}
+	CHECK(colony != NULL);
+	if (!colony)
+		return;
+	colony->plot()->setCulture((PlayerTypes)0, 1000000, true, true); // People who feel foreign are angry anyway.
+	CHECK_EQUAL(0, colony->getCulturePercentAnger());
+	const auto learnEra = [&](const char* era)
+	{
+		for (int tech = 0; tech < GC.getNumTechInfos(); tech++)
+			if (GC.getTechInfo((TechTypes)tech).getEra() == type<EraTypes>(era) && !GC.getTechInfo((TechTypes)tech).isRepeat())
+				team(0).setHasTech((TechTypes)tech, true, (PlayerTypes)0, false, false);
+		return colony->getColonyPercentAnger();
+	};
+	CHECK_EQUAL(0, colony->getColonyPercentAnger());
+	const int industrial = learnEra("ERA_INDUSTRIAL"), before = colony->unhappyLevel(), modern = learnEra("ERA_MODERN");
+	CHECK(industrial > 0);
+	CHECK(modern > industrial);
+	CHECK(colony->unhappyLevel() > before);
+	CHECK_EQUAL(0, owner.getCapitalCity()->getColonyPercentAnger());
+	GC.getInitCore().setOption(GAMEOPTION_NO_COLONY_ANGER, true);
+	CHECK_EQUAL(0, colony->getColonyPercentAnger());
 }
