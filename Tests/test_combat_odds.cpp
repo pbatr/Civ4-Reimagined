@@ -255,6 +255,7 @@ static int shownExperience(const CvUnit* attacker, CvPlot* to)
 	user.unit = const_cast<CvUnit*>(attacker);
 	CvWStringBuffer buffer;
 	CHECK(GAMETEXT.setCombatPlotHelp(buffer, to));
+	to->setCenterUnit(NULL); // without graphics, the plot would remember its defender after the fight
 	const std::wstring text = buffer.getCString();
 	const size_t victory = text.find(gDLL->getText("TXT_ACO_Victory").GetCString());
 	CHECK(victory != std::wstring::npos);
