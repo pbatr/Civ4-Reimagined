@@ -615,10 +615,214 @@ static void checkPlots(const std::string& when)
 	}
 }
 
+// War, peace and pacts have two sides, and vassals fight the wars of their masters.
+static void checkRelations(const std::string& when)
+{
+	for (int i = 0; i < MAX_TEAMS; i++)
+	{
+		const CvTeamAI& team = GET_TEAM((TeamTypes)i);
+		if (!team.isAlive())
+			continue;
+		int masters = 0;
+		for (int j = 0; j < MAX_TEAMS; j++)
+		{
+			const TeamTypes id = (TeamTypes)j;
+			const CvTeamAI& other = GET_TEAM(id);
+			if (i == j || !other.isAlive())
+				continue;
+			const auto check = [&](const std::string& what, bool good)
+			{
+				if (!good)
+					failTest(__FILE__, __LINE__, when + ", teams " + std::to_string(i) + " and " + std::to_string(j) + " disagree: " + what);
+			};
+			check("war", team.isAtWar(id) == other.isAtWar(team.getID()));
+			check("contact", team.isHasMet(id) == other.isHasMet(team.getID()));
+			check("defensive pact", team.isDefensivePact(id) == other.isDefensivePact(team.getID()));
+			check("treaty", team.isForcePeace(id) == other.isForcePeace(team.getID()));
+			check("permanent war or peace", team.isPermanentWarPeace(id) == other.isPermanentWarPeace(team.getID()));
+			check("war without a plan", !team.isAtWar(id) || team.AI_getWarPlan(id) != NO_WARPLAN);
+			check("plan for an attack during the war", !team.isAtWar(id) || (team.AI_getWarPlan(id) != WARPLAN_PREPARING_LIMITED && team.AI_getWarPlan(id) != WARPLAN_PREPARING_TOTAL));
+			if (!team.isVassal(id))
+				continue;
+			masters++;
+			check("war with the master", !team.isAtWar(id));
+			check("vassal of a vassal", !other.isAVassal());
+			for (int k = 0; k < MAX_CIV_TEAMS; k++)
+				if (k != i && k != j && GET_TEAM((TeamTypes)k).isAlive())
+					check("wars of the vassal, against team " + std::to_string(k), team.isAtWar((TeamTypes)k) == other.isAtWar((TeamTypes)k));
+		}
+		if (masters > 1 || (masters > 0) != team.isAVassal())
+			failTest(__FILE__, __LINE__, when + ", team " + std::to_string(i) + " has " + std::to_string(masters) + " masters");
+	}
+}
+
+// Only promotions change these values of a unit.
+static void checkPromotions(const CvUnit& unit, const std::string& when)
+{
+	typedef CvPromotionInfo I;
+	typedef CvUnit U;
+	std::vector<const I*> promotions;
+	for (int i = 0; i < GC.getNumPromotionInfos(); i++)
+		if (unit.isHasPromotion((PromotionTypes)i))
+			promotions.push_back(&GC.getPromotionInfo((PromotionTypes)i));
+	const auto check = [&](const std::string& what, int stored, const std::function<int(const I&)>& bonus, int start = 0)
+	{
+		int counted = start;
+		for (const I* promotion : promotions)
+			counted += bonus(*promotion);
+		if (counted != stored)
+			failTest(__FILE__, __LINE__, when + ", " + unit.getUnitInfo().getType() + " of player " + std::to_string(unit.getOwner()) + ", " + what + ": " + std::to_string(stored) + " instead of " + std::to_string(counted));
+	};
+	static const struct { const char* name; int (U::*stored)() const; int (I::*bonus)() const; } numbers[] =
+	{
+		{"ExtraVisibilityRange", &U::getExtraVisibilityRange, &I::getVisibilityChange},
+		{"ExtraMoves", &U::getExtraMoves, &I::getMovesChange},
+		{"ExtraMoveDiscount", &U::getExtraMoveDiscount, &I::getMoveDiscountChange},
+		{"ExtraAirRange", &U::getExtraAirRange, &I::getAirRangeChange},
+		{"ExtraIntercept", &U::getExtraIntercept, &I::getInterceptChange},
+		{"ExtraEvasion", &U::getExtraEvasion, &I::getEvasionChange},
+		{"ExtraFirstStrikes", &U::getExtraFirstStrikes, &I::getFirstStrikesChange},
+		{"ExtraChanceFirstStrikes", &U::getExtraChanceFirstStrikes, &I::getChanceFirstStrikesChange},
+		{"ExtraWithdrawal", &U::getExtraWithdrawal, &I::getWithdrawalChange},
+		{"ExtraCollateralDamage", &U::getExtraCollateralDamage, &I::getCollateralDamageChange},
+		{"ExtraBombardRate", &U::getExtraBombardRate, &I::getBombardRateChange},
+		{"ExtraEnemyHeal", &U::getExtraEnemyHeal, &I::getEnemyHealChange},
+		{"ExtraNeutralHeal", &U::getExtraNeutralHeal, &I::getNeutralHealChange},
+		{"ExtraFriendlyHeal", &U::getExtraFriendlyHeal, &I::getFriendlyHealChange},
+		{"SameTileHeal", &U::getSameTileHeal, &I::getSameTileHealChange},
+		{"ExtraCombatPercent", &U::getExtraCombatPercent, &I::getCombatPercent},
+		{"ExtraCombatPercentAgainstWoodenShips", &U::getExtraCombatPercentAgainstWoodenShips, &I::getCombatPercentAgainstWoodenShips},
+		{"ExtraCityAttackPercent", &U::getExtraCityAttackPercent, &I::getCityAttackPercent},
+		{"ExtraCityDefensePercent", &U::getExtraCityDefensePercent, &I::getCityDefensePercent},
+		{"ExtraHillsAttackPercent", &U::getExtraHillsAttackPercent, &I::getHillsAttackPercent},
+		{"ExtraHillsDefensePercent", &U::getExtraHillsDefensePercent, &I::getHillsDefensePercent},
+		{"RevoltProtection", &U::getRevoltProtection, &I::getRevoltProtection},
+		{"CollateralDamageProtection", &U::getCollateralDamageProtection, &I::getCollateralDamageProtection},
+		{"PillageChange", &U::getPillageChange, &I::getPillageChange},
+		{"UpgradeDiscount", &U::getUpgradeDiscount, &I::getUpgradeDiscount},
+		{"ExperiencePercent", &U::getExperiencePercent, &I::getExperiencePercent},
+		{"KamikazePercent", &U::getKamikazePercent, &I::getKamikazePercent},
+		{"ExtraUpkeep", &U::getExtraUpkeep, &I::getExtraUpkeep},
+	};
+	for (const auto& number : numbers)
+		check(number.name, (unit.*number.stored)(), std::mem_fn(number.bonus));
+	static const struct { const char* name; int (U::*stored)() const; bool (I::*rule)() const; } rules[] =
+	{
+		{"Blitz", &U::getBlitzCount, &I::isBlitz},
+		{"Amphib", &U::getAmphibCount, &I::isAmphib},
+		{"River", &U::getRiverCount, &I::isRiver},
+		{"EnemyRoute", &U::getEnemyRouteCount, &I::isEnemyRoute},
+		{"AlwaysHeal", &U::getAlwaysHealCount, &I::isAlwaysHeal},
+		{"HillsDoubleMove", &U::getHillsDoubleMoveCount, &I::isHillsDoubleMove},
+		{"ImmuneToFirstStrikes", &U::getImmuneToFirstStrikesCount, &I::isImmuneToFirstStrikes},
+		{"NoUpgrade", &U::getNoUpgradeCount, &I::isNoUpgrade},
+	};
+	for (const auto& rule : rules)
+		check(rule.name, (unit.*rule.stored)(), std::mem_fn(rule.rule));
+	check("cargo space", unit.cargoSpace(), std::mem_fn(&I::getCargoChange), unit.getUnitInfo().getCargoSpace());
+	for (int i = 0; i < NUM_DOMAIN_TYPES; i++)
+		check("ExtraDomainModifier " + std::to_string(i), unit.getExtraDomainModifier((DomainTypes)i), [&](const I& info) { return (int)info.getDomainModifierPercent(i); });
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+		check("TerrainDoubleMoveCount " + std::to_string(i), unit.getTerrainDoubleMoveCount((TerrainTypes)i), [&](const I& info) { return (int)info.getTerrainDoubleMove(i); });
+	for (int i = 0; i < GC.getNumFeatureInfos(); i++)
+		check("FeatureDoubleMoveCount " + std::to_string(i), unit.getFeatureDoubleMoveCount((FeatureTypes)i), [&](const I& info) { return (int)info.getFeatureDoubleMove(i); });
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+		check("ExtraTerrainAttackPercent " + std::to_string(i), unit.getExtraTerrainAttackPercent((TerrainTypes)i), [&](const I& info) { return (int)info.getTerrainAttackPercent(i); });
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+		check("ExtraTerrainDefensePercent " + std::to_string(i), unit.getExtraTerrainDefensePercent((TerrainTypes)i), [&](const I& info) { return (int)info.getTerrainDefensePercent(i); });
+	for (int i = 0; i < GC.getNumFeatureInfos(); i++)
+		check("ExtraFeatureAttackPercent " + std::to_string(i), unit.getExtraFeatureAttackPercent((FeatureTypes)i), [&](const I& info) { return (int)info.getFeatureAttackPercent(i); });
+	for (int i = 0; i < GC.getNumFeatureInfos(); i++)
+		check("ExtraFeatureDefensePercent " + std::to_string(i), unit.getExtraFeatureDefensePercent((FeatureTypes)i), [&](const I& info) { return (int)info.getFeatureDefensePercent(i); });
+	for (int i = 0; i < GC.getNumUnitCombatInfos(); i++)
+		check("ExtraUnitCombatModifier " + std::to_string(i), unit.getExtraUnitCombatModifier((UnitCombatTypes)i), [&](const I& info) { return (int)info.getUnitCombatModifierPercent(i); });
+}
+
+// What the buildings of a player change on a whole continent, and what else continents and seas remember
+static void checkAreas(const std::string& when)
+{
+	typedef CvBuildingInfo B;
+	CvMap& map = GC.getMap();
+	int areaLoop, loop;
+	std::map<const CvArea*, int> rivers, starts;
+	for (int i = 0; i < map.numPlots(); i++)
+	{
+		const CvPlot* plot = map.plotByIndex(i);
+		rivers[plot->area()] += plot->isNOfRiver() + plot->isWOfRiver();
+	}
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		if (GET_PLAYER((PlayerTypes)i).getStartingPlot())
+			starts[GET_PLAYER((PlayerTypes)i).getStartingPlot()->area()]++;
+	for (CvArea* area = map.firstArea(&areaLoop); area; area = map.nextArea(&areaLoop))
+	{
+		const std::string where = when + ", area " + std::to_string(area->getID());
+		const auto check = [&](const std::string& what, int counted, int stored)
+		{
+			if (counted != stored)
+				failTest(__FILE__, __LINE__, where + ", " + what + ": " + std::to_string(stored) + " instead of " + std::to_string(counted));
+		};
+		check("rivers", rivers[area], area->getNumRiverEdges());
+		check("starting positions", starts[area], area->getNumStartingPlots());
+		for (int i = 0; i < MAX_PLAYERS; i++)
+		{
+			const PlayerTypes id = (PlayerTypes)i;
+			const CvPlayer& p = GET_PLAYER(id);
+			if (!p.isEverAlive())
+				continue;
+			const std::string player = "player " + std::to_string(i) + ", ";
+			std::vector<int> buildings(GC.getNumBuildingInfos());
+			std::vector<int> orders(NUM_UNITAI_TYPES);
+			for (int j = 0; j < MAX_PLAYERS; j++)
+				if (GET_PLAYER((PlayerTypes)j).getTeam() == p.getTeam())
+					for (CvCity* city = GET_PLAYER((PlayerTypes)j).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)j).nextCity(&loop))
+					{
+						if (city->area() != area)
+							continue;
+						for (int k = 0; k < GC.getNumBuildingInfos(); k++)
+							if (i == j || GC.getBuildingInfo((BuildingTypes)k).isTeamShare())
+								buildings[k] += city->getNumActiveBuilding((BuildingTypes)k);
+						for (int k = 0; k < NUM_UNITAI_TYPES && i == j; k++)
+							orders[k] += city->getNumTrainUnitAI((UnitAITypes)k);
+					}
+			const auto sum = [&](const std::function<int(const B&)>& bonus)
+			{
+				int result = 0;
+				for (size_t j = 0; j < buildings.size(); j++)
+					if (buildings[j])
+						result += buildings[j] * bonus(GC.getBuildingInfo((BuildingTypes)j));
+				return result;
+			};
+			for (int j = 0; j < NUM_UNITAI_TYPES; j++)
+				check(player + "units in training with task " + std::to_string(j), orders[j], area->getNumTrainAIUnits(id, (UnitAITypes)j));
+			check(player + "free specialists", sum(std::mem_fn(&B::getAreaFreeSpecialist)), area->getFreeSpecialist(id));
+			check(player + "health", sum([](const B& info) { return std::max(0, info.getAreaHealth()); }), area->getBuildingGoodHealth(id));
+			check(player + "sickness", sum([](const B& info) { return std::min(0, info.getAreaHealth()); }), area->getBuildingBadHealth(id));
+			check(player + "happiness", sum(std::mem_fn(&B::getAreaHappiness)), area->getBuildingHappiness(id));
+			check(player + "distance maintenance", sum(std::mem_fn(&B::getAreaDistanceMaintenanceModifier)), area->getDistanceMaintenanceModifier(id));
+			check(player + "corporation maintenance", sum(std::mem_fn(&B::getAreaCorporationMaintenanceModifier)), area->getCorporationMaintenanceModifier(id));
+			for (int j = 0; j < NUM_YIELD_TYPES; j++)
+			{
+				check(player + "yield modifier " + std::to_string(j), sum([&](const B& info) { return info.getAreaYieldModifier(j); }), area->getYieldRateModifier(id, (YieldTypes)j));
+				check(player + "trade modifier " + std::to_string(j), sum([&](const B& info) { return info.getAreaTradeYieldModifier(j); }), area->getTradeYieldModifier(id, (YieldTypes)j));
+			}
+			if (sum(std::mem_fn(&B::isAreaCleanPower)) > 0)
+				check(player + "clean power", true, area->isCleanPower(p.getTeam()));
+			for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+			{
+				const int kind = GC.getBuildingInfo((BuildingTypes)j).getBuildingClassType();
+				if (GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(kind) == j)
+					check(player + "free building " + std::to_string(j), sum([&](const B& info) { return info.getAreaFreeBuildingClass() == kind; }), area->getFreeBuildingCount(id, (BuildingTypes)j));
+			}
+		}
+	}
+}
+
 void checkTotals(const std::string& when)
 {
 	CvMap& map = GC.getMap();
 	checkPlots(when);
+	checkAreas(when);
+	checkRelations(when);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		if (GET_TEAM((TeamTypes)i).isAlive())
 			checkTechs(GET_TEAM((TeamTypes)i), when);
@@ -671,6 +875,7 @@ void checkTotals(const std::string& when)
 		}
 		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
 		{
+			checkPromotions(*unit, when);
 			const CvUnitInfo& info = unit->getUnitInfo();
 			unitClasses[info.getUnitClassType()]++;
 			unitAIs[unit->AI_getUnitAIType()]++;
