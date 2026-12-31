@@ -104,3 +104,48 @@ TEST(nobody_goes_on_alone_with_a_joint_war)
 	CHECK(waitForPeace(1, 2, 20, success) >= 0);
 	checkTotals("after the war");
 }
+
+// After the preparations, the AI thinks about its limited war once more. If it isn't worth it any more, the plan is dropped.
+TEST(limited_wars_that_are_not_worth_it_are_called_off)
+{
+	int off = 0, on = 0;
+	for (int seed = 1; seed <= 6; seed++)
+		for (int friends = 0; friends < 2; friends++)
+		{
+			start(seed);
+			if (!friends) // Weak enemies with many cities are worth a war.
+				for (int i = 0; i < GC.getMap().numPlots(); i++)
+				{
+					const CvPlot* plot = GC.getMap().plotByIndex(i);
+					for (int j = 0; j < 4; j++)
+						if (j != 1 && player(j).getNumCities() < 4 && plot->isRevealed((TeamTypes)j, false) && player(j).canFound(plot->getX(), plot->getY()))
+							player(j).found(plot->getX(), plot->getY());
+				}
+			GC.getMap().setRevealedPlots((TeamTypes)1, true);
+			for (int i = 0; i < 8 * !friends; i++)
+				player(1).initUnit(type<UnitTypes>("UNIT_KNIGHT"), player(1).getCapitalCity()->getX(), player(1).getCapitalCity()->getY());
+			for (int enemy = 0; enemy < 4; enemy++)
+			{
+				if (enemy == 1 || !team(1).canEventuallyDeclareWar((TeamTypes)enemy))
+					continue;
+				player(1).AI_changeMemoryCount((PlayerTypes)enemy, friends ? MEMORY_GIVE_HELP : MEMORY_DECLARED_WAR, 10);
+				player(1).AI_updateAttitudeCache((PlayerTypes)enemy);
+				team(1).AI_setWarPlan((TeamTypes)enemy, WARPLAN_PREPARING_LIMITED);
+				team(1).AI_setWarPlanStateCounter((TeamTypes)enemy, 1);
+				Access::thinkAboutWar(team(1));
+				if (friends) // Against weak enemies, no preparations are needed.
+					CHECK_EQUAL((int)WARPLAN_PREPARING_LIMITED, (int)team(1).AI_getWarPlan((TeamTypes)enemy));
+
+				team(1).AI_setWarPlan((TeamTypes)enemy, WARPLAN_PREPARING_LIMITED);
+				team(1).AI_setWarPlanStateCounter((TeamTypes)enemy, 30);
+				const bool worthIt = team(1).AI_startWarVal((TeamTypes)enemy, WARPLAN_LIMITED) > 0;
+				Access::thinkAboutWar(team(1));
+				const WarPlanTypes plan = team(1).AI_getWarPlan((TeamTypes)enemy);
+				CHECK_EQUAL((int)(worthIt ? WARPLAN_LIMITED : NO_WARPLAN), (int)plan);
+				(worthIt ? on : off)++;
+				team(1).AI_setWarPlan((TeamTypes)enemy, NO_WARPLAN);
+			}
+		}
+	CHECK_USUAL(on > 0);
+	CHECK_USUAL(off > 0);
+}

@@ -5422,6 +5422,7 @@ void CvTeamAI::AI_doWar()
 					{
 						logBBAI("      Team %d (%S) abandoning WARPLAN_LIMITED against team %d (%S) after %d turns with enemy power percent %d", getID(), GET_PLAYER(getLeaderID()).getCivilizationDescription(0), eLoopTeam, GET_PLAYER(GET_TEAM(eLoopTeam).getLeaderID()).getCivilizationDescription(0), AI_getWarPlanStateCounter(eLoopTeam), iEnemyPowerPercent );
 					}
+					AI_setWarPlan(eLoopTeam, NO_WARPLAN); // Civ4 Reimagined: The plan was only abandoned in the log.
 				}
 				// K-Mod end
 			}
