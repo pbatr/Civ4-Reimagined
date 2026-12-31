@@ -2880,17 +2880,17 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 	
 	const CvCity* pCapital = getCapitalCity();
 	
-	// Civ4 Reimagined
-	const ImprovementTypes IMPROVEMENT_MINE = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE");
-	const ImprovementTypes IMPROVEMENT_FARM = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
-	const ImprovementTypes IMPROVEMENT_HAMLET = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_HAMLET");
-
 	bool bNeutralTerritory = true;
 
 	if (!canFound(iX, iY))
 	{
 		return 0;
 	}
+
+	// Civ4 Reimagined
+	const ImprovementTypes IMPROVEMENT_MINE = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE");
+	const ImprovementTypes IMPROVEMENT_FARM = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
+	const ImprovementTypes IMPROVEMENT_HAMLET = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_HAMLET");
 
 	CvPlot* pPlot = GC.getMapINLINE().plotINLINE(iX, iY);
 	CvArea* pArea = pPlot->area();
@@ -3027,27 +3027,36 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 			{
 				iBadTile += 2;
 			}
-			// K-Mod (original code deleted)
-			else if (!pLoopPlot->isHills() && !pLoopPlot->isFreshWater() &&
-				(pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) == 0 || pLoopPlot->calculateTotalBestNatureYield(getID(), kSet.bStartingLoc) <= 1))
-			{
-				iBadTile += 2;
-			}
-			else if (pLoopPlot->isWater() && !bIsCoastal && pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) <= 1)
-			{
-				iBadTile += 2; // Civ4 Reimagined
-			}
 			else if (pLoopPlot->isOwned())
 			{
 				// Civ4 Reimagined
 				iBadTile += 2;
 			}
-			// Civ4 Reimagined
-			else if (pLoopPlot->getNonObsoleteBonusType(getTeam()) == NO_BONUS && (pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) + pLoopPlot->calculateNatureYield(YIELD_PRODUCTION, getID(), true, kSet.bStartingLoc) + pLoopPlot->calculateNatureYield(YIELD_COMMERCE, getID(), true, kSet.bStartingLoc)) <= 1)
+			else
 			{
-				iBadTile++;
+				const int iFood = pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc);
+
+				// Civ4 Reimagined: With more food, it can't be a bad tile. So we don't need the other checks, which are slow.
+				if (iFood <= 1)
+				{
+					// K-Mod (original code deleted)
+					if (!pLoopPlot->isHills() && !pLoopPlot->isFreshWater() &&
+						(iFood == 0 || pLoopPlot->calculateTotalBestNatureYield(getID(), kSet.bStartingLoc) <= 1))
+					{
+						iBadTile += 2;
+					}
+					else if (pLoopPlot->isWater() && !bIsCoastal)
+					{
+						iBadTile += 2; // Civ4 Reimagined
+					}
+					// Civ4 Reimagined
+					else if (pLoopPlot->getNonObsoleteBonusType(getTeam()) == NO_BONUS && (iFood + pLoopPlot->calculateNatureYield(YIELD_PRODUCTION, getID(), true, kSet.bStartingLoc) + pLoopPlot->calculateNatureYield(YIELD_COMMERCE, getID(), true, kSet.bStartingLoc)) <= 1)
+					{
+						iBadTile++;
+					}
+					// K-Mod end
+				}
 			}
-			// K-Mod end
 		}
 	}
 
