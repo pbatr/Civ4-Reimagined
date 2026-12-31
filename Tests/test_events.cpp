@@ -901,3 +901,44 @@ TEST(bonuses_from_events_survive_a_new_owner)
 		checkTotals("without the granary");
 	}
 }
+
+struct EventRating : CvPlayerAI
+{
+	static int rate(const CvPlayerAI& player, EventTypes event, const EventTriggeredData& data) { return (player.*&EventRating::AI_eventValue)(event, data); }
+};
+
+TEST(the_ai_prefers_to_help_its_friends)
+{
+	startGame("ERA_CLASSICAL", 3);
+	playTurns(3);
+	connectEverybody();
+	CvPlayerAI& giver = GET_PLAYER((PlayerTypes)1);
+	CvPlayerAI& receiver = GET_PLAYER((PlayerTypes)2);
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID());
+	const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo(data->m_eTrigger);
+	const auto rate = [&](EventTypes event, int attitude)
+	{
+		giver.AI_setAttitudeExtra(receiver.getID(), attitude);
+		GC.getGame().getSorenRand().reseed(1); // The rating is partly random.
+		return EventRating::rate(giver, event, *data);
+	};
+	int gifts = 0;
+	for (int i = 0; i < trigger.getNumEvents(); i++)
+	{
+		const EventTypes event = (EventTypes)trigger.getEvent(i);
+		const BonusTypes bonus = (BonusTypes)GC.getEventInfo(event).getBonusGift();
+		if (bonus == NO_BONUS)
+		{
+			CHECK_EQUAL(rate(event, -100), rate(event, 100));
+			continue;
+		}
+		giver.getCapitalCity()->changeFreeBonus(bonus, 3);
+		const int enemy = rate(event, -100), friendly = rate(event, 100);
+		if (receiver.AI_bonusVal(bonus, 1) > 0)
+		{
+			CHECK(friendly > enemy);
+			gifts++;
+		}
+	}
+	CHECK_USUAL(gifts > 0);
+}
