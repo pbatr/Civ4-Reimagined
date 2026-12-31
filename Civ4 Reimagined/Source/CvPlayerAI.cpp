@@ -16108,7 +16108,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				iCorpCities = ((bPlayerHQ ?1 :2)*iCorpCities + iCities)/(bPlayerHQ ?2 :3);
 			}
 
-			for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
+			// Civ4 Reimagined: Counting resources is slow, and they don't matter if none of our cities has the corporation
+			for (int i = 0; iCorpCities > 0 && i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
 			{
 				BonusTypes eBonus = (BonusTypes)kCorpInfo.getPrereqBonus(i);
 				if (NO_BONUS != eBonus)
