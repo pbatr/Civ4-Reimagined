@@ -27,6 +27,7 @@ TEST(workers_do_queued_work_one_after_the_other)
 	HumanPlayer human(7);
 	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
 	CHECK(player.isHuman());
+	player.killUnits(); // Nobody else works here.
 	CvCity* capital = player.getCapitalCity();
 	const std::vector<CvPlot*> land = landNear(*capital);
 	CHECK_USUAL(land.size() >= 2);
