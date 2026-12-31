@@ -1,5 +1,6 @@
 #include "Testing.h"
 #include "CvDLLWidgetData.h"
+#include "CvGameTextMgr.h"
 
 // The help of the buttons for missions of a unit
 
@@ -128,4 +129,58 @@ TEST(other_missions_show_what_they_bring)
 	CHECK(has(help(MISSION_SACRIFICE), happy));
 	city->setHappinessTimer(5);
 	CHECK(!has(help(MISSION_SACRIFICE), happy)); // The city is already happy.
+}
+
+// Many units on a plot: the first ones have a line of their own, the others are counted by type and owner.
+TEST(crowded_plots_list_every_unit_once)
+{
+	for (const int number : {10, 15, 16, 24, 60})
+		for (const bool strongestIsLast : {false, true})
+		{
+			start();
+			CvPlot* plot = at(8, 8);
+			const UnitTypes types[] = {type<UnitTypes>("UNIT_ARCHER"), type<UnitTypes>("UNIT_WARRIOR"), type<UnitTypes>("UNIT_WORKER")};
+			for (int i = 0; i < number; i++)
+				player(i % 5 == 0).initUnit(types[i % 3], 8, 8);
+			std::vector<CvUnit*> units;
+			GC.getGame().getPlotUnits(plot, units);
+			CHECK_EQUAL(number, (int)units.size());
+			plot->setCenterUnit(strongestIsLast ? units.back() : units.front());
+			CvWStringBuffer buffer;
+			GAMETEXT.setPlotListHelp(buffer, plot, false, false);
+			const std::wstring list = buffer.getCString();
+			int listed = 0;
+			for (const UnitTypes unit : types)
+			{
+				const std::wstring name = std::wstring(GC.getUnitInfo(unit).getDescription()) + L"</color>";
+				for (size_t i = list.find(name); i != std::wstring::npos; i = list.find(name, i + 1))
+				{
+					const std::wstring rest = list.substr(i + name.size(), 10);
+					listed += rest.compare(0, 2, L" (") == 0 ? std::stoi(rest.substr(2)) : 1;
+				}
+			}
+			CHECK_EQUAL(number, listed);
+		}
+}
+
+TEST(crowded_plots_show_the_average_strength)
+{
+	start();
+	const UnitTypes archer = type<UnitTypes>("UNIT_ARCHER");
+	for (int i = 0; i < 16; i++)
+		player(0).initUnit(archer, 8, 8);
+	for (int i = 0; i < 4; i++)
+		player(1).initUnit(archer, 8, 8)->setDamage(i < 2 ? 50 : 0); // on average three quarters of the strength
+	CvPlot* plot = at(8, 8);
+	std::vector<CvUnit*> units;
+	GC.getGame().getPlotUnits(plot, units);
+	plot->setCenterUnit(units.front());
+	CvWStringBuffer buffer;
+	GAMETEXT.setPlotListHelp(buffer, plot, false, false);
+	const int strength = GC.getUnitInfo(archer).getCombat() * 75;
+	wchar_t expected[50];
+	swprintf(expected, 50, L" (4) %d.%02d/%d", strength / 100, strength % 100, GC.getUnitInfo(archer).getCombat());
+	CHECK(has(buffer.getCString(), expected));
+	CHECK(has(buffer.getCString(), L" (1) " + std::to_wstring(GC.getUnitInfo(archer).getCombat())));
+	CHECK(has(buffer.getCString(), player(1).getName()));
 }
