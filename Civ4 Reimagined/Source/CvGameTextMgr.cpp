@@ -5673,17 +5673,15 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 			}
 		}
 
-		if (pPlot->hasYield())
+		// Civ4 Reimagined: Without asking for the real yield first. A desert with a resource only showed its yield once somebody owned it, even in the fog.
+		for (iI = 0; iI < NUM_YIELD_TYPES; ++iI)
 		{
-			for (iI = 0; iI < NUM_YIELD_TYPES; ++iI)
-			{
-				iYield = pPlot->calculateYield(((YieldTypes)iI), true);
+			iYield = pPlot->calculateYield(((YieldTypes)iI), true);
 
-				if (iYield != 0)
-				{
-					szTempBuffer.Format(L", %d%c", iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
-					szString.append(szTempBuffer);
-				}
+			if (iYield != 0)
+			{
+				szTempBuffer.Format(L", %d%c", iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
+				szString.append(szTempBuffer);
 			}
 		}
 
@@ -5741,11 +5739,11 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 					szString.append(gDLL->getText("TXT_KEY_PLOT_RESEARCH", GC.getTechInfo((TechTypes) GC.getBonusInfo(eBonus).getTechCityTrade()).getTextKeyWide()));
 				}
 
-				ImprovementTypes ePlotImprovement = pPlot->getImprovementType();
+				const ImprovementTypes ePlotImprovement = pPlot->getRevealedImprovementType(GC.getGameINLINE().getActiveTeam(), true); // Civ4 Reimagined: not what others have built there since
 
 				if (!pPlot->isCity())
 				{
-					if (!GET_PLAYER(GC.getGameINLINE().getActivePlayer()).doesImprovementConnectBonus(pPlot->getImprovementType(), eBonus))
+					if (!GET_PLAYER(GC.getGameINLINE().getActivePlayer()).doesImprovementConnectBonus(ePlotImprovement, eBonus))
 					{
 						// K-Mod note: unfortunately, the following code assumes that there is only one improvement marked "isImprovementBonusTrade" for each bonus.
 						for (iI = 0; iI < GC.getNumBuildInfos(); ++iI)
@@ -5832,7 +5830,9 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 							}
 						}
 					}
-					if (!(pPlot->isBonusNetwork(GC.getGameINLINE().getActiveTeam())))
+					// Civ4 Reimagined: only roads that the player knows. isBonusNetwork also counts those that others have built there since.
+					const TeamTypes eActiveTeam = GC.getGameINLINE().getActiveTeam();
+					if (pPlot->getRevealedRouteType(eActiveTeam, true) == NO_ROUTE && !pPlot->isRiverNetwork(eActiveTeam) && !pPlot->isNetworkTerrain(eActiveTeam))
 					{
 						szString.append(gDLL->getText("TXT_KEY_PLOT_REQUIRES_ROUTE"));
 					}
