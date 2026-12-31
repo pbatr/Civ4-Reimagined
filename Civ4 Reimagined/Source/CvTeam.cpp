@@ -2985,6 +2985,7 @@ int CvTeam::countNumAIUnitsByArea(CvArea* pArea, UnitAITypes eUnitAI) const
 /*                                                                                              */
 /* War strategy AI                                                                              */
 /************************************************************************************************/
+// Without an area, this counts in all areas. That's much faster than asking for one after the other.
 int CvTeam::countEnemyDangerByArea(CvArea* pArea, TeamTypes eEnemyTeam ) const
 {
 	PROFILE_FUNC();
@@ -3001,9 +3002,9 @@ int CvTeam::countEnemyDangerByArea(CvArea* pArea, TeamTypes eEnemyTeam ) const
 
 		if (pLoopPlot != NULL)
 		{
-			if (pLoopPlot->area() == pArea)
+			if (pLoopPlot->getTeam() == getID())
 			{
-				if (pLoopPlot->getTeam() == getID())
+				if (pArea == NULL || pLoopPlot->area() == pArea)
 				{
 					iCount += pLoopPlot->plotCount(PUF_canDefendEnemy, getLeaderID(), false, NO_PLAYER, eEnemyTeam, PUF_isVisible, getLeaderID());
 				}

@@ -5546,10 +5546,8 @@ bool CvPlayer::canTradeItem(PlayerTypes eWhoTo, TradeData item, bool bTestDenial
 
 	if (bTestDenial)
 	{
-		if (getTradeDenial(eWhoTo, item) != NO_DENIAL)
-		{
-			return false;
-		}
+		// Civ4 Reimagined: Most items can't be traded at all, and asking the AI is slow
+		return canTradeItem(eWhoTo, item, false) && getTradeDenial(eWhoTo, item) == NO_DENIAL;
 	}
 
 	switch (item.m_eItemType)
@@ -7373,19 +7371,25 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 
 	if (!bTestVisible)
 	{
-		if (GC.getGameINLINE().isUnitClassMaxedOut(eUnitClass, (GET_TEAM(getTeam()).getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
+		// Counting the units that the whole team trains is slow, and most units have no limit.
+		if (isLimitedUnitClass(eUnitClass) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
 		{
-			return false;
-		}
+			const int iTeamMaking = GET_TEAM(getTeam()).getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0);
 
-		if (GET_TEAM(getTeam()).isUnitClassMaxedOut(eUnitClass, (GET_TEAM(getTeam()).getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
-		{
-			return false;
-		}
+			if (GC.getGameINLINE().isUnitClassMaxedOut(eUnitClass, iTeamMaking))
+			{
+				return false;
+			}
 
-		if (isUnitClassMaxedOut(eUnitClass, (getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))) && !GC.getUnitInfo(eUnit).isIgnoreMaxInstances())
-		{
-			return false;
+			if (GET_TEAM(getTeam()).isUnitClassMaxedOut(eUnitClass, iTeamMaking))
+			{
+				return false;
+			}
+
+			if (isUnitClassMaxedOut(eUnitClass, (getUnitClassMaking(eUnitClass) + ((bContinue) ? -1 : 0))))
+			{
+				return false;
+			}
 		}
 
 		/* original bts code
@@ -7494,7 +7498,8 @@ bool CvPlayer::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestV
 		}
 	}
 
-	if (GC.getGameINLINE().countCivTeamsEverAlive() < GC.getBuildingInfo(eBuilding).getNumTeamsPrereq())
+	// Counting the teams is slow, and hardly any building needs it.
+	if (GC.getBuildingInfo(eBuilding).getNumTeamsPrereq() > 0 && GC.getGameINLINE().countCivTeamsEverAlive() < GC.getBuildingInfo(eBuilding).getNumTeamsPrereq())
 	{
 		return false;
 	}
@@ -7542,8 +7547,16 @@ bool CvPlayer::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestV
 
 	CvCivilizationInfo &civilizationInfo = GC.getCivilizationInfo(getCivilizationType());
 	int numBuildingClassInfos = GC.getNumBuildingClassInfos();
+	const CvBuildingInfo& kBuilding = GC.getBuildingInfo(eBuilding);
+	bool bNeedsBuildings = false; // Most buildings don't need others.
 	for (iI = 0; iI < numBuildingClassInfos; iI++)
 	{
+		if (kBuilding.getPrereqNumOfBuildingClass(iI) < 1 && kBuilding.getPercentPrereqNumOfBuildingClass(iI) < 1)
+		{
+			continue;
+		}
+		bNeedsBuildings = true;
+
 		BuildingTypes ePrereqBuilding = (BuildingTypes)civilizationInfo.getCivilizationBuildings(iI);
 
 		if (NO_BUILDING != ePrereqBuilding && currentTeam.isObsoleteBuilding(ePrereqBuilding))
@@ -7625,7 +7638,7 @@ bool CvPlayer::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestV
 			}
 		}
 		
-		for (iI = 0; iI < numBuildingClassInfos; iI++)
+		for (iI = 0; bNeedsBuildings && iI < numBuildingClassInfos; iI++)
 		{
 			if (getBuildingClassCount((BuildingClassTypes)iI) < getBuildingClassPrereqBuilding(eBuilding, ((BuildingClassTypes)iI), ((bContinue) ? 0 : getBuildingClassMaking(eBuildingClass))))
 			{
@@ -7841,7 +7854,7 @@ int CvPlayer::getProductionNeeded(UnitTypes eUnit) const
 	iProductionNeeded *= 100 + getUnitClassCount(eUnitClass) * GC.getUnitClassInfo(eUnitClass).getInstanceCostModifier();
 	iProductionNeeded /= 100;
 
-	iProductionNeeded *= GC.getDefineINT("UNIT_PRODUCTION_PERCENT");
+	iProductionNeeded *= GC.getUNIT_PRODUCTION_PERCENT();
 	iProductionNeeded /= 100;
 
 	iProductionNeeded *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getTrainPercent();
@@ -8265,11 +8278,12 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 {
 	PROFILE_FUNC();
 
-	if (!(pPlot->canBuild(eBuild, getID(), bTestVisible)))
+	if (eBuild == NO_BUILD)
 	{
 		return false;
 	}
 
+	// Civ4 Reimagined: Check the techs before the plot, because that's much faster
 	if (GC.getBuildInfo(eBuild).getTechPrereq() != NO_TECH)
 	{
 		if (!(GET_TEAM(getTeam()).isHasTech((TechTypes)GC.getBuildInfo(eBuild).getTechPrereq())))
@@ -8289,7 +8303,12 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 			return false;
 		}
 	}
-		
+
+	if (!(pPlot->canBuild(eBuild, getID(), bTestVisible)))
+	{
+		return false;
+	}
+
 	if (!bTestVisible)
 	{
 		if (pPlot->getFeatureType() != NO_FEATURE)
@@ -8672,9 +8691,9 @@ int CvPlayer::calculateUnitSupply(int& iPaidUnits, int& iBaseSupplyCost, bool us
 {
 	int iSupply;
 
-	iPaidUnits = std::max(0, (getNumOutsideUnits() - GC.getDefineINT("INITIAL_FREE_OUTSIDE_UNITS")));
+	iPaidUnits = std::max(0, (getNumOutsideUnits() - GC.getINITIAL_FREE_OUTSIDE_UNITS()));
 	
-	iBaseSupplyCost = iPaidUnits * GC.getDefineINT("INITIAL_OUTSIDE_UNIT_GOLD_PERCENT");
+	iBaseSupplyCost = iPaidUnits * GC.getINITIAL_OUTSIDE_UNIT_GOLD_PERCENT();
 	iBaseSupplyCost /= 100;
 
 	if (useForeignUnitSupplyModifier)
@@ -10205,7 +10224,7 @@ int CvPlayer::specialistYield(SpecialistTypes eSpecialist, YieldTypes eYield) co
 	int specialistYield = GC.getSpecialistInfo(eSpecialist).getYieldChange(eYield) + getSpecialistExtraYield(eSpecialist, eYield);
 	
 	// Civ4 Reimagined
-	if (eYield == YIELD_FOOD)
+	if (eYield == YIELD_FOOD && getEarlyPriestExtraFood() != 0)
 	{
 		if (eSpecialist == (SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_PRIEST"))
 		{
@@ -10227,7 +10246,7 @@ int CvPlayer::specialistCommerce(SpecialistTypes eSpecialist, CommerceTypes eCom
 	specialistCommerce += getSpecialistCommerceChange(eSpecialist, eCommerce);
 	
 	// Civ4 Reimagined
-	if (eCommerce == COMMERCE_RESEARCH)
+	if (eCommerce == COMMERCE_RESEARCH && getEarlyScientistBonusCommerce() != 0)
 	{
 		if (eSpecialist == (SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_SCIENTIST"))
 		{
@@ -16677,8 +16696,8 @@ int CvPlayer::getSingleCivicUpkeep(CivicTypes eCivic, bool bIgnoreAnarchy) const
 
 	iUpkeep = 0;
 
-	iUpkeep += ((std::max(0, (getTotalPopulation() + GC.getDefineINT("UPKEEP_POPULATION_OFFSET") - GC.getCivicInfo(eCivic).getCivicOptionType())) * GC.getUpkeepInfo((UpkeepTypes)(GC.getCivicInfo(eCivic).getUpkeep())).getPopulationPercent()) / 100);
-	iUpkeep += ((std::max(0, (getNumCities() + GC.getDefineINT("UPKEEP_CITY_OFFSET") + GC.getCivicInfo(eCivic).getCivicOptionType() - (GC.getNumCivicOptionInfos() / 2))) * GC.getUpkeepInfo((UpkeepTypes)(GC.getCivicInfo(eCivic).getUpkeep())).getCityPercent()) / 100);
+	iUpkeep += ((std::max(0, (getTotalPopulation() + GC.getUPKEEP_POPULATION_OFFSET() - GC.getCivicInfo(eCivic).getCivicOptionType())) * GC.getUpkeepInfo((UpkeepTypes)(GC.getCivicInfo(eCivic).getUpkeep())).getPopulationPercent()) / 100);
+	iUpkeep += ((std::max(0, (getNumCities() + GC.getUPKEEP_CITY_OFFSET() + GC.getCivicInfo(eCivic).getCivicOptionType() - (GC.getNumCivicOptionInfos() / 2))) * GC.getUpkeepInfo((UpkeepTypes)(GC.getCivicInfo(eCivic).getUpkeep())).getCityPercent()) / 100);
 
 	iUpkeep *= std::max(0, (getUpkeepModifier() + 100));
 	iUpkeep /= 100;
@@ -21091,6 +21110,12 @@ void CvPlayer::doWarnings()
 	{
 		//update glow
 		gDLL->getEntityIFace()->updateEnemyGlow(pLoopUnit->getUnitEntity());
+	}
+
+	// The AI doesn't get messages, so it doesn't have to search the whole map for enemies.
+	if (!isHuman())
+	{
+		return;
 	}
 
 	//update enemy units close to your territory
@@ -26942,7 +26967,7 @@ int CvPlayer::getGrowthThreshold(int iPopulation) const
 {
 	int iThreshold;
 
-	iThreshold = (GC.getDefineINT("BASE_CITY_GROWTH_THRESHOLD") + (iPopulation * GC.getDefineINT("CITY_GROWTH_MULTIPLIER")));
+	iThreshold = (GC.getBASE_CITY_GROWTH_THRESHOLD() + (iPopulation * GC.getCITY_GROWTH_MULTIPLIER()));
 
 	iThreshold *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent();
 	iThreshold /= 100;

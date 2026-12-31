@@ -2583,9 +2583,9 @@ bool CvPlot::canHaveImprovement(ImprovementTypes eImprovement, PlayerTypes ePlay
 	}
 
 	// Civ4 Reimagined: Dutch UP
-	if (eImprovement == (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_WINDMILL") && isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN())) 
+	if (ePlayer != NO_PLAYER && GET_PLAYER(ePlayer).canBuildWindmillsOnCoast())
 	{
-		if (ePlayer != NO_PLAYER && GET_PLAYER(ePlayer).canBuildWindmillsOnCoast())
+		if (eImprovement == (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_WINDMILL") && isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 		{
 			bValid = true;
 		}
@@ -2625,7 +2625,8 @@ bool CvPlot::canHaveImprovement(ImprovementTypes eImprovement, PlayerTypes ePlay
 
 	for (iI = 0; iI < NUM_YIELD_TYPES; ++iI)
 	{
-		if (calculateNatureYield(((YieldTypes)iI), ePlayer, false, /*ignore UP*/ true) < GC.getImprovementInfo(eImprovement).getPrereqNatureYield(iI))
+		const int iPrereqNatureYield = GC.getImprovementInfo(eImprovement).getPrereqNatureYield(iI);
+		if (iPrereqNatureYield > 0 && calculateNatureYield(((YieldTypes)iI), ePlayer, false, /*ignore UP*/ true) < iPrereqNatureYield)
 		{
 			return false;
 		}
@@ -4367,6 +4368,12 @@ bool CvPlot::isTradeNetworkConnected(const CvPlot* pPlot, TeamTypes eTeam) const
 		}
 	}
 
+	// Civ4 Reimagined: This is true for most pairs of water plots, so check it before the cities
+	if (isNetworkTerrain(eTeam) && pPlot->isNetworkTerrain(eTeam))
+	{
+		return true;
+	}
+
 	if (isCity(true, eTeam))
 	{
 		if (pPlot->isNetworkTerrain(eTeam))
@@ -4378,11 +4385,6 @@ bool CvPlot::isTradeNetworkConnected(const CvPlot* pPlot, TeamTypes eTeam) const
 	if (isNetworkTerrain(eTeam))
 	{
 		if (pPlot->isCity(true, eTeam))
-		{
-			return true;
-		}
-
-		if (pPlot->isNetworkTerrain(eTeam))
 		{
 			return true;
 		}
@@ -4698,7 +4700,7 @@ int CvPlot::getOwnershipDuration() const
 
 bool CvPlot::isOwnershipScore() const
 {
-	return (getOwnershipDuration() >= GC.getDefineINT("OWNERSHIP_SCORE_DURATION_THRESHOLD"));
+	return (getOwnershipDuration() >= GC.getOWNERSHIP_SCORE_DURATION_THRESHOLD());
 }
 
 
@@ -6614,6 +6616,12 @@ void CvPlot::updateWorkingCity()
 			}
 		}
 	}
+	else if (pBestCity == NULL)
+	{
+		// Civ4 Reimagined: The old city may be deleted already. If we kept its ID, a colony that takes over the slot of the dead player
+		// would get this plot for a city that is far away.
+		m_workingCity.reset();
+	}
 }
 
 
@@ -6807,6 +6815,11 @@ int CvPlot::calculateNatureYield(YieldTypes eYield, PlayerTypes ePlayer, bool bI
 
 int CvPlot::calculateBestNatureYield(YieldTypes eIndex, PlayerTypes ePlayer, bool bIgnoreUniquePower) const
 {
+	if (getFeatureType() == NO_FEATURE)
+	{
+		return calculateNatureYield(eIndex, ePlayer, true, bIgnoreUniquePower); // Without a feature, both are the same.
+	}
+
 	return std::max(calculateNatureYield(eIndex, ePlayer, false, bIgnoreUniquePower), calculateNatureYield(eIndex, ePlayer, true, bIgnoreUniquePower));
 }
 
@@ -6843,9 +6856,11 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 		iYield += GC.getImprovementInfo(eImprovement).getHillsYieldChange(eYield);
 	}
 
-	if ((bOptimal) ? true : isIrrigationAvailable())
+	// Looking for water around the plot is slow, and most improvements get nothing from it.
+	const int iIrrigatedYieldChange = GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield);
+	if (iIrrigatedYieldChange != 0 && (bOptimal || isIrrigationAvailable()))
 	{
-		iYield += GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield);
+		iYield += iIrrigatedYieldChange;
 	}
 
 	if (bOptimal)
@@ -6866,7 +6881,14 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 		if( bBestRoute && ePlayer != NO_PLAYER )
 		{
 			//eRoute = GET_PLAYER(ePlayer).getBestRoute(GC.getMapINLINE().plotSorenINLINE(getX_INLINE(), getY_INLINE()));
-			eRoute = GET_PLAYER(ePlayer).getBestRoute(this); // K-Mod. (obvious?)
+			// Finding the best route is slow, and most improvements get nothing from any route.
+			bool bRouteMatters = false;
+			for (iI = 0; iI < GC.getNumRouteInfos() && !bRouteMatters; ++iI)
+			{
+				bRouteMatters = (GC.getImprovementInfo(eImprovement).getRouteYieldChanges(iI, eYield) != 0);
+			}
+
+			eRoute = bRouteMatters ? GET_PLAYER(ePlayer).getBestRoute(this) : NO_ROUTE; // K-Mod. (obvious?)
 		}
 
 		if (eRoute != NO_ROUTE)
@@ -7519,6 +7541,18 @@ CvPlotGroup* CvPlot::getPlotGroup(PlayerTypes ePlayer) const
 	}
 
 	return GET_PLAYER(ePlayer).getPlotGroup(m_aiPlotGroup[ePlayer]);
+}
+
+
+// Civ4 Reimagined: The same as comparing getPlotGroup, but plots with the same ID don't need to look up their group. Also true if both have none.
+bool CvPlot::isSamePlotGroup(const CvPlot* pPlot, PlayerTypes ePlayer) const
+{
+	if (m_aiPlotGroup != NULL && pPlot->m_aiPlotGroup != NULL && m_aiPlotGroup[ePlayer] == pPlot->m_aiPlotGroup[ePlayer])
+	{
+		return true;
+	}
+
+	return getPlotGroup(ePlayer) == pPlot->getPlotGroup(ePlayer);
 }
 
 
@@ -9497,7 +9531,7 @@ void CvPlot::doCulture()
 
 							}
 
-							//if (pCity->isBarbarian() || (!(GC.getGameINLINE().isOption(GAMEOPTION_NO_CITY_FLIPPING)) && (GC.getGameINLINE().isOption(GAMEOPTION_FLIPPING_AFTER_CONQUEST) || !(pCity->isEverOwned(eCulturalOwner))) && (pCity->getNumRevolts(eCulturalOwner) >= GC.getDefineINT("NUM_WARNING_REVOLTS"))))
+							//if (pCity->isBarbarian() || (!(GC.getGameINLINE().isOption(GAMEOPTION_NO_CITY_FLIPPING)) && (GC.getGameINLINE().isOption(GAMEOPTION_FLIPPING_AFTER_CONQUEST) || !(pCity->isEverOwned(eCulturalOwner))) && (pCity->getNumRevolts(eCulturalOwner) >= GC.getNUM_WARNING_REVOLTS())))
 							if (pCity->canCultureFlip(eCulturalOwner)) // K-Mod
 							{
 								if (GC.getGameINLINE().isOption(GAMEOPTION_ONE_CITY_CHALLENGE) && GET_PLAYER(eCulturalOwner).isHuman())
