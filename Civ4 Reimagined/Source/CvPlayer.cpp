@@ -5538,10 +5538,8 @@ bool CvPlayer::canTradeItem(PlayerTypes eWhoTo, TradeData item, bool bTestDenial
 
 	if (bTestDenial)
 	{
-		if (getTradeDenial(eWhoTo, item) != NO_DENIAL)
-		{
-			return false;
-		}
+		// Civ4 Reimagined: Most items can't be traded at all, and asking the AI is slow
+		return canTradeItem(eWhoTo, item, false) && getTradeDenial(eWhoTo, item) == NO_DENIAL;
 	}
 
 	switch (item.m_eItemType)
