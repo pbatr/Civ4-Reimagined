@@ -3680,7 +3680,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 
 			if (pCapital != NULL && pCapital->getArea() != pArea->getID())
 			{
-				if (pArea->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+				if (pArea->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 				{
 					int iColonyValue = 0;
 					iColonyValue += getColonyTradeModifier() * 3;
@@ -3769,7 +3769,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 	// Civ4 Reimagined: more values for colonies
 	if (!kSet.bStartingLoc)
 	{
-		if (pCapital && pCapital->area() != pArea && pArea->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT") && iResourceValue > 0 && bNeutralTerritory && getCurrentEra() > 1)
+		if (pCapital && pCapital->area() != pArea && pArea->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT() && iResourceValue > 0 && bNeutralTerritory && getCurrentEra() > 1)
 		{
 			iValue += kSet.bSeafaring ? 500 : 250;
 		}
@@ -16393,7 +16393,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				}
 				if (iAngryCulture > 0)
 				{
-					iCityHappiness += (((GC.getDefineINT("CULTURE_PERCENT_ANGER") * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
+					iCityHappiness += (((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
 				}
 				iTempValue += iCities * (bWarPlan ? 2 : 1);
 			}
