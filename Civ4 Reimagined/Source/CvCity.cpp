@@ -8014,6 +8014,7 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 		iBaseAngerPercent += getConscriptPercentAnger();
 		iBaseAngerPercent += getDefyResolutionPercentAnger();
 		iBaseAngerPercent += getColonyPercentAnger(); //Civ4 Reimagined
+		iBaseAngerPercent += std::max(0, GET_PLAYER(getOwnerINLINE()).getGwPercentAnger()*10); // Civ4 Reimagined: like in unhappyLevel()
 		
 		for (iI = 0; iI < GC.getNumCivicInfos(); iI++)
 		{
@@ -8038,7 +8039,8 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	}
 	
 	// K-Mod. If the city is immune to unhappiness, then clear the "bad" from this building.
-	if (isNoUnhappiness())
+	// Civ4 Reimagined: also in a capital without unhappiness, for example because of Dynasticism
+	if (isNoUnhappiness() || (isCapital() && GET_PLAYER(getOwnerINLINE()).isNoCapitalUnhappiness()))
 	{
 		iBad = iStartingBad;
 	}
