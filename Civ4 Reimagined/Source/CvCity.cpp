@@ -4271,6 +4271,20 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, boo
 		checkRailroadBoost();
 	}
 	
+	// Civ4 Reimagined: Only look at our buildings, and only once
+	std::vector<std::pair<BuildingTypes, int> > aBuildings;
+	if (bCompleteChange)
+	{
+		for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+		{
+			const int iNumBuildings = getNumActiveBuilding((BuildingTypes)iI);
+			if (iNumBuildings > 0)
+			{
+				aBuildings.push_back(std::make_pair((BuildingTypes)iI, iNumBuildings));
+			}
+		}
+	}
+
 	if (bChangeValue)
 	{
 		double dGoodHealth = 0.;
@@ -4309,39 +4323,46 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, boo
 
 		if (bCompleteChange)
 		{
-			for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
-			{
-				const int iNumBuildings = getNumActiveBuilding((BuildingTypes)iI);
-				if (iNumBuildings > 0)
-				{
-					int iBuildingHealth = GC.getBuildingInfo((BuildingTypes) iI).getBonusHealthChanges(eBonus) * iNumBuildings;
-					// Civ4 Reimagined: Japan UP
-					iBuildingHealth += GET_PLAYER(getOwnerINLINE()).getBonusHealthFromBuilding((BuildingTypes) iI, eBonus) * iNumBuildings;
-					
-					if (iBuildingHealth >= 0)
-					{
-						dGoodHealth += (double)(iBuildingHealth * iSignum);
-					}
-					else
-					{
-						dBadHealth += (double)(iBuildingHealth * iSignum);
-					}
-					
-					const int iBuildingHappiness = GC.getBuildingInfo((BuildingTypes) iI).getBonusHappinessChanges(eBonus) * iNumBuildings;
+			int iDirtyPower = 0;
+			int iCleanPower = 0;
 
-					if (iBuildingHappiness >= 0)
-					{
-						dGoodHappiness += (double)(iBuildingHappiness * iSignum);
-					}
-					else
-					{
-						dBadHappiness += (double)(iBuildingHappiness * iSignum);
-					}
+			for (size_t i = 0; i < aBuildings.size(); i++)
+			{
+				const BuildingTypes eBuilding = aBuildings[i].first;
+				const int iNumBuildings = aBuildings[i].second;
+
+				int iBuildingHealth = GC.getBuildingInfo(eBuilding).getBonusHealthChanges(eBonus) * iNumBuildings;
+				// Civ4 Reimagined: Japan UP
+				iBuildingHealth += GET_PLAYER(getOwnerINLINE()).getBonusHealthFromBuilding(eBuilding, eBonus) * iNumBuildings;
+
+				if (iBuildingHealth >= 0)
+				{
+					dGoodHealth += (double)(iBuildingHealth * iSignum);
+				}
+				else
+				{
+					dBadHealth += (double)(iBuildingHealth * iSignum);
+				}
+
+				const int iBuildingHappiness = GC.getBuildingInfo(eBuilding).getBonusHappinessChanges(eBonus) * iNumBuildings;
+
+				if (iBuildingHappiness >= 0)
+				{
+					dGoodHappiness += (double)(iBuildingHappiness * iSignum);
+				}
+				else
+				{
+					dBadHappiness += (double)(iBuildingHappiness * iSignum);
+				}
+
+				if (GC.getBuildingInfo(eBuilding).getPowerBonus() == eBonus)
+				{
+					(GC.getBuildingInfo(eBuilding).isDirtyPower() ? iDirtyPower : iCleanPower) += iNumBuildings;
 				}
 			}
 
-			changePowerCount((getBonusPower(eBonus, true) * iSignum), true);
-			changePowerCount((getBonusPower(eBonus, false) * iSignum), false);
+			changePowerCount(iDirtyPower * iSignum, true);
+			changePowerCount(iCleanPower * iSignum, false);
 		}
 		
 		//if (gCityLogLevel > 2) logBBAI("Resource Health after Buildings: %S %S: int:(%d, %d), (%f, %f)", getName().GetCString(), GC.getBonusInfo(eBonus).getDescription(), (int)dGoodHealth, (int)dBadHealth, dGoodHealth, dBadHealth);
@@ -4357,7 +4378,13 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange, bool bChangeValue, boo
 	{
 		for (int iI = 0; iI < NUM_YIELD_TYPES; iI++)
 		{
-			changeBonusYieldRateModifier(((YieldTypes)iI), (getBonusYieldRateModifier(((YieldTypes)iI), eBonus) * iSignum));
+			int iModifier = 0;
+			for (size_t i = 0; i < aBuildings.size(); i++)
+			{
+				iModifier += GC.getBuildingInfo(aBuildings[i].first).getBonusYieldModifier(eBonus, iI) * aBuildings[i].second;
+			}
+
+			changeBonusYieldRateModifier((YieldTypes)iI, iModifier * iSignum);
 		}
 	}
 }
