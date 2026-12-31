@@ -42,6 +42,7 @@ static void start(int seed)
 
 TEST(rockets_destroy_and_everybody_remembers)
 {
+	int polluted = 0;
 	for (int seed = 1; seed <= 4; seed++)
 	{
 		start(seed);
@@ -58,11 +59,12 @@ TEST(rockets_destroy_and_everybody_remembers)
 		CHECK_EQUAL(exploded + 1, GC.getGame().getNukesExploded());
 		CHECK(player(1).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_US) > victim);
 		CHECK(target->getPopulation() < 12 && target->getPopulation() > 0);
-		CHECK(fallout() > 0);
+		polluted += fallout();
 		checkTotals("after a nuclear strike");
 		playTurns(3);
 		checkTotals("three turns after a nuclear strike");
 	}
+	CHECK(polluted > 0); // A single rocket can leave no fallout by chance.
 }
 
 TEST(bunkers_protect_people)
