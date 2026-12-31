@@ -3573,7 +3573,7 @@ void CvUnit::gift(bool bTestTransport)
 		int iUnitValue = std::max(0, kRecievingPlayer.AI_unitValue(pGiftUnit->getUnitType(), pGiftUnit->AI_getUnitAIType(), plot()->area()));
 		int iBestValue = kRecievingPlayer.AI_bestAreaUnitAIValue(pGiftUnit->AI_getUnitAIType(), plot()->area());
 
-		int iGiftValue = pGiftUnit->getUnitInfo().getProductionCost() * 4 * std::min(300, 100*iUnitValue/std::max(1, iBestValue)) / 100;
+		int iGiftValue = std::max(0, pGiftUnit->getUnitInfo().getProductionCost()) * 4 * std::min(300, 100*iUnitValue/std::max(1, iBestValue)) / 100;
 		iGiftValue *= 100;
 		iGiftValue /= std::max(20, 110 + 3*iEffectiveWarRating);
 
