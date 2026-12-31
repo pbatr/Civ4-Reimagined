@@ -4914,6 +4914,16 @@ void CvGame::changeDiploVote(VoteSourceTypes eVoteSource, int iChange)
 
 bool CvGame::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionSubData& kData) const
 {
+	// Civ4 Reimagined: The player may have died or lost the city since the resolution was proposed.
+	if ((kData.ePlayer != NO_PLAYER && !GET_PLAYER(kData.ePlayer).isAlive()) || (kData.eOtherPlayer != NO_PLAYER && !GET_PLAYER(kData.eOtherPlayer).isAlive()))
+	{
+		return false;
+	}
+	if (GC.getVoteInfo(kData.eVote).isAssignCity() && GET_PLAYER(kData.ePlayer).getCity(kData.iCityId) == NULL)
+	{
+		return false;
+	}
+
 	if (GC.getVoteInfo(kData.eVote).isVictory())
 	{
 		int iVotesRequired = getVoteRequired(kData.eVote, eVoteSource); // K-Mod - for efficiency
