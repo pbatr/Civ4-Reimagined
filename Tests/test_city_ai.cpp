@@ -145,3 +145,69 @@ TEST(the_ai_builds_weaker_units_when_a_resource_is_missing)
 	}
 	CHECK(withoutResource > 20);
 }
+
+// The AI rates buildings in general and for a certain purpose, for example when it needs money or in an advanced start.
+TEST(the_ai_rates_buildings_for_every_purpose)
+{
+	for (const char* era : {"ERA_CLASSICAL", "ERA_RENAISSANCE", "ERA_FUTURE"})
+	{
+		startGame(era, 21);
+		playTurns(4);
+		connectEverybody();
+		std::set<int> chosen;
+		int rated = 0;
+		for (int i = 0; i < 4; i++)
+		{
+			int loop;
+			for (CvCity* city = player(i).firstCity(&loop); city; city = player(i).nextCity(&loop))
+			{
+				for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+					if (city->canConstruct((BuildingTypes)j))
+						for (int purpose = 0; purpose <= 17; purpose++)
+						{
+							const int value = static_cast<CvCityAI*>(city)->AI_buildingValue((BuildingTypes)j, purpose ? 1 << purpose : 0);
+							if (value < 0 || value > 1000000)
+								failTest(__FILE__, __LINE__, std::string(GC.getBuildingInfo((BuildingTypes)j).getType()) + " is worth " + std::to_string(value) + " for purpose " + std::to_string(purpose));
+							rated++;
+						}
+				for (int pass = 0; pass < 6; pass++)
+				{
+					const BuildingTypes building = static_cast<CvCityAI*>(city)->AI_bestAdvancedStartBuilding(pass);
+					CHECK(building == NO_BUILDING || city->canConstruct(building));
+					chosen.insert(building);
+				}
+			}
+		}
+		CHECK_USUAL(chosen.size() > 1);
+		CHECK_USUAL(rated > 200);
+	}
+}
+
+// A bankrupt player loses units. New ones would make it worse, so the cities construct buildings.
+TEST(the_ai_constructs_buildings_during_a_strike)
+{
+	startGame("ERA_RENAISSANCE", 22);
+	playTurns(4);
+	int buildings = 0, others = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		player(i).setGold(0);
+		player(i).changeGoldPerTurnByPlayer((PlayerTypes)((i + 1) % 4), -1000);
+		player(i).setStrike(true);
+		int loop;
+		for (CvCity* city = player(i).firstCity(&loop); city; city = player(i).nextCity(&loop))
+		{
+			if (city->isDisorder())
+				continue;
+			if (city->plot()->getNumDefenders(city->getOwner()) == 0)
+				player(i).initUnit(type<UnitTypes>("UNIT_PIKEMAN"), city->getX(), city->getY(), UNITAI_CITY_DEFENSE);
+			city->clearOrderQueue();
+			static_cast<CvCityAI*>(city)->AI_chooseProduction();
+			(city->isProductionBuilding() ? buildings : others)++;
+		}
+		player(i).setStrike(false);
+		player(i).changeGoldPerTurnByPlayer((PlayerTypes)((i + 1) % 4), 1000);
+	}
+	CHECK_USUAL(buildings > others);
+	checkTotals("after the strike");
+}
