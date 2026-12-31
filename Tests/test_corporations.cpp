@@ -79,3 +79,46 @@ static void checkCorporations(int techs)
 
 TEST(texts_about_corporations_in_a_small_empire) { checkCorporations(100); }
 TEST(texts_about_corporations_in_a_large_empire) { checkCorporations(40); }
+
+// Rivals need the same resources. They can drive each other out of a city, but not out of the headquarters.
+TEST(corporations_drive_out_their_rivals)
+{
+	startGame("ERA_MODERN", 3);
+	playTurns(1);
+	CvGame& game = GC.getGame();
+	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
+	CvPlayerAI& other = GET_PLAYER((PlayerTypes)2);
+	CvCity* city = p.getCapitalCity();
+	CvCity* foreign = other.getCapitalCity();
+	int pairs = 0, takeovers = 0;
+	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+		for (int j = 0; j < GC.getNumCorporationInfos(); j++)
+		{
+			const CorporationTypes first = (CorporationTypes)i, second = (CorporationTypes)j;
+			CHECK_EQUAL(game.isCompetingCorporation(first, second), game.isCompetingCorporation(second, first));
+			if (!game.isCompetingCorporation(first, second))
+				continue;
+			pairs++;
+			game.setHeadquarters(second, foreign, false);
+			game.setHeadquarters(first, city, false);
+			CHECK(city->isHasCorporation(first));
+			CHECK(!city->spreadCorporation(second, foreign, 5000));
+			CHECK(city->isHasCorporation(first) && !city->isHasCorporation(second));
+
+			game.setHeadquarters(first, NULL, false);
+			city->setHasCorporation(first, true, false);
+			// Weak ones and those from far away may have no chance, but their executives can still do it.
+			const bool success = city->spreadCorporation(second, foreign, 5000);
+			takeovers += success;
+			CHECK_EQUAL(success, city->isHasCorporation(second));
+			CHECK_EQUAL(!success, city->isHasCorporation(first));
+			checkTotals("after the takeover");
+
+			city->setHasCorporation(first, false, false);
+			city->setHasCorporation(second, false, false);
+			game.setHeadquarters(second, NULL, false);
+			foreign->setHasCorporation(second, false, false);
+		}
+	CHECK(pairs > 0);
+	CHECK(takeovers > pairs / 2);
+}
