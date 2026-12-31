@@ -91,6 +91,11 @@ public:
 		bool bSeafaring; // special affection for coast cities due to unique building or unit.
 		bool bExpansive; // willing to place cities further apart. (not based on the expansive trait)
 		bool bAllSeeing; // doesn't need vision of a plot to know what's there.
+
+		// Civ4 Reimagined: the value of the first resource of a type. It's the same for all plots, so it's only calculated once.
+		int getBonusValue(const CvPlayerAI& kPlayer, BonusTypes eBonus) const;
+	private:
+		mutable std::vector<int> m_aiBonusValues;
 	};
 	short AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet) const;
 	// K-Mod end
