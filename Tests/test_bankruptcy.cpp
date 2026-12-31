@@ -200,3 +200,21 @@ TEST(ai_keeps_a_guard_in_every_city_when_it_gives_up_units)
 	}
 	CHECK(givenUp > 0);
 }
+
+// As in the real game: only people have to pay the higher prices of a high difficulty, and AI players get a discount.
+TEST(a_high_difficulty_helps_ai_players)
+{
+	TestEngine::GameRules rules;
+	rules.handicap = "HANDICAP_EMPEROR";
+	startGame("ERA_ANCIENT", 3, ONE_CONTINENT, rules);
+	const HandicapTypes emperor = type<HandicapTypes>("HANDICAP_EMPEROR"), noble = type<HandicapTypes>("HANDICAP_NOBLE");
+	CHECK_EQUAL(emperor, GC.getGame().getHandicapType());
+	CHECK_EQUAL(emperor, GET_PLAYER((PlayerTypes)0).getHandicapType());
+	CHECK_EQUAL(noble, GET_PLAYER((PlayerTypes)1).getHandicapType());
+	CHECK_EQUAL(GC.getHandicapInfo(noble).getUnitCostPercent() * GC.getHandicapInfo(emperor).getAIUnitCostPercent() / 100, GET_PLAYER((PlayerTypes)1).getUnitCostMultiplier());
+
+	rules.onlyAI = true;
+	startGame("ERA_ANCIENT", 3, ONE_CONTINENT, rules);
+	CHECK_EQUAL(emperor, GC.getGame().getHandicapType());
+	CHECK_EQUAL(noble, GET_PLAYER((PlayerTypes)0).getHandicapType());
+}
