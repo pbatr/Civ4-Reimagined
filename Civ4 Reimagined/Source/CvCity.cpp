@@ -4205,11 +4205,11 @@ int CvCity::getBonusPower(BonusTypes eBonus, bool bDirty) const
 
 	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
 	{
-		if (getNumActiveBuilding((BuildingTypes)iI) > 0)
+		if (GC.getBuildingInfo((BuildingTypes) iI).getPowerBonus() == eBonus)
 		{
-			if (GC.getBuildingInfo((BuildingTypes) iI).getPowerBonus() == eBonus)
+			if (GC.getBuildingInfo((BuildingTypes) iI).isDirtyPower() == bDirty)
 			{
-				if (GC.getBuildingInfo((BuildingTypes) iI).isDirtyPower() == bDirty)
+				if (getNumActiveBuilding((BuildingTypes)iI) > 0)
 				{
 					iCount += getNumActiveBuilding((BuildingTypes)iI);
 				}
@@ -4230,7 +4230,11 @@ int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) cons
 
 	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
 	{
-		iModifier += getNumActiveBuilding((BuildingTypes)iI) * GC.getBuildingInfo((BuildingTypes) iI).getBonusYieldModifier(eBonus, eIndex);
+		const int iBuildingModifier = GC.getBuildingInfo((BuildingTypes) iI).getBonusYieldModifier(eBonus, eIndex);
+		if (iBuildingModifier != 0)
+		{
+			iModifier += getNumActiveBuilding((BuildingTypes)iI) * iBuildingModifier;
+		}
 	}
 
 	return iModifier;
@@ -5952,13 +5956,20 @@ int CvCity::getNumActiveBuilding(BuildingTypes eIndex) const
 {
 	FAssertMsg(eIndex != NO_BUILDING, "BuildingType eIndex is expected to not be NO_BUILDING");
 
+	// Most buildings aren't in the city, and comparing civics is slow.
+	const int iNumBuilding = getNumBuilding(eIndex);
+	if (iNumBuilding == 0)
+	{
+		return 0;
+	}
+
 	// Civ4 Reimagined: Added wrong civic case
 	if (GET_TEAM(getTeam()).isObsoleteBuilding(eIndex) || (GET_PLAYER(getOwnerINLINE()).isWrongCivicBuilding(eIndex)))
 	{
 		return 0;
 	}
 
-	return (getNumBuilding(eIndex));
+	return iNumBuilding;
 }
 
 
