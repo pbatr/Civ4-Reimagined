@@ -170,3 +170,82 @@ TEST(ai_does_not_count_animals_as_enemy_units)
 		lion->kill(false);
 	}
 }
+
+// Pirates loot fishing boats, sink unarmed boats and blockade cities. Raids on land need a unique power.
+TEST(pirates_loot_the_coast)
+{
+	int boats = 0, land = 0, sunk = 0, blockades = 0;
+	for (int seed = 1; seed < 7; seed++)
+	{
+		startGame("ERA_CLASSICAL", seed, ISLANDS);
+		playTurns(3);
+		CvCity* city = NULL;
+		for (int i = 0; i < GC.getMap().numPlots() && !city; i++)
+		{
+			const CvPlot* plot = GC.getMap().plotByIndex(i);
+			const CvPlayer& owner = GET_PLAYER(plot->isOwned() ? plot->getOwner() : (PlayerTypes)1);
+			if (plot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && owner.canFound(plot->getX(), plot->getY()))
+			{
+				GET_PLAYER(owner.getID()).found(plot->getX(), plot->getY());
+				city = plot->getPlotCity();
+			}
+		}
+		if (!city)
+			continue;
+		CvPlayerAI& victim = GET_PLAYER(city->getOwner());
+		for (int i = 0; i < 4; i++)
+			GET_PLAYER((PlayerTypes)i).killUnits();
+		std::vector<CvPlot*> boatPlots, landPlots;
+		CvPlot* start = NULL;
+		for (int i = 1; i < NUM_CITY_PLOTS; i++)
+		{
+			CvPlot* plot = city->getCityIndexPlot(i);
+			if (!plot || (plot->isOwned() && plot->getOwner() != city->getOwner()) || plot->isCity())
+				continue;
+			plot->setOwner(city->getOwner(), false, false);
+			if (plot->isWater() && !plot->area()->isLake())
+			{
+				plot->setBonusType(type<BonusTypes>("BONUS_FISH"));
+				plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FISHING_BOATS"));
+				boatPlots.push_back(plot);
+				start = plot;
+			}
+			else if (plot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && !plot->isPeak())
+			{
+				plot->setBonusType(NO_BONUS);
+				plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_COTTAGE"));
+				landPlots.push_back(plot);
+			}
+		}
+		if (!start)
+			continue;
+		CvUnit* workboat = victim.initUnit(type<UnitTypes>("UNIT_WORKBOAT"), boatPlots.front()->getX(), boatPlots.front()->getY());
+		const IDInfo workboatId = workboat->getIDInfo();
+		CvUnit* pirate = barbarians().initUnit(type<UnitTypes>("UNIT_MARAUDER"), start->getX(), start->getY(), UNITAI_PIRATE_SEA);
+		if (start == workboat->plot())
+			workboat->kill(false);
+		const IDInfo pirateId = pirate->getIDInfo();
+		for (int turn = 0; turn < 12; turn++)
+		{
+			preventBankruptcy();
+			playTurns(1);
+			const CvUnit* ship = ::getUnit(pirateId);
+			if (!ship)
+				break;
+			CHECK(ship->plot()->isWater());
+			CHECK(!ship->plot()->isCity());
+			blockades += ship->isBlockading();
+		}
+		for (const CvPlot* plot : boatPlots)
+			boats += plot->getImprovementType() == NO_IMPROVEMENT;
+		for (const CvPlot* plot : landPlots)
+			land += plot->getImprovementType() == NO_IMPROVEMENT;
+		sunk += !::getUnit(workboatId);
+		if (getenv("SHOW_TURNS"))
+			printf("PIRATE map %d: of %zu boats and %zu cottages, looted so far %d and %d; sunk %d, blockade turns %d, alive %d\n", seed, boatPlots.size(), landPlots.size(), boats, land, sunk, blockades, ::getUnit(pirateId) != NULL);
+	}
+	CHECK_USUAL(boats >= 10);
+	CHECK_EQUAL(0, land);
+	CHECK_USUAL(sunk > 0);
+	CHECK_USUAL(blockades > 5);
+}
