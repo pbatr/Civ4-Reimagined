@@ -1376,9 +1376,8 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 				iExperience = ((iExperience * iAttackerStrength) / iDefenderStrength);
 				iExperience = range(iExperience, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
 				// Civ4 Reimagined
-				iExperience *= 100 + GET_PLAYER(pDefender->getOwnerINLINE()).getDomainExperienceGainModifier(pDefender->getDomainType());
-				iExperience /= 100;
-				pDefender->changeExperience(iExperience, maxXPValue(pDefender->getOwnerINLINE()), true, pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE(), (!isBarbarian() || GET_PLAYER(pDefender->getOwnerINLINE()).isBarbarianGreatGeneral())); // Civ4 Reimagined: Added great general experience from barbarians
+				iExperience *= 100 + GET_PLAYER(pDefender->getOwnerINLINE()).getDomainExperienceGainModifier(pDefender->getDomainType()); // now in hundredths
+				pDefender->gainCombatExperienceTimes100(iExperience, maxXPValue(pDefender->getOwnerINLINE()), pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE(), (!isBarbarian() || GET_PLAYER(pDefender->getOwnerINLINE()).isBarbarianGreatGeneral())); // Civ4 Reimagined: Added great general experience from barbarians
 			}
 			else
 			{
@@ -1388,9 +1387,8 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 				iExperience = ((iExperience * iDefenderStrength) / iAttackerStrength);
 				iExperience = range(iExperience, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
 				// Civ4 Reimagined
-				iExperience *= 100 + GET_PLAYER(getOwnerINLINE()).getDomainExperienceGainModifier(getDomainType());
-				iExperience /= 100;
-				changeExperience(iExperience, pDefender->maxXPValue(getOwnerINLINE()), true, pPlot->getOwnerINLINE() == getOwnerINLINE(), !pDefender->isBarbarian() || GET_PLAYER(getOwnerINLINE()).isBarbarianGreatGeneral()); // Civ4 Reimagined: Added great general experience from barbarians
+				iExperience *= 100 + GET_PLAYER(getOwnerINLINE()).getDomainExperienceGainModifier(getDomainType()); // now in hundredths
+				gainCombatExperienceTimes100(iExperience, pDefender->maxXPValue(getOwnerINLINE()), pPlot->getOwnerINLINE() == getOwnerINLINE(), !pDefender->isBarbarian() || GET_PLAYER(getOwnerINLINE()).isBarbarianGreatGeneral()); // Civ4 Reimagined: Added great general experience from barbarians
 			}
 
 			break;
@@ -10044,6 +10042,17 @@ int CvUnit::getCombatXPModifier() const
 	return m_pUnitInfo->getCombatXPModifier();
 }
 
+// Civ4 Reimagined: what this unit learns from a fight, with all of its bonuses. The preview of a fight shows the same number.
+int CvUnit::getCombatExperienceTimes100(int iExperienceTimes100, bool bInBorders) const
+{
+	if (bInBorders)
+	{
+		iExperienceTimes100 += iExperienceTimes100 * GET_PLAYER(getOwnerINLINE()).getExpInBorderModifier() / 100;
+	}
+	iExperienceTimes100 = iExperienceTimes100 * std::max(0, 100 + getExperiencePercent()) / 100;
+	return iExperienceTimes100 * std::max(0, 100 + getCombatXPModifier()) / 100;
+}
+
 // Civ4 Reimagined
 int CvUnit::getBlockadeGoldModifier() const
 {
@@ -11510,48 +11519,43 @@ void CvUnit::setExperience(int iNewValue, int iMax)
 
 void CvUnit::changeExperience(int iChange, int iMax, bool bFromCombat, bool bInBorders, bool bUpdateGlobal)
 {
-	int iUnitExperience = iChange;
-
 	if (bFromCombat)
 	{
-		CvPlayer& kPlayer = GET_PLAYER(getOwnerINLINE());
+		gainCombatExperienceTimes100(100 * iChange, iMax, bInBorders, bUpdateGlobal);
+	}
+	else
+	{
+		setExperience((getExperience() + iChange), iMax);
+	}
+}
 
+
+// Civ4 Reimagined: Only the final result is rounded, and by chance. Most fights give one or two points, which would lose their bonuses otherwise.
+void CvUnit::gainCombatExperienceTimes100(int iExperienceTimes100, int iMax, bool bInBorders, bool bUpdateGlobal)
+{
+	CvPlayer& kPlayer = GET_PLAYER(getOwnerINLINE());
+
+	if (bUpdateGlobal)
+	{
 		// Civ4 Reimagined: English UP
 		int iCombatExperienceMod = 100 + kPlayer.getGreatGeneralRateModifier() + kPlayer.getDomainGreatGeneralRateModifier(getDomainType());
 
 		if (bInBorders)
 		{
 			iCombatExperienceMod += kPlayer.getDomesticGreatGeneralRateModifier() + kPlayer.getExpInBorderModifier();
-			iUnitExperience += (iChange * kPlayer.getExpInBorderModifier()) / 100;
 		}
 
-		if (bUpdateGlobal)
-		{
-			const int iCombatExperience = (iChange * iCombatExperienceMod) / 100;
-			kPlayer.changeCombatExperience(iCombatExperience);
+		const int iCombatExperience = GC.getGameINLINE().roundByChance(iExperienceTimes100 * iCombatExperienceMod / 100);
+		kPlayer.changeCombatExperience(iCombatExperience);
 
-			// Civ4 Reimagined
-			if (GC.getGameINLINE().getIdeologyCombatExperienceOwner(kPlayer.getIdeology()) != kPlayer.getID())
-			{
-				GC.getGameINLINE().changeIdeologyCombatExperience(kPlayer.getIdeology(), iCombatExperience);
-			}
-		}
-
-		if (getExperiencePercent() != 0)
-		{
-			iUnitExperience *= std::max(0, 100 + getExperiencePercent());
-			iUnitExperience /= 100;
-		}
-		
 		// Civ4 Reimagined
-		if (getCombatXPModifier() != 0)
+		if (GC.getGameINLINE().getIdeologyCombatExperienceOwner(kPlayer.getIdeology()) != kPlayer.getID())
 		{
-			iUnitExperience *= std::max(0, 100 + getCombatXPModifier());
-			iUnitExperience /= 100;
+			GC.getGameINLINE().changeIdeologyCombatExperience(kPlayer.getIdeology(), iCombatExperience);
 		}
 	}
 
-	setExperience((getExperience() + iUnitExperience), iMax);
+	setExperience(getExperience() + GC.getGameINLINE().roundByChance(getCombatExperienceTimes100(iExperienceTimes100, bInBorders)), iMax);
 }
 
 int CvUnit::getLevel() const
