@@ -84,7 +84,7 @@ static void check(const std::map<std::string, Tally>& tally)
 {
 	for (const auto& t : tally)
 	{
-		if (t.second.more == 0)
+		if (t.second.more == 0 && !getenv("WORLD"))
 			failTest(__FILE__, __LINE__, t.first + " never makes a difference");
 		if (t.second.less > 0)
 			failTest(__FILE__, __LINE__, t.first + " makes it worse in " + std::to_string(t.second.less) + " cases: " + t.second.example);

@@ -1,4 +1,5 @@
 #include "TestEngine.h"
+#include "DealOrders.h"
 #include "CvArtFileMgr.h"
 #include "CvEventReporter.h"
 #include "CvInfos.h"
@@ -12,6 +13,7 @@
 namespace
 {
 	TestEngine::UserInterface user;
+	std::set<std::string> conditions;
 
 	class TestInterface : public StubInterface
 	{
@@ -113,9 +115,10 @@ namespace
 				*result = score((int)(intptr_t)arguments[0], arguments[1] != NULL, arguments[2] != NULL);
 			if (function == "doCityCaptureGold")
 				*result = captureGold(*(CyCity*)arguments[0]);
-			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate"
-				|| (moduleName && std::string(moduleName) == PYRandomEventModule))
+			if (function == "getExtraCost" || function == "AI_chooseProduction" || function == "AI_unitUpdate")
 				*result = 0;
+			if (moduleName && std::string(moduleName) == PYRandomEventModule)
+				*result = conditions.count(function);
 			// These are the answers of BugGameUtils.py.
 			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
 				*result = 1;
@@ -236,6 +239,11 @@ namespace
 			if (user.plays)
 				user.orders.push_back(std::move(order));
 		}
+		void sendImplementDealMessage(PlayerTypes otherPlayer, CLinkList<TradeData>* ourList, CLinkList<TradeData>* theirList) override
+		{
+			sendMessageData(new SignDeal(GC.getGame().getActivePlayer(), otherPlayer, ourList, theirList));
+		}
+		void sendKillDeal(int deal, bool) override { sendMessageData(new CancelDeal(deal)); }
 		bool getGraphicOption(GraphicOptionTypes) override { return true; }
 		int getChtLvl() override { return user.cheats ? 1 : 0; }
 		bool isDiplomacy() override { return user.diplomacy != NO_PLAYER; }
@@ -292,6 +300,7 @@ int findType(const char* name)
 }
 
 TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+std::set<std::string>& TestEngine::fulfilledConditions() { return conditions; }
 
 void TestEngine::selectSomething()
 {
@@ -385,6 +394,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	}
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
+	conditions.clear();
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
 	for (int i = 0; i < MAX_TEAMS; i++)

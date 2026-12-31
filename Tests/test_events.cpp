@@ -397,6 +397,8 @@ TEST(every_event_can_happen)
 	for (const char* era : {"ERA_CLASSICAL", "ERA_INDUSTRIAL"})
 	{
 		startGame(era, 3 + variant);
+		for (int i = 0; i < GC.getNumEventInfos(); i++)
+			TestEngine::fulfilledConditions().insert(GC.getEventInfo((EventTypes)i).getPythonCanDo());
 		playTurns(12);
 		for (int i = 0; i < 4; i++)
 			for (int j = 0; j < i; j++)
@@ -449,5 +451,325 @@ TEST(every_event_can_happen)
 		printf("%d of %d events happened\n", (int)happened.size(), (int)all.size());
 	for (const std::string& problem : TestEngine::textProblems())
 		failTest(__FILE__, __LINE__, problem);
-	CHECK(happened.size() * 10 > all.size() * 8);
+	CHECK(happened.size() * 10 > all.size() * 9);
+}
+
+static EventTriggeredData* aboutPlayers(const char* trigger, CvPlayerAI& player, PlayerTypes other)
+{
+	EventTriggeredData* data = player.addEventTriggered();
+	data->m_eTrigger = type<EventTriggerTypes>(trigger);
+	data->m_ePlayer = player.getID();
+	data->m_iTurn = GC.getGame().getGameTurn();
+	data->m_eOtherPlayer = other;
+	// New data contains whatever was in the memory before.
+	data->m_iCityId = data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+	data->m_iPlotX = data->m_iPlotY = INVALID_PLOT_COORD;
+	data->m_eReligion = NO_RELIGION;
+	data->m_eCorporation = NO_CORPORATION;
+	data->m_eBuilding = NO_BUILDING;
+	return data;
+}
+
+TEST(brothers_in_need_get_the_resource_of_the_event)
+{
+	startGame("ERA_CLASSICAL", 3);
+	playTurns(3);
+	connectEverybody();
+	CvPlayerAI& giver = GET_PLAYER((PlayerTypes)1);
+	CvPlayerAI& receiver = GET_PLAYER((PlayerTypes)2);
+	CHECK(giver.canTradeNetworkWith(receiver.getID()));
+	int gifts = 0;
+	const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo(type<EventTriggerTypes>("EVENTTRIGGER_BROTHERS_IN_NEED"));
+	for (int i = 0; i < trigger.getNumEvents(); i++)
+	{
+		const EventTypes event = (EventTypes)trigger.getEvent(i);
+		const BonusTypes bonus = (BonusTypes)GC.getEventInfo(event).getBonusGift();
+		if (bonus == NO_BONUS)
+			continue;
+		if (receiver.getNumAvailableBonuses(bonus) > 0)
+			continue; // no need
+		const int before = giver.getNumTradeableBonuses(bonus);
+		if (before < 2) // nobody gives away the only one
+		{
+			EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID());
+			CHECK(!giver.canDoEvent(event, *data));
+			giver.deleteEventTriggered(data->getID());
+			giver.getCapitalCity()->changeFreeBonus(bonus, 2 - before);
+		}
+		const int own = giver.getNumAvailableBonuses(bonus), deals = GC.getGame().getNumDeals();
+		EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID());
+		CHECK(giver.canDoEvent(event, *data));
+		giver.applyEvent(event, data->getID());
+		CHECK_EQUAL(deals + 1, GC.getGame().getNumDeals());
+		CHECK_EQUAL(1, receiver.getNumAvailableBonuses(bonus));
+		CHECK_EQUAL(own - 1, giver.getNumAvailableBonuses(bonus));
+		CHECK(!giver.canDoEvent(event, *aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID())));
+		gifts++;
+	}
+	CHECK_USUAL(gifts >= 4);
+	checkTotals("after the gifts");
+	playTurns(3);
+	checkTotals("later");
+}
+
+TEST(a_discovered_spy_can_cause_a_war)
+{
+	startGame("ERA_INDUSTRIAL", 4);
+	playTurns(2);
+	connectEverybody();
+	CvPlayerAI& spying = GET_PLAYER((PlayerTypes)1);
+	const EventTypes event = type<EventTypes>("EVENT_SPY_DISCOVERED_3");
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_SPY_DISCOVERED", spying, (PlayerTypes)2);
+	CHECK(!GET_TEAM((TeamTypes)1).isAtWar((TeamTypes)2));
+	CHECK(!spying.canDoEvent(event, *data)); // needs four cities, says Python
+	TestEngine::fulfilledConditions().insert("canDoSpyDiscovered3");
+	CHECK(spying.canDoEvent(event, *data));
+	const int freeUnits = spying.getBaseFreeUnits(), happyTurns = spying.getCapitalCity()->getHappinessTimer();
+	spying.applyEvent(event, data->getID());
+	CHECK(GET_TEAM((TeamTypes)1).isAtWar((TeamTypes)2));
+	CHECK_EQUAL(WARPLAN_LIMITED, GET_TEAM((TeamTypes)2).AI_getWarPlan((TeamTypes)1));
+	CHECK_EQUAL(freeUnits + GC.getEventInfo(event).getFreeUnitSupport(), spying.getBaseFreeUnits());
+	CHECK_EQUAL(happyTurns + GC.getEventInfo(event).getHappyTurns(), spying.getCapitalCity()->getHappinessTimer());
+	CHECK(!spying.canDoEvent(event, *aboutPlayers("EVENTTRIGGER_SPY_DISCOVERED", spying, (PlayerTypes)2))); // They already fight.
+	checkTotals("after the declaration of war");
+	playTurns(5);
+	checkTotals("later");
+}
+
+static int citiesWith(ReligionTypes religion, int first, int last)
+{
+	int result = 0;
+	for (int i = first; i <= last; i++)
+		result += GET_PLAYER((PlayerTypes)i).getHasReligionCount(religion);
+	return result;
+}
+
+// Nobody is named in these events, so the cities of all others count.
+TEST(events_about_nobody_spread_the_religion_to_all_others)
+{
+	const std::pair<const char*, const char*> EVENTS[] = {{"EVENTTRIGGER_PACIFIST_SAINT", "EVENT_PACIFIST_SAINT"},
+		{"EVENTTRIGGER_BLESSED_SEA_DONE", "EVENT_BLESSED_SEA_DONE_1"}, {"EVENTTRIGGER_NOBLE_KNIGHTS_DONE", "EVENT_NOBLE_KNIGHTS_DONE_2"}};
+	for (const auto& names : EVENTS)
+	{
+		startGame("ERA_MEDIEVAL", 5);
+		playTurns(2);
+		TestEngine::fulfilledConditions().insert("canApplyNobleKnightsDone2");
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+		const ReligionTypes religion = type<ReligionTypes>("RELIGION_JUDAISM");
+		int loop, own = 0, others = 0;
+		for (int i = 0; i < 4; i++)
+			for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			{
+				if (city->isHasReligion(religion))
+					city->setHasReligion(religion, false, false);
+				(i == 1 ? own : others) += !city->isHasReligion(religion);
+			}
+		const EventTypes event = type<EventTypes>(names.second);
+		const CvEventInfo& info = GC.getEventInfo(event);
+		const int ownBefore = citiesWith(religion, 1, 1), allBefore = citiesWith(religion, 0, 3);
+		EventTriggeredData* data = aboutPlayers(names.first, player, NO_PLAYER);
+		data->m_eReligion = religion;
+		CHECK(player.canDoEvent(event, *data));
+		player.applyEvent(event, data->getID());
+		const int ownNew = citiesWith(religion, 1, 1) - ownBefore, allNew = citiesWith(religion, 0, 3) - allBefore;
+		CHECK_EQUAL(std::min(own, info.getConvertOwnCities()), ownNew);
+		CHECK_EQUAL(std::min(others, info.getConvertOtherCities()), allNew - ownNew);
+		checkTotals(names.second);
+	}
+}
+
+TEST(events_about_somebody_spread_the_religion_only_to_them)
+{
+	startGame("ERA_MEDIEVAL", 6);
+	playTurns(2);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	const ReligionTypes religion = type<ReligionTypes>("RELIGION_JUDAISM");
+	int loop;
+	for (int i = 0; i < 4; i++)
+		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			if (city->isHasReligion(religion))
+				city->setHasReligion(religion, false, false);
+	const int before = citiesWith(religion, 0, 0) + citiesWith(religion, 3, 3), theirs = citiesWith(religion, 2, 2);
+	const EventTypes event = type<EventTypes>("EVENT_RABBI_1");
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_RABBI", player, (PlayerTypes)2);
+	data->m_eReligion = religion;
+	data->m_iCityId = player.getCapitalCity()->getID();
+	CHECK(player.canDoEvent(event, *data));
+	player.applyEvent(event, data->getID());
+	CHECK_EQUAL(before, citiesWith(religion, 0, 0) + citiesWith(religion, 3, 3));
+	CHECK(citiesWith(religion, 2, 2) > theirs);
+	checkTotals("after the event");
+}
+
+// An effect on a city needs a trigger that finds one. Otherwise nobody can ever choose it.
+TEST(events_about_a_city_have_a_city)
+{
+	for (int i = 0; i < GC.getNumEventTriggerInfos(); i++)
+	{
+		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo((EventTriggerTypes)i);
+		if (trigger.isPickCity() || isPlotEventTrigger((EventTriggerTypes)i) || !CvString(trigger.getPythonCanDo()).empty()) // Python can choose the city, too.
+			continue;
+		if (trigger.getType() == std::string("EVENTTRIGGER_GREAT_DEPRESSION"))
+			continue; // still impossible
+		for (int j = 0; j < trigger.getNumEvents(); j++)
+			if (GC.getEventInfo((EventTypes)trigger.getEvent(j)).isCityEffect())
+				failTest(__FILE__, __LINE__, std::string(trigger.getType()) + " doesn't choose a city for " + GC.getEventInfo((EventTypes)trigger.getEvent(j)).getType());
+	}
+}
+
+TEST(events_about_a_city_happen_there)
+{
+	const std::pair<const char*, const char*> EVENTS[] = {{"EVENTTRIGGER_MEDIEVAL_FORENSICS", "EVENT_MEDIEVAL_FORENSICS"},
+		{"EVENTTRIGGER_DEAD_ARTIST", "EVENT_DEAD_ARTIST"}, {"EVENTTRIGGER_LOCAL_HERO_1", "EVENT_LOCAL_HERO_1"}, {"EVENTTRIGGER_LOCAL_HERO_1", "EVENT_LOCAL_HERO_2"}};
+	for (const auto& names : EVENTS)
+	{
+		startGame("ERA_CLASSICAL", 7);
+		playTurns(2);
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+		player.setGold(1000);
+		const EventTypes event = type<EventTypes>(names.second);
+		const CvEventInfo& info = GC.getEventInfo(event);
+		EventTriggeredData* data = player.initTriggeredData(type<EventTriggerTypes>(names.first));
+		CHECK(data != NULL);
+		if (!data)
+			continue;
+		CvCity* city = player.getCity(data->m_iCityId);
+		CHECK(city != NULL);
+		if (!city)
+			continue;
+		CHECK(data->m_szText.find(L"%s2_city") == std::wstring::npos);
+		if (names.first == std::string("EVENTTRIGGER_MEDIEVAL_FORENSICS"))
+			CHECK(city->isCapital());
+		if (names.second == std::string("EVENT_LOCAL_HERO_2"))
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+				if (GC.getBuildingInfo((BuildingTypes)i).getBuildingClassType() == info.getBuildingClass())
+					city->setNumRealBuilding((BuildingTypes)i, 0); // needs the space for the monument
+		const int culture = city->getCultureTimes100(player.getID()), spies = city->getCommerceRateTimes100(COMMERCE_ESPIONAGE);
+		CHECK(player.canDoEvent(event, *data));
+		player.applyEvent(event, data->getID());
+		CHECK_EQUAL(culture + 100 * info.getCulture(), city->getCultureTimes100(player.getID()));
+		if (names.first == std::string("EVENTTRIGGER_MEDIEVAL_FORENSICS"))
+			CHECK(city->getCommerceRateTimes100(COMMERCE_ESPIONAGE) >= spies + 200);
+		if (info.getBuildingChange() > 0)
+			CHECK_EQUAL(1, city->getNumRealBuilding((BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(info.getBuildingClass())));
+		checkTotals(names.second);
+	}
+}
+
+// Whether players can own what a trigger asks for before they learn a technology that ends it
+TEST(every_event_trigger_can_happen_before_it_is_obsolete)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"});
+	const auto report = [](const CvInfoBase& trigger, const std::string& problem) { failTest(__FILE__, __LINE__, std::string(trigger.getType()) + ": " + problem); };
+	for (int i = 0; i < GC.getNumEventTriggerInfos(); i++)
+	{
+		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo((EventTriggerTypes)i);
+		std::set<int> ending;
+		for (int j = 0; j < trigger.getNumObsoleteTechs(); j++)
+			ending.insert(trigger.getObsoleteTech(j));
+		const std::set<int> known = learnableWithout(ending);
+		const auto knows = [&](int tech) { return tech == NO_TECH || known.count(tech) > 0; };
+		bool one = trigger.getNumPrereqOrTechs() == 0;
+		for (int j = 0; j < trigger.getNumPrereqOrTechs(); j++)
+			one |= knows(trigger.getPrereqOrTechs(j));
+		if (!one)
+			report(trigger, "every technology that allows it comes after it is obsolete");
+		for (int j = 0; j < trigger.getNumPrereqAndTechs(); j++)
+			if (!knows(trigger.getPrereqAndTechs(j)))
+				report(trigger, std::string("obsolete before ") + GC.getTechInfo((TechTypes)trigger.getPrereqAndTechs(j)).getType());
+		if (trigger.getCivic() != NO_CIVIC && !knows(GC.getCivicInfo((CivicTypes)trigger.getCivic()).getTechPrereq()))
+			report(trigger, "obsolete before the civic");
+		one = trigger.getNumBuildingsRequired() == 0;
+		for (int j = 0; j < trigger.getNumBuildingsRequired(); j++)
+			for (int k = 0; k < GC.getNumBuildingInfos(); k++)
+			{
+				const CvBuildingInfo& building = GC.getBuildingInfo((BuildingTypes)k);
+				bool possible = building.getBuildingClassType() == trigger.getBuildingRequired(j) && knows(building.getPrereqAndTech());
+				for (int l = 0; l < GC.getNUM_BUILDING_AND_TECH_PREREQS(); l++)
+					possible &= knows(building.getPrereqAndTechs(l));
+				one |= possible;
+			}
+		if (!one)
+			report(trigger, "obsolete before the buildings");
+		one = trigger.getNumUnitsRequired() == 0;
+		for (int j = 0; j < trigger.getNumUnitsRequired(); j++)
+			for (int k = 0; k < GC.getNumUnitInfos(); k++)
+			{
+				const CvUnitInfo& unit = GC.getUnitInfo((UnitTypes)k);
+				bool possible = unit.getUnitClassType() == trigger.getUnitRequired(j) && knows(unit.getPrereqAndTech());
+				for (int l = 0; l < GC.getNUM_UNIT_AND_TECH_PREREQS(); l++)
+					possible &= knows(unit.getPrereqAndTechs(l));
+				one |= possible;
+			}
+		if (!one)
+			report(trigger, "obsolete before the units");
+		one = trigger.getNumImprovementsRequired() == 0;
+		for (int j = 0; j < trigger.getNumImprovementsRequired(); j++)
+			one |= trigger.getImprovementRequired(j) == NO_IMPROVEMENT || trigger.getImprovementRequired(j) == type<ImprovementTypes>("IMPROVEMENT_CITY_RUINS"); // no need to build it
+		for (int j = 0; j < trigger.getNumImprovementsRequired(); j++)
+			for (int k = 0; k < GC.getNumBuildInfos(); k++)
+				for (int improvement = GC.getBuildInfo((BuildTypes)k).getImprovement(), steps = 0; improvement != NO_IMPROVEMENT && steps < 5; improvement = GC.getImprovementInfo((ImprovementTypes)improvement).getImprovementUpgrade(), steps++)
+					one |= improvement == trigger.getImprovementRequired(j) && knows(GC.getBuildInfo((BuildTypes)k).getTechPrereq());
+		if (!one)
+			report(trigger, "obsolete before the improvements");
+		for (int j = 0; j < trigger.getNumEvents(); j++)
+		{
+			const CvEventInfo& event = GC.getEventInfo((EventTypes)trigger.getEvent(j));
+			if (!knows(event.getPrereqTech()))
+				report(trigger, std::string("obsolete before the technology for ") + event.getType());
+		}
+	}
+}
+
+TEST(events_about_a_unit_happen_where_it_is)
+{
+	for (const char* name : {"EVENTTRIGGER_MAN_NAMED_JED", "EVENTTRIGGER_BERMUDA_TRIANGLE", "EVENTTRIGGER_BARBARISM", "EVENTTRIGGER_MISSIONARY"})
+	{
+		startGame("ERA_RENAISSANCE", 8);
+		playTurns(2);
+		const EventTriggerTypes trigger = type<EventTriggerTypes>(name);
+		const CvEventTriggerInfo& info = GC.getEventTriggerInfo(trigger);
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+		const UnitTypes needed = (UnitTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationUnits(info.getUnitRequired(0));
+		const bool ship = GC.getUnitInfo(needed).getDomainType() == DOMAIN_SEA;
+		const UnitTypes other = type<UnitTypes>(ship ? "UNIT_WORKBOAT" : "UNIT_WORKER");
+		// The event can be about the units on two of these plots, but not about those on the rest.
+		std::vector<CvPlot*> plots;
+		for (int i = 0; i < GC.getMap().numPlots() && plots.size() < 6; i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (plot->isWater() != ship || plot->isImpassable() || plot->isCity() || plot->getNumUnits() > 0 || (info.isOwnPlot() && plot->getOwner() != 1))
+				continue;
+			plot->setImprovementType(NO_IMPROVEMENT);
+			plot->setBonusType(NO_BONUS);
+			plot->setFeatureType(NO_FEATURE);
+			if (info.getPlotType() != NO_PLOT)
+				plot->setPlotType((PlotTypes)info.getPlotType(), false, false);
+			if (info.getNumTerrainsRequired() > 0)
+				plot->setTerrainType((TerrainTypes)info.getTerrainRequired(0), false, false);
+			if (info.getNumFeaturesRequired() > 0)
+				plot->setFeatureType((FeatureTypes)info.getFeatureRequired(0));
+			if (info.getNumBonusesRequired() > 0)
+				plot->setBonusType((BonusTypes)info.getBonusRequired(0));
+			if (info.getNumImprovementsRequired() > 0)
+				plot->setImprovementType((ImprovementTypes)info.getImprovementRequired(0));
+			plots.push_back(plot);
+		}
+		CHECK(plots.size() >= 3);
+		for (size_t i = 0; i < plots.size(); i++)
+			player.initUnit(i == 1 || i == 2 ? needed : other, plots[i]->getX(), plots[i]->getY());
+		int found = 0;
+		for (int i = 0; i < 20; i++)
+		{
+			EventTriggeredData* data = player.initTriggeredData(trigger);
+			if (!data)
+				continue;
+			found++;
+			const CvUnit* unit = player.getUnit(data->m_iUnitId);
+			CHECK(unit && unit->getX() == data->m_iPlotX && unit->getY() == data->m_iPlotY);
+			player.deleteEventTriggered(data->getID());
+		}
+		if (found < 20)
+			failTest(__FILE__, __LINE__, std::string(name) + " found its unit only " + std::to_string(found) + " times");
+	}
 }

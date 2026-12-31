@@ -19706,7 +19706,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 						CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
 						pUnitNode = pPlot->nextUnitNode(pUnitNode);
 
-						if (pLoopUnit->getUnitType() == eUnit)
+						if (pLoopUnit->getUnitType() == eUnit && pLoopUnit->getOwnerINLINE() == getID()) // Civ4 Reimagined: only our own units
 						{
 							pLoopUnit->kill(false);
 							changeAdvancedStartPoints(iCost);
@@ -19716,15 +19716,22 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				}
 
 				// Proper unit not found above, delete first found
-				CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode();
-				if (pUnitNode != NULL)
+				// Civ4 Reimagined: only our own units
+				for (CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode(); pUnitNode != NULL; pUnitNode = pPlot->nextUnitNode(pUnitNode))
 				{
 					CvUnit* pUnit = ::getUnit(pUnitNode->m_data);
 
-					iCost = getAdvancedStartUnitCost(pUnit->getUnitType(), false);
-					FAssertMsg(iCost != -1, "If this is -1 then that means it's going to try to delete a unit which shouldn't exist");
-					pUnit->kill(false);
-					changeAdvancedStartPoints(iCost);
+					if (pUnit->getOwnerINLINE() == getID())
+					{
+						iCost = getAdvancedStartUnitCost(pUnit->getUnitType(), false);
+						if (iCost < 0)
+						{
+							continue; // can't be bought, so it can't be returned either
+						}
+						pUnit->kill(false);
+						changeAdvancedStartPoints(iCost);
+						break;
+					}
 				}
 			}
 
@@ -19976,7 +19983,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				if (pPlot->getRouteType() != eRoute)
 				{
 					eRoute = pPlot->getRouteType();
-					iCost = getAdvancedStartRouteCost(eRoute, bAdd);
+					iCost = getAdvancedStartRouteCost(eRoute, bAdd, pPlot); // Civ4 Reimagined: only on our own land
 				}
 				
 				if (iCost < 0)
@@ -23603,6 +23610,38 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 }
 
 
+// Civ4 Reimagined: The cities of others to which an event can spread its religion.
+// An event that isn't about a certain player means the cities of all others. In the original game, such an event was never possible.
+static void getOtherCitiesToConvert(const CvEventInfo& kEvent, const EventTriggeredData& kTriggeredData, std::vector<CvCity*>& apCities)
+{
+	if (NO_RELIGION == kTriggeredData.m_eReligion)
+	{
+		return;
+	}
+
+	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	{
+		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
+		if (NO_PLAYER != kTriggeredData.m_eOtherPlayer ? iPlayer != kTriggeredData.m_eOtherPlayer : (iPlayer == kTriggeredData.m_ePlayer || !kLoopPlayer.isAlive() || kLoopPlayer.isMinorCiv()))
+		{
+			continue;
+		}
+
+		int iLoop;
+		for (CvCity* pLoopCity = kLoopPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kLoopPlayer.nextCity(&iLoop))
+		{
+			if (!pLoopCity->isHasReligion(kTriggeredData.m_eReligion))
+			{
+				if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
+				{
+					apCities.push_back(pLoopCity);
+				}
+			}
+		}
+	}
+}
+
+
 bool CvPlayer::canDoEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredData) const
 {
 	if (eEvent == NO_EVENT)
@@ -23804,28 +23843,10 @@ bool CvPlayer::canDoEvent(EventTypes eEvent, const EventTriggeredData& kTriggere
 
 	if (kEvent.getConvertOtherCities() > 0)
 	{
-		bool bFoundValid = false;
-
-		if (NO_RELIGION != kTriggeredData.m_eReligion)
-		{
-			if (NO_PLAYER != kTriggeredData.m_eOtherPlayer)
-			{
-				int iLoop;
-				for (CvCity* pLoopCity = GET_PLAYER(kTriggeredData.m_eOtherPlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(kTriggeredData.m_eOtherPlayer).nextCity(&iLoop))
-				{
-					if (!pLoopCity->isHasReligion(kTriggeredData.m_eReligion))
-					{
-						if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
-						{
-							bFoundValid = true;
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		if (!bFoundValid)
+		// Civ4 Reimagined
+		std::vector<CvCity*> apCities;
+		getOtherCitiesToConvert(kEvent, kTriggeredData, apCities);
+		if (apCities.empty())
 		{
 			return false;
 		}
@@ -24420,23 +24441,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 
 	if (kEvent.getConvertOtherCities() > 0)
 	{
-		if (NO_RELIGION != pTriggeredData->m_eReligion)
-		{
-			if (NO_PLAYER != pTriggeredData->m_eOtherPlayer)
-			{
-				int iLoop;
-				for (CvCity* pLoopCity = GET_PLAYER(pTriggeredData->m_eOtherPlayer).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(pTriggeredData->m_eOtherPlayer).nextCity(&iLoop))
-				{
-					if (!pLoopCity->isHasReligion(pTriggeredData->m_eReligion))
-					{
-						if (-1 == kEvent.getMaxNumReligions() || pLoopCity->getReligionCount() <= kEvent.getMaxNumReligions())
-						{
-							apSpreadReligionCities.push_back(pLoopCity);
-						}
-					}
-				}
-			}
-		}
+		getOtherCitiesToConvert(kEvent, *pTriggeredData, apSpreadReligionCities); // Civ4 Reimagined
 	}
 
 	while ((int)apSpreadReligionCities.size() > kEvent.getConvertOtherCities())
@@ -25236,6 +25241,12 @@ CvUnit* CvPlayer::pickTriggerUnit(EventTriggerTypes eTrigger, CvPlot* pPlot, boo
 	int ipBestValue = MIN_INT;
 	for (CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
 	{
+		// Civ4 Reimagined: the event has to happen where the unit is
+		if (bPickPlot && NULL != pPlot && GC.getEventTriggerInfo(eTrigger).isUnitsOnPlot() && !pLoopUnit->atPlot(pPlot))
+		{
+			continue;
+		}
+
 		int iValue = pLoopUnit->getTriggerValue(eTrigger, pPlot, bPickPlot);
 
 		if (iValue >= ipBestValue && iValue != MIN_INT)
@@ -26351,6 +26362,18 @@ bool CvPlayer::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionS
 		if (!kOurTeam.isHasMet(GET_PLAYER(kData.ePlayer).getTeam()))
 		{
 			return false;
+		}
+	}
+
+	// Civ4 Reimagined: Nobody has to be able to fight themselves or to stop trading with themselves.
+	// Otherwise these resolutions were impossible against everyone who can vote, which means against everyone in the United Nations.
+	if (GC.getVoteInfo(kData.eVote).isForceWar() || GC.getVoteInfo(kData.eVote).isForceNoTrade())
+	{
+		FAssert(NO_PLAYER != kData.ePlayer);
+		const TeamTypes eTargetTeam = GET_PLAYER(kData.ePlayer).getTeam();
+		if (getTeam() == eTargetTeam || kOurTeam.isVassal(eTargetTeam))
+		{
+			return true;
 		}
 	}
 

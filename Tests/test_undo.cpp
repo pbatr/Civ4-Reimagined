@@ -183,6 +183,8 @@ TEST(undo_resolutions)
 
 TEST(undo_changes_of_the_land)
 {
+	if (getenv("WORLD"))
+		return; // Where a fort or road connects trade networks, they get new numbers.
 	startModernGame();
 	CvPlot* plot = NULL;
 	const CvCity* city = player(0).getCapitalCity();

@@ -256,7 +256,11 @@ static void playAndCount(const char* era, int turns, int seed, MapKind map)
 	startGame(era, seed + (getenv("SEED") ? atoi(getenv("SEED")) : 0), map);
 	for (int i = 1; i <= 3; i++)
 	{
-		playTurns(turns / 3);
+		for (int turn = 0; turn < turns / 3; turn++)
+		{
+			preventBankruptcy(50);
+			playTurns(1);
+		}
 		const std::string when = std::string(era) + text(", turn", i * (turns / 3));
 		int loop;
 		for (int j = 0; j < MAX_PLAYERS; j++)

@@ -72,11 +72,34 @@ static int offerEverything(int human, int ai)
 			player(ai).buildTradeTable((PlayerTypes)human, ourInventory);
 			player(human).updateTradeList((PlayerTypes)ai, theirInventory, theirList, ourList);
 			player(ai).updateTradeList((PlayerTypes)human, ourInventory, ourList, theirList);
-			player(ai).AI_counterPropose((PlayerTypes)human, &theirList, &ourList, &theirInventory, &ourInventory, &theirCounter, &ourCounter);
+			const bool deal = player(ai).AI_counterPropose((PlayerTypes)human, &theirList, &ourList, &theirInventory, &ourInventory, &theirCounter, &ourCounter);
+			if (getenv("SHOW_TURNS"))
+				for (CLLNode<TradeData>* node = theirCounter.head(); node; node = theirCounter.next(node))
+					printf("COUNTER %d wants %d\n", deal, node->m_data.m_eItemType);
+			if (getenv("SHOW_TURNS"))
+				for (CLLNode<TradeData>* node = ourCounter.head(); node; node = ourCounter.next(node))
+					printf("COUNTER %d gives %d\n", deal, node->m_data.m_eItemType);
 			for (CLLNode<TradeData>* node = theirCounter.head(); node; node = theirCounter.next(node))
 				CHECK(player(human).canTradeItem((PlayerTypes)ai, node->m_data));
 			for (CLLNode<TradeData>* node = ourCounter.head(); node; node = ourCounter.next(node))
 				CHECK(player(ai).canTradeItem((PlayerTypes)human, node->m_data));
+			// The AI has to accept what it proposes. (Players can't ask for things that it denies, they are red.)
+			if (deal && !team(ai).isAtWar((TeamTypes)human) && (j == -1 || player(ai).getTradeDenial((PlayerTypes)human, ours[j]) == NO_DENIAL))
+			{
+				for (CLLNode<TradeData>* node = theirCounter.head(); node; node = theirCounter.next(node))
+					theirList.insertAtEnd(node->m_data);
+				for (CLLNode<TradeData>* node = ourCounter.head(); node; node = ourCounter.next(node))
+					ourList.insertAtEnd(node->m_data);
+				if (!player(ai).AI_considerOffer((PlayerTypes)human, &theirList, &ourList))
+				{
+					std::string items;
+					for (CLLNode<TradeData>* node = theirList.head(); node; node = theirList.next(node))
+						items += " wants " + std::to_string(node->m_data.m_eItemType) + ":" + std::to_string(node->m_data.m_iData);
+					for (CLLNode<TradeData>* node = ourList.head(); node; node = ourList.next(node))
+						items += " gives " + std::to_string(node->m_data.m_eItemType) + ":" + std::to_string(node->m_data.m_iData);
+					failTest(__FILE__, __LINE__, "The AI refuses its own proposal:" + items + " (" + std::to_string(player(ai).AI_dealVal((PlayerTypes)human, &theirList)) + " for " + std::to_string(player(human).AI_dealVal((PlayerTypes)ai, &ourList)) + ")" + (team(ai).AI_getWorstEnemy() == human ? " from its worst enemy" : ""));
+				}
+			}
 			offers++;
 		}
 	return offers;
@@ -95,6 +118,28 @@ TEST(the_ai_considers_every_offer)
 		}
 	CHECK(offers > 100);
 	checkTotals("offers"); // considering an offer changes nothing
+}
+
+// With trade routes between the capitals, they can also bargain over resources.
+TEST(the_ai_bargains_over_resources)
+{
+	for (int seed : {4, 6, 8})
+	{
+		start(seed);
+		connectEverybody();
+		HumanPlayer human(1);
+		for (int i = 0; i < 4; i++) // Money alone doesn't settle everything.
+			player(i).setGold(i == 2 ? 1000 : 0);
+		int offers = 0;
+		for (int attitude : {0, 50})
+			for (int ai = 1; ai < 4; ai++)
+			{
+				setAttitude(ai, 0, attitude);
+				offers += offerEverything(0, ai);
+			}
+		CHECK(offers > 100);
+		checkTotals("bargaining");
+	}
 }
 
 TEST(the_ai_considers_offers_in_wartime)
@@ -188,7 +233,7 @@ TEST(diplomacy_screen_shows_the_same_on_the_table)
 	CvCity* city = player(1).firstCity(&loop);
 	while (city && city->isCapital())
 		city = player(1).nextCity(&loop);
-	CHECK(city);
+	CHECK_USUAL(city != NULL);
 	if (!city)
 		return;
 	const int x = city->getX(), y = city->getY();

@@ -643,6 +643,20 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 	// XXX this is NOT a hack, without it, the game crashes.
 	gDLL->getEntityIFace()->RemoveUnitFromBattle(this);
 
+	// Civ4 Reimagined: The owner can lose their last city, and with it all units, while one of them is still fighting.
+	CvUnit* pOpponent = getCombatUnit();
+	if (pOpponent != NULL)
+	{
+		if (pOpponent->getCombatUnit() == this)
+		{
+			pOpponent->setAttackPlot(NULL, false);
+			pOpponent->setCombatUnit(NULL);
+			pOpponent->getGroup()->clearMissionQueue();
+		}
+		setAttackPlot(NULL, false);
+		setCombatUnit(NULL);
+	}
+
 	//FAssertMsg(!isCombat(), "isCombat did not return false as expected");
 	FAssert(!isFighting()); // K-Mod. With simultaneous turns, a unit can be captured while trying to execute an attack order. (eg. a bomber)
 

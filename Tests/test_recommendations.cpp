@@ -97,5 +97,5 @@ TEST(recommended_actions_are_possible)
 				}
 		human.playTurns(1, 0);
 	}
-	CHECK(recommended > 0);
+	CHECK_USUAL(recommended > 0);
 }

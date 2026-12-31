@@ -78,6 +78,26 @@ void createMap(MapKind mapKind)
 	GC.getGame().setFinalInitialized(true);
 }
 
+// In other worlds, this place can be a mountain, a lake or a desert. Then the player starts at the nearest place for a city.
+static CvPlot* startingPlot(int x, int y)
+{
+	CvPlot* best = GC.getMap().plot(x, y);
+	if (!getenv("WORLD"))
+		return best;
+	int bestDistance = INT_MAX;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		const int distance = plotDistance(x, y, plot->getX(), plot->getY());
+		if (distance < bestDistance && plot->area()->getNumTiles() > 9 && GET_PLAYER((PlayerTypes)0).canFound(plot->getX(), plot->getY()))
+		{
+			best = plot;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
 void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
 {
 	if (getenv("WORLD")) // other civilizations on another map, for every test
@@ -95,7 +115,7 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 	TestEngine::newGame(civilizations, startEra, 14 * columns, seed, rules);
 	createMap(mapKind);
 	for (int i = 0; i < players; i++)
-		GET_PLAYER((PlayerTypes)i).setStartingPlot(GC.getMap().plot(6 + i % columns * 14, 6 + i / columns * 14), true);
+		GET_PLAYER((PlayerTypes)i).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
 	GC.getGame().setAIAutoPlay(10000);
 	GC.getGame().setInitialItems();
 	GC.getGame().initScoreCalculation();
@@ -134,7 +154,8 @@ void playTurns(int turns)
 			printf("\n");
 		}
 	}
-	CHECK_EQUAL(end, game.getGameTurn());
+	if (game.getGameState() == GAMESTATE_ON || !getenv("WORLD")) // Somebody may win in other worlds.
+		CHECK_EQUAL(end, game.getGameTurn());
 }
 
 // The game remembers how often it was loaded, which is the only wanted difference.
@@ -268,6 +289,14 @@ void checkTotals(const std::string& when)
 				religions[j] += city->isHasReligion((ReligionTypes)j);
 			for (size_t j = 0; j < corporations.size(); j++)
 				corporations[j] += city->isHasCorporation((CorporationTypes)j);
+			// Not while the citizens wait for new work, for example because the market of the merchants was destroyed.
+			for (int j = 0; j < NUM_YIELD_TYPES && !city->AI_isAssignWorkDirty(); j++)
+			{
+				int extra = city->getExtraSpecialistThresholdYield((YieldTypes)j);
+				for (int k = 0; k < GC.getNumSpecialistInfos(); k++)
+					extra += city->getExtraSpecialistYield((YieldTypes)j, (SpecialistTypes)k);
+				check(std::string(GC.getYieldInfo((YieldTypes)j).getType()) + " of specialists in city " + std::to_string(city->getID()), extra, city->getExtraSpecialistYield((YieldTypes)j));
+			}
 		}
 		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
 		{
@@ -405,5 +434,26 @@ void showExplanations()
 		GAMETEXT.buildFinanceCityMaintString(text, p.getID());
 		GAMETEXT.buildFinanceCivicUpkeepString(text, p.getID());
 		GAMETEXT.buildFinanceForeignIncomeString(text, p.getID());
+	}
+}
+
+void connectEverybody()
+{
+	for (int i = 0; i < MAX_CIV_TEAMS; i++)
+		for (int j = 0; j < i; j++)
+		{
+			if (!GET_TEAM((TeamTypes)i).isAlive() || !GET_TEAM((TeamTypes)j).isAlive())
+				continue;
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+			if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
+				GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
+		}
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (!plot->isWater() && !plot->isPeak())
+			plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+		for (int j = 0; j < MAX_CIV_TEAMS; j++)
+			plot->setRevealed((TeamTypes)j, true, false, NO_TEAM, true);
 	}
 }
