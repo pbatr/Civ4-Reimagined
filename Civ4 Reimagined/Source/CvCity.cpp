@@ -10747,6 +10747,12 @@ int CvCity::getExtraSpecialistThresholdYield(YieldTypes eIndex, int iExtraTiles,
 	FAssertMsg(eIndex >= 0, "eIndex expected to be >= 0");
 	FAssertMsg(eIndex < NUM_YIELD_TYPES, "eIndex expected to be < NUM_YIELD_TYPES");
 
+	// Most players don't have this bonus, so check it before counting tiles
+	if (GET_PLAYER(getOwnerINLINE()).getSpecialistThresholdExtraYield(eIndex) == 0)
+	{
+		return 0;
+	}
+
 	if (!isSpecialistExtraYieldThreshold(GET_PLAYER(getOwner()).getSpecialistExtraYieldBaseThreshold(), GET_PLAYER(getOwner()).getSpecialistExtraYieldEraThreshold(), iExtraTiles))
 	{
 		return 0;
