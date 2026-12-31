@@ -32,7 +32,7 @@ TEST(random_personalities_differ_from_the_leaders)
 		playTurns(5);
 	}
 	CHECK(changed > 25);
-	CHECK(same <= 4); // The game avoids that two leaders behave the same way.
+	CHECK_EQUAL(0, same); // The game avoids that two leaders behave the same way.
 
 	startWith(GAMEOPTION_NO_ESPIONAGE, 1);
 	for (int i = 0; i < 9; i++)
