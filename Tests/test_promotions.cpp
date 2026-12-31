@@ -223,3 +223,49 @@ TEST(planes_with_promotions_fly_farther_and_catch_more)
 	CHECK_EQUAL(usual->maxInterceptionProbability() + 30, trained->maxInterceptionProbability());
 	CHECK_EQUAL(usual->evasionProbability() + 25, trained->evasionProbability());
 }
+
+// Withdrawal, interception and evasion have limits. A knight can go over the limit by an upgrade, but still learns everything else.
+TEST(units_over_a_limit_still_get_other_promotions)
+{
+	start(false);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		team(0).setHasTech((TechTypes)i, true, (PlayerTypes)0, false, false);
+	CvUnit* knight = create(0, "UNIT_KNIGHT", 5, 5, {"FLANKING1", "FLANKING2", "TACTICS"});
+	CvUnit* cavalry = create(0, "UNIT_CAVALRY", 5, 5);
+	cavalry->convert(knight);
+	const int limit = GC.getDefineINT("MAX_WITHDRAWAL_PROBABILITY");
+	CHECK(GC.getUnitInfo(cavalry->getUnitType()).getWithdrawalProbability() + cavalry->getExtraWithdrawal() > limit);
+	CHECK(cavalry->canAcquirePromotion(type<PromotionTypes>("PROMOTION_COMBAT1")));
+
+	// Whatever a new unit can learn, except what goes over a limit, the others can learn, too.
+	const CvUnit* fresh = create(0, "UNIT_CAVALRY", 5, 5, {"COMBAT1", "COMBAT2", "COMBAT3"});
+	for (const char* promotion : {"PROMOTION_COMBAT1", "PROMOTION_COMBAT2", "PROMOTION_COMBAT3"})
+		cavalry->setHasPromotion(type<PromotionTypes>(promotion), true);
+	int allowed = 0;
+	for (int i = 0; i < GC.getNumPromotionInfos(); i++)
+	{
+		const CvPromotionInfo& info = GC.getPromotionInfo((PromotionTypes)i);
+		if (cavalry->isHasPromotion((PromotionTypes)i) || !fresh->canAcquirePromotion((PromotionTypes)i))
+			continue;
+		CHECK_EQUAL(info.getWithdrawalChange() <= 0, cavalry->canAcquirePromotion((PromotionTypes)i));
+		allowed += cavalry->canAcquirePromotion((PromotionTypes)i);
+	}
+	CHECK(allowed >= 3);
+
+	// The limits themselves stay: 40% + 30% + 20% are just possible, but nothing on top.
+	CvUnit* numidian = create(0, "UNIT_CARTHAGE_NUMIDIAN_CAVALRY", 5, 5, {"FLANKING1"});
+	CHECK(numidian->isPromotionValid(type<PromotionTypes>("PROMOTION_FLANKING2")));
+	numidian->setHasPromotion(type<PromotionTypes>("PROMOTION_FLANKING2"), true);
+	CHECK(!numidian->isPromotionValid(type<PromotionTypes>("PROMOTION_TACTICS")));
+	CvUnit* stealth = create(0, "UNIT_STEALTH_BOMBER", 3, 3);
+	CHECK(stealth->isPromotionValid(type<PromotionTypes>("PROMOTION_ACE")));
+	stealth->changeExtraEvasion(20);
+	CHECK(!stealth->isPromotionValid(type<PromotionTypes>("PROMOTION_ACE")));
+	stealth->changeExtraEvasion(30);
+	CHECK(stealth->isPromotionValid(type<PromotionTypes>("PROMOTION_COMBAT1")));
+	CvUnit* sam = create(0, "UNIT_MOBILE_SAM", 5, 5);
+	sam->changeExtraIntercept(50);
+	CHECK(!sam->isPromotionValid(type<PromotionTypes>("PROMOTION_INTERCEPTION1")));
+	sam->changeExtraIntercept(10);
+	CHECK(sam->isPromotionValid(type<PromotionTypes>("PROMOTION_DRILL1")) || sam->isPromotionValid(type<PromotionTypes>("PROMOTION_COMBAT1")));
+}
