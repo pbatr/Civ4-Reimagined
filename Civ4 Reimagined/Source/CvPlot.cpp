@@ -4368,6 +4368,12 @@ bool CvPlot::isTradeNetworkConnected(const CvPlot* pPlot, TeamTypes eTeam) const
 		}
 	}
 
+	// Civ4 Reimagined: This is true for most pairs of water plots, so check it before the cities
+	if (isNetworkTerrain(eTeam) && pPlot->isNetworkTerrain(eTeam))
+	{
+		return true;
+	}
+
 	if (isCity(true, eTeam))
 	{
 		if (pPlot->isNetworkTerrain(eTeam))
@@ -4379,11 +4385,6 @@ bool CvPlot::isTradeNetworkConnected(const CvPlot* pPlot, TeamTypes eTeam) const
 	if (isNetworkTerrain(eTeam))
 	{
 		if (pPlot->isCity(true, eTeam))
-		{
-			return true;
-		}
-
-		if (pPlot->isNetworkTerrain(eTeam))
 		{
 			return true;
 		}
@@ -7534,6 +7535,18 @@ CvPlotGroup* CvPlot::getPlotGroup(PlayerTypes ePlayer) const
 	}
 
 	return GET_PLAYER(ePlayer).getPlotGroup(m_aiPlotGroup[ePlayer]);
+}
+
+
+// Civ4 Reimagined: The same as comparing getPlotGroup, but plots with the same ID don't need to look up their group. Also true if both have none.
+bool CvPlot::isSamePlotGroup(const CvPlot* pPlot, PlayerTypes ePlayer) const
+{
+	if (m_aiPlotGroup != NULL && pPlot->m_aiPlotGroup != NULL && m_aiPlotGroup[ePlayer] == pPlot->m_aiPlotGroup[ePlayer])
+	{
+		return true;
+	}
+
+	return getPlotGroup(ePlayer) == pPlot->getPlotGroup(ePlayer);
 }
 
 
