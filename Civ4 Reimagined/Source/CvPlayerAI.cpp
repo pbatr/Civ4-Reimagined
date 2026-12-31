@@ -5117,32 +5117,7 @@ int CvPlayerAI::AI_goldTarget(bool bUpgradeBudgetOnly) const
 			iSpreadCost /= 50;
 			iGold += iSpreadCost;
 		} */
-		// K-Mod
-		int iSpreadCost = 0;
-
-		if (!isNoCorporations())
-		{
-			for (CorporationTypes eCorp = (CorporationTypes)0; eCorp < GC.getNumCorporationInfos(); eCorp = (CorporationTypes)(eCorp+1))
-			{
-				if (getHasCorporationCount(eCorp) > 0)
-				{
-					int iExecs = countCorporationSpreadUnits(NULL, eCorp, true);
-					if (iExecs > 0)
-					{
-						int iTempCost = GC.getCorporationInfo(eCorp).getSpreadCost();
-						iTempCost *= iExecs + 1; // execs + 1 because actual spread cost can be higher than the base cost.
-						iSpreadCost = std::max(iSpreadCost, iTempCost);
-					}
-				}
-			}
-		}
-		if (iSpreadCost > 0)
-		{
-			iSpreadCost *= 100 + getInflationRate();
-			iSpreadCost /= 100;
-			iGold += iSpreadCost;
-		}
-		// K-Mod end
+		// Civ4 Reimagined: K-Mod saved gold for executives here, but spreading corporations is free now, see CvUnit::spreadCorporationCost.
 	}
 
 	return iGold + AI_getExtraGoldTarget();

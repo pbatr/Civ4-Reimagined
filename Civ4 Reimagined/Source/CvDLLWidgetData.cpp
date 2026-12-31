@@ -2339,8 +2339,13 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 						}
 					}
 
-					szTempBuffer.Format(L"%s%d %c", NEWLINE, pHeadSelectedUnit->spreadCorporationCost(eCorporation, pMissionCity), GC.getCommerceInfo(COMMERCE_GOLD).getChar());
-					szBuffer.append(szTempBuffer);
+					// Civ4 Reimagined: It's free at the moment.
+					const int iSpreadCost = pHeadSelectedUnit->spreadCorporationCost(eCorporation, pMissionCity);
+					if (iSpreadCost > 0)
+					{
+						szTempBuffer.Format(L"%s%d %c", NEWLINE, iSpreadCost, GC.getCommerceInfo(COMMERCE_GOLD).getChar());
+						szBuffer.append(szTempBuffer);
+					}
 
 					if (!pHeadSelectedUnit->canSpreadCorporation(pMissionPlot, eCorporation))
 					{
