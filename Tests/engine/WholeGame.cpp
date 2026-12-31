@@ -283,9 +283,12 @@ static void checkSums(const CvPlayer& p, const std::string& when)
 {
 	std::vector<int> buildings(GC.getNumBuildingInfos());
 	int loop;
-	for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
-		for (int j = 0; j < GC.getNumBuildingInfos(); j++)
-			buildings[j] += city->getNumActiveBuilding((BuildingTypes)j);
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		if (GET_PLAYER((PlayerTypes)i).getTeam() == p.getTeam()) // Some wonders also help the partners in the team.
+			for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+				for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+					if (i == p.getID() || GC.getBuildingInfo((BuildingTypes)j).isTeamShare())
+						buildings[j] += city->getNumActiveBuilding((BuildingTypes)j);
 	typedef CvBuildingInfo B;
 	typedef CvTechInfo T;
 	typedef CvCivicInfo C;
@@ -373,6 +376,21 @@ static void checkBuildings(const CvCity& city, const std::string& when)
 		defense += city.getNumBuilding((BuildingTypes)i) * GC.getBuildingInfo((BuildingTypes)i).getDefenseModifier();
 		bombardment += city.getNumBuilding((BuildingTypes)i) * GC.getBuildingInfo((BuildingTypes)i).getBombardDefenseModifier();
 	}
+	// Events can change the happiness and health of a building.
+	const auto withEvents = [&](bool good, int (CvBuildingInfo::*bonus)() const, int (CvCity::*change)(BuildingClassTypes) const)
+	{
+		return sum([&](const CvBuildingInfo& info)
+		{
+			int result = 0;
+			for (const int part : {(info.*bonus)(), (city.*change)((BuildingClassTypes)info.getBuildingClassType())})
+				result += good ? std::max(0, part) : std::min(0, part);
+			return result;
+		});
+	};
+	check("happiness", withEvents(true, &B::getHappiness, &Y::getBuildingHappyChange), city.getBuildingGoodHappiness());
+	check("unhappiness", withEvents(false, &B::getHappiness, &Y::getBuildingHappyChange), city.getBuildingBadHappiness());
+	check("health", withEvents(true, &B::getHealth, &Y::getBuildingHealthChange), city.getBuildingGoodHealth());
+	check("sickness", withEvents(false, &B::getHealth, &Y::getBuildingHealthChange), city.getBuildingBadHealth());
 	check("defense", defense, city.getBuildingDefense(false));
 	check("protection against bombardment", bombardment, city.getBuildingBombardDefense());
 	check("government centers", sum([](const CvBuildingInfo& info) { return (int)info.isGovernmentCenter(); }), city.getGovernmentCenterCount());
@@ -457,6 +475,100 @@ static void checkTechs(const CvTeam& team, const std::string& when)
 	}
 }
 
+// Players remember what their civics give. Nothing else changes these bonuses.
+static void checkCivics(const CvPlayer& p, const std::string& when)
+{
+	typedef CvPlayer P;
+	typedef CvCivicInfo C;
+	const auto check = [&](const std::string& what, int stored, const std::function<int(const CvCivicInfo&)>& bonus)
+	{
+		int counted = 0;
+		for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+			counted += p.getCivics((CivicOptionTypes)i) != NO_CIVIC ? bonus(GC.getCivicInfo(p.getCivics((CivicOptionTypes)i))) : 0;
+		if (counted != stored)
+			failTest(__FILE__, __LINE__, when + ", player " + std::to_string(p.getID()) + ", civics, " + what + ": " + std::to_string(stored) + " instead of " + std::to_string(counted));
+	};
+	static const struct { const char* what; int (CvPlayer::*stored)() const; int (CvCivicInfo::*bonus)() const; } numbers[] = {
+		{"capital trade", &P::getCapitalTradeModifier, &C::getCapitalTradeModifier},
+		{"happiness", &P::getCivicHappiness, &C::getExtraHappiness},
+		{"trade with colonies", &P::getColonyTradeModifier, &C::getColonyTradeModifier},
+		{"free specialists on the continent of the capital", &P::getCoreFreeSpecialist, &C::getCoreFreeSpecialist},
+		{"experience within borders", &P::getExpInBorderModifier, &C::getExpInBorderModifier},
+		{"free workers", &P::getFreeWorkers, &C::getFreeWorkers},
+		{"gold for military units", &P::getGoldPerMilitaryUnit, &C::getGoldPerMilitaryUnit},
+		{"happiness for military units", &P::getHappyPerMilitaryUnit, &C::getHappyPerMilitaryUnit},
+		{"happiness of the largest cities", &P::getLargestCityHappiness, &C::getLargestCityHappiness},
+		{"units that make people happy", &P::getMilitaryHappinessLimit, &C::getMilitaryHappinessLimit},
+		{"pollution", &P::getPollutionModifier, &C::getPollutionModifier},
+		{"unhappiness for the population", &P::getPopulationUnhappinessModifier, &C::getPopulationUnhappinessModifier},
+		{"processes", &P::getProcessModifier, &C::getProcessModifier},
+		{"production for happiness", &P::getProductionPerSurplusHappiness, &C::getProductionPerSurplusHappiness},
+		{"research for culture", &P::getResearchPerCulture, &C::getResearchPerCulture},
+		{"base threshold for specialists", &P::getSpecialistExtraYieldBaseThreshold, &C::getSpecialistExtraYieldBaseThreshold},
+		{"threshold for specialists by era", &P::getSpecialistExtraYieldEraThreshold, &C::getSpecialistExtraYieldEraThreshold},
+		{"buildings with a state religion", &P::getStateReligionBuildingProductionModifier, &C::getStateReligionBuildingProductionModifier},
+		{"great people with a state religion", &P::getStateReligionGreatPeopleRateModifier, &C::getStateReligionGreatPeopleRateModifier},
+		{"units with a state religion", &P::getStateReligionUnitProductionModifier, &C::getStateReligionUnitProductionModifier},
+		{"upgrades", &P::getUnitUpgradeCostModifier, &C::getUnitUpgradeCostModifier},
+	};
+	for (const auto& entry : numbers)
+		check(entry.what, (p.*entry.stored)(), [&](const CvCivicInfo& civic) { return (civic.*entry.bonus)(); });
+	int religions = 0;
+	for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+		religions += p.getCivics((CivicOptionTypes)i) != NO_CIVIC && GC.getCivicInfo(p.getCivics((CivicOptionTypes)i)).isStateReligion();
+	if (p.getStateReligionCount() != religions + 1) // Some tests allow a state religion without the civic.
+		check("state religion", p.getStateReligionCount(), [](const CvCivicInfo& civic) { return (int)civic.isStateReligion(); });
+	check("supply of units abroad", p.getForeignUnitSupply() - 100, [](const CvCivicInfo& civic) { return civic.getForeignUnitSupply(); }); // in percent
+	static const struct { const char* what; int (CvPlayer::*stored)() const; bool (CvCivicInfo::*rule)() const; } rules[] = {
+		{"slaves", &P::getEnableSlavesCount, &C::enablesSlaves},
+		{"melee units made with food", &P::getMeleeMilitaryFoodProductionCount, &C::isMeleeMilitaryFoodProduction},
+		{"units made with food", &P::getMilitaryFoodProductionCount, &C::isMilitaryFoodProduction},
+		{"no capital", &P::getNoCapitalCount, &C::isNoCapital},
+		{"no corporations", &P::getNoCorporationsCount, &C::isNoCorporations},
+		{"no revolts", &P::getNoCultureFlipCount, &C::isNoCultureFlip},
+		{"no foreign corporations", &P::getNoForeignCorporationsCount, &C::isNoForeignCorporations},
+		{"no foreign trade", &P::getNoForeignTradeCount, &C::isNoForeignTrade},
+		{"no great people", &P::getNoGreatPeopleCount, &C::isNoGreatPeople},
+		{"no drawbacks for military production", &P::getNoMilitaryProductionMaliCount, &C::isNoMilitaryProductionMali},
+		{"no supply costs", &P::getNoUnitSupplyCount, &C::isNoUnitSupply},
+	};
+	for (const auto& entry : rules)
+		check(entry.what, (p.*entry.stored)(), [&](const CvCivicInfo& civic) { return (int)(civic.*entry.rule)(); });
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+	{
+		check("CapitalCommerceRateModifier " + std::to_string(i), p.getCapitalCommerceRateModifier((CommerceTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getCapitalCommerceModifier(i); });
+		check("CapitalCommerceRateModifierPerHappinessSurplus " + std::to_string(i), p.getCapitalCommerceRateModifierPerHappinessSurplus((CommerceTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getCapitalCommerceModifierPerHappinessSurplus(i); });
+		check("CommerceHappiness " + std::to_string(i), p.getCommerceHappiness((CommerceTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getExtraCommerceHappiness(i); });
+	}
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+	{
+		check("CapitalYieldRateModifier " + std::to_string(i), p.getCapitalYieldRateModifier((YieldTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getCapitalYieldModifier(i); });
+		check("ExtraYield " + std::to_string(i), p.getExtraYield((YieldTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getExtraYield(i); });
+		check("SpecialistThresholdExtraYield " + std::to_string(i), p.getSpecialistThresholdExtraYield((YieldTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getSpecialistThresholdExtraYield(i); });
+	}
+	for (int i = 0; i < NUM_DOMAIN_TYPES; i++)
+	{
+		check("DomainExperienceModifier " + std::to_string(i), p.getDomainExperienceModifier((DomainTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getDomainExperienceModifier(i); });
+	}
+	for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+	{
+		check("ExtraSpecialists " + std::to_string(i), p.getExtraSpecialists((SpecialistTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getExtraSpecialists(i); });
+		check("SpecialistValidCount " + std::to_string(i), p.getSpecialistValidCount((SpecialistTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.isSpecialistValid(i); });
+	}
+	for (int i = 0; i < GC.getNumFeatureInfos(); i++)
+	{
+		check("FeatureHappiness " + std::to_string(i), p.getFeatureHappiness((FeatureTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getFeatureHappinessChanges(i); });
+	}
+	for (int i = 0; i < GC.getNumImprovementInfos(); i++)
+	{
+		check("RadiusImprovementHappiness " + std::to_string(i), p.getRadiusImprovementHappiness((ImprovementTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.getRadiusImprovementHappinessChanges(i); });
+	}
+	for (int i = 0; i < GC.getNumSpecialBuildingInfos(); i++)
+	{
+		check("SpecialBuildingNotRequiredCount " + std::to_string(i), p.getSpecialBuildingNotRequiredCount((SpecialBuildingTypes)i), [&](const CvCivicInfo& civic) { return (int)civic.isSpecialBuildingNotRequired(i); });
+	}
+}
+
 void checkTotals(const std::string& when)
 {
 	CvMap& map = GC.getMap();
@@ -470,6 +582,7 @@ void checkTotals(const std::string& when)
 		if (!p.isEverAlive())
 			continue;
 		checkSums(p, when);
+		checkCivics(p, when);
 		const auto check = [&](const std::string& what, int counted, int stored)
 		{
 			if (counted != stored)
