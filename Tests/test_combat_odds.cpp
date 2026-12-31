@@ -398,6 +398,8 @@ TEST(fascists_share_the_experience_of_small_fights)
 		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
 		const CvPlot* home = player.getCapitalCity()->plot();
 		CvUnit* unit = player.initUnit(type<UnitTypes>("UNIT_INFANTRY"), home->getX(), home->getY());
+		// One point for each fight, so that half of it is not a whole number
+		player.changeGreatGeneralRateModifier(-player.getGreatGeneralRateModifier() - player.getDomainGreatGeneralRateModifier(DOMAIN_LAND));
 		int own = 0, shared = 0;
 		for (int j = 0; j < fights; j++)
 		{
@@ -408,7 +410,7 @@ TEST(fascists_share_the_experience_of_small_fights)
 			own += player.getCombatExperience();
 			shared += owner.getCombatExperience();
 		}
-		CHECK(own >= fights);
+		CHECK_EQUAL(fights, own);
 		if (i == 1)
 			CHECK(std::abs(100 * shared / own - 50) <= 6);
 		else
