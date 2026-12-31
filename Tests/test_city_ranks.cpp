@@ -61,6 +61,7 @@ static void ranksInAGame(const char* era, int seed, int turns)
 	for (int turn = 0; turn < turns && GC.getGame().getGameState() == GAMESTATE_ON; turn++)
 	{
 		calculateCityRanks();
+		preventBankruptcy(50);
 		playTurns(1);
 		checkRanks("after a turn");
 	}

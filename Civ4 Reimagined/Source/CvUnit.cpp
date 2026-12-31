@@ -643,6 +643,20 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 	// XXX this is NOT a hack, without it, the game crashes.
 	gDLL->getEntityIFace()->RemoveUnitFromBattle(this);
 
+	// Civ4 Reimagined: The owner can lose their last city, and with it all units, while one of them is still fighting.
+	CvUnit* pOpponent = getCombatUnit();
+	if (pOpponent != NULL)
+	{
+		if (pOpponent->getCombatUnit() == this)
+		{
+			pOpponent->setAttackPlot(NULL, false);
+			pOpponent->setCombatUnit(NULL);
+			pOpponent->getGroup()->clearMissionQueue();
+		}
+		setAttackPlot(NULL, false);
+		setCombatUnit(NULL);
+	}
+
 	//FAssertMsg(!isCombat(), "isCombat did not return false as expected");
 	FAssert(!isFighting()); // K-Mod. With simultaneous turns, a unit can be captured while trying to execute an attack order. (eg. a bomber)
 
@@ -3550,7 +3564,7 @@ void CvUnit::gift(bool bTestTransport)
 		kRecievingPlayer.AI_changeMemoryCount(eOwner, MEMORY_GIVE_HELP, 1);
 	}
 	// Note: I'm not currently considering special units with < 0 production cost.
-	if (pGiftUnit->isCombat())
+	if (pGiftUnit->canFight()) // Civ4 Reimagined: isCombat() is only true during a fight
 	{
 		int iEffectiveWarRating = plot()->area()->getAreaAIType(kRecievingPlayer.getTeam()) != AREAAI_NEUTRAL
 			? GET_TEAM(kRecievingPlayer.getTeam()).AI_getWarSuccessRating()
@@ -3559,7 +3573,7 @@ void CvUnit::gift(bool bTestTransport)
 		int iUnitValue = std::max(0, kRecievingPlayer.AI_unitValue(pGiftUnit->getUnitType(), pGiftUnit->AI_getUnitAIType(), plot()->area()));
 		int iBestValue = kRecievingPlayer.AI_bestAreaUnitAIValue(pGiftUnit->AI_getUnitAIType(), plot()->area());
 
-		int iGiftValue = pGiftUnit->getUnitInfo().getProductionCost() * 4 * std::min(300, 100*iUnitValue/std::max(1, iBestValue)) / 100;
+		int iGiftValue = std::max(0, pGiftUnit->getUnitInfo().getProductionCost()) * 4 * std::min(300, 100*iUnitValue/std::max(1, iBestValue)) / 100;
 		iGiftValue *= 100;
 		iGiftValue /= std::max(20, 110 + 3*iEffectiveWarRating);
 
@@ -5232,19 +5246,19 @@ bool CvUnit::pillage()
 			}
 			// K-Mod end
 
+			// Civ4 Reimagined: Mongol UP. It doesn't depend on the random gold.
+			if (GET_PLAYER(getOwnerINLINE()).getPillageHeal() > 0)
+			{
+				int iHeal = GET_PLAYER(getOwnerINLINE()).getPillageHeal();
+				iHeal *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getHealPercent();
+				iHeal /= 100;
+				iHeal = std::max(1, iHeal);
+				changeDamage(-iHeal);
+			}
+
 			if (iPillageGold > 0)
 			{
 				GET_PLAYER(getOwnerINLINE()).changeGold(iPillageGold);
-
-				// Civ4 Reimagined: Mongol UP
-				if (GET_PLAYER(getOwnerINLINE()).getPillageHeal() > 0)
-				{
-					int iHeal = GET_PLAYER(getOwnerINLINE()).getPillageHeal();
-					iHeal *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getHealPercent();
-					iHeal /= 100;
-					iHeal = std::max(1, iHeal);
-					changeDamage(-iHeal);
-				}
 
 				szBuffer = gDLL->getText("TXT_KEY_MISC_PLUNDERED_GOLD_FROM_IMP", iPillageGold, GC.getImprovementInfo(pPlot->getImprovementType()).getTextKeyWide());
 				gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), true, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_PILLAGE", MESSAGE_TYPE_INFO, getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_GREEN"), pPlot->getX_INLINE(), pPlot->getY_INLINE());
@@ -8146,6 +8160,13 @@ CvCity* CvUnit::getUpgradeCity(bool bSearch) const
 	
 	for (int iI = 0; iI < GC.getNumUnitInfos(); iI++)
 	{
+		// Civ4 Reimagined: Most units are no upgrade for this one, so check that before rating them
+		const UnitClassTypes eUnitClass = (UnitClassTypes)GC.getUnitInfo((UnitTypes)iI).getUnitClassType();
+		if (GC.getCivilizationInfo(kPlayer.getCivilizationType()).getCivilizationUnits(eUnitClass) != iI || !upgradeAvailable(getUnitType(), eUnitClass))
+		{
+			continue;
+		}
+
 		int iNewValue = kPlayer.AI_unitValue(((UnitTypes)iI), eUnitAI, pArea);
 		if (iNewValue > iCurrentValue)
 		{
@@ -15320,7 +15341,7 @@ void CvUnit::doPirateGold(UnitTypes eKilledUnit, CvPlot* pPlot)
 {
 	int iPirateGold = GC.getUnitInfo(eKilledUnit).getProductionCost();
 
-	iPirateGold *= GC.getDefineINT("UNIT_PRODUCTION_PERCENT");
+	iPirateGold *= GC.getUNIT_PRODUCTION_PERCENT();
 	iPirateGold /= 100;
 
 	iPirateGold *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getTrainPercent();

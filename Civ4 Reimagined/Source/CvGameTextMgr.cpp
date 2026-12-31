@@ -2385,11 +2385,17 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			{
 				iExperience        = (pDefender->attackXPValue() * iDefenderStrength) / iAttackerStrength;
 				iExperience        = range(iExperience, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
+				// Civ4 Reimagined
+				iExperience *= 100 + GET_PLAYER(pAttacker->getOwnerINLINE()).getDomainExperienceGainModifier(pAttacker->getDomainType());
+				iExperience /= 100;
 			}
 
 			int iDefExperienceKill;
 			iDefExperienceKill = (pAttacker->defenseXPValue() * iAttackerStrength) / iDefenderStrength;
 			iDefExperienceKill = range(iDefExperienceKill, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
+			// Civ4 Reimagined
+			iDefExperienceKill *= 100 + GET_PLAYER(pDefender->getOwnerINLINE()).getDomainExperienceGainModifier(pDefender->getDomainType());
+			iDefExperienceKill /= 100;
 
 			int iBonusAttackerXP = (iExperience * iAttackerExperienceModifier) / 100;
 			int iBonusDefenderXP = (iDefExperienceKill * iDefenderExperienceModifier) / 100;
@@ -2400,54 +2406,12 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			/**Thanks to phungus420 for the following block of code! **/
 			if(pDefender->isBarbarian())
 			{
-				if (pDefender->isAnimal())
-				{
-					//animal
-					iExperience = range(iExperience,0,GC.getDefineINT("ANIMAL_MAX_XP_VALUE")-(pAttacker->getExperience()));
-					if (iExperience < 0 )
-					{
-						iExperience = 0;
-					}
-					iWithdrawXP = range(iWithdrawXP,0,GC.getDefineINT("ANIMAL_MAX_XP_VALUE")-(pAttacker->getExperience()));
-					if (iWithdrawXP < 0 )
-					{
-						iWithdrawXP = 0;
-					}
-					iBonusAttackerXP = range(iBonusAttackerXP,0,GC.getDefineINT("ANIMAL_MAX_XP_VALUE")-(pAttacker->getExperience() + iExperience));
-					if (iBonusAttackerXP < 0 )
-					{
-						iBonusAttackerXP = 0;
-					}
-					iBonusWithdrawXP = range(iBonusWithdrawXP,0,GC.getDefineINT("ANIMAL_MAX_XP_VALUE")-(pAttacker->getExperience() + iWithdrawXP));
-					if (iBonusWithdrawXP < 0 )
-					{
-						iBonusWithdrawXP = 0;
-					}
-				}
-				else
-				{
-					//normal barbarian
-					iExperience = range(iExperience,0,GC.getDefineINT("BARBARIAN_MAX_XP_VALUE")-pAttacker->getExperience());
-					if (iExperience < 0 )
-					{
-						iExperience = 0;
-					}
-					iWithdrawXP = range(iWithdrawXP,0,GC.getDefineINT("BARBARIAN_MAX_XP_VALUE")-(pAttacker->getExperience()));
-					if (iWithdrawXP < 0 )
-					{
-						iWithdrawXP = 0;
-					}
-					iBonusAttackerXP = range(iBonusAttackerXP,0,GC.getDefineINT("BARBARIAN_MAX_XP_VALUE")-(pAttacker->getExperience() + iExperience));
-					if (iBonusAttackerXP < 0 )
-					{
-						iBonusAttackerXP = 0;
-					}
-					iBonusWithdrawXP = range(iBonusWithdrawXP,0,GC.getDefineINT("BARBARIAN_MAX_XP_VALUE")-(pAttacker->getExperience() + iWithdrawXP));
-					if (iBonusWithdrawXP < 0 )
-					{
-						iBonusWithdrawXP = 0;
-					}
-				}
+				// Civ4 Reimagined: some players get unlimited experience from barbarians
+				const int iMaxGain = std::max(0, pDefender->maxXPValue(pAttacker->getOwnerINLINE()) - pAttacker->getExperience());
+				iExperience = std::min(iExperience, iMaxGain);
+				iWithdrawXP = std::min(iWithdrawXP, iMaxGain);
+				iBonusAttackerXP = std::min(iBonusAttackerXP, iMaxGain - iExperience);
+				iBonusWithdrawXP = std::min(iBonusWithdrawXP, iMaxGain - iWithdrawXP);
 			}
 
 			int iNeededRoundsAttacker = (pDefender->currHitPoints() - pDefender->maxHitPoints() + pAttacker->combatLimit() - (((pAttacker->combatLimit())==pDefender->maxHitPoints())?1:0))/iDamageToDefender + 1;
@@ -10092,17 +10056,7 @@ void CvGameTextMgr::setUnitHelp(CvWStringBuffer &szBuffer, UnitTypes eUnit, bool
 
 	if ((pCity == NULL) || !(pCity->canTrain(eUnit)))
 	{
-		if (pCity != NULL)
-		{
-			if (GC.getGameINLINE().isNoNukes())
-			{
-				if (GC.getUnitInfo(eUnit).getNukeRange() != -1)
-				{
-					szBuffer.append(NEWLINE);
-					szBuffer.append(gDLL->getText("TXT_KEY_UNIT_NO_NUKES"));
-				}
-			}
-		}
+		// Civ4 Reimagined: The treaty against nuclear weapons only bans research centers, so it is never the reason for a missing unit.
 
 		if (GC.getUnitInfo(eUnit).getHolyCity() != NO_RELIGION)
 		{
@@ -16635,7 +16589,7 @@ void CvGameTextMgr::buildFinanceAwaySupplyString(CvWStringBuffer& szBuffer, Play
 	}
 
 	szBuffer.append(NEWLINE);
-	//szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_SUPPLY_COST", iPaidUnits, GC.getDefineINT("INITIAL_FREE_OUTSIDE_UNITS"), iBaseCost, szHandicap.GetCString(), iCost));
+	//szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_SUPPLY_COST", iPaidUnits, GC.getINITIAL_FREE_OUTSIDE_UNITS(), iBaseCost, szHandicap.GetCString(), iCost));
 	szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_SUPPLY_COST", player.getNumOutsideUnits(), player.getNumOutsideUnits() - iPaidUnits, iBaseCost, szHandicap.GetCString(), iCost)); // K-Mod
 }
 
@@ -19681,7 +19635,7 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 			// Civ4 Reimagined
 			if (GET_PLAYER(pOtherCity->getOwnerINLINE()).isColony(pCity->getOwnerINLINE()))
 			{
-				iNewMod = GC.getDefineINT("COLONY_TRADE_MODIFIER");
+				iNewMod = GC.getCOLONY_TRADE_MODIFIER();
 				if (0 != iNewMod)
 				{
 					szBuffer.append(NEWLINE);
@@ -19715,7 +19669,7 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 
 			if (pCity->isConnectedToCapital() && !GET_PLAYER(pOtherCity->getOwnerINLINE()).isNoCapital())
 			{
-				iNewMod = GC.getDefineINT("CONNECTION_TO_CAPITAL_TRADE_MODIFIER"); // Civ4 Reimagined
+				iNewMod = GC.getCONNECTION_TO_CAPITAL_TRADE_MODIFIER(); // Civ4 Reimagined
 				if (0 != iNewMod)
 				{
 					szBuffer.append(NEWLINE);
@@ -19730,13 +19684,13 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 				// Civ4 Reimagined
 				if (pCity->isCapital() && !GET_PLAYER(pCity->getOwnerINLINE()).isNoCapital())
 				{
-					iNewMod = GC.getDefineINT("CAPITAL_TRADE_MODIFIER");
+					iNewMod = GC.getCAPITAL_TRADE_MODIFIER();
 					bTradeThroughCapital = true;
 				}
 
 				if (pOtherCity->isCapital() && !GET_PLAYER(pOtherCity->getOwnerINLINE()).isNoCapital())
 				{
-					iNewMod += GC.getDefineINT("CAPITAL_TRADE_MODIFIER");
+					iNewMod += GC.getCAPITAL_TRADE_MODIFIER();
 
 					if (pOtherCity->getOwnerINLINE() == pCity->getOwnerINLINE())
 					{
@@ -19763,9 +19717,9 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 					iModifier += iNewMod;
 				}
 				
-				if (pCity->area() != pOtherCity->area() && pOtherCity->area()->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+				if (pCity->area() != pOtherCity->area() && pOtherCity->area()->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 				{
-					iNewMod = GC.getDefineINT("OVERSEAS_TRADE_MODIFIER");
+					iNewMod = GC.getOVERSEAS_TRADE_MODIFIER();
 					iNewMod += pCity->getOverseaTradeRouteModifier(); // Civ4 Reimagined
 					iNewMod += GET_PLAYER(pCity->getOwnerINLINE()).getOverseaTradeRouteModifier(); // Civ4 Reimagined
 					if (pCity->getTeam() == pOtherCity->getTeam())

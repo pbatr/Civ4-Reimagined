@@ -126,3 +126,47 @@ TEST(barbarian_cities_keep_their_distance)
 	CHECK(cities <= 3 * GC.getMap().getLandPlots() / GC.getHandicapInfo(GC.getGame().getHandicapType()).getUnownedTilesPerBarbarianCity() + 1);
 	checkTotals("after barbarian cities");
 }
+
+struct WeightsAccess : CvPlayerAI
+{
+	static int*& weights(CvPlayerAI& player) { return player.*&WeightsAccess::m_aiUnitCombatWeights; }
+	static void count(CvPlayerAI& player) { (player.*&WeightsAccess::AI_doEnemyUnitData)(); }
+};
+
+// The AI rates the units that it sees by their kind. Animals have none, so they must not count at all.
+TEST(ai_does_not_count_animals_as_enemy_units)
+{
+	startGame("ERA_ANCIENT", 3);
+	playTurns(3);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	CvPlot* capital = player.getCapitalCity()->plot();
+	const auto look = [&]
+	{
+		// The same list with a number in front of it that nobody may change
+		std::vector<int> guarded(GC.getNumUnitCombatInfos() + 1, 0);
+		int* const original = WeightsAccess::weights(player);
+		WeightsAccess::weights(player) = &guarded[1];
+		WeightsAccess::count(player);
+		WeightsAccess::weights(player) = original;
+		return guarded;
+	};
+	CHECK_EQUAL(0, look()[0]);
+	for (const char* animal : {"UNIT_LION", "UNIT_BEAR", "UNIT_PANTHER", "UNIT_WOLF"})
+	{
+		const UnitTypes unit = type<UnitTypes>(animal);
+		CHECK_EQUAL(NO_UNITCOMBAT, GC.getUnitInfo(unit).getUnitCombatType());
+		CvPlot* near = NULL;
+		for (int i = 0; i < NUM_DIRECTION_TYPES && !near; i++)
+		{
+			CvPlot* plot = plotDirection(capital->getX(), capital->getY(), (DirectionTypes)i);
+			if (plot && !plot->isWater() && !plot->isPeak() && plot->getNumUnits() == 0 && plot->isVisible(player.getTeam(), false))
+				near = plot;
+		}
+		CHECK(near != NULL);
+		CvUnit* lion = GET_PLAYER(BARBARIAN_PLAYER).initUnit(unit, near->getX(), near->getY(), UNITAI_ANIMAL);
+		CHECK(lion->canFight());
+		CHECK_EQUAL(0, look()[0]);
+		CHECK_EQUAL(0, player.AI_getUnitClassWeight((UnitClassTypes)GC.getUnitInfo(unit).getUnitClassType()));
+		lion->kill(false);
+	}
+}

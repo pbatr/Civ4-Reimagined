@@ -132,3 +132,27 @@ TEST(traits_change_the_value_of_units_only_a_little)
 	}
 	CHECK(withBonus > 0);
 }
+
+// Players lose all units with their last city, and one of them can still be fighting.
+TEST(a_fight_ends_when_one_side_disappears)
+{
+	for (const bool attackerDies : {false, true})
+	{
+		TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_FRANCE"});
+		GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+		const UnitTypes warrior = type<UnitTypes>("UNIT_WARRIOR");
+		CvUnit* attacker = GET_PLAYER((PlayerTypes)0).initUnit(warrior, 5, 5);
+		CvUnit* defender = GET_PLAYER((PlayerTypes)1).initUnit(warrior, 6, 5);
+		attacker->setAttackPlot(defender->plot(), false);
+		attacker->setCombatUnit(defender, true);
+		defender->setCombatUnit(attacker, false);
+		attacker->setCombatTimer(5);
+		CHECK(attacker->isFighting() && defender->isFighting());
+		CvUnit* survivor = attackerDies ? defender : attacker;
+		(attackerDies ? attacker : defender)->kill(false);
+		CHECK(!survivor->isFighting());
+		CHECK(survivor->getAttackPlot() == NULL);
+		CHECK_EQUAL(0, survivor->getCombatTimer());
+		CHECK(!survivor->plot()->isFighting());
+	}
+}

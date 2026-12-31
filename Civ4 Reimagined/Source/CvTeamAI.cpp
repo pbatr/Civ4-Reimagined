@@ -2093,13 +2093,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 			iOurAttackers += GET_PLAYER((PlayerTypes)iPlayer).AI_enemyTargetMissions(eTeam);
 		}
 	}
-	int iTheirAttackers = 0;
-	CvArea* pLoopArea = NULL;
-	int iLoop;
-	for(pLoopArea = GC.getMapINLINE().firstArea(&iLoop); pLoopArea != NULL; pLoopArea = GC.getMapINLINE().nextArea(&iLoop))
-	{
-		iTheirAttackers += countEnemyDangerByArea(pLoopArea, eTeam);
-	}
+	const int iTheirAttackers = countEnemyDangerByArea(NULL, eTeam);
 
 	int iAttackerRatio = (100 * iOurAttackers) / std::max(1 + GC.getGameINLINE().getCurrentEra(), iTheirAttackers);
 

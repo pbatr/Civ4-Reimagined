@@ -2686,7 +2686,17 @@ short CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarti
 	return AI_foundValue_bulk(iX, iY, kSet);
 }
 
-CvPlayerAI::CvFoundSettings::CvFoundSettings(const CvPlayerAI& kPlayer, bool bStartingLoc) : bStartingLoc(bStartingLoc)
+// Civ4 Reimagined
+int CvPlayerAI::CvFoundSettings::getBonusValue(const CvPlayerAI& kPlayer, BonusTypes eBonus) const
+{
+	if (m_aiBonusValues[eBonus] == MIN_INT)
+	{
+		m_aiBonusValues[eBonus] = kPlayer.AI_bonusVal(eBonus, 1, true);
+	}
+	return m_aiBonusValues[eBonus];
+}
+
+CvPlayerAI::CvFoundSettings::CvFoundSettings(const CvPlayerAI& kPlayer, bool bStartingLoc) : bStartingLoc(bStartingLoc), m_aiBonusValues(GC.getNumBonusInfos(), MIN_INT)
 {
 	iMinRivalRange = -1;
 	iGreed = 120;
@@ -2880,17 +2890,17 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 	
 	const CvCity* pCapital = getCapitalCity();
 	
-	// Civ4 Reimagined
-	const ImprovementTypes IMPROVEMENT_MINE = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE");
-	const ImprovementTypes IMPROVEMENT_FARM = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
-	const ImprovementTypes IMPROVEMENT_HAMLET = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_HAMLET");
-
 	bool bNeutralTerritory = true;
 
 	if (!canFound(iX, iY))
 	{
 		return 0;
 	}
+
+	// Civ4 Reimagined
+	const ImprovementTypes IMPROVEMENT_MINE = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE");
+	const ImprovementTypes IMPROVEMENT_FARM = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
+	const ImprovementTypes IMPROVEMENT_HAMLET = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_HAMLET");
 
 	CvPlot* pPlot = GC.getMapINLINE().plotINLINE(iX, iY);
 	CvArea* pArea = pPlot->area();
@@ -3027,27 +3037,36 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 			{
 				iBadTile += 2;
 			}
-			// K-Mod (original code deleted)
-			else if (!pLoopPlot->isFreshWater() && !pLoopPlot->isHills() &&
-				(pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) == 0 || pLoopPlot->calculateTotalBestNatureYield(getID(), kSet.bStartingLoc) <= 1))
-			{
-				iBadTile += 2;
-			}
-			else if (pLoopPlot->isWater() && !bIsCoastal && pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) <= 1)
-			{
-				iBadTile += 2; // Civ4 Reimagined
-			}
 			else if (pLoopPlot->isOwned())
 			{
 				// Civ4 Reimagined
 				iBadTile += 2;
 			}
-			// Civ4 Reimagined
-			else if (pLoopPlot->getNonObsoleteBonusType(getTeam()) == NO_BONUS && (pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc) + pLoopPlot->calculateNatureYield(YIELD_PRODUCTION, getID(), true, kSet.bStartingLoc) + pLoopPlot->calculateNatureYield(YIELD_COMMERCE, getID(), true, kSet.bStartingLoc)) <= 1)
+			else
 			{
-				iBadTile++;
+				const int iFood = pLoopPlot->calculateBestNatureYield(YIELD_FOOD, getID(), kSet.bStartingLoc);
+
+				// Civ4 Reimagined: With more food, it can't be a bad tile. So we don't need the other checks, which are slow.
+				if (iFood <= 1)
+				{
+					// K-Mod (original code deleted)
+					if (!pLoopPlot->isHills() && !pLoopPlot->isFreshWater() &&
+						(iFood == 0 || pLoopPlot->calculateTotalBestNatureYield(getID(), kSet.bStartingLoc) <= 1))
+					{
+						iBadTile += 2;
+					}
+					else if (pLoopPlot->isWater() && !bIsCoastal)
+					{
+						iBadTile += 2; // Civ4 Reimagined
+					}
+					// Civ4 Reimagined
+					else if (pLoopPlot->getNonObsoleteBonusType(getTeam()) == NO_BONUS && (iFood + pLoopPlot->calculateNatureYield(YIELD_PRODUCTION, getID(), true, kSet.bStartingLoc) + pLoopPlot->calculateNatureYield(YIELD_COMMERCE, getID(), true, kSet.bStartingLoc)) <= 1)
+					{
+						iBadTile++;
+					}
+					// K-Mod end
+				}
 			}
-			// K-Mod end
 		}
 	}
 
@@ -3072,7 +3091,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 
 							if (eBonus != NO_BONUS)
 							{
-								if ((getNumTradeableBonuses(eBonus) == 0) || (AI_bonusVal(eBonus, 1, true) > 2) // Civ4 Reimagined, was 10
+								if ((getNumTradeableBonuses(eBonus) == 0) || (kSet.getBonusValue(*this, eBonus) > 2) // Civ4 Reimagined, was 10
 									|| (GC.getBonusInfo(eBonus).getYieldChange(YIELD_FOOD) > 0))
 								{
 									bHasGoodBonus = true;
@@ -3245,15 +3264,15 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 			// Civ4 Reimagined
 			if (eImprovement == NO_IMPROVEMENT && pLoopPlot->canHaveImprovement(IMPROVEMENT_MINE, getID(), true))
 			{
-				eImprovement = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_MINE");
+				eImprovement = IMPROVEMENT_MINE;
 			}
 			if (eImprovement == NO_IMPROVEMENT && pLoopPlot->isFreshWater() && pLoopPlot->canHaveImprovement(IMPROVEMENT_FARM, getID(), true))
 			{
-				eImprovement = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
+				eImprovement = IMPROVEMENT_FARM;
 			}
 			if (eImprovement == NO_IMPROVEMENT && eBonus == NO_BONUS && pLoopPlot->canHaveImprovement(IMPROVEMENT_HAMLET, getID(), true))
 			{
-				eImprovement = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_HAMLET");
+				eImprovement = IMPROVEMENT_HAMLET;
 			}
 
 			int aiYield[NUM_YIELD_TYPES];
@@ -3451,7 +3470,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 				{					
 					// Civ4 Reimagined
 					int iCount = viBonusCount[eBonus];
-					int iBonusValue = AI_bonusVal(eBonus, 1, true) * 12 / (1 + iCount);
+					int iBonusValue = kSet.getBonusValue(*this, eBonus) * 12 / (1 + iCount);
 					
 					/*
 					if (gPlayerLogLevel >= 3 && kSet.bStartingLoc)
@@ -3671,7 +3690,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 
 			if (pCapital != NULL && pCapital->getArea() != pArea->getID())
 			{
-				if (pArea->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+				if (pArea->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 				{
 					int iColonyValue = 0;
 					iColonyValue += getColonyTradeModifier() * 3;
@@ -3760,7 +3779,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 	// Civ4 Reimagined: more values for colonies
 	if (!kSet.bStartingLoc)
 	{
-		if (pCapital && pCapital->area() != pArea && pArea->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT") && iResourceValue > 0 && bNeutralTerritory && getCurrentEra() > 1)
+		if (pCapital && pCapital->area() != pArea && pArea->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT() && iResourceValue > 0 && bNeutralTerritory && getCurrentEra() > 1)
 		{
 			iValue += kSet.bSeafaring ? 500 : 250;
 		}
@@ -5117,32 +5136,7 @@ int CvPlayerAI::AI_goldTarget(bool bUpgradeBudgetOnly) const
 			iSpreadCost /= 50;
 			iGold += iSpreadCost;
 		} */
-		// K-Mod
-		int iSpreadCost = 0;
-
-		if (!isNoCorporations())
-		{
-			for (CorporationTypes eCorp = (CorporationTypes)0; eCorp < GC.getNumCorporationInfos(); eCorp = (CorporationTypes)(eCorp+1))
-			{
-				if (getHasCorporationCount(eCorp) > 0)
-				{
-					int iExecs = countCorporationSpreadUnits(NULL, eCorp, true);
-					if (iExecs > 0)
-					{
-						int iTempCost = GC.getCorporationInfo(eCorp).getSpreadCost();
-						iTempCost *= iExecs + 1; // execs + 1 because actual spread cost can be higher than the base cost.
-						iSpreadCost = std::max(iSpreadCost, iTempCost);
-					}
-				}
-			}
-		}
-		if (iSpreadCost > 0)
-		{
-			iSpreadCost *= 100 + getInflationRate();
-			iSpreadCost /= 100;
-			iGold += iSpreadCost;
-		}
-		// K-Mod end
+		// Civ4 Reimagined: K-Mod saved gold for executives here, but spreading corporations is free now, see CvUnit::spreadCorporationCost.
 	}
 
 	return iGold + AI_getExtraGoldTarget();
@@ -7132,7 +7126,7 @@ int CvPlayerAI::AI_techBuildingValue(TechTypes eTech, bool bConstCache, bool& bE
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -7311,7 +7305,7 @@ int CvPlayerAI::AI_techProjectValue(TechTypes eTech, bool& bEnablesWonder) const
 
 			if (relevant_cities.empty())
 			{
-				FAssertMsg(isBarbarian() || isHuman(), "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities
+				FAssertMsg(isBarbarian() || isHuman() || getNumCities() == 0, "No revelent cities in AI_techBuildingValue"); // Civ4 Reimagined: humans can lose their capital and all old cities, and with "Require Complete Kills", everybody can live without a city
 				return 0;
 			}
 		}
@@ -8578,45 +8572,43 @@ int CvPlayerAI::AI_getAttitudeVal(PlayerTypes ePlayer, bool bForced) const
 }
 
 
-int CvPlayerAI::AI_calculateStolenCityRadiusPlots(PlayerTypes ePlayer) const
+void CvPlayerAI::AI_updateCloseBorderAttitudeCache()
 {
-	PROFILE_FUNC();
+	// Going over the map is slow, so count the plots of all players at once:
+	// how many they have in the reach of our cities, and how many land plots next to our team's land.
+	int aiStolenPlots[MAX_PLAYERS] = { 0 };
+	int aiAdjacentLandPlots[MAX_TEAMS] = { 0 };
 
-	CvPlot* pLoopPlot;
-	int iCount;
-	int iI;
-
-	FAssert(ePlayer != getID());
-
-	iCount = 0;
-
-	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+	if (isAlive())
 	{
-		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
-
-		if (pLoopPlot->getOwnerINLINE() == ePlayer)
+		for (int iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 		{
-			if (pLoopPlot->isPlayerCityRadius(getID()))
+			const CvPlot* pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
+
+			if (pLoopPlot->isOwned() && pLoopPlot->getTeam() != getTeam())
 			{
-				iCount++;
+				if (pLoopPlot->isPlayerCityRadius(getID()))
+				{
+					aiStolenPlots[pLoopPlot->getOwnerINLINE()]++;
+				}
+
+				if (!pLoopPlot->isWater() && pLoopPlot->isAdjacentTeam(getTeam(), true))
+				{
+					aiAdjacentLandPlots[pLoopPlot->getTeam()]++;
+				}
 			}
 		}
 	}
 
-	return iCount;
-}
-
-// K-Mod
-void CvPlayerAI::AI_updateCloseBorderAttitudeCache()
-{
 	for (PlayerTypes i = (PlayerTypes)0; i < MAX_PLAYERS; i=(PlayerTypes)(i+1))
 	{
-		AI_updateCloseBorderAttitudeCache(i);
+		const bool bAlive = GET_PLAYER(i).isAlive(); // Otherwise, there might be no team.
+		AI_updateCloseBorderAttitudeCache(i, aiStolenPlots[i], bAlive ? aiAdjacentLandPlots[GET_PLAYER(i).getTeam()] : 0);
 	}
 }
 
 // Most of this function has been moved directly from AI_getCloseBorderAttitude
-void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer)
+void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer, int iStolenPlots, int iAdjacentLandPlots)
 {
 	PROFILE_FUNC();
 
@@ -8632,11 +8624,11 @@ void CvPlayerAI::AI_updateCloseBorderAttitudeCache(PlayerTypes ePlayer)
 
 	//int iPercent = std::min(60, (AI_calculateStolenCityRadiusPlots(ePlayer) * 3));
 	//  Civ4 Reimagined
-	int iPercent = std::min(60, (AI_calculateStolenCityRadiusPlots(ePlayer) * 4));
+	int iPercent = std::min(60, (iStolenPlots * 4));
 
 	//if (GET_TEAM(getTeam()).AI_isLandTarget(GET_PLAYER(ePlayer).getTeam()))
 	// K-Mod. I've rewritten AI_isLandTarget. The condition I'm using here is equivalent to the original function.
-	if (kOurTeam.AI_hasCitiesInPrimaryArea(eTheirTeam) && kOurTeam.AI_calculateAdjacentLandPlots(eTheirTeam) >= 8)
+	if (iAdjacentLandPlots >= 8 && kOurTeam.AI_hasCitiesInPrimaryArea(eTheirTeam))
 	// K-Mod end
 	{
 		iPercent += 40;
@@ -9083,8 +9075,10 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 
 	if (GC.getGameINLINE().isTeamVote(eVote))
 	{
-		// Civ4 Reimagined: Holy Roman does not want to vote for themselves because of UP
-		if (GC.getGameINLINE().isTeamVoteEligible(getTeam(), eVoteSource) && getVoteSourceStateReligionUnitProductionModifier() == 0)
+		// Civ4 Reimagined: Holy Roman wants somebody else to be Pope because of UP. This doesn't matter for victories and in the United Nations.
+		const bool bWantsOtherPope = getVoteSourceStateReligionUnitProductionModifier() > 0 && !GC.getVoteInfo(eVote).isVictory()
+			&& GC.getGameINLINE().getVoteSourceReligion(eVoteSource) != NO_RELIGION;
+		if (GC.getGameINLINE().isTeamVoteEligible(getTeam(), eVoteSource) && !bWantsOtherPope)
 		{
 			return (PlayerVoteTypes)getTeam();
 		}
@@ -9703,12 +9697,17 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					{
 						return PLAYER_VOTE_YES;
 					}
+					else if( kOurTeam.isVassal(eEmbargoTeam) )
+					{
+						bValid = false; // Civ4 Reimagined
+					}
 					else if( canStopTradingWithTeam(eEmbargoTeam) )
 					{
-						bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, kVoteData.ePlayer));
-						if (bValid)
+						// Civ4 Reimagined: The secretary asks for the embargo, not the target. Those who dislike the target are for it.
+						bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= std::min((int)ATTITUDE_CAUTIOUS, GC.getLeaderHeadInfo(getPersonalityType()).getStopTradingThemRefuseAttitudeThreshold()));
+						if (bValid && !bPropose && eSecretaryGeneral != NO_TEAM && eSecretaryGeneral != eEmbargoTeam)
 						{
-							bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= ATTITUDE_CAUTIOUS);
+							bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, GET_TEAM(eSecretaryGeneral).getLeaderID()));
 						}
 					}
 					else
@@ -9790,7 +9789,7 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					}
 					else
 					{
-						bValid = (bPropose || NO_DENIAL == kOurTeam.AI_declareWarTrade(eWarTeam, eSecretaryGeneral));
+						bValid = (bPropose || (eSecretaryGeneral != NO_TEAM && NO_DENIAL == kOurTeam.AI_declareWarTrade(eWarTeam, eSecretaryGeneral))); // Civ4 Reimagined: check for NO_TEAM
 					}
 
 					if (bValid)
@@ -10010,6 +10009,26 @@ bool CvPlayerAI::AI_goldDeal(const CLinkList<TradeData>* pList) const
 ///
 /// In this function the AI considers whether or not to accept another player's proposal.  This is used when
 /// considering proposals from the human player made in the diplomacy window as well as a couple other places.
+// Civ4 Reimagined: The AI doesn't give its worst enemy anything but gold per turn.
+// pMoreItems: more of our items that aren't in the first list yet, or NULL
+static bool isRefusedForWorstEnemy(const CvTeamAI& kOurTeam, TeamTypes eTheirTeam, const CLinkList<TradeData>* pOurList, const CLinkList<TradeData>* pMoreItems)
+{
+	if (kOurTeam.AI_getWorstEnemy() != eTheirTeam || kOurTeam.isVassal(eTheirTeam))
+	{
+		return false;
+	}
+
+	const int iMoreItems = (NULL != pMoreItems) ? pMoreItems->getLength() : 0;
+	const int iItems = pOurList->getLength() + iMoreItems;
+	if (iItems != 1)
+	{
+		return (iItems > 1);
+	}
+
+	return ((iMoreItems > 0 ? pMoreItems : pOurList)->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN);
+}
+
+
 bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData>* pTheirList, const CLinkList<TradeData>* pOurList, int iChange) const
 {
 	
@@ -10145,14 +10164,11 @@ bool CvPlayerAI::AI_considerOffer(PlayerTypes ePlayer, const CLinkList<TradeData
 	if (!atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 	{
 		// There are only a few cases where the AI will allow ongoing trade with its worst enemy...
-		if (kOurTeam.AI_getWorstEnemy() == GET_PLAYER(ePlayer).getTeam() && !kOurTeam.isVassal(GET_PLAYER(ePlayer).getTeam()))
+		// Our list is empty if they want to become our vassal and ask for nothing in return.
+		if (isRefusedForWorstEnemy(kOurTeam, GET_PLAYER(ePlayer).getTeam(), pOurList, NULL))
 		{
-			// Our list is empty if they want to become our vassal and ask for nothing in return.
-			if (pOurList->getLength() > 1 || (pOurList->getLength() == 1 && pOurList->head()->m_data.m_eItemType != TRADE_GOLD_PER_TURN))
-			{
-				// this trade isn't one of the special cases.
-				return false;
-			}
+			// this trade isn't one of the special cases.
+			return false;
 		}
 	}
 	// K-Mod end
@@ -10921,6 +10937,12 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 	if (pOurList->getLength() == 0 && pOurCounter->getLength() == 0 && pTheirCounter->getLength() == 0)
 		return false;
 
+	// Civ4 Reimagined: Don't propose what AI_considerOffer refuses
+	if (!isHuman() && !atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()) && isRefusedForWorstEnemy(GET_TEAM(getTeam()), GET_PLAYER(ePlayer).getTeam(), pOurList, pOurCounter))
+	{
+		return false;
+	}
+
 	bool bDeal = false;
 	
 	if (GET_PLAYER(ePlayer).isHuman())
@@ -11210,6 +11232,12 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 				pCoastalCity = pUnconnectedCoastalCity;
 			}
 
+			// Civ4 Reimagined: the value of our best unit for each role, or -1 if we didn't need it yet
+			int aiBestTypeValues[NUM_UNITAI_TYPES];
+			for (int iI = 0; iI < NUM_UNITAI_TYPES; iI++)
+			{
+				aiBestTypeValues[iI] = -1;
+			}
 
 			for (int iI = 0; iI < GC.getNumUnitClassInfos(); iI++)
 			{
@@ -11280,11 +11308,14 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 						// devalue units for which we already have a better replacement.
 						UnitAITypes eDefaultAI = (UnitAITypes)kLoopUnit.getDefaultUnitAIType();
 						int iNewTypeValue = AI_unitValue(eLoopUnit, eDefaultAI, 0);
-						int iBestTypeValue = AI_bestAreaUnitAIValue(eDefaultAI, 0);
+						if (aiBestTypeValues[eDefaultAI] == -1)
+						{
+							aiBestTypeValues[eDefaultAI] = AI_bestAreaUnitAIValue(eDefaultAI, 0);
+						}
+						const int iBestTypeValue = aiBestTypeValues[eDefaultAI];
 						if (iBestTypeValue > 0)
 						{
-							int iNewValue = AI_unitValue(eLoopUnit, eDefaultAI, 0);
-							iUnitValue = iUnitValue * std::max(0, std::min(100, 120*iNewValue / iBestTypeValue - 20)) / 100;
+							iUnitValue = iUnitValue * std::max(0, std::min(100, 120*iNewTypeValue / iBestTypeValue - 20)) / 100;
 						}
 
 						// devalue units which are related to our current era. (but not if it is still our best unit!)
@@ -15759,7 +15790,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		
 		// Civ4 Reimagined
 		CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)kCivic.getCivicOptionType());
-		if (eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
+		// While the AI compares civics, the trade routes of the current civic have already been removed.
+		if (!m_bComparingCivics && eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
 			iTotalTradeRoutes -= GC.getCivicInfo(eCurrentCivic).getTradeRoutes() * iCities;
 
 		FAssert(iTotalTradeRoutes >= iCities);
@@ -16108,7 +16140,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				iCorpCities = ((bPlayerHQ ?1 :2)*iCorpCities + iCities)/(bPlayerHQ ?2 :3);
 			}
 
-			for (int i = 0; i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
+			// Civ4 Reimagined: Counting resources is slow, and they don't matter if none of our cities has the corporation
+			for (int i = 0; iCorpCities > 0 && i < GC.getNUM_CORPORATION_PREREQ_BONUSES(); ++i)
 			{
 				BonusTypes eBonus = (BonusTypes)kCorpInfo.getPrereqBonus(i);
 				if (NO_BONUS != eBonus)
@@ -16386,7 +16419,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				}
 				if (iAngryCulture > 0)
 				{
-					iCityHappiness += (((GC.getDefineINT("CULTURE_PERCENT_ANGER") * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
+					iCityHappiness += (((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
 				}
 				iTempValue += iCities * (bWarPlan ? 2 : 1);
 			}
@@ -17076,6 +17109,18 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		}
 
 		const CvBuildingInfo& kBuildingInfo = GC.getBuildingInfo(eBuilding);
+
+		// Checking if we can construct the building is slow, and most civics only change a few buildings.
+		bool bCivicMatters = (iTempHappiness != 0 || iTempProduction != 0 || kBuildingInfo.isPrereqCivic(eCivic));
+		for (int iJ = 0; iJ < NUM_YIELD_TYPES && !bCivicMatters; ++iJ)
+		{
+			bCivicMatters = (kCivic.getBuildingYieldChanges(iI, iJ) != 0);
+		}
+		if (!bCivicMatters)
+		{
+			continue;
+		}
+
 		/* original bts code
 		if (iTempValue != 0)
 		{
@@ -18681,6 +18726,14 @@ void CvPlayerAI::AI_doMilitary()
 
 				CvUnit* pDisbandUnit = getUnit(unit_values[iDisbandCount].second);
 				FAssert(pDisbandUnit);
+
+				// Civ4 Reimagined: The other guards of this city may already be gone. The last one has to stay.
+				if (pDisbandUnit->isMilitaryHappiness() && pDisbandUnit->plot()->isCity() && pDisbandUnit->plot()->plotCount(PUF_isMissionAIType, MISSIONAI_GUARD_CITY, -1, getID()) < 2)
+				{
+					iDisbandCount++;
+					continue;
+				}
+
 				if (gUnitLogLevel > 2)
 				{
 					CvWString aiTypeString;
@@ -19670,7 +19723,7 @@ void CvPlayerAI::AI_doReligion()
 		return;
 	}
 
-	FAssertMsg(AI_getReligionTimer() == 0, "AI Religion timer is expected to be 0");
+	FAssertMsg(AI_getReligionTimer() == 0 || getGoldenAgeTurns() == 1, "AI Religion timer is expected to be 0");
 
 	eBestReligion = AI_bestReligion();
 
@@ -26365,7 +26418,8 @@ void CvPlayerAI::AI_recalculateFoundValues(int iX, int iY, int iInnerRadius, int
 	CvPlot* pLoopPlot;
 	int iLoopX, iLoopY;
 	//int iValue;
-	
+	const CvFoundSettings kFoundSet(*this, false); // the same for all plots
+
 	for (iLoopX = -iOuterRadius; iLoopX <= iOuterRadius; iLoopX++)
 	{
 		for (iLoopY = -iOuterRadius; iLoopY <= iOuterRadius; iLoopY++)
@@ -26397,7 +26451,7 @@ void CvPlayerAI::AI_recalculateFoundValues(int iX, int iY, int iInnerRadius, int
 						short iValue; // K-Mod
 						if (lResult == -1)
 						{
-							iValue = AI_foundValue(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE());
+							iValue = AI_foundValue_bulk(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), kFoundSet);
 						}
 						else
 						{

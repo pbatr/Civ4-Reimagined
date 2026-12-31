@@ -2985,6 +2985,7 @@ int CvTeam::countNumAIUnitsByArea(CvArea* pArea, UnitAITypes eUnitAI) const
 /*                                                                                              */
 /* War strategy AI                                                                              */
 /************************************************************************************************/
+// Without an area, this counts in all areas. That's much faster than asking for one after the other.
 int CvTeam::countEnemyDangerByArea(CvArea* pArea, TeamTypes eEnemyTeam ) const
 {
 	PROFILE_FUNC();
@@ -3001,9 +3002,9 @@ int CvTeam::countEnemyDangerByArea(CvArea* pArea, TeamTypes eEnemyTeam ) const
 
 		if (pLoopPlot != NULL)
 		{
-			if (pLoopPlot->area() == pArea)
+			if (pLoopPlot->getTeam() == getID())
 			{
-				if (pLoopPlot->getTeam() == getID())
+				if (pArea == NULL || pLoopPlot->area() == pArea)
 				{
 					iCount += pLoopPlot->plotCount(PUF_canDefendEnemy, getLeaderID(), false, NO_PLAYER, eEnemyTeam, PUF_isVisible, getLeaderID());
 				}
@@ -5727,10 +5728,16 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 
 		processTech(eIndex, ((bNewValue) ? 1 : -1));
 		
-		// Civ4 Reimagined
-		for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
+		// Civ4 Reimagined: traits can depend on a technology, also those of the other members of the team
+		for (iI = 0; iI < MAX_PLAYERS; iI++)
 		{
-			GET_PLAYER(ePlayer).updateExtraYieldThreshold((YieldTypes)iI);
+			if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
+			{
+				for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
+				{
+					GET_PLAYER((PlayerTypes)iI).updateExtraYieldThreshold((YieldTypes)iJ);
+				}
+			}
 		}
 
 		if (isHasTech(eIndex))
@@ -5822,7 +5829,8 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 
 								for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
 								{
-									if (GET_PLAYER((PlayerTypes)iJ).isAlive())
+									// Civ4 Reimagined: Without a city, the religion would be lost. CvGame::doHolyCity gives it to somebody later.
+									if (GET_PLAYER((PlayerTypes)iJ).isAlive() && GET_PLAYER((PlayerTypes)iJ).getNumCities() > 0)
 									{
 										if (GET_PLAYER((PlayerTypes)iJ).getTeam() == getID())
 										{

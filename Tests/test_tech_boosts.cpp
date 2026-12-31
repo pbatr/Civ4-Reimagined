@@ -516,7 +516,9 @@ TEST(tech_boosts_from_trade_and_resources)
 				city->pushOrder(building ? ORDER_CONSTRUCT : ORDER_TRAIN, i, -1, false, false, true);
 		CHECK(city->isProduction());
 		const HurryTypes hurry = building ? withGold : unitsWithGold;
-		CHECK(city->canHurry(hurry));
+		CHECK_USUAL(city->canHurry(hurry));
+		if (!city->canHurry(hurry))
+			return;
 		city->hurry(hurry);
 		CHECK_EQUAL(building, boosted("TECH_ASSEMBLY_LINE"));
 	}
@@ -547,7 +549,7 @@ TEST(tech_boosts_from_trade_and_resources)
 	for (CvCity* c = us().firstCity(&loop); c; c = us().nextCity(&loop))
 		for (int i = 0; i < GC.getDefineINT("MAX_TRADE_ROUTES"); i++)
 			foreign = foreign || (c->getTradeCity(i) && c->getTradeCity(i)->getOwner() != 0);
-	CHECK(foreign);
+	CHECK_USUAL(foreign);
 	CHECK_EQUAL(foreign, boosted("TECH_CURRENCY"));
 
 	// Uranium in our borders

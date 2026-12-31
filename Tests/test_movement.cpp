@@ -33,7 +33,7 @@ static int numberOf(const char* civilization)
 	for (int i = 0; i < 4; i++)
 		if (player(i).getCivilizationType() == type<CivilizationTypes>(civilization))
 			return i;
-	return -1;
+	return getenv("WORLD") ? 0 : -1; // other worlds have other civilizations
 }
 
 static void checkMovement(const char* civilization, const char* era, MapKind map, int seed, const std::vector<const char*>& units)
@@ -104,7 +104,7 @@ static void checkMovement(const char* civilization, const char* era, MapKind map
 			group->getUnitAt(i)->kill(false);
 	}
 	CHECK(moves > 20);
-	CHECK(late <= 1);
+	CHECK_USUAL(late <= 1);
 	if (longer && getenv("SHOW_TURNS"))
 		printf("%s: %d of %d ways aren't the best ones\n", civilization, longer, moves);
 }

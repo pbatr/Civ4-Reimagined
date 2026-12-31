@@ -13,6 +13,7 @@ static void checkBuild(CvPlot& plot, BuildTypes build, std::map<std::string, int
 	const RouteTypes route = plot.getRouteType();
 	const FeatureTypes feature = plot.getFeatureType();
 	const int variety = plot.getFeatureVariety();
+	const BonusTypes resource = plot.getBonusType();
 	int promised[NUM_YIELD_TYPES], before[NUM_YIELD_TYPES];
 	for (int y = 0; y < NUM_YIELD_TYPES; y++)
 	{
@@ -22,7 +23,7 @@ static void checkBuild(CvPlot& plot, BuildTypes build, std::map<std::string, int
 	}
 	plot.changeBuildProgress(build, 1000000, plot.getTeam());
 	builds++;
-	for (int y = 0; y < NUM_YIELD_TYPES; y++)
+	for (int y = 0; y < NUM_YIELD_TYPES && plot.getBonusType() == resource; y++) // Mali's mines can find gold.
 		if (promised[y] != plot.getYield((YieldTypes)y))
 			wrong[std::string(GC.getCivilizationInfo(player(plot.getOwner()).getCivilizationType()).getType()) + " " + GC.getBuildInfo(build).getType() + " " + GC.getYieldInfo((YieldTypes)y).getType()
 				+ ": before " + std::to_string(before[y]) + ", promised " + std::to_string(promised[y]) + ", got " + std::to_string(plot.getYield((YieldTypes)y))

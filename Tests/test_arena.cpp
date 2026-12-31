@@ -210,7 +210,9 @@ TEST(arena_game)
 	for (int i = 0; i < 4; i++)
 		g_experimental[i] = !getenv("ARENA") || (i == 0 || i == 3) == (atoi(getenv("ARENA")) == 1);
 	TestEngine::onLog(Statistics::onLog);
-	startGame(era, seed, getenv("ISLANDS") ? ISLANDS : ONE_CONTINENT);
+	TestEngine::GameRules rules;
+	rules.onlyAI = true;
+	startGame(era, seed, getenv("ISLANDS") ? ISLANDS : ONE_CONTINENT, rules);
 	if (getenv("TECHS"))
 		giveTechs(getenv("TECHS"));
 	if (getenv("WAR"))

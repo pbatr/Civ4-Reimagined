@@ -266,3 +266,44 @@ TEST(everything_has_a_name_in_the_log)
 	for (int i = 0; i < NUM_ACTIVITY_TYPES; i++) { getActivityTypeString(name, (ActivityTypes)i); CHECK(!name.empty()); }
 	for (int i = 0; i < NUM_DIRECTION_TYPES; i++) { getDirectionTypeString(name, (DirectionTypes)i); CHECK(!name.empty()); }
 }
+
+// The diplomacy screen explains how much land and people a vassal still needs to break free.
+TEST(vassals_that_lose_their_land_can_break_free)
+{
+	startGame("ERA_RENAISSANCE", 5);
+	playTurns(3);
+	const TeamTypes master = player(1).getTeam(), vassal = player(2).getTeam();
+	GET_TEAM(master).meet(vassal, false);
+	if (GET_TEAM(master).isAtWar(vassal))
+		GET_TEAM(master).makePeace(vassal);
+	const auto explained = [&](const wchar_t* line)
+	{
+		CvWStringBuffer text;
+		GAMETEXT.setVassalRevoltHelp(text, master, vassal);
+		return std::wstring(text.getCString()).find(line) != std::wstring::npos;
+	};
+	CHECK(!explained(L"VASSAL"));
+	player(1).getCapitalCity()->setPopulation(20); // so that the vassal isn't an equal partner
+	player(2).getCapitalCity()->setPopulation(1);
+	GET_TEAM(master).assignVassal(vassal, true);
+	CHECK(GET_TEAM(vassal).isVassal(master));
+	CHECK(explained(L"TXT_KEY_MISC_VASSAL_LAND_STATS"));
+	CHECK(explained(L"TXT_KEY_MISC_VASSAL_POPULATION_STATS"));
+	CHECK(explained(L"TXT_KEY_MISC_VASSAL_AREA_LOSS"));
+	CHECK(!GET_TEAM(vassal).canVassalRevolt(master));
+
+	const int before = GET_TEAM(vassal).getTotalLand(false);
+	CHECK_EQUAL(before, GET_TEAM(vassal).getVassalPower());
+	CvMap& map = GC.getMap();
+	bool free = false;
+	for (int i = 0; i < map.numPlots() && !free; i++)
+	{
+		CvPlot* plot = map.plotByIndex(i);
+		if (plot->getOwner() != 2 || plot->isCity() || plot->isWater())
+			continue;
+		plot->setOwner(NO_PLAYER, false, false);
+		free = GET_TEAM(vassal).canVassalRevolt(master);
+		CHECK_EQUAL(100 * GET_TEAM(vassal).getTotalLand(false) < GC.getDefineINT("VASSAL_REVOLT_OWN_LOSSES_FACTOR") * before, free);
+	}
+	CHECK(free);
+}

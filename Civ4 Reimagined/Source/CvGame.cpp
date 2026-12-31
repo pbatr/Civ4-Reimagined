@@ -3625,7 +3625,8 @@ int CvGame::countCivTeamsAlive() const
 
 int CvGame::countCivTeamsEverAlive() const
 {
-	std::set<int> setTeamsEverAlive;
+	bool abCounted[MAX_TEAMS] = { false };
+	int iCount = 0;
 
 	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
 	{
@@ -3634,12 +3635,16 @@ int CvGame::countCivTeamsEverAlive() const
 		{
 			if (kPlayer.getParent() == NO_PLAYER)
 			{
-				setTeamsEverAlive.insert(kPlayer.getTeam());
+				if (!abCounted[kPlayer.getTeam()])
+				{
+					abCounted[kPlayer.getTeam()] = true;
+					iCount++;
+				}
 			}
 		}
 	}
 
-	return setTeamsEverAlive.size();
+	return iCount;
 }
 
 
@@ -8296,7 +8301,11 @@ void CvGame::testVictory()
 			{
 				for (int iJ = 0; iJ < GC.getNumVictoryInfos(); iJ++)
 				{
-					if (testVictory((VictoryTypes)iJ, (TeamTypes)iI, &bEndScore))
+					// Civ4 Reimagined: Every call sets its answer again, so with the same score at the end, the game was over without a winner.
+					bool bThisEndScore = false;
+					const bool bVictory = testVictory((VictoryTypes)iJ, (TeamTypes)iI, &bThisEndScore);
+					bEndScore = bEndScore || bThisEndScore;
+					if (bVictory)
 					{
 						if (kLoopTeam.getVictoryCountdown((VictoryTypes)iJ) < 0)
 						{
