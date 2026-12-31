@@ -227,3 +227,32 @@ TEST(games_with_an_advanced_start)
 	}
 	CHECK(defenders > 8); // In the ancient era, the AI often spends everything on cities and gets its first unit later.
 }
+
+// The higher the difficulty, the more points the AI gets. Its own handicap is always that of a Noble player.
+TEST(the_ai_starts_with_more_points_on_higher_difficulties)
+{
+	const HandicapTypes noble = type<HandicapTypes>("HANDICAP_NOBLE");
+	int before = 0;
+	for (int i = 0; i < GC.getNumHandicapInfos(); i++)
+	{
+		const CvHandicapInfo& difficulty = GC.getHandicapInfo((HandicapTypes)i);
+		TestEngine::GameRules rules;
+		rules.handicap = difficulty.getType();
+		rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		startGame("ERA_ANCIENT", 4, ONE_CONTINENT, rules);
+		CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
+		CvPlayer& human = GET_PLAYER((PlayerTypes)2);
+		GC.getInitCore().setHandicap((PlayerTypes)1, noble);
+		GC.getInitCore().setSlotStatus((PlayerTypes)2, SS_TAKEN);
+		CHECK(!ai.isHuman() && human.isHuman());
+		ai.initFreeUnits();
+		human.initFreeUnits();
+		const int points = GC.getGame().getNumAdvancedStartPoints();
+		CHECK(points > 0);
+		CHECK_EQUAL(points * GC.getHandicapInfo(noble).getAdvancedStartPointsMod() / 100 * difficulty.getAIAdvancedStartPercent() / 100, ai.getAdvancedStartPoints());
+		CHECK_EQUAL(points * difficulty.getAdvancedStartPointsMod() / 100, human.getAdvancedStartPoints());
+		CHECK(ai.getAdvancedStartPoints() >= before);
+		before = ai.getAdvancedStartPoints();
+	}
+	CHECK(before > GC.getGame().getNumAdvancedStartPoints());
+}

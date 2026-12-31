@@ -180,3 +180,26 @@ TEST(the_worker_limit_is_the_promised_one)
 		CHECK_EQUAL(unlimited ? 3 * limit : limit, workers);
 	}
 }
+
+// Nobody meets the same leader twice, no matter who behaves like whom.
+TEST(colonies_get_leaders_that_are_not_in_the_game)
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_RANDOM_PERSONALITIES);
+	rules.options.push_back(GAMEOPTION_LEAD_ANY_CIV);
+	startCrowdedGame("ERA_ANCIENT", 2, 6, ONE_CONTINENT, rules);
+	std::set<LeaderHeadTypes> leaders;
+	for (int i = 0; i < 6; i++)
+		leaders.insert(player(i).getLeaderType());
+	CivLeaderArray possible;
+	CHECK(player(0).getSplitEmpireLeaders(possible));
+	std::set<LeaderHeadTypes> found;
+	for (const auto& choice : possible)
+	{
+		CHECK(!leaders.count(choice.second));
+		found.insert(choice.second);
+	}
+	// Everybody else is possible, even if somebody has that personality.
+	for (int i = 0; i < GC.getNumLeaderHeadInfos(); i++)
+		CHECK_EQUAL(!leaders.count((LeaderHeadTypes)i), found.count((LeaderHeadTypes)i) > 0);
+}
