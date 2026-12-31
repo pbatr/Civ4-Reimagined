@@ -2,6 +2,7 @@
 #include "CvEventReporter.h"
 #include "CvGameTextMgr.h"
 #include "CvMapGenerator.h"
+#include <functional>
 
 static bool isIsland(int x, int y)
 {
@@ -323,9 +324,145 @@ static void checkSums(const CvPlayer& p, const std::string& when)
 	}
 }
 
+// Cities remember the sum of what their buildings give. Nothing else changes these bonuses.
+static void checkBuildings(const CvCity& city, const std::string& when)
+{
+	typedef CvBuildingInfo B;
+	typedef CvCity Y;
+	const auto check = [&](const std::string& what, int counted, int stored)
+	{
+		if (counted != stored)
+			failTest(__FILE__, __LINE__, when + ", city " + std::to_string(city.getID()) + " of player " + std::to_string(city.getOwner()) + ", bonus for " + what + ": "
+				+ std::to_string(stored) + " instead of " + std::to_string(counted));
+	};
+	const auto sum = [&](const std::function<int(const CvBuildingInfo&)>& bonus)
+	{
+		int result = 0;
+		for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+			if (const int active = city.getNumActiveBuilding((BuildingTypes)i))
+				result += active * bonus(GC.getBuildingInfo((BuildingTypes)i));
+		return result;
+	};
+	static const struct { const char* what; int (CvCity::*stored)() const; int (CvBuildingInfo::*bonus)() const; } simple[] = {
+		{"protection against air raids", &Y::getAirModifier, &B::getAirModifier},
+		{"production of buildings", &Y::getBuildingProductionModifier, &B::getBuildingProductionModifier},
+		{"protection against spies", &Y::getEspionageDefenseModifier, &B::getEspionageDefenseModifier},
+		{"trade routes", &Y::getExtraTradeRoutes, &B::getTradeRoutes},
+		{"foreign trade routes", &Y::getForeignTradeRouteModifier, &B::getForeignTradeRouteModifier},
+		{"trade routes overseas", &Y::getOverseaTradeRouteModifier, &B::getOverseaTradeRouteModifier},
+		{"income from trade routes", &Y::getTradeRouteModifier, &B::getTradeRouteModifier},
+		{"experience", &Y::getFreeExperience, &B::getFreeExperience},
+		{"free specialists", &Y::getFreeSpecialist, &B::getFreeSpecialist},
+		{"great people", &Y::getGreatPeopleRateModifier, &B::getGreatPeopleRateModifier},
+		{"great people for world wonders", &Y::getGreatPeopleRatePerWorldWonder, &B::getGreatPeopleRateChangePerWorldWonder},
+		{"healing", &Y::getHealRate, &B::getHealRateChange},
+		{"anger about hurrying", &Y::getHurryAngerModifier, &B::getHurryAngerModifier},
+		{"maintenance", &Y::getMaintenanceModifier, &B::getMaintenanceModifier},
+		{"airlifts", &Y::getMaxAirlift, &B::getAirlift},
+		{"stored food", &Y::getMaxFoodKeptPercent, &B::getFoodKept},
+		{"military production", &Y::getMilitaryProductionModifier, &B::getMilitaryProductionModifier},
+		{"production of nuclear weapons", &Y::getNuclearProductionModifier, &B::getNuclearProductionModifier},
+		{"protection against nuclear weapons", &Y::getNukeModifier, &B::getNukeModifier},
+		{"war weariness", &Y::getWarWearinessModifier, &B::getWarWearinessModifier},
+	};
+	for (const auto& entry : simple)
+		check(entry.what, sum([&](const CvBuildingInfo& info) { return (info.*entry.bonus)(); }), (city.*entry.stored)());
+	int defense = 0, bombardment = 0;
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++) // Obsolete walls and castles still protect the city.
+	{
+		defense += city.getNumBuilding((BuildingTypes)i) * GC.getBuildingInfo((BuildingTypes)i).getDefenseModifier();
+		bombardment += city.getNumBuilding((BuildingTypes)i) * GC.getBuildingInfo((BuildingTypes)i).getBombardDefenseModifier();
+	}
+	check("defense", defense, city.getBuildingDefense(false));
+	check("protection against bombardment", bombardment, city.getBuildingBombardDefense());
+	check("government centers", sum([](const CvBuildingInfo& info) { return (int)info.isGovernmentCenter(); }), city.getGovernmentCenterCount());
+	check("farms next to each other", sum([](const CvBuildingInfo& info) { return info.getFarmAdjacencyBonus(); }), city.getFarmAdjacencyBonus(YIELD_FOOD));
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+	{
+		const std::string yield = GC.getYieldInfo((YieldTypes)i).getType();
+		check(yield, sum([&](const CvBuildingInfo& info) { return info.getYieldModifier(i); }), city.getYieldRateModifier((YieldTypes)i));
+		check(yield + " with power", sum([&](const CvBuildingInfo& info) { return info.getPowerYieldModifier(i); }), city.getPowerYieldRateModifier((YieldTypes)i));
+		check(yield + " at rivers", sum([&](const CvBuildingInfo& info) { return info.getRiverPlotYieldChange(i); }), city.getRiverPlotYield((YieldTypes)i));
+		check(yield + " at sea", sum([&](const CvBuildingInfo& info) { return info.getSeaPlotYieldChange(i); }), city.getSeaPlotYield((YieldTypes)i));
+	}
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		check(GC.getCommerceInfo((CommerceTypes)i).getType(), sum([&](const CvBuildingInfo& info) { return info.getCommerceModifier(i); }), city.getCommerceRateModifier((CommerceTypes)i));
+	for (int i = 0; i < NUM_DOMAIN_TYPES; i++)
+	{
+		const std::string domain = GC.getDomainInfo((DomainTypes)i).getType();
+		check("experience of " + domain, sum([&](const CvBuildingInfo& info) { return info.getDomainFreeExperience(i); }), city.getDomainFreeExperience((DomainTypes)i));
+		check("production of " + domain, sum([&](const CvBuildingInfo& info) { return info.getDomainProductionModifier(i); }), city.getDomainProductionModifier((DomainTypes)i));
+	}
+	for (int i = 0; i < GC.getNumUnitCombatInfos(); i++)
+		check(std::string("experience of ") + GC.getUnitCombatInfo((UnitCombatTypes)i).getType(),
+			sum([&](const CvBuildingInfo& info) { return info.getUnitCombatFreeExperience(i); }), city.getUnitCombatFreeExperience((UnitCombatTypes)i));
+	for (int i = 0; i < GC.getNumImprovementInfos(); i++)
+		check(std::string("specialists for ") + GC.getImprovementInfo((ImprovementTypes)i).getType(),
+			sum([&](const CvBuildingInfo& info) { return info.getImprovementFreeSpecialist(i); }), city.getImprovementFreeSpecialists((ImprovementTypes)i));
+	for (int i = 0; i < GC.getNumPromotionInfos(); i++)
+		check(std::string("free ") + GC.getPromotionInfo((PromotionTypes)i).getType(),
+			sum([&](const CvBuildingInfo& info) { return (int)(info.getFreePromotion() == i); }), city.getFreePromotionCount((PromotionTypes)i));
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		check(std::string("no ") + GC.getBonusInfo((BonusTypes)i).getType(),
+			sum([&](const CvBuildingInfo& info) { return (int)(info.getNoBonus() == i); }), city.getNoBonusCount((BonusTypes)i));
+}
+
+// Teams count how many of their technologies give them an ability.
+static void checkTechs(const CvTeam& team, const std::string& when)
+{
+	typedef CvTechInfo T;
+	typedef CvTeam M;
+	const auto check = [&](const std::string& what, int counted, int stored)
+	{
+		if (counted != stored)
+			failTest(__FILE__, __LINE__, when + ", team " + std::to_string(team.getID()) + ", " + what + ": " + std::to_string(stored) + " instead of " + std::to_string(counted));
+	};
+	const auto sum = [&](const std::function<int(int)>& bonus)
+	{
+		int result = 0;
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+			result += team.isHasTech((TechTypes)i) ? bonus(i) : 0;
+		return result;
+	};
+	static const struct { const char* what; int (CvTeam::*stored)() const; bool (CvTechInfo::*ability)() const; } abilities[] = {
+		{"sight across water", &M::getExtraWaterSeeFromCount, &T::isExtraWaterSeeFrom},
+		{"trade of maps", &M::getMapTradingCount, &T::isMapTrading},
+		{"trade of technologies", &M::getTechTradingCount, &T::isTechTrading},
+		{"trade of gold", &M::getGoldTradingCount, &T::isGoldTrading},
+		{"open borders", &M::getOpenBordersTradingCount, &T::isOpenBordersTrading},
+		{"defensive pacts", &M::getDefensivePactTradingCount, &T::isDefensivePactTrading},
+		{"alliances", &M::getPermanentAllianceTradingCount, &T::isPermanentAllianceTrading},
+		{"vassals", &M::getVassalTradingCount, &T::isVassalStateTrading},
+		{"bridges", &M::getBridgeBuildingCount, &T::isBridgeBuilding},
+		{"work on water", &M::getWaterWorkCount, &T::isWaterWork},
+		{"trade on rivers", &M::getRiverTradeCount, &T::isRiverTrade},
+	};
+	for (const auto& entry : abilities)
+	{
+		const int counted = sum([&](int tech) { return (int)(GC.getTechInfo((TechTypes)tech).*entry.ability)(); }), stored = (team.*entry.stored)();
+		if (stored != counted + 1) // Some tests let teams trade without the technology.
+			check(entry.what, counted, stored);
+	}
+	for (int i = 0; i < GC.getNumTerrainInfos(); i++)
+		check(std::string("trade on ") + GC.getTerrainInfo((TerrainTypes)i).getType(),
+			sum([&](int tech) { return (int)GC.getTechInfo((TechTypes)tech).isTerrainTrade(i); }), team.getTerrainTradeCount((TerrainTypes)i));
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+	{
+		const CvBuildingInfo& info = GC.getBuildingInfo((BuildingTypes)i);
+		const int special = info.getSpecialBuildingType();
+		check(std::string("obsolete ") + info.getType(), sum([&](int tech)
+		{
+			return (info.getObsoleteTech() == tech) + (special != NO_SPECIALBUILDING && GC.getSpecialBuildingInfo((SpecialBuildingTypes)special).getObsoleteTech() == tech);
+		}), team.getObsoleteBuildingCount((BuildingTypes)i));
+	}
+}
+
 void checkTotals(const std::string& when)
 {
 	CvMap& map = GC.getMap();
+	for (int i = 0; i < MAX_TEAMS; i++)
+		if (GET_TEAM((TeamTypes)i).isAlive())
+			checkTechs(GET_TEAM((TeamTypes)i), when);
 	for (int i = 0; i < MAX_PLAYERS; i++)
 	{
 		CvPlayerAI& p = GET_PLAYER((PlayerTypes)i);
@@ -345,6 +482,7 @@ void checkTotals(const std::string& when)
 		std::map<const CvArea*, int> areaCities, areaPopulation, areaUnits, areaPower;
 		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
 		{
+			checkBuildings(*city, when);
 			population += city->getPopulation();
 			areaCities[city->area()]++;
 			areaPopulation[city->area()] += city->getPopulation();

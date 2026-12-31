@@ -84,7 +84,7 @@ TEST(airlifts)
 	if (from->getMaxAirlift() == 0)
 	{
 		CHECK(!unit->airlift(to->getX(), to->getY()));
-		from->changeMaxAirlift(1);
+		from->setNumRealBuilding(type<BuildingTypes>("BUILDING_AIRPORT"), 1);
 	}
 	CHECK(unit->airlift(to->getX(), to->getY()));
 	CHECK(unit->plot() == to->plot());
