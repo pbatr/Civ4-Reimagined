@@ -15320,7 +15320,7 @@ void CvUnit::doPirateGold(UnitTypes eKilledUnit, CvPlot* pPlot)
 {
 	int iPirateGold = GC.getUnitInfo(eKilledUnit).getProductionCost();
 
-	iPirateGold *= GC.getDefineINT("UNIT_PRODUCTION_PERCENT");
+	iPirateGold *= GC.getUNIT_PRODUCTION_PERCENT();
 	iPirateGold /= 100;
 
 	iPirateGold *= GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getTrainPercent();

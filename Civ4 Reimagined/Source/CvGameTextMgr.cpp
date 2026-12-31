@@ -16635,7 +16635,7 @@ void CvGameTextMgr::buildFinanceAwaySupplyString(CvWStringBuffer& szBuffer, Play
 	}
 
 	szBuffer.append(NEWLINE);
-	//szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_SUPPLY_COST", iPaidUnits, GC.getDefineINT("INITIAL_FREE_OUTSIDE_UNITS"), iBaseCost, szHandicap.GetCString(), iCost));
+	//szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_SUPPLY_COST", iPaidUnits, GC.getINITIAL_FREE_OUTSIDE_UNITS(), iBaseCost, szHandicap.GetCString(), iCost));
 	szBuffer.append(gDLL->getText("TXT_KEY_FINANCE_ADVISOR_SUPPLY_COST", player.getNumOutsideUnits(), player.getNumOutsideUnits() - iPaidUnits, iBaseCost, szHandicap.GetCString(), iCost)); // K-Mod
 }
 
@@ -19681,7 +19681,7 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 			// Civ4 Reimagined
 			if (GET_PLAYER(pOtherCity->getOwnerINLINE()).isColony(pCity->getOwnerINLINE()))
 			{
-				iNewMod = GC.getDefineINT("COLONY_TRADE_MODIFIER");
+				iNewMod = GC.getCOLONY_TRADE_MODIFIER();
 				if (0 != iNewMod)
 				{
 					szBuffer.append(NEWLINE);
@@ -19715,7 +19715,7 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 
 			if (pCity->isConnectedToCapital() && !GET_PLAYER(pOtherCity->getOwnerINLINE()).isNoCapital())
 			{
-				iNewMod = GC.getDefineINT("CONNECTION_TO_CAPITAL_TRADE_MODIFIER"); // Civ4 Reimagined
+				iNewMod = GC.getCONNECTION_TO_CAPITAL_TRADE_MODIFIER(); // Civ4 Reimagined
 				if (0 != iNewMod)
 				{
 					szBuffer.append(NEWLINE);
@@ -19730,13 +19730,13 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 				// Civ4 Reimagined
 				if (pCity->isCapital() && !GET_PLAYER(pCity->getOwnerINLINE()).isNoCapital())
 				{
-					iNewMod = GC.getDefineINT("CAPITAL_TRADE_MODIFIER");
+					iNewMod = GC.getCAPITAL_TRADE_MODIFIER();
 					bTradeThroughCapital = true;
 				}
 
 				if (pOtherCity->isCapital() && !GET_PLAYER(pOtherCity->getOwnerINLINE()).isNoCapital())
 				{
-					iNewMod += GC.getDefineINT("CAPITAL_TRADE_MODIFIER");
+					iNewMod += GC.getCAPITAL_TRADE_MODIFIER();
 
 					if (pOtherCity->getOwnerINLINE() == pCity->getOwnerINLINE())
 					{
@@ -19763,9 +19763,9 @@ void CvGameTextMgr::setTradeRouteHelp(CvWStringBuffer &szBuffer, int iRoute, CvC
 					iModifier += iNewMod;
 				}
 				
-				if (pCity->area() != pOtherCity->area() && pOtherCity->area()->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+				if (pCity->area() != pOtherCity->area() && pOtherCity->area()->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 				{
-					iNewMod = GC.getDefineINT("OVERSEAS_TRADE_MODIFIER");
+					iNewMod = GC.getOVERSEAS_TRADE_MODIFIER();
 					iNewMod += pCity->getOverseaTradeRouteModifier(); // Civ4 Reimagined
 					iNewMod += GET_PLAYER(pCity->getOwnerINLINE()).getOverseaTradeRouteModifier(); // Civ4 Reimagined
 					if (pCity->getTeam() == pOtherCity->getTeam())

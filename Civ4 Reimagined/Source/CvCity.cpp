@@ -774,9 +774,9 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 			m_pabWorkingPlot[iI] = false;
 		}
 
-		FAssertMsg((0 < GC.getDefineINT("MAX_TRADE_ROUTES")),  "GC.getMAX_TRADE_ROUTES() is not greater than zero but an array is being allocated in CvCity::reset");
-		m_paTradeCities = new IDInfo[GC.getDefineINT("MAX_TRADE_ROUTES")];
-		for (iI = 0; iI < GC.getDefineINT("MAX_TRADE_ROUTES"); iI++)
+		FAssertMsg((0 < GC.getMAX_TRADE_ROUTES()),  "GC.getMAX_TRADE_ROUTES() is not greater than zero but an array is being allocated in CvCity::reset");
+		m_paTradeCities = new IDInfo[GC.getMAX_TRADE_ROUTES()];
+		for (iI = 0; iI < GC.getMAX_TRADE_ROUTES(); iI++)
 		{
 			m_paTradeCities[iI].reset();
 		}
@@ -4904,7 +4904,7 @@ int CvCity::getCulturePercentAnger() const
 		}
 	}
 
-	return ((GC.getDefineINT("CULTURE_PERCENT_ANGER") * iAngryCulture) / iTotalCulture);
+	return ((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture);
 }
 
 
@@ -4951,7 +4951,7 @@ int CvCity::getReligionPercentAnger() const
 		}
 	}
 
-	iAnger = GC.getDefineINT("RELIGION_PERCENT_ANGER");
+	iAnger = GC.getRELIGION_PERCENT_ANGER();
 
 	iAnger *= iCount;
 	iAnger /= GC.getGameINLINE().getNumCities();
@@ -4969,7 +4969,7 @@ int CvCity::getHurryPercentAnger(int iExtra) const
 		return 0;
 	}
 
-	return ((((((getHurryAngerTimer() - 1) / flatHurryAngerLength()) + 1) * GC.getDefineINT("HURRY_POP_ANGER") * GC.getPERCENT_ANGER_DIVISOR()) / std::max(1, getPopulation() + iExtra)) + 1);
+	return ((((((getHurryAngerTimer() - 1) / flatHurryAngerLength()) + 1) * GC.getHURRY_POP_ANGER() * GC.getPERCENT_ANGER_DIVISOR()) / std::max(1, getPopulation() + iExtra)) + 1);
 }
 
 
@@ -6763,7 +6763,7 @@ void CvCity::updateColonialStatus()
 	
 	if (pCapital && pCapital->area() != pArea)
 	{
-		if (pArea->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+		if (pArea->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 		{
 			m_bColony = true;
 		}
@@ -9929,7 +9929,7 @@ int CvCity::getAdditionalBaseYieldRateByBuilding(YieldTypes eIndex, BuildingType
 						iTradeModifier += kBuilding.getForeignTradeRouteModifier();
 					}
 					// Civ4 Reimagined
-					if (area() != pCity->area() && pCity->area()->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+					if (area() != pCity->area() && pCity->area()->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 					{
 						iTradeModifier += kBuilding.getOverseaTradeRouteModifier();
 					}
@@ -10445,7 +10445,7 @@ int CvCity::totalTradeModifier(CvCity* pOtherCity) const
 		// Civ4 Reimagined
 		if (GET_PLAYER(pOtherCity->getOwnerINLINE()).isColony(getOwnerINLINE()))
 		{
-			iModifier += GC.getDefineINT("COLONY_TRADE_MODIFIER");
+			iModifier += GC.getCOLONY_TRADE_MODIFIER();
 		}
 		
 		// Civ4 Reimagined: Unique Power
@@ -10471,20 +10471,20 @@ int CvCity::totalTradeModifier(CvCity* pOtherCity) const
 		// Civ4 Reimagined
 		if (isConnectedToCapital() && !GET_PLAYER(pOtherCity->getOwnerINLINE()).isNoCapital())
 		{
-			iModifier += GC.getDefineINT("CONNECTION_TO_CAPITAL_TRADE_MODIFIER");
+			iModifier += GC.getCONNECTION_TO_CAPITAL_TRADE_MODIFIER();
 		}
 
 		// Civ4 Reimagined
 		if (isCapital() && !GET_PLAYER(getOwnerINLINE()).isNoCapital())
 		{
-			iModifier += GC.getDefineINT("CAPITAL_TRADE_MODIFIER");
+			iModifier += GC.getCAPITAL_TRADE_MODIFIER();
 			bTradeThroughCapital = true;
 		}
 		
 		// Civ4 Reimagined
 		if (pOtherCity->isCapital() && !GET_PLAYER(pOtherCity->getOwnerINLINE()).isNoCapital())
 		{
-			iModifier += GC.getDefineINT("CAPITAL_TRADE_MODIFIER");
+			iModifier += GC.getCAPITAL_TRADE_MODIFIER();
 			if (pOtherCity->getOwnerINLINE() == getOwnerINLINE())
 			{
 				bTradeThroughCapital = true;
@@ -10503,9 +10503,9 @@ int CvCity::totalTradeModifier(CvCity* pOtherCity) const
 		}
 		
 		// Civ4 Reimagined: Number Tiles constraint
-		if (area() != pOtherCity->area() && pOtherCity->area()->getNumTiles() >= GC.getDefineINT("MINIMUM_NUM_TILES_FOR_CONTINENT"))
+		if (area() != pOtherCity->area() && pOtherCity->area()->getNumTiles() >= GC.getMINIMUM_NUM_TILES_FOR_CONTINENT())
 		{
-			iModifier += GC.getDefineINT("OVERSEAS_TRADE_MODIFIER");
+			iModifier += GC.getOVERSEAS_TRADE_MODIFIER();
 			iModifier += getOverseaTradeRouteModifier();
 			iModifier += GET_PLAYER(getOwnerINLINE()).getOverseaTradeRouteModifier();
 
@@ -10696,11 +10696,12 @@ int CvCity::getExtraSpecialistThresholdYield(YieldTypes eIndex, int iExtraTiles,
 		return 0;
 	}
 
+	const int iCitizen = GC.getInfoTypeForString("SPECIALIST_CITIZEN");
 	int iSpecialistCount = 0;
 
 	for (int iI = 0; iI < GC.getNumSpecialistInfos(); iI++)
 	{
-		const int iMaxSpecialistCount = (SpecialistTypes)iI != GC.getInfoTypeForString("SPECIALIST_CITIZEN") ? getMaxSpecialistCount((SpecialistTypes)iI) : getSpecialistCount((SpecialistTypes)iI);
+		const int iMaxSpecialistCount = iI != iCitizen ? getMaxSpecialistCount((SpecialistTypes)iI) : getSpecialistCount((SpecialistTypes)iI);
 		iSpecialistCount += std::min(getSpecialistCount((SpecialistTypes)iI), iMaxSpecialistCount);
 		iSpecialistCount += getFreeSpecialistCount((SpecialistTypes)iI);
 	}
@@ -12021,7 +12022,7 @@ bool CvCity::canCultureFlip(PlayerTypes eToPlayer) const
 
 	return !GC.getGameINLINE().isOption(GAMEOPTION_NO_CITY_FLIPPING) &&
 		(GC.getGameINLINE().isOption(GAMEOPTION_FLIPPING_AFTER_CONQUEST) || getPreviousOwner() == NO_PLAYER || GET_PLAYER(getPreviousOwner()).getTeam() != GET_PLAYER(eToPlayer).getTeam()) &&
-		getNumRevolts(eToPlayer) >= GC.getDefineINT("NUM_WARNING_REVOLTS") &&
+		getNumRevolts(eToPlayer) >= GC.getNUM_WARNING_REVOLTS() &&
 		!GET_PLAYER(getOwnerINLINE()).isNoCultureFlip() &&
 		!GET_TEAM(getTeam()).isAtWar(GET_PLAYER(eToPlayer).getTeam()); // Civ4 Reimagined
 }
@@ -14444,7 +14445,7 @@ void CvCity::setHasCorporation(CorporationTypes eIndex, bool bNewValue, bool bAn
 CvCity* CvCity::getTradeCity(int iIndex) const
 {
 	FAssert(iIndex >= 0);
-	FAssert(iIndex < GC.getDefineINT("MAX_TRADE_ROUTES"));
+	FAssert(iIndex < GC.getMAX_TRADE_ROUTES());
 	return getCity(m_paTradeCities[iIndex]);
 }
 
@@ -14461,7 +14462,7 @@ int CvCity::getTradeRoutes() const
 	}
 	iTradeRoutes += getExtraTradeRoutes();
 
-	return std::min(iTradeRoutes, GC.getDefineINT("MAX_TRADE_ROUTES"));
+	return std::min(iTradeRoutes, GC.getMAX_TRADE_ROUTES());
 }
 
 
@@ -14470,7 +14471,7 @@ void CvCity::clearTradeRoutes()
 	CvCity* pLoopCity;
 	int iI;
 
-	for (iI = 0; iI < GC.getDefineINT("MAX_TRADE_ROUTES"); iI++)
+	for (iI = 0; iI < GC.getMAX_TRADE_ROUTES(); iI++)
 	{
 		pLoopCity = getTradeCity(iI);
 
@@ -14495,9 +14496,9 @@ void CvCity::updateTradeRoutes()
 	int iLoop;
 	int iI, iJ, iK;
 
-	paiBestValue = new int[GC.getDefineINT("MAX_TRADE_ROUTES")];
+	paiBestValue = new int[GC.getMAX_TRADE_ROUTES()];
 
-	for (iI = 0; iI < GC.getDefineINT("MAX_TRADE_ROUTES"); iI++)
+	for (iI = 0; iI < GC.getMAX_TRADE_ROUTES(); iI++)
 	{
 		paiBestValue[iI] = 0;
 	}
@@ -14508,7 +14509,7 @@ void CvCity::updateTradeRoutes()
 	{
 		iTradeRoutes = getTradeRoutes();
 
-		FAssert(iTradeRoutes <= GC.getDefineINT("MAX_TRADE_ROUTES"));
+		FAssert(iTradeRoutes <= GC.getMAX_TRADE_ROUTES());
 
 		for (iI = 0; iI < MAX_PLAYERS; iI++)
 		{
@@ -14589,7 +14590,7 @@ void CvCity::updateTradeRoutes()
 
 	iTradeProfit = 0;
 
-	for (iI = 0; iI < GC.getDefineINT("MAX_TRADE_ROUTES"); iI++)
+	for (iI = 0; iI < GC.getMAX_TRADE_ROUTES(); iI++)
 	{
 		pLoopCity = getTradeCity(iI);
 
@@ -15601,7 +15602,7 @@ void CvCity::doCulture()
 		// so that we avoid excessive calls to change culture and reduce rounding errors
 		int iTradeCultureTimes100[MAX_PLAYERS] = {};
 
-		for (iI = 0; iI < GC.getDefineINT("MAX_TRADE_ROUTES"); iI++)
+		for (iI = 0; iI < GC.getMAX_TRADE_ROUTES(); iI++)
 		{
 			pLoopCity = getTradeCity(iI);
 
@@ -16595,7 +16596,7 @@ void CvCity::read(FDataStreamBase* pStream)
 	pStream->Read(GC.getNumCorporationInfos(), m_pabHasCorporation);
 	pStream->Read(GC.getNumUnitInfos(), m_pabIsUnitHurried); // Leoreth
 
-	for (iI=0;iI<GC.getDefineINT("MAX_TRADE_ROUTES");iI++)
+	for (iI=0;iI<GC.getMAX_TRADE_ROUTES();iI++)
 	{
 		pStream->Read((int*)&m_paTradeCities[iI].eOwner);
 		pStream->Read(&m_paTradeCities[iI].iID);
@@ -16864,7 +16865,7 @@ void CvCity::write(FDataStreamBase* pStream)
 	pStream->Write(GC.getNumCorporationInfos(), m_pabHasCorporation);
 	pStream->Write(GC.getNumUnitInfos(), m_pabIsUnitHurried); // Leoreth
 
-	for (iI=0;iI<GC.getDefineINT("MAX_TRADE_ROUTES");iI++)
+	for (iI=0;iI<GC.getMAX_TRADE_ROUTES();iI++)
 	{
 		pStream->Write(m_paTradeCities[iI].eOwner);
 		pStream->Write(m_paTradeCities[iI].iID);
