@@ -6662,7 +6662,12 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 	//Civ4 Reimagined goodies start
 	if (pUnit != NULL && GC.getGoodyInfo(eGoody).isUpgrade())
 	{
-		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SPEARMAN");
+		// Greece, the Maya and the Zulu have their own spearmen.
+		eUnit = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(GC.getInfoTypeForString("UNITCLASS_SPEARMAN"));
+		if (eUnit == NO_UNIT)
+		{
+			eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SPEARMAN");
+		}
 		
 		CvUnit* pUpgradeUnit;
 		
