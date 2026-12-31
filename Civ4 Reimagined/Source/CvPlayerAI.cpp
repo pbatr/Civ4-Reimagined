@@ -9705,12 +9705,17 @@ PlayerVoteTypes CvPlayerAI::AI_diploVote(const VoteSelectionSubData& kVoteData, 
 					{
 						return PLAYER_VOTE_YES;
 					}
+					else if( kOurTeam.isVassal(eEmbargoTeam) )
+					{
+						bValid = false; // Civ4 Reimagined
+					}
 					else if( canStopTradingWithTeam(eEmbargoTeam) )
 					{
-						bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, kVoteData.ePlayer));
-						if (bValid)
+						// Civ4 Reimagined: The secretary asks for the embargo, not the target. Those who dislike the target are for it.
+						bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= std::min((int)ATTITUDE_CAUTIOUS, GC.getLeaderHeadInfo(getPersonalityType()).getStopTradingThemRefuseAttitudeThreshold()));
+						if (bValid && !bPropose && eSecretaryGeneral != NO_TEAM && eSecretaryGeneral != eEmbargoTeam)
 						{
-							bValid = (kOurTeam.AI_getAttitude(eEmbargoTeam) <= ATTITUDE_CAUTIOUS);
+							bValid = (NO_DENIAL == AI_stopTradingTrade(eEmbargoTeam, GET_TEAM(eSecretaryGeneral).getLeaderID()));
 						}
 					}
 					else
