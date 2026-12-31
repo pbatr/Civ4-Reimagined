@@ -440,3 +440,29 @@ TEST(texts_dont_depend_on_the_numbers_of_teams)
 	compareTexts("ERA_RENAISSANCE", 10, 7, 1);
 	compareTexts("ERA_MODERN", 6, 8, 2);
 }
+
+// The list of missions stays open while others play. Meanwhile, the tile of the spy can lose its owner.
+TEST(a_spy_has_no_costs_where_nobody_lives)
+{
+	startGame("ERA_RENAISSANCE", 9);
+	playTurns(3);
+	const CvCity* city = GET_PLAYER((PlayerTypes)1).getCapitalCity();
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	CvPlot* plot = plotDirection(city->getX(), city->getY(), DIRECTION_NORTH);
+	CvUnit* spy = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_SPY"), plot->getX(), plot->getY());
+	TestEngine::userInterface().unit = spy;
+	for (int owned = 1; owned >= 0; owned--)
+	{
+		plot->setOwner(owned ? (PlayerTypes)1 : NO_PLAYER, false, false);
+		for (int i = 0; i < GC.getNumEspionageMissionInfos(); i++)
+		{
+			CvWidgetDataStruct data = {i, -1, false, WIDGET_HELP_ESPIONAGE_COST};
+			if (GC.getEspionageMissionInfo((EspionageMissionTypes)i).isTwoPhases() || GC.getEspionageMissionInfo((EspionageMissionTypes)i).isPassive())
+				continue;
+			CvWStringBuffer text;
+			CvDLLWidgetData::getInstance().parseHelp(text, data);
+			CHECK_EQUAL(owned == 0, text.isEmpty());
+		}
+	}
+	TestEngine::userInterface().unit = NULL;
+}

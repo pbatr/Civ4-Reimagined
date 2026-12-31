@@ -5240,7 +5240,7 @@ void CvDLLWidgetData::parseEspionageCostHelp(CvWidgetDataStruct &widgetDataStruc
 	if (NULL != pUnit)
 	{
 		CvPlot* pPlot = pUnit->plot();
-		if (NULL != pPlot)
+		if (NULL != pPlot && pPlot->isOwned()) // Civ4 Reimagined: The plot can lose its owner while the missions are shown.
 		{
 			GAMETEXT.setEspionageCostHelp(szBuffer, (EspionageMissionTypes)widgetDataStruct.m_iData1, pPlot->getOwnerINLINE(), pPlot, widgetDataStruct.m_iData2, pUnit);
 		}
