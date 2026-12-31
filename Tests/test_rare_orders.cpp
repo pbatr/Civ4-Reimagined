@@ -1,4 +1,5 @@
 #include "engine/WholeGame.h"
+#include "CvCityAI.h"
 
 // Orders that units hardly ever get in whole games
 
@@ -198,4 +199,89 @@ TEST(liberated_cities_go_to_a_neighbour)
 		}
 	}
 	CHECK(checked > 0);
+}
+
+struct Airlifts : CvUnitAI
+{
+	static bool guard(CvUnit* unit) { return (static_cast<CvUnitAI*>(unit)->*&Airlifts::AI_guardCityAirlift)(); }
+	static bool attack(CvUnit* unit) { return (static_cast<CvUnitAI*>(unit)->*&Airlifts::AI_offensiveAirlift)(); }
+	static bool improve(CvUnit* unit) { return (static_cast<CvUnitAI*>(unit)->*&Airlifts::AI_nextCityToImproveAirlift)(); }
+};
+
+// Without an airport, the AI has to go on foot. With one, it sends help to where it's needed.
+TEST(the_ai_uses_airports)
+{
+	start("ERA_MODERN", 6, ISLANDS);
+	CvCity* home = player(1).getCapitalCity();
+	CvCity* colony = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !colony; i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->area() != home->area() && plot->getNumUnits() == 0 && !plot->isOwned() && player(1).canFound(plot->getX(), plot->getY()))
+		{
+			player(1).found(plot->getX(), plot->getY());
+			colony = plot->getPlotCity();
+		}
+	}
+	CHECK(colony != NULL);
+	home->setNumRealBuilding(type<BuildingTypes>("BUILDING_AIRPORT"), 0);
+	const auto unit = [&](const char* name, UnitAITypes role) { return player(1).initUnit(type<UnitTypes>(name), home->getX(), home->getY(), role); };
+
+	player(1).setTurnActive(true, false); // Orders wait for the turn of the player.
+
+	// Only the colony is without any guard.
+	for (int i = 0; i < 6; i++)
+		unit("UNIT_INFANTRY", UNITAI_CITY_DEFENSE);
+	int loop;
+	for (CvCity* city = player(1).firstCity(&loop); city; city = player(1).nextCity(&loop))
+		if (city != colony && city != home)
+			for (int i = 0; i < 4; i++)
+				player(1).initUnit(type<UnitTypes>("UNIT_INFANTRY"), city->getX(), city->getY(), UNITAI_CITY_DEFENSE);
+	CvUnit* guard = unit("UNIT_INFANTRY", UNITAI_CITY_DEFENSE);
+	CHECK(!Airlifts::guard(guard));
+	home->setNumRealBuilding(type<BuildingTypes>("BUILDING_AIRPORT"), 1);
+	CHECK(Airlifts::guard(guard));
+	CHECK(guard->plot() == colony->plot());
+
+	home->setCurrAirlift(0);
+	colony->setAirliftTargeted(false);
+	for (CvCity* city = player(1).firstCity(&loop); city; city = player(1).nextCity(&loop))
+		static_cast<CvCityAI*>(city)->AI_updateBestBuild();
+	CvUnit* worker = unit("UNIT_WORKER", UNITAI_WORKER);
+	CHECK(colony->AI_totalBestBuildValue(colony->area()) > 0);
+	CHECK(Airlifts::improve(worker));
+	CHECK(worker->plot() != home->plot());
+	CHECK(worker->plot()->getPlotCity() != NULL);
+
+	// Attackers only fly to where there's a city to conquer and a war on land.
+	home->setCurrAirlift(0);
+	for (CvCity* city = player(1).firstCity(&loop); city; city = player(1).nextCity(&loop))
+		city->setAirliftTargeted(false);
+	CvUnit* attacker = unit("UNIT_INFANTRY", UNITAI_ATTACK);
+	home->area()->setTargetCity((PlayerTypes)1, NULL);
+	colony->area()->setTargetCity((PlayerTypes)1, NULL);
+	CHECK(!Airlifts::attack(attacker));
+	CvCity* enemy = NULL;
+	for (int i = 0; i < GC.getMap().numPlots() && !enemy; i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->area() == colony->area() && plot->getNumUnits() == 0 && player(2).canFound(plot->getX(), plot->getY()))
+		{
+			player(2).found(plot->getX(), plot->getY());
+			enemy = plot->getPlotCity();
+		}
+	}
+	CHECK_USUAL(enemy != NULL);
+	if (!enemy)
+	{
+		player(1).setTurnActive(false, false);
+		return;
+	}
+	team(1).declareWar((TeamTypes)2, true, WARPLAN_TOTAL);
+	colony->area()->setAreaAIType((TeamTypes)1, AREAAI_OFFENSIVE);
+	colony->area()->setTargetCity((PlayerTypes)1, enemy);
+	CHECK(Airlifts::attack(attacker));
+	CHECK(attacker->plot() == colony->plot());
+	player(1).setTurnActive(false, false);
+	checkTotals("airlifts of the AI");
 }
