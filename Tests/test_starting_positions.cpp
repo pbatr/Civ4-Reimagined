@@ -138,3 +138,21 @@ TEST(the_ai_plays_in_teams)
 	checkTotals("at the end");
 	showExplanations();
 }
+
+// In multiplayer games, first the humans and then the computers get their places.
+TEST(everybody_gets_a_place_in_a_multiplayer_game)
+{
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		const int players = 8;
+		start(players, 44, seed % 2 ? ONE_CONTINENT : ISLANDS, seed);
+		for (const int human : {3, 7}) // in addition to the first player
+			GC.getInitCore().setSlotStatus((PlayerTypes)human, SS_TAKEN);
+		GC.getInitCore().setType(GAME_MP_NEW);
+		CHECK(GC.getGame().isGameMultiPlayer());
+		CHECK(player(7).isHuman() && !player(1).isHuman());
+		Access::assign(GC.getGame());
+		checkPositions(players, "multiplayer game " + std::to_string(seed));
+		GC.getInitCore().setType(GAME_SP_NEW);
+	}
+}
