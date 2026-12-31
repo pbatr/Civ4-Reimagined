@@ -8265,11 +8265,12 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 {
 	PROFILE_FUNC();
 
-	if (!(pPlot->canBuild(eBuild, getID(), bTestVisible)))
+	if (eBuild == NO_BUILD)
 	{
 		return false;
 	}
 
+	// Civ4 Reimagined: Check the techs before the plot, because that's much faster
 	if (GC.getBuildInfo(eBuild).getTechPrereq() != NO_TECH)
 	{
 		if (!(GET_TEAM(getTeam()).isHasTech((TechTypes)GC.getBuildInfo(eBuild).getTechPrereq())))
@@ -8289,7 +8290,12 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 			return false;
 		}
 	}
-		
+
+	if (!(pPlot->canBuild(eBuild, getID(), bTestVisible)))
+	{
+		return false;
+	}
+
 	if (!bTestVisible)
 	{
 		if (pPlot->getFeatureType() != NO_FEATURE)
