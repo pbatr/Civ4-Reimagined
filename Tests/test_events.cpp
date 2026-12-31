@@ -461,6 +461,12 @@ static EventTriggeredData* aboutPlayers(const char* trigger, CvPlayerAI& player,
 	data->m_ePlayer = player.getID();
 	data->m_iTurn = GC.getGame().getGameTurn();
 	data->m_eOtherPlayer = other;
+	// New data contains whatever was in the memory before.
+	data->m_iCityId = data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+	data->m_iPlotX = data->m_iPlotY = INVALID_PLOT_COORD;
+	data->m_eReligion = NO_RELIGION;
+	data->m_eCorporation = NO_CORPORATION;
+	data->m_eBuilding = NO_BUILDING;
 	return data;
 }
 
@@ -587,6 +593,7 @@ TEST(events_about_somebody_spread_the_religion_only_to_them)
 	const EventTypes event = type<EventTypes>("EVENT_RABBI_1");
 	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_RABBI", player, (PlayerTypes)2);
 	data->m_eReligion = religion;
+	data->m_iCityId = player.getCapitalCity()->getID();
 	CHECK(player.canDoEvent(event, *data));
 	player.applyEvent(event, data->getID());
 	CHECK_EQUAL(before, citiesWith(religion, 0, 0) + citiesWith(religion, 3, 3));
