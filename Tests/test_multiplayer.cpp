@@ -256,3 +256,31 @@ TEST(multiplayer_with_simultaneous_turns)
 	simultaneousTurns = false;
 	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, false);
 }
+
+// Whoever moves a unit at the very end of a turn can't move it again at once in the next turn, before the others can react.
+TEST(no_double_moves_in_simultaneous_turns)
+{
+	const int wait = GC.getDefineINT("MIN_TIMER_UNIT_DOUBLE_MOVES");
+	CHECK(wait > 0);
+	enum Case { NORMAL, NO_SIMULTANEOUS_TURNS, NOBODY_ELSE, EARLY_MOVE };
+	for (const Case what : {NORMAL, NO_SIMULTANEOUS_TURNS, NOBODY_ELSE, EARLY_MOVE})
+	{
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME", "CIVILIZATION_FRANCE"});
+		CvGame& game = GC.getGame();
+		if (what != NOBODY_ELSE)
+			GC.getInitCore().setSlotStatus((PlayerTypes)1, SS_TAKEN);
+		GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+		GC.getInitCore().setType(GAME_MP_NEW);
+		game.setMPOption(MPOPTION_SIMULTANEOUS_TURNS, what != NO_SIMULTANEOUS_TURNS);
+		CvUnit* unit = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 5);
+		game.setTurnSlice(100);
+		unit->setXY(6, 5);
+		CHECK_EQUAL(100, unit->getLastMoveTurn());
+		game.setTurnSlice(what == EARLY_MOVE ? 100 + wait : 110);
+		unit->getGroup()->doTurn();
+		CHECK_EQUAL(what == NORMAL ? wait - 10 : 0, unit->getGroup()->getMissionTimer());
+		CHECK_EQUAL(what == NORMAL, unit->getGroup()->isBusy());
+		game.setMPOption(MPOPTION_SIMULTANEOUS_TURNS, false);
+		GC.getInitCore().setType(GAME_SP_NEW);
+	}
+}
