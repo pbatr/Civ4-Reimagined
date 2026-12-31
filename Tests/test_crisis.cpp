@@ -682,9 +682,10 @@ TEST(inflation_crisis_raises_the_inflation_rate)
 	player(0).updateInflationRate();
 	const int before = player(0).getInflationRate();
 	CHECK(before > 0);
-	player(0).setIsInflationCrisis(true);
-	player(0).updateInflationRate();
+	player(0).setIsInflationCrisis(true); // changes the costs at once
 	CHECK_EQUAL(8 * before, player(0).getInflationRate());
+	player(0).setIsInflationCrisis(false); // Afterwards nobody pays for the crisis anymore.
+	CHECK_EQUAL(before, player(0).getInflationRate());
 }
 
 TEST(inflation_and_famine_make_resources_less_useful)

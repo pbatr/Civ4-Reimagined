@@ -31586,6 +31586,7 @@ void CvPlayer::setIsInflationCrisis(bool bNewValue)
 	m_bInflationCrisis = bNewValue;
 
 	updateYield();
+	updateInflationRate(); // The costs change at once, not a turn later
 
 			if (bNewValue)
 		{
