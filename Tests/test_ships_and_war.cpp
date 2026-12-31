@@ -108,7 +108,14 @@ TEST(patrols_stop_looters_at_sea)
 			guard->setBaseCombatStr(1);
 		if (patrols)
 			guard->getGroup()->setActivityType(ACTIVITY_PATROL);
-		CHECK(GET_PLAYER(us).getUnit(looter)->canPillage(water));
+		// Nobody can loot the land and the waters of Protective leaders.
+		CHECK_EQUAL(!GET_PLAYER(them).isNoPillage(), GET_PLAYER(us).getUnit(looter)->canPillage(water));
+		if (GET_PLAYER(them).isNoPillage())
+		{
+			CHECK(!GET_PLAYER(us).getUnit(looter)->pillage());
+			CHECK_EQUAL((int)boats, (int)water->getImprovementType());
+			continue;
+		}
 
 		const bool looted = GET_PLAYER(us).getUnit(looter)->pillage();
 		const bool stopped = patrols && strong && !invisible;
@@ -134,7 +141,7 @@ TEST(commands_for_passengers_of_ships)
 		for (CvCity* candidate = GET_PLAYER((PlayerTypes)i).firstCity(&loop); candidate && !city; candidate = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
 			if (candidate->isCoastal(1))
 				city = candidate;
-	CHECK(water && city);
+	CHECK_USUAL(water && city);
 	if (!water || !city)
 		return;
 

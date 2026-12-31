@@ -31,3 +31,6 @@ CvArtFileMgr.cpp: ART_INFO_DEFN(Terrain)
 
 # Harmless: rounding, which the code below corrects.
 CvSelectionGroup.cpp: FAssert(iCarry >= -iGroupSize && iCarry <= iGroupSize)
+
+# Harmless: soldiers wait aboard if the AI got them as a gift together with their ship.
+CvUnitAI.cpp: FAssertMsg(false, "AI_handleStranded: this unit is already cargo.")
