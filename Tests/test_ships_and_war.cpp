@@ -118,3 +118,80 @@ TEST(patrols_stop_looters_at_sea)
 		checkTotals("after the attempt");
 	}
 }
+
+// The buttons to load and unload units, and to give a ship away together with its passengers
+TEST(commands_for_passengers_of_ships)
+{
+	const PlayerTypes us = (PlayerTypes)1, them = (PlayerTypes)2;
+	startGame("ERA_MODERN", 6, ISLANDS);
+	playTurns(3);
+	CvPlayerAI& p = GET_PLAYER(us);
+	GET_TEAM(p.getTeam()).meet(GET_PLAYER(them).getTeam(), false);
+	CvPlot* water = ownWater(them, 1);
+	const CvCity* city = NULL;
+	int loop;
+	for (int i = 1; i < 4 && !city; i++)
+		for (CvCity* candidate = GET_PLAYER((PlayerTypes)i).firstCity(&loop); candidate && !city; candidate = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			if (candidate->isCoastal(1))
+				city = candidate;
+	CHECK(water && city);
+	if (!water || !city)
+		return;
+
+	const PlayerTypes owner = city->getOwner();
+	CvUnit* transport = create(owner, "UNIT_TRANSPORT", city->plot());
+	CvUnit* other = create(owner, "UNIT_TRANSPORT", city->plot());
+	CvUnit* first = create(owner, "UNIT_INFANTRY", city->plot());
+	CvUnit* second = create(owner, "UNIT_INFANTRY", city->plot());
+	for (CvUnit* unit : {first, second})
+	{
+		CHECK(unit->canDoCommand(COMMAND_LOAD_UNIT, owner, transport->getID()));
+		CHECK(!unit->canDoCommand(COMMAND_UNLOAD, -1, -1));
+		unit->doCommand(COMMAND_LOAD_UNIT, owner, transport->getID());
+		CHECK(unit->getTransportUnit() == transport);
+		CHECK(!unit->canDoCommand(COMMAND_LOAD_UNIT, owner, transport->getID()));
+		CHECK(unit->canDoCommand(COMMAND_LOAD_UNIT, owner, other->getID()));
+	}
+	CHECK_EQUAL(2, transport->getCargo());
+	first->doCommand(COMMAND_UNLOAD, -1, -1);
+	CHECK(!first->isCargo());
+	CHECK_EQUAL(1, transport->getCargo());
+	first->doCommand(COMMAND_LOAD, -1, -1);
+	CHECK(first->isCargo());
+	CHECK(transport->canDoCommand(COMMAND_UNLOAD_ALL, -1, -1) || other->canDoCommand(COMMAND_UNLOAD_ALL, -1, -1));
+	transport->doCommand(COMMAND_UNLOAD_ALL, -1, -1);
+	other->doCommand(COMMAND_UNLOAD_ALL, -1, -1);
+	CHECK(!first->isCargo() && !second->isCargo());
+	CHECK_EQUAL(0, transport->getCargo() + other->getCargo());
+	checkTotals("after unloading");
+
+	if (atWar(p.getTeam(), GET_PLAYER(them).getTeam()))
+		GET_TEAM(p.getTeam()).makePeace(GET_PLAYER(them).getTeam());
+	GET_TEAM(p.getTeam()).setOpenBorders(GET_PLAYER(them).getTeam(), true);
+	GET_TEAM(GET_PLAYER(them).getTeam()).setOpenBorders(p.getTeam(), true);
+	CvUnit* gift = create(us, "UNIT_TRANSPORT", water);
+	for (int i = 0; i < 2; i++)
+		create(us, "UNIT_INFANTRY", water)->setTransportUnit(gift);
+	CHECK_EQUAL(2, gift->getCargo());
+	const int ours = p.getNumUnits(), theirs = GET_PLAYER(them).getNumUnits();
+	const bool possible = gift->canDoCommand(COMMAND_GIFT, -1, -1);
+	CHECK(possible);
+	gift->doCommand(COMMAND_GIFT, -1, -1);
+	CvSelectionGroup* group;
+	for (group = p.firstSelectionGroup(&loop); group; group = p.nextSelectionGroup(&loop))
+		group->doDelayedDeath();
+	CHECK_EQUAL(ours - 3, p.getNumUnits());
+	CHECK_EQUAL(theirs + 3, GET_PLAYER(them).getNumUnits());
+	CHECK_EQUAL(3, water->getNumUnits());
+	int aboard = 0;
+	for (int i = 0; i < water->getNumUnits(); i++)
+	{
+		const CvUnit* unit = water->getUnitByIndex(i);
+		CHECK_EQUAL((int)them, (int)unit->getOwner());
+		if (unit->getDomainType() == DOMAIN_LAND)
+			aboard += unit->isCargo() && unit->getTransportUnit()->getOwner() == them;
+	}
+	CHECK_EQUAL(2, aboard);
+	checkTotals("after the gift");
+	playTurns(3);
+}
