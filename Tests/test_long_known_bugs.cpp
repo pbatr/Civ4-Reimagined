@@ -212,3 +212,25 @@ TEST(stranded_units_wait_at_the_sea_and_not_at_a_lake)
 	if (goal)
 		CHECK(goal->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()));
 }
+
+// Withdrawal can't be raised above 90% by promotions. An upgrade can lift a unit above that, and then it couldn't get any other promotion either.
+TEST(units_above_the_withdrawal_limit_still_get_other_promotions)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
+	player(1).found(3, 10);
+	CvUnit* knight = player(1).initUnit(type<UnitTypes>("UNIT_KNIGHT"), 3, 10);
+	for (const char* promotion : {"PROMOTION_FLANKING1", "PROMOTION_FLANKING2", "PROMOTION_LEADER", "PROMOTION_TACTICS"})
+		knight->setHasPromotion(type<PromotionTypes>(promotion), true);
+	CvUnit* cuirassier = player(1).initUnit(type<UnitTypes>("UNIT_CUIRASSIER"), 3, 10);
+	cuirassier->convert(knight); // what an upgrade does
+	CHECK_EQUAL(100, cuirassier->getUnitInfo().getWithdrawalProbability() + cuirassier->getExtraWithdrawal());
+	CHECK_EQUAL(90, GC.getDefineINT("MAX_WITHDRAWAL_PROBABILITY"));
+	CHECK(cuirassier->isPromotionValid(type<PromotionTypes>("PROMOTION_COMBAT1")));
+
+	// The limit still holds for promotions that raise it.
+	CvUnit* numidian = player(1).initUnit(type<UnitTypes>("UNIT_CARTHAGE_NUMIDIAN_CAVALRY"), 3, 10);
+	CHECK(numidian->isPromotionValid(type<PromotionTypes>("PROMOTION_TACTICS")));
+	numidian->setHasPromotion(type<PromotionTypes>("PROMOTION_FLANKING1"), true);
+	CHECK(!numidian->isPromotionValid(type<PromotionTypes>("PROMOTION_TACTICS")));
+	CHECK(numidian->isPromotionValid(type<PromotionTypes>("PROMOTION_FLANKING2")));
+}
