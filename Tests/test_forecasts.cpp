@@ -203,3 +203,32 @@ TEST(research_left_over_by_a_partner)
 	}
 	CHECK_EQUAL(needed, forecast);
 }
+
+// Financial leaders get more commerce from Currency on, no matter who in the team discovers it.
+TEST(a_partner_discovers_the_technology_of_a_trait)
+{
+	const TraitTypes financial = type<TraitTypes>("TRAIT_FINANCIAL");
+	const TechTypes tech = (TechTypes)GC.getTraitInfo(financial).getPrereqTech();
+	CHECK_EQUAL(type<TechTypes>("TECH_CURRENCY"), tech);
+	const char* civilization = NULL;
+	for (int i = 0; i < GC.getNumCivilizationInfos() && !civilization; i++)
+		for (int j = 0; j < GC.getNumLeaderHeadInfos(); j++)
+			if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable() && GC.getCivilizationInfo((CivilizationTypes)i).isLeaders(j))
+			{
+				if (GC.getLeaderHeadInfo((LeaderHeadTypes)j).hasTrait(financial))
+					civilization = GC.getCivilizationInfo((CivilizationTypes)i).getType();
+				break;
+			}
+	CHECK(civilization != NULL);
+	for (int discoverer = 0; discoverer < 2; discoverer++)
+	{
+		TestEngine::GameRules rules;
+		rules.playersPerTeam = 2;
+		TestEngine::newGame({"CIVILIZATION_INCA", civilization, "CIVILIZATION_ETHIOPIA", "CIVILIZATION_ZULU"}, "ERA_ANCIENT", 20, 1, rules);
+		CHECK(player(1).hasTrait(financial));
+		CHECK_EQUAL(0, player(1).getExtraYieldThreshold(YIELD_COMMERCE));
+		GET_TEAM((TeamTypes)0).setHasTech(tech, true, (PlayerTypes)discoverer, false, false);
+		CHECK_EQUAL(GC.getTraitInfo(financial).getExtraYieldThreshold(YIELD_COMMERCE), player(1).getExtraYieldThreshold(YIELD_COMMERCE));
+		CHECK_EQUAL(player(0).hasTrait(financial), player(0).getExtraYieldThreshold(YIELD_COMMERCE) > 0);
+	}
+}
