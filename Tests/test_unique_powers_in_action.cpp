@@ -340,7 +340,9 @@ TEST(aztecs_sacrifice_slaves_at_the_altar)
 	city->setNumRealBuilding(type<BuildingTypes>("BUILDING_AZTEC_SACRIFICIAL_ALTAR"), 1);
 	CHECK(slave->canSacrifice(slave->plot()));
 	const int culture = city->getCultureTimes100((PlayerTypes)0), expected = 100 * slave->getGreatWorkCulture(slave->plot());
+	city->setOccupationTimer(3);
 	CHECK(slave->sacrifice());
+	CHECK(!city->isOccupation());
 	CHECK_EQUAL(culture + expected, city->getCultureTimes100((PlayerTypes)0));
 	CHECK_EQUAL(50, player(0).getGold());
 	CHECK(city->getHappinessTimer() > 0);

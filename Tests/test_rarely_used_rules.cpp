@@ -11,6 +11,7 @@ static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
 struct Access : CvUnit
 {
 	static bool strike(CvUnit& unit, CvPlot& target) { return (unit.*&Access::airStrike)(&target); }
+	static void fight(CvUnit& unit, CvUnit& interceptor, CvPlot& plot, CvAirMissionDefinition& battle) { (unit.*&Access::resolveAirCombat)(&interceptor, &plot, battle); }
 };
 
 static void startModernWar(int seed)
@@ -445,4 +446,50 @@ TEST(gifts_of_useful_soldiers_improve_relations)
 	team(2).AI_updateAreaStragies(false);
 	CHECK(team(2).AI_getWarSuccessRating() < 0);
 	CHECK(thanks("UNIT_MUSKETMAN") > 2 * musketman);
+}
+
+// The winner learns from a fight. Without a winner, it depends on a setting.
+TEST(pilots_get_experience_from_interceptions)
+{
+	startModernWar(3);
+	CvPlot* theirs = player(1).getCapitalCity()->plot();
+	const UnitTypes fighter = type<UnitTypes>("UNIT_JET_FIGHTER");
+	const TechTypes flight = type<TechTypes>("TECH_ADVANCED_FLIGHT");
+	int won = 0, lost = 0;
+	for (int i = 0; i < 150; i++)
+	{
+		CvUnit* defender = player(1).initUnit(fighter, theirs->getX(), theirs->getY());
+		CvUnit* attacker = player(0).initUnit(fighter, theirs->getX() + 3, theirs->getY());
+		attacker->setDamage(i % 3 * 30);
+		defender->setDamage(i % 5 * 20);
+		attacker->setExperience(0);
+		defender->setExperience(0);
+		for (int j = 0; j < 2; j++)
+			GET_TEAM((TeamTypes)j).setTechBoosted(flight, (PlayerTypes)j, false);
+		const int ours = attacker->getDamage(), other = defender->getDamage();
+		CvAirMissionDefinition battle;
+		Access::fight(*attacker, *defender, *theirs, battle);
+		const bool boosted[] = {GET_TEAM((TeamTypes)0).isTechBoosted(flight), GET_TEAM((TeamTypes)1).isTechBoosted(flight)};
+		CHECK_EQUAL(defender->isDead(), boosted[0]);
+		CHECK_EQUAL(attacker->isDead(), boosted[1]);
+		if (defender->isDead())
+		{
+			CHECK(attacker->getExperience() > 0);
+			won++;
+		}
+		else if (attacker->isDead())
+		{
+			CHECK(defender->getExperience() > 0);
+			lost++;
+		}
+		else
+		{
+			const int lesson = GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL");
+			CHECK_EQUAL(attacker->getDamage() > ours ? lesson : 0, defender->getExperience());
+			CHECK_EQUAL(attacker->getDamage() == ours && defender->getDamage() > other ? lesson : 0, attacker->getExperience());
+		}
+		attacker->kill(false);
+		defender->kill(false);
+	}
+	CHECK(won > 5 && lost > 5);
 }
