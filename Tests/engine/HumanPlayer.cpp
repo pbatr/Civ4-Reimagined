@@ -129,6 +129,7 @@ int HumanPlayer::answerPopup(int answer)
 	int notUsed;
 	CvPopup* popup = (CvPopup*)&notUsed; // the DLL only passes it on
 	user().buttons.clear();
+	user().buttonTexts.clear();
 	if (!CvDLLButtonPopup::getInstance().launchButtonPopup(popup, *info))
 		return 0;
 	done["popup " + std::to_string(info->getButtonPopupType())]++;
