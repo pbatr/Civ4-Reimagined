@@ -12701,6 +12701,7 @@ void CvPlayer::changeNoCorporationsCount(int iChange)
 		FAssert(getNoCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -12725,6 +12726,7 @@ void CvPlayer::changeNoForeignCorporationsCount(int iChange)
 		FAssert(getNoForeignCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 

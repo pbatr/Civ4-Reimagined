@@ -122,3 +122,28 @@ TEST(corporations_drive_out_their_rivals)
 	CHECK(pairs > 0);
 	CHECK(takeovers > pairs / 2);
 }
+
+// Central Planning closes the branches of foreign corporations. Their headquarters abroad notices that at once.
+TEST(headquarters_lose_the_income_from_forbidden_branches)
+{
+	TestEngine::newGame({"CIVILIZATION_ETHIOPIA", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(5, 5);
+	player(1).found(14, 5);
+	CvCity* home = player(0).getCapitalCity();
+	const CorporationTypes corporation = (CorporationTypes)0;
+	const BuildingTypes building = type<BuildingTypes>("BUILDING_CORPORATION_1");
+	CHECK_EQUAL((int)corporation, GC.getBuildingInfo(building).getGlobalCorporationCommerce());
+	GC.getGame().setHeadquarters(corporation, home, false);
+	home->setNumRealBuilding(building, 1);
+	const int without = home->getBuildingCommerce(COMMERCE_GOLD);
+	player(1).getCapitalCity()->setHasCorporation(corporation, true, false);
+	const int with = home->getBuildingCommerce(COMMERCE_GOLD);
+	CHECK(with > without);
+	const CivicTypes civic = type<CivicTypes>("CIVIC_CENTRAL_PLANNING");
+	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(civic).getCivicOptionType();
+	const CivicTypes old = player(1).getCivics(option);
+	player(1).setCivics(option, civic);
+	CHECK_EQUAL(without, home->getBuildingCommerce(COMMERCE_GOLD));
+	player(1).setCivics(option, old);
+	CHECK_EQUAL(with, home->getBuildingCommerce(COMMERCE_GOLD));
+}
