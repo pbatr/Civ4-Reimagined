@@ -332,3 +332,58 @@ TEST(contacts_with_ai_in_the_same_team)
 	checkTotals("contacts in a team");
 	CHECK_USUAL(count(human.done, "GIVE_HELP") > 0);
 }
+
+// Between AI players, a city whose land mostly belongs to a friend can change hands, without anything in return.
+TEST(ai_gives_a_city_to_another_ai)
+{
+	int gifts = 0;
+	for (int seed = 1; seed <= 3; seed++)
+	{
+		startGame("ERA_RENAISSANCE", seed);
+		playTurns(4);
+		connectEverybody();
+		CvPlayerAI& giver = player(1);
+		CvPlayerAI& receiver = player(2);
+		const CvPlot* home = receiver.getCapitalCity()->plot();
+		CvPlot* plot = NULL;
+		for (int i = 0; i < GC.getMap().numPlots() && !plot; i++)
+		{
+			CvPlot* near = GC.getMap().plotByIndex(i);
+			const int distance = plotDistance(near->getX(), near->getY(), home->getX(), home->getY());
+			if (distance >= 3 && distance <= 5 && near->area() == home->area() && giver.canFound(near->getX(), near->getY()))
+				plot = near;
+		}
+		if (!plot)
+			continue;
+		giver.found(plot->getX(), plot->getY());
+		CHECK(plot->isCity());
+		giver.AI_setAttitudeExtra(receiver.getID(), 20);
+		giver.AI_updateAttitudeCache();
+		CvCity* city = plot->getPlotCity();
+		city->setCulture(receiver.getID(), 5000, true, true);
+		for (int i = 0; i < NUM_CITY_PLOTS; i++) // The land around belongs to the friend.
+			if (CvPlot* around = plotCity(plot->getX(), plot->getY(), i))
+			{
+				around->setCulture(receiver.getID(), 100000, true, true);
+				if (i != CITY_HOME_PLOT)
+					around->setOwner(receiver.getID(), true, true);
+			}
+		if (city->getLiberationPlayer(false) != receiver.getID())
+			continue;
+		city->setGameTurnAcquired(GC.getGame().getGameTurn() - 4); // They think about it every 20 turns.
+		const int deals = GC.getGame().getNumDeals();
+		Access::talk(giver);
+		CHECK(plot->isCity());
+		CHECK_EQUAL(receiver.getID(), plot->getOwner());
+		CHECK_EQUAL(receiver.getID(), plot->getPlotCity()->getOwner());
+		CHECK(GC.getGame().getNumDeals() >= deals);
+		int loop;
+		for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+			CHECK(deal->getLengthFirstTrades() + deal->getLengthSecondTrades() > 0);
+		checkTotals("after the gift");
+		playTurns(3);
+		checkTotals("later");
+		gifts++;
+	}
+	CHECK_USUAL(gifts > 0);
+}
