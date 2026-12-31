@@ -251,6 +251,78 @@ void checkEqual(const SavedGame& expected, const SavedGame& actual, const std::s
 		failTest(__FILE__, __LINE__, when + ", " + difference);
 }
 
+// Players remember the sum of what their buildings, technologies, civics and traits give. It has to stay right, whatever comes and goes.
+struct Sources
+{
+	int (CvBuildingInfo::*building)() const;
+	int (CvTechInfo::*tech)() const;
+	int (CvCivicInfo::*civic)() const;
+	int (CvTraitInfo::*trait)() const;
+};
+
+static int sumOf(const CvPlayer& p, const std::vector<int>& buildings, const Sources& sources)
+{
+	int sum = 0;
+	if (sources.building)
+		for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+			sum += buildings[j] ? buildings[j] * (GC.getBuildingInfo((BuildingTypes)j).*sources.building)() : 0;
+	if (sources.tech)
+		for (int j = 0; j < GC.getNumTechInfos(); j++)
+			sum += GET_TEAM(p.getTeam()).isHasTech((TechTypes)j) ? (GC.getTechInfo((TechTypes)j).*sources.tech)() : 0;
+	if (sources.civic)
+		for (int j = 0; j < GC.getNumCivicOptionInfos(); j++)
+			sum += p.getCivics((CivicOptionTypes)j) != NO_CIVIC ? (GC.getCivicInfo(p.getCivics((CivicOptionTypes)j)).*sources.civic)() : 0;
+	if (sources.trait)
+		for (int j = 0; j < GC.getNumTraitInfos(); j++)
+			sum += p.hasTrait((TraitTypes)j) ? (GC.getTraitInfo((TraitTypes)j).*sources.trait)() : 0;
+	return sum;
+}
+
+static void checkSums(const CvPlayer& p, const std::string& when)
+{
+	std::vector<int> buildings(GC.getNumBuildingInfos());
+	int loop;
+	for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		for (int j = 0; j < GC.getNumBuildingInfos(); j++)
+			buildings[j] += city->getNumActiveBuilding((BuildingTypes)j);
+	typedef CvBuildingInfo B;
+	typedef CvTechInfo T;
+	typedef CvCivicInfo C;
+	typedef CvTraitInfo R;
+	const int general = GC.getDefineINT("COMBAT_EXPERIENCE_IN_BORDERS_PERCENT");
+	// unique: what a unique power can add
+	const struct { const char* what; int stored; int start; Sources sources; int unique; } sums[] = {
+		{"trade routes", p.getTradeRoutes(), GC.getDefineINT("INITIAL_TRADE_ROUTES"), {&B::getGlobalTradeRoutes, &T::getTradeRoutes, &C::getTradeRoutes, NULL}, 0},
+		{"trade routes at the coast", p.getCoastalTradeRoutes(), 0, {&B::getCoastalTradeRoutes, NULL, NULL, NULL}, 0},
+		{"anarchy", p.getAnarchyModifier(), 0, {&B::getAnarchyModifier, NULL, NULL, NULL}, 100},
+		{"golden ages", p.getGoldenAgeModifier(), 0, {&B::getGoldenAgeModifier, NULL, NULL, NULL}, 100},
+		{"hurrying", p.getHurryModifier(), 0, {&B::getGlobalHurryModifier, NULL, NULL, NULL}, 0},
+		{"experience", p.getFreeExperience(), 0, {&B::getGlobalFreeExperience, NULL, &C::getFreeExperience, NULL}, 0},
+		{"experience with a state religion", p.getStateReligionFreeExperience(), 0, {&B::getStateReligionFreeExperience, NULL, &C::getStateReligionFreeExperience, NULL}, 0},
+		{"looting", p.getLootingModifier(), 0, {&B::getLootingModifier, NULL, NULL, NULL}, 0},
+		{"war weariness", p.getWarWearinessModifier(), 0, {&B::getGlobalWarWearinessModifier, NULL, &C::getWarWearinessModifier, NULL}, 0},
+		{"great people", p.getGreatPeopleRateModifier(), p.getUniquePowerGreatPeopleModifier(), {&B::getGlobalGreatPeopleRateModifier, NULL, &C::getGreatPeopleRateModifier, &R::getGreatPeopleRateModifier}, 0},
+		{"great generals", p.getGreatGeneralRateModifier(), 0, {&B::getGreatGeneralRateModifier, NULL, &C::getGreatGeneralRateModifier, &R::getGreatGeneralRateModifier}, 0},
+		{"great generals at home", p.getDomesticGreatGeneralRateModifier(), general, {&B::getDomesticGreatGeneralRateModifier, NULL, &C::getDomesticGreatGeneralRateModifier, &R::getDomesticGreatGeneralRateModifier}, 100},
+		{"workers", p.getWorkerSpeedModifier(), 0, {&B::getWorkerSpeedModifier, &T::getWorkerSpeedModifier, &C::getWorkerSpeedModifier, NULL}, 0},
+		{"chopping", p.getFeatureProductionModifier(), 0, {NULL, &T::getFeatureProductionModifier, NULL, NULL}, 0},
+		{"distance maintenance", p.getDistanceMaintenanceModifier(), 0, {NULL, NULL, &C::getDistanceMaintenanceModifier, &R::getDistanceMaintenanceModifier}, -25},
+		{"maintenance for the number of cities", p.getNumCitiesMaintenanceModifier(), 0, {NULL, NULL, &C::getNumCitiesMaintenanceModifier, NULL}, 0},
+		{"corporation maintenance", p.getCorporationMaintenanceModifier(), 0, {NULL, NULL, &C::getCorporationMaintenanceModifier, NULL}, -50},
+		{"colony maintenance", p.getColonyMaintenanceModifier(), 0, {NULL, NULL, &C::getColonyMaintenanceModifier, NULL}, 0},
+		{"defense of all cities", p.getCityDefenseModifier(), 0, {&B::getAllCityDefenseModifier, NULL, NULL, NULL}, 5},
+		{"military production", p.getMilitaryProductionModifier(), 0, {NULL, NULL, &C::getMilitaryProductionModifier, NULL}, 25},
+		{"upkeep", p.getUpkeepModifier(), 0, {NULL, NULL, NULL, &R::getUpkeepModifier}, -50},
+		{"experience for levels", p.getLevelExperienceModifier(), 0, {NULL, NULL, NULL, &R::getLevelExperienceModifier}, 0},
+	};
+	for (const auto& sum : sums)
+	{
+		const int real = sum.start + sumOf(p, buildings, sum.sources);
+		if (real != sum.stored && real + sum.unique != sum.stored)
+			failTest(__FILE__, __LINE__, when + ", player " + std::to_string(p.getID()) + ", bonus for " + sum.what + ": " + std::to_string(sum.stored) + " instead of " + std::to_string(real));
+	}
+}
+
 void checkTotals(const std::string& when)
 {
 	CvMap& map = GC.getMap();
@@ -260,6 +332,7 @@ void checkTotals(const std::string& when)
 		const CvTeam& team = GET_TEAM(p.getTeam());
 		if (!p.isEverAlive())
 			continue;
+		checkSums(p, when);
 		const auto check = [&](const std::string& what, int counted, int stored)
 		{
 			if (counted != stored)

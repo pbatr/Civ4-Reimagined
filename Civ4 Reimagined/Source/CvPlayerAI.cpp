@@ -15789,7 +15789,8 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		
 		// Civ4 Reimagined
 		CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)kCivic.getCivicOptionType());
-		if (eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
+		// While the AI compares civics, the trade routes of the current civic have already been removed.
+		if (!m_bComparingCivics && eCurrentCivic != NO_CIVIC && GC.getCivicInfo(eCurrentCivic).getTradeRoutes() > 0)
 			iTotalTradeRoutes -= GC.getCivicInfo(eCurrentCivic).getTradeRoutes() * iCities;
 
 		FAssert(iTotalTradeRoutes >= iCities);

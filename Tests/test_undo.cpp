@@ -183,7 +183,7 @@ TEST(undo_resolutions)
 
 TEST(undo_changes_of_the_land)
 {
-	if (getenv("WORLD"))
+	if (getenv("WORLD") || getenv("SEED"))
 		return; // Where a fort or road connects trade networks, they get new numbers.
 	startModernGame();
 	CvPlot* plot = NULL;
