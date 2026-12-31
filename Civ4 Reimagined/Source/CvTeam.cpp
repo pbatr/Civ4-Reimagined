@@ -5828,7 +5828,8 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 
 								for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
 								{
-									if (GET_PLAYER((PlayerTypes)iJ).isAlive())
+									// Civ4 Reimagined: Without a city, the religion would be lost. CvGame::doHolyCity gives it to somebody later.
+									if (GET_PLAYER((PlayerTypes)iJ).isAlive() && GET_PLAYER((PlayerTypes)iJ).getNumCities() > 0)
 									{
 										if (GET_PLAYER((PlayerTypes)iJ).getTeam() == getID())
 										{
