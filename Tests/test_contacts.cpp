@@ -387,3 +387,58 @@ TEST(ai_gives_a_city_to_another_ai)
 	}
 	CHECK_USUAL(gifts > 0);
 }
+
+// Between AI players, a technology can pay for joining a war.
+TEST(ai_hires_allies_with_technologies)
+{
+	int hired = 0, paid = 0;
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		startGame("ERA_RENAISSANCE", seed);
+		playTurns(3);
+		connectEverybody();
+		GC.getGame().setOption(GAMEOPTION_NO_TECH_TRADING, false);
+		CvPlayerAI &us = player(0), &ally = player(1), &enemy = player(2);
+		const TeamTypes ourTeam = us.getTeam(), theirTeam = ally.getTeam(), enemyTeam = enemy.getTeam();
+		for (int i = 0; i < MAX_CIV_TEAMS; i++)
+			if (team(theirTeam).isAtWar((TeamTypes)i) && team(i).isAlive())
+				team(theirTeam).makePeace((TeamTypes)i);
+		if (!team(ourTeam).isAtWar(enemyTeam))
+			team(ourTeam).declareWar(enemyTeam, true, WARPLAN_TOTAL);
+		if (team(theirTeam).isAtWar(enemyTeam) || team(theirTeam).isAtWar(ourTeam))
+			continue;
+		std::vector<TechTypes> missing;
+		for (int i = 0; i < GC.getNumTechInfos(); i++) // They only know what the enemy knows.
+			if (team(theirTeam).isHasTech((TechTypes)i) == false && player(1).canResearch((TechTypes)i) && !GC.getTechInfo((TechTypes)i).isRepeat() && missing.size() < 3)
+			{
+				team(ourTeam).setHasTech((TechTypes)i, true, us.getID(), false, false);
+				missing.push_back((TechTypes)i);
+			}
+		us.AI_setAttitudeExtra(ally.getID(), 30);
+		ally.AI_setAttitudeExtra(us.getID(), 30);
+		ally.AI_setAttitudeExtra(enemy.getID(), -30);
+		us.AI_updateAttitudeCache();
+		ally.AI_updateAttitudeCache();
+		for (int i = 0; i < 400 && !team(theirTeam).isAtWar(enemyTeam); i++)
+		{
+			int known = 0;
+			for (TechTypes tech : missing)
+				known += team(theirTeam).isHasTech(tech);
+			const int gold = us.getGold() + ally.getGold();
+			Access::talk(us);
+			CHECK_EQUAL(gold, us.getGold() + ally.getGold());
+			CHECK(us.getGold() >= 0 && ally.getGold() >= 0);
+			if (team(theirTeam).isAtWar(enemyTeam))
+			{
+				hired++;
+				for (TechTypes tech : missing)
+					known -= team(theirTeam).isHasTech(tech);
+				paid += known < 0;
+				CHECK(!team(theirTeam).isAtWar(ourTeam));
+			}
+		}
+		checkTotals("an ally was hired");
+	}
+	CHECK_USUAL(hired > 0);
+	CHECK_USUAL(paid > 0);
+}
