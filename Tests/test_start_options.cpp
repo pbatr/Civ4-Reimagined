@@ -155,3 +155,28 @@ TEST(colonies_get_random_personalities)
 	CHECK_USUAL(changed >= 3);
 	CHECK_USUAL(personalities.size() >= 3);
 }
+
+TEST(the_worker_limit_is_the_promised_one)
+{
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER");
+	const std::wstring help = gDLL->getText("TXT_KEY_GAMEOPTION_UNLIMITED_WORKERS_HELP").GetCString();
+	const size_t number = help.find_first_of(L"0123456789");
+	CHECK(number != std::wstring::npos);
+	const int limit = std::stoi(help.substr(number));
+	for (const bool unlimited : {false, true})
+	{
+		TestEngine::GameRules rules;
+		if (unlimited)
+			rules.options.push_back(GAMEOPTION_UNLIMITED_WORKERS);
+		startCrowdedGame("ERA_MEDIEVAL", 3, 3, ONE_CONTINENT, rules);
+		playTurns(1);
+		CvCity* city = player(0).getCapitalCity();
+		int workers = player(0).getUnitClassCount((UnitClassTypes)GC.getUnitInfo(worker).getUnitClassType());
+		while (city->canTrain(worker) && workers < 3 * limit)
+		{
+			player(0).initUnit(worker, city->getX(), city->getY());
+			workers++;
+		}
+		CHECK_EQUAL(unlimited ? 3 * limit : limit, workers);
+	}
+}
