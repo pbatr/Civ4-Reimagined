@@ -375,3 +375,43 @@ TEST(small_fights_also_get_the_bonuses_for_experience)
 	player.changeGreatGeneralRateModifier(25);
 	CHECK_EQUAL(200 + domain, average(1, false, true)); // Imperialistic
 }
+
+// The Olympiastadion: half of the points that other Fascists get for Great Generals
+TEST(fascists_share_the_experience_of_small_fights)
+{
+	startGame("ERA_MODERN", 6);
+	playTurns(2);
+	for (int i = 0; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		GET_TEAM(player.getTeam()).setHasTech((TechTypes)GC.getIdeologyInfo(IDEOLOGY_FASCISM).getTechPrereq(), true, (PlayerTypes)i, false, false);
+		player.changeIdeologyInfluence(i < 2 ? IDEOLOGY_FASCISM : IDEOLOGY_CONSERVATISM, 1000);
+		player.updateIdeology();
+		CHECK_EQUAL(i < 2, player.getIdeology() == IDEOLOGY_FASCISM);
+	}
+	CvPlayer& owner = GET_PLAYER((PlayerTypes)0);
+	owner.getCapitalCity()->setNumRealBuilding(type<BuildingTypes>("BUILDING_OLYMPIASTADION"), 1);
+	CHECK_EQUAL(0, GC.getGame().getIdeologyCombatExperienceOwner(IDEOLOGY_FASCISM));
+	const int fights = 2000;
+	for (int i = 1; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		const CvPlot* home = player.getCapitalCity()->plot();
+		CvUnit* unit = player.initUnit(type<UnitTypes>("UNIT_INFANTRY"), home->getX(), home->getY());
+		int own = 0, shared = 0;
+		for (int j = 0; j < fights; j++)
+		{
+			player.setCombatExperience(0);
+			owner.setCombatExperience(0);
+			unit->setExperience(0);
+			unit->changeExperience(1, -1, true, false, true);
+			own += player.getCombatExperience();
+			shared += owner.getCombatExperience();
+		}
+		CHECK(own >= fights);
+		if (i == 1)
+			CHECK(std::abs(100 * shared / own - 50) <= 6);
+		else
+			CHECK_EQUAL(0, shared); // another ideology
+	}
+}
