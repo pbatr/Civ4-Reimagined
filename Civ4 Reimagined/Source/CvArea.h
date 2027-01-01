@@ -117,7 +117,7 @@ public:
 
 	// Civ4 Reimagined
 	int getTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2) const;
-	void changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, int iChange);
+	void changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, int iChange, bool bUpdateCities = true);
 
 	int getNumTrainAIUnits(PlayerTypes eIndex1, UnitAITypes eIndex2) const;		// Exposed to Python
 	void changeNumTrainAIUnits(PlayerTypes eIndex1, UnitAITypes eIndex2, int iChange);

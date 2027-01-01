@@ -9742,7 +9742,7 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 				{
 					pArea->changeYieldRateModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 					// Civ4 Reimagined
-					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)), false); // see CvMap::recalculateAreas
 				}
 
 				// Civ4 Reimagined

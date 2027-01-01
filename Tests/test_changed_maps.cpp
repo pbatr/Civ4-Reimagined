@@ -73,3 +73,71 @@ TEST(saved_games_know_the_changed_map)
 	saveGame(second);
 	checkEqual(first, second, "a loaded game with a changed map");
 }
+
+// The Statue of Liberty increases the trade of its continent. While the map numbers its continents anew, the cities have none for a moment.
+TEST(land_can_change_with_the_statue_of_liberty)
+{
+	startGame("ERA_MODERN", 7);
+	playTurns(4);
+	CvMap& map = GC.getMap();
+	std::vector<CvCity*> separated;
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		player.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, 1000); // the statue needs it
+		player.updateIdeology();
+		CvCity* capital = player.getCapitalCity();
+		capital->setNumRealBuilding(type<BuildingTypes>("BUILDING_STATUE_OF_LIBERTY"), 1);
+		int loop;
+		for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			if (city != capital && city->area() == capital->area() && city->getTradeCity(0))
+			{
+				city->changeTradeRouteModifier(10000); // so that a few percent of it are not rounded to nothing
+				separated.push_back(city);
+				break;
+			}
+	}
+	CHECK_USUAL(separated.size() >= 2);
+
+	for (CvCity* city : separated)
+		CHECK(city->getTradeYield(YIELD_FOOD) > 0);
+
+	// The other city gets an island of its own.
+	for (CvCity* city : separated)
+		for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+			if (CvPlot* plot = plotDirection(city->getX(), city->getY(), (DirectionTypes)i))
+				plot->setPlotType(PLOT_OCEAN, false, false);
+	map.recalculateAreas();
+	for (CvCity* city : separated)
+	{
+		CHECK_EQUAL(1, city->area()->getNumTiles());
+		const int trade[] = {city->getTradeYield(YIELD_FOOD), city->getTradeYield(YIELD_COMMERCE)};
+		GET_PLAYER(city->getOwner()).updateTradeRoutes();
+		CHECK_EQUAL(city->getTradeYield(YIELD_FOOD), trade[0]);
+		CHECK_EQUAL(city->getTradeYield(YIELD_COMMERCE), trade[1]);
+		CHECK_EQUAL(0, city->getTradeYield(YIELD_FOOD));
+	}
+}
+
+// The Great Dam gives clean power to its continent, also after the map has numbered its continents anew.
+TEST(land_can_change_with_the_great_dam)
+{
+	startGame("ERA_MODERN", 7);
+	playTurns(4);
+	CvMap& map = GC.getMap();
+	CvPlayer& player = GET_PLAYER((PlayerTypes)1);
+	CHECK_USUAL(player.getNumCities() > 2);
+	int loop;
+	for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+		city->changePowerCount(1, true);
+	for (CvCity* owner = player.firstCity(&loop); owner; owner = player.nextCity(&loop))
+	{
+		CHECK(owner->getPowerBadHealth() < 0);
+		owner->setNumRealBuilding(type<BuildingTypes>("BUILDING_GREAT_DAM"), 1);
+		map.recalculateAreas();
+		int second;
+		for (CvCity* city = player.firstCity(&second); city; city = player.nextCity(&second))
+			CHECK_EQUAL(0, city->getPowerBadHealth());
+		owner->setNumRealBuilding(type<BuildingTypes>("BUILDING_GREAT_DAM"), 0);
+	}
+}
