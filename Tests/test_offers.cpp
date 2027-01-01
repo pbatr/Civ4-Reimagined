@@ -179,6 +179,8 @@ TEST(peace_with_the_worst_enemy)
 	team(0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	human.playTurns(12, 0);
 	team(0).AI_changeWarSuccess((TeamTypes)1, 200);
+	while (team(0).getPower(true) < 2 * team(1).getPower(true)) // A much stronger AI would want more than peace.
+		player(0).initUnit(type<UnitTypes>("UNIT_CUIRASSIER"), player(0).getCapitalCity()->getX(), player(0).getCapitalCity()->getY());
 	const TradeList peace = listOf(TRADE_PEACE_TREATY);
 	for (int other : {-100, 0})
 	{
