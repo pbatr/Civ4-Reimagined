@@ -876,6 +876,9 @@ void CvSelectionGroup::startMission()
 					if (!isHuman() && canAllMove()) // AI groups might want to reconsider their action after pillaging.
 						break;
 				}
+				// Civ4 Reimagined: A battle against a ship on sea patrol can already be over. It clears the missions, so there is nothing left to do.
+				if (headMissionQueueNode() == NULL)
+					return;
 				if (pLoopUnit->isAttacking())
 					break; // Sea patrol intercept
 			}

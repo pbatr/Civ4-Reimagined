@@ -1,6 +1,6 @@
 // With "Require Complete Kills", players without any city stay in the game as long as they have a unit. Nothing may be divided
 // by their number of cities or citizens then.
-#include "engine/WholeGame.h"
+#include "engine/HumanPlayer.h"
 
 static void loseAllCities(PlayerTypes id, const char* unit)
 {
@@ -46,3 +46,21 @@ TEST(human_player_without_cities) { playWithoutCities("ERA_MEDIEVAL", 4, "UNIT_P
 
 // Everybody only has units, as at the beginning, but with all technologies of the era.
 TEST(nobody_has_a_city) { playWithoutCities("ERA_INDUSTRIAL", 5, "UNIT_RIFLEMAN", 0, 3, 5); }
+
+// The AI also estimates the finances of human players who spend much on culture. Without any commerce, that was a division by zero.
+TEST(human_player_without_cities_who_spent_much_on_culture)
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_COMPLETE_KILLS);
+	startGame("ERA_MEDIEVAL", 6, ONE_CONTINENT, rules);
+	playTurns(5);
+	HumanPlayer human(6);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)0);
+	player.setCommercePercent(COMMERCE_CULTURE, 60);
+	loseAllCities((PlayerTypes)0, "UNIT_PIKEMAN");
+	CHECK(player.getCommercePercent(COMMERCE_CULTURE) >= 40);
+	CHECK_EQUAL(0, player.calculateTotalYield(YIELD_COMMERCE));
+	player.AI_updateCommerceWeights();
+	human.playTurns(2, 0);
+	CHECK(player.isAlive());
+}
