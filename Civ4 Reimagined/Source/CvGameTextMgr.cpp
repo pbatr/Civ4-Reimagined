@@ -3866,15 +3866,18 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 		if (iView & getBugOptionINT("ACO__ShowTotalDefenseModifier", 2, "ACO_SHOW_TOTAL_DEFENSE_MODIFIER"))
 		{
 			//szString.append(L' ');//XXX
-			if (pDefender->maxCombatStr(pPlot,pAttacker)>pDefender->baseCombatStr()*100) // modifier is positive
+			// Civ4 Reimagined: Show the real modifier. Calculating it from the rounded strength gave for example -503% instead of -500%
+			CombatDetails kDetails;
+			pDefender->maxCombatStr(pPlot, pAttacker, &kDetails);
+			if (kDetails.iModifierTotal > 0) // modifier is positive
 			{
 				szTempBuffer.Format(SETCOLR L"%d%%" ENDCOLR,
-					TEXT_COLOR("COLOR_NEGATIVE_TEXT"),(((pDefender->maxCombatStr(pPlot,pAttacker)))/pDefender->baseCombatStr())-100);
+					TEXT_COLOR("COLOR_NEGATIVE_TEXT"), kDetails.iModifierTotal);
 			}
 			else   // modifier is negative
 			{
 				szTempBuffer.Format(SETCOLR L"%d%%" ENDCOLR,
-					TEXT_COLOR("COLOR_POSITIVE_TEXT"),(100-((pDefender->baseCombatStr()*10000)/(pDefender->maxCombatStr(pPlot,pAttacker)))));
+					TEXT_COLOR("COLOR_POSITIVE_TEXT"), kDetails.iModifierTotal);
 			}
 
 			szString.append(gDLL->getText("TXT_ACO_TotalDefenseModifier"));
