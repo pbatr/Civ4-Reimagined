@@ -330,3 +330,38 @@ TEST(food_is_good_for_starving_cities)
 	CHECK(2 * city->growthThreshold() < city->foodConsumption() - city->getYieldRate(YIELD_FOOD));
 	city->AI_assignWorkingPlots(); // A check of the DLL fails if food is worth less than nothing.
 }
+
+// The player watches a battle. When it is over, the winner advances, and tired units of the same group stay behind in a group of their own.
+TEST(tired_units_stay_behind_after_a_battle)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_MODERN", 20, 1);
+	CvPlayer &human = GET_PLAYER((PlayerTypes)0), &enemy = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	human.found(5, 5);
+	enemy.found(12, 5);
+	CvPlot *start = GC.getMap().plot(7, 5), *target = GC.getMap().plot(8, 5);
+	CvUnit* tank = human.initUnit(type<UnitTypes>("UNIT_TANK"), 7, 5);
+	CvUnit* tired[2];
+	for (CvUnit*& unit : tired)
+	{
+		unit = human.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 7, 5);
+		unit->joinGroup(tank->getGroup());
+		unit->finishMoves();
+	}
+	enemy.initUnit(type<UnitTypes>("UNIT_WARRIOR"), 8, 5);
+	CvSelectionGroup* group = tank->getGroup();
+	CHECK_EQUAL(3, group->getNumUnits());
+	CHECK(group->getHeadUnit() == tank);
+	tank->attack(target, false);
+	CHECK(tank->isCombat());
+	for (int update = 0; update < 100 && tank->isCombat(); update++)
+		group->updateTimers();
+	CHECK(!tank->isCombat());
+	CHECK(tank->plot() == target);
+	CHECK_EQUAL(1, tank->getGroup()->getNumUnits());
+	for (CvUnit* unit : tired)
+		CHECK(unit->plot() == start);
+	CHECK(tired[0]->getGroup() == tired[1]->getGroup());
+	CHECK_EQUAL(2, tired[0]->getGroup()->getNumUnits());
+}
