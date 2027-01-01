@@ -17,6 +17,9 @@ public:
 	{
 		player.setOption(PLAYEROPTION_SAFE_AUTOMATION, careful);
 		player.setOption(PLAYEROPTION_LEAVE_FORESTS, careful);
+		int loop;
+		for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			city->AI_updateBestBuild(); // The old plans don't know the options.
 	}
 
 	void playTurns(int turns)
