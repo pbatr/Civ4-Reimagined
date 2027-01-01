@@ -10675,6 +10675,9 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 	}
 	else if (iValueForUs > iValueForThem)
 	{
+		// Civ4 Reimagined: We pay, so it counts what gold is worth to them
+		iGoldValuePercent = GET_PLAYER(ePlayer).AI_goldTradeValuePercent();
+
 		if (atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 		{
 			/* original bts code
@@ -10893,7 +10896,7 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 			if (pGoldNode)
 			{
 				iGoldData = iGoldWeight * 100;
-				iGoldData /= AI_goldTradeValuePercent();
+				iGoldData /= iGoldValuePercent;
 
 				iGoldData = std::min(iGoldData, AI_maxGoldTrade(ePlayer));
 

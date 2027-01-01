@@ -327,3 +327,24 @@ TEST(famous_cities_belong_to_the_player_who_made_them_famous)
 			failTest(__FILE__, __LINE__, "a city with a culture of " + std::to_string(culture) + " belongs to player " + std::to_string(city->getLiberationPlayer(false)));
 	}
 }
+
+// Gold is worth more to players in financial trouble. An offer of gold has to count what it is worth to the one who gets it.
+TEST(gold_is_worth_more_to_players_in_trouble)
+{
+	for (const int poor : {0, 1, 2})
+	{
+		start(4);
+		connectEverybody();
+		HumanPlayer human(1);
+		if (poor < 2)
+		{
+			player(poor).setGold(0);
+			player(poor).changeGoldPerTurnByPlayer((PlayerTypes)3, -300);
+		}
+		for (int i = 0; i < 2; i++)
+			CHECK_EQUAL(i == poor, player(i).AI_isFinancialTrouble());
+		CHECK_EQUAL(poor == 0 ? 600 : 400, player(0).AI_goldTradeValuePercent());
+		setAttitude(1, 0, 50);
+		offerEverything(0, 1);
+	}
+}
