@@ -72,6 +72,50 @@ static void explainCost(EspionageMissionTypes mission, CvPlot* plot, int data)
 	GC.getInitCore().setActivePlayer(active);
 }
 
+struct Victim // what a mission can change
+{
+	int gold, spyGold, happiness, health, revolt, culture, production, counter, improvement;
+	explicit Victim(const CvPlot* plot)
+	{
+		const CvCity* city = player(1).getCapitalCity();
+		gold = player(1).getGold(), spyGold = player(0).getGold();
+		happiness = city->getEspionageHappinessCounter(), health = city->getEspionageHealthCounter(), revolt = city->getOccupationTimer();
+		culture = city->plot()->getCulture((PlayerTypes)0), production = city->getProduction();
+		counter = team(0).getCounterespionageTurnsLeftAgainstTeam((TeamTypes)1);
+		improvement = plot->getImprovementType();
+	}
+};
+
+static void checkEffect(const CvEspionageMissionInfo& info, const CvPlot* plot, int data, const Victim& before, int buildings, int projects)
+{
+	const CvCity* city = player(1).getCapitalCity();
+	const Victim after(plot);
+	if (info.isDestroyImprovement())
+		CHECK_EQUAL(GC.getImprovementInfo((ImprovementTypes)before.improvement).getImprovementPillage(), after.improvement);
+	if (info.getDestroyBuildingCostFactor() > 0)
+		CHECK_EQUAL(buildings - 1, city->getNumRealBuilding((BuildingTypes)data));
+	if (info.getDestroyProjectCostFactor() > 0)
+		CHECK_EQUAL(projects - 1, team(1).getProjectCount((ProjectTypes)data));
+	if (info.getDestroyProductionCostFactor() > 0)
+		CHECK(before.production > 0 && after.production == 0);
+	if (info.getBuyTechCostFactor() > 0)
+		CHECK(team(0).isHasTech((TechTypes)data));
+	if (info.getSwitchCivicCostFactor() > 0)
+		CHECK(player(1).isCivic((CivicTypes)data) && player(1).getRevolutionTimer() > 0);
+	if (info.getSwitchReligionCostFactor() > 0)
+		CHECK_EQUAL(data, (int)player(1).getStateReligion());
+	if (info.getStealTreasuryTypes() > 0)
+		CHECK(after.gold < before.gold && after.spyGold > before.spyGold);
+	else
+		CHECK(after.gold == before.gold && after.spyGold == before.spyGold);
+	if (info.getCityInsertCultureAmountFactor() > 0)
+		CHECK(after.culture > before.culture);
+	CHECK_EQUAL(before.happiness + info.getCityUnhappinessCounter(), after.happiness);
+	CHECK_EQUAL(before.health + info.getCityPoisonWaterCounter(), after.health);
+	CHECK_EQUAL(before.revolt + info.getCityRevoltCounter(), after.revolt);
+	CHECK_EQUAL(info.getCounterespionageNumTurns() > 0, after.counter > before.counter);
+}
+
 // A mission must cost what the player was told, and change nothing else that is counted.
 static int doMission(EspionageMissionTypes mission, CvPlot* plot, int data)
 {
@@ -84,8 +128,13 @@ static int doMission(EspionageMissionTypes mission, CvPlot* plot, int data)
 	const int gold = spy.getGold() + player(1).getGold();
 	player(0).AI_espionageVal((PlayerTypes)1, mission, plot, data);
 	explainCost(mission, plot, data);
+	const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo(mission);
+	const Victim before(plot);
+	const int buildings = info.getDestroyBuildingCostFactor() > 0 ? player(1).getCapitalCity()->getNumRealBuilding((BuildingTypes)data) : 0;
+	const int projects = info.getDestroyProjectCostFactor() > 0 ? team(1).getProjectCount((ProjectTypes)data) : 0;
 	if (!spy.doEspionageMission(mission, (PlayerTypes)1, plot, data, NULL))
 		return 0;
+	checkEffect(info, plot, data, before, buildings, projects);
 	if (points - cost != team(0).getEspionagePointsAgainstTeam((TeamTypes)1))
 		failTest(__FILE__, __LINE__, what + " should cost " + std::to_string(cost) + ", but costs " + std::to_string(points - team(0).getEspionagePointsAgainstTeam((TeamTypes)1)));
 	CHECK_EQUAL(gold, spy.getGold() + player(1).getGold());
