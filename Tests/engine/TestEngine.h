@@ -61,6 +61,7 @@ namespace TestEngine
 		std::deque<std::unique_ptr<CvPopupInfo>> popups;
 		std::deque<std::unique_ptr<CvDiploParameters>> contacts; // AI players who want to talk
 		std::vector<int> buttons; // of the popup that is shown
+		std::vector<std::wstring> buttonTexts;
 		bool advancedStart = false;
 		int markedPlots = 0; // circles and colors on the map
 		std::vector<std::wstring> news; // messages at the top of the screen

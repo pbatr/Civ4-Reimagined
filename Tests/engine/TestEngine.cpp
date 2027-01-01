@@ -71,7 +71,11 @@ namespace
 			else
 				user.popups.push_back(std::move(popup));
 		}
-		void popupAddGenericButton(CvPopup*, CvWString, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override { user.buttons.push_back(id); }
+		void popupAddGenericButton(CvPopup*, CvWString text, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override
+		{
+			user.buttons.push_back(id);
+			user.buttonTexts.push_back(text.GetCString());
+		}
 		void popupCreateRadioButtons(CvPopup*, int count, int, WidgetTypes, PopupControlLayout) override { for (int i = 0; i < count; i++) user.buttons.push_back(i); }
 
 	private:

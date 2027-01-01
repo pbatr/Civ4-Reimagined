@@ -5204,7 +5204,7 @@ TechTypes CvPlayerAI::AI_bestTech(int iMaxPathLength, bool bIgnoreCost, bool bAs
 							{
 								iPathLength = findPathLength(((TechTypes)iI), false);
 
-								if (iPathLength <= iMaxPathLength)
+								if (iPathLength <= iMaxPathLength && (!bIgnoreCost || canResearch((TechTypes)iI, false, true))) // Civ4 Reimagined: A free technology can't wait for the research queue.
 								{
 									iValue = AI_techValue( (TechTypes)iI, iPathLength, bIgnoreCost, bAsync, viBonusClassRevealed, viBonusClassUnrevealed, viBonusClassHave );
 

@@ -661,3 +661,79 @@ TEST(the_happiness_from_a_jail_is_predicted_correctly)
 	}
 	CHECK(calmed > 100);
 }
+
+// What the list of buildings in the city screen shows, compared with what the city gets from the building
+static void compareList(CvCity& city, BuildingTypes building, std::map<std::string, std::string>& wrong)
+{
+	const CvBuildingInfo& info = GC.getBuildingInfo(building);
+	if (info.getFreeBuildingClass() != NO_BUILDINGCLASS || info.getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
+		return; // The other building has its own line.
+	CvPlayer& owner = player(city.getOwner());
+	owner.changeExtraBuildingHappiness(building, 2); // as civics and wonders do
+	owner.changeExtraBuildingHealth(building, -1);
+	// Resources, the area and the whole civilization are listed elsewhere in the city screen.
+	const auto happiness = [&] { return city.happyLevel() - city.getBonusGoodHappiness() - std::max(0, city.area()->getBuildingHappiness(city.getOwner())) - std::max(0, owner.getBuildingHappiness()) + city.getBuildingBadHappiness(); };
+	const auto health = [&] { return city.getBuildingGoodHealth() + city.getExtraBuildingGoodHealth() + (city.isBuildingOnlyHealthy() ? 0 : city.getBuildingBadHealth() + city.getExtraBuildingBadHealth()); };
+	int before[2] = { happiness(), health() }, commerce[NUM_COMMERCE_TYPES];
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		commerce[i] = city.getBuildingCommerce((CommerceTypes)i);
+	city.setNumRealBuilding(building, 1);
+	std::map<std::string, std::pair<int, int> > values;
+	if (city.getNumActiveBuilding(building) > 0)
+	{
+		values["happiness"] = std::make_pair(city.getBuildingHappiness(building), happiness() - before[0]);
+		values["health"] = std::make_pair(city.getBuildingHealth(building), health() - before[1]);
+		for (int i = 0; i < NUM_COMMERCE_TYPES && !isWorldWonderClass((BuildingClassTypes)info.getBuildingClassType()) && info.getAirlift() == 0; i++) // Other buildings give more for a wonder or an airport.
+			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = std::make_pair(city.getBuildingCommerceByBuilding((CommerceTypes)i, building), city.getBuildingCommerce((CommerceTypes)i) - commerce[i]);
+	}
+	city.setNumRealBuilding(building, 0);
+	owner.changeExtraBuildingHappiness(building, -2);
+	owner.changeExtraBuildingHealth(building, 1);
+	for (const auto& value : values) // Happiness from the culture slider is rounded for all buildings together.
+		if (std::abs(value.second.first - value.second.second) > (value.first == "happiness" && info.getCommerceHappiness(COMMERCE_CULTURE) != 0 ? 1 : 0))
+			wrong[std::string(info.getType()) + " " + value.first] = "shown " + std::to_string(value.second.first) + ", got " + std::to_string(value.second.second) + " " + GC.getCivilizationInfo(player(city.getOwner()).getCivilizationType()).getType();
+}
+
+// The city screen shows hundredths for every resource. Together, they are what the city gets, apart from rounding.
+static void compareResources(const CvCity& city)
+{
+	int happiness = 0, health = 0;
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		if (city.hasBonus((BonusTypes)i))
+		{
+			happiness += city.getBonusHappiness((BonusTypes)i);
+			health += city.getBonusHealth((BonusTypes)i);
+		}
+	CHECK(std::abs(happiness - 100 * (city.getBonusGoodHappiness() + city.getBonusBadHappiness())) < 100);
+	CHECK(std::abs(health - 100 * (city.getBonusGoodHealth() + city.getBonusBadHealth())) < 100);
+}
+
+static void checkList(const char* era, int turns, int seed)
+{
+	startAnyGame(era, seed, TestEngine::GameRules());
+	playTurns(turns);
+	dice.init(seed);
+	std::map<std::string, std::string> wrong;
+	for (int round = 0; round < 6; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			if (round > 0)
+				changeSomething(player);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			{
+				compareResources(*city);
+				for (int j = 0; j < GC.getNumBuildingInfos() && !city->isDisorder(); j++)
+					if (city->getNumBuilding((BuildingTypes)j) == 0 && city->canConstruct((BuildingTypes)j))
+						compareList(*city, (BuildingTypes)j, wrong);
+			}
+		}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+}
+TEST(the_list_of_buildings_is_right_in_an_ancient_game) { checkList("ERA_ANCIENT", 40, 3); }
+TEST(the_list_of_buildings_is_right_in_a_renaissance_game) { checkList("ERA_RENAISSANCE", 5, 6); }
+TEST(the_list_of_buildings_is_right_in_a_modern_game) { checkList("ERA_MODERN", 3, 12); }
