@@ -492,3 +492,180 @@ TEST(coastal_cities_get_more_trade_routes_at_once)
 	owner.changeCoastalTradeRoutes(-1);
 	CHECK_EQUAL(income, city->getTradeYield(YIELD_COMMERCE));
 }
+
+// Everything a continent knows about its plots, units and cities
+static std::vector<std::string> describeArea(const CvArea& area)
+{
+	std::vector<std::string> values;
+	const auto add = [&](const char* name, int who, int what, int value)
+	{
+		if (value)
+			values.push_back(std::string(name) + " " + std::to_string(who) + "/" + std::to_string(what) + ": " + std::to_string(value));
+	};
+	add("plots", 0, 0, area.getNumTiles());
+	add("owned plots", 0, 0, area.getNumOwnedTiles());
+	add("rivers", 0, 0, area.getNumRiverEdges());
+	add("cities", 0, 0, area.getNumCities());
+	add("units", 0, 0, area.getNumUnits());
+	add("population", 0, 0, area.getTotalPopulation());
+	add("starts", 0, 0, area.getNumStartingPlots());
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		add("resources", 0, i, area.getNumBonuses((BonusTypes)i));
+	for (int i = 0; i < GC.getNumImprovementInfos(); i++)
+		add("improvements", 0, i, area.getNumImprovements((ImprovementTypes)i));
+	for (int i = 0; i < MAX_TEAMS; i++)
+	{
+		const TeamTypes team = (TeamTypes)i;
+		add("revealed", i, 0, area.getNumRevealedTiles(team));
+		add("clean power", i, 0, area.getCleanPowerCount(team));
+		add("obstacles", i, 0, area.getBorderObstacleCount(team));
+	}
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		const PlayerTypes player = (PlayerTypes)i;
+		add("units of a player", i, 0, area.getUnitsPerPlayer(player));
+		add("animals", i, 0, area.getAnimalsPerPlayer(player));
+		add("cities of a player", i, 0, area.getCitiesPerPlayer(player));
+		add("population of a player", i, 0, area.getPopulationPerPlayer(player));
+		add("health", i, 0, area.getBuildingGoodHealth(player));
+		add("sickness", i, 0, area.getBuildingBadHealth(player));
+		add("happiness", i, 0, area.getBuildingHappiness(player));
+		add("specialists", i, 0, area.getFreeSpecialist(player));
+		add("distance costs", i, 0, area.getDistanceMaintenanceModifier(player));
+		add("corporation costs", i, 0, area.getCorporationMaintenanceModifier(player));
+		add("power", i, 0, area.getPower(player));
+		for (int k = 0; k < GC.getNumBuildingInfos(); k++)
+			add("free buildings", i, k, area.getFreeBuildingCount(player, (BuildingTypes)k));
+		for (int k = 0; k < NUM_YIELD_TYPES; k++)
+		{
+			add("yields", i, k, area.getYieldRateModifier(player, (YieldTypes)k));
+			add("trade", i, k, area.getTradeYieldModifier(player, (YieldTypes)k));
+		}
+		for (int k = 0; k < NUM_UNITAI_TYPES; k++)
+		{
+			add("roles", i, k, area.getNumAIUnits(player, (UnitAITypes)k));
+			add("roles in production", i, k, area.getNumTrainAIUnits(player, (UnitAITypes)k));
+		}
+	}
+	return values;
+}
+
+static void recalculateContinents(const char* era)
+{
+	start(era, 6);
+	CvMap& map = GC.getMap();
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+	{
+		const CvBuildingInfo& building = GC.getBuildingInfo((BuildingTypes)i);
+		bool area = building.getAreaHealth() || building.getAreaHappiness() || building.getAreaFreeSpecialist() || building.isAreaCleanPower() || building.isAreaBorderObstacle() || building.getAreaDistanceMaintenanceModifier()
+			|| building.getAreaCorporationMaintenanceModifier() || building.getAreaFreeBuildingClass() != NO_BUILDINGCLASS;
+		for (int k = 0; k < NUM_YIELD_TYPES; k++)
+			area = area || building.getAreaYieldModifier(k) || building.getAreaTradeYieldModifier(k);
+		if (area)
+			player(i % 4).getCapitalCity()->setNumRealBuilding((BuildingTypes)i, 1);
+	}
+	std::map<const CvPlot*, std::vector<std::string>> before;
+	for (int i = 0; i < map.numPlots(); i++)
+		before[map.plotByIndex(i)] = describeArea(*map.plotByIndex(i)->area());
+	map.recalculateAreas();
+	int different = 0;
+	for (int i = 0; i < map.numPlots() && !different; i++)
+	{
+		const CvPlot* plot = map.plotByIndex(i);
+		const std::vector<std::string> now = describeArea(*plot->area());
+		for (const std::string& value : before[plot])
+			if (std::find(now.begin(), now.end(), value) == now.end() && different++ < 10)
+				failTest(__FILE__, __LINE__, "lost by the continent: " + value);
+		for (const std::string& value : now)
+			if (std::find(before[plot].begin(), before[plot].end(), value) == before[plot].end() && different++ < 10)
+				failTest(__FILE__, __LINE__, "new on the continent: " + value);
+	}
+}
+
+TEST(continents_keep_everything_when_they_are_recalculated)
+{
+	recalculateContinents("ERA_RENAISSANCE");
+	recalculateContinents("ERA_MODERN"); // Some buildings are obsolete by then.
+}
+
+TEST(everything_that_ends_after_some_turns_counts_down)
+{
+	start("ERA_RENAISSANCE", 6);
+	CvCity* city = player(1).getCapitalCity();
+	struct { const char* name; void (CvCity::*change)(int); int (CvCity::*get)() const; } timers[] = {
+		{"revolt", &CvCity::changeOccupationTimer, &CvCity::getOccupationTimer},
+		{"hurry anger", &CvCity::changeHurryAngerTimer, &CvCity::getHurryAngerTimer},
+		{"draft anger", &CvCity::changeConscriptAngerTimer, &CvCity::getConscriptAngerTimer},
+		{"defiance anger", &CvCity::changeDefyResolutionAngerTimer, &CvCity::getDefyResolutionAngerTimer},
+		{"happiness", &CvCity::changeHappinessTimer, &CvCity::getHappinessTimer},
+		{"poisoned water", &CvCity::changeEspionageHealthCounter, &CvCity::getEspionageHealthCounter},
+		{"unrest", &CvCity::changeEspionageHappinessCounter, &CvCity::getEspionageHappinessCounter},
+	};
+	for (const auto& timer : timers)
+		(city->*timer.change)(20 - (city->*timer.get)());
+	CvPlot* land = GC.getMap().plot(0, 0);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		if (!GC.getMap().plotByIndex(i)->isOwned())
+			land = GC.getMap().plotByIndex(i);
+	land->setForceUnownedTimer(3);
+	player(1).changeRevolutionTimer(20 - player(1).getRevolutionTimer());
+	player(1).changeConversionTimer(20 - player(1).getConversionTimer());
+	for (int turn = 1; turn <= 3; turn++)
+	{
+		playTurns(1);
+		for (const auto& timer : timers)
+			if ((city->*timer.get)() != 20 - turn)
+				failTest(__FILE__, __LINE__, std::string(timer.name) + ": " + std::to_string((city->*timer.get)()) + " after " + std::to_string(turn) + " turns");
+		CHECK_EQUAL(3 - turn, land->getForceUnownedTimer());
+		CHECK_EQUAL(20 - turn, player(1).getRevolutionTimer());
+		CHECK_EQUAL(20 - turn, player(1).getConversionTimer());
+	}
+}
+
+TEST(a_new_capital_changes_the_commerce_of_both_cities_at_once)
+{
+	int civics = 0;
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+	{
+		const CvCivicInfo& civic = GC.getCivicInfo((CivicTypes)i);
+		bool capital = false;
+		for (int k = 0; k < NUM_COMMERCE_TYPES; k++)
+			capital = capital || civic.getCapitalCommerceModifier(k);
+		for (int k = 0; k < NUM_YIELD_TYPES; k++)
+			capital = capital || civic.getCapitalYieldModifier(k);
+		if (!capital)
+			continue;
+		civics++;
+		start("ERA_RENAISSANCE", 6);
+		CvCity* old = player(1).getCapitalCity();
+		const CvPlot* place = NULL;
+		for (int k = 0; k < GC.getMap().numPlots() && !place; k++)
+			if (player(1).canFound(GC.getMap().plotByIndex(k)->getX(), GC.getMap().plotByIndex(k)->getY()))
+				place = GC.getMap().plotByIndex(k);
+		CHECK(place != NULL);
+		player(1).found(place->getX(), place->getY());
+		CvCity* next = place->getPlotCity();
+		next->setPopulation(8);
+		old->setPopulation(8);
+		player(1).setCivics((CivicOptionTypes)civic.getCivicOptionType(), (CivicTypes)i);
+		player(1).changeExtraHappiness(20); // Absolutism helps capitals with happy people.
+		player(1).setCommercePercent(COMMERCE_GOLD, 50);
+		const int before = old->getCommerceRateTimes100(COMMERCE_GOLD);
+		next->setNumRealBuilding((BuildingTypes)GC.getCivilizationInfo(player(1).getCivilizationType()).getCivilizationBuildings(findType("BUILDINGCLASS_PALACE")), 1);
+		CHECK(next->isCapital() && !old->isCapital());
+		CHECK_EQUAL(!player(1).isNoCapital(), old->getCommerceRateTimes100(COMMERCE_GOLD) < before);
+		for (CvCity* city : {old, next})
+		{
+			std::vector<int> now, later;
+			for (int k = 0; k < NUM_COMMERCE_TYPES; k++)
+				now.push_back(city->getCommerceRateTimes100((CommerceTypes)k));
+			city->updateCommerce();
+			for (int k = 0; k < NUM_COMMERCE_TYPES; k++)
+				later.push_back(city->getCommerceRateTimes100((CommerceTypes)k));
+			for (int k = 0; k < NUM_COMMERCE_TYPES; k++)
+				CHECK_EQUAL(later[k], now[k]);
+		}
+		checkTotals("after a new capital");
+	}
+	CHECK(civics > 0);
+}

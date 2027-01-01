@@ -701,7 +701,7 @@ int CvArea::getFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding) co
 
 
 // Civ4 Reimagined
-void CvArea::changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding, int iChange)
+void CvArea::changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding, int iChange, bool bUpdateCities)
 {
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be >= 0");
 	FAssertMsg(eIndex < MAX_PLAYERS, "eIndex is expected to be < MAX_PLAYERS");
@@ -713,7 +713,10 @@ void CvArea::changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding
 		m_aaiFreeBuilding[eIndex][eBuilding] = (m_aaiFreeBuilding[eIndex][eBuilding] + iChange);
 		FAssert(getFreeBuildingCount(eIndex, eBuilding) >= 0);
 
-		GET_PLAYER(eIndex).changeAreaFreeBuildings(eBuilding, getID(), iChange);
+		if (bUpdateCities)
+		{
+			GET_PLAYER(eIndex).changeAreaFreeBuildings(eBuilding, getID(), iChange);
+		}
 	}
 }
 

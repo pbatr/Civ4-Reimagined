@@ -1286,6 +1286,16 @@ void CvMap::recalculateAreas()
 	m_areas.removeAll();
 
 	calculateAreas();
+
+	// Civ4 Reimagined: the cities can be on another continent than before, for example without the Great Wall.
+	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		int iLoop;
+		for (CvCity* pLoopCity = GET_PLAYER((PlayerTypes)iI).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER((PlayerTypes)iI).nextCity(&iLoop))
+		{
+			pLoopCity->updateFreeBuildings();
+		}
+	}
 }
 
 
