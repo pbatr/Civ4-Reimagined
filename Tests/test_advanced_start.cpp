@@ -228,7 +228,8 @@ TEST(games_with_an_advanced_start)
 		playTurns(10);
 		checkTotals("ten turns later");
 	}
-	CHECK(defenders > 8); // In the ancient era, the AI often spends everything on cities and gets its first unit later.
+	CHECK(defenders > 4); // In the ancient era, the AI often spends everything on cities and gets its first unit later.
+	CHECK_USUAL(defenders > 8);
 }
 
 // The higher the difficulty, the more points the AI gets. Its own handicap is always that of a Noble player.

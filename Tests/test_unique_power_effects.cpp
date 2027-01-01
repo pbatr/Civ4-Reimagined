@@ -700,3 +700,31 @@ TEST(russian_workshops_profit_from_discovered_resources)
 		CHECK_EQUAL(before + 2, yield(6, 5, YIELD_COMMERCE));
 	}
 }
+
+TEST(russian_resources_follow_the_capital_to_another_continent)
+{
+	TestEngine::newGame({"CIVILIZATION_RUSSIA", "CIVILIZATION_FRANCE"});
+	for (int y = 0; y < GC.getMap().getGridHeight(); y++) // Two continents
+		for (int x : {0, 10})
+			at(x, y)->setPlotType(PLOT_OCEAN, false, false);
+	GC.getMap().recalculateAreas();
+	learn(0, "TECH_IRON_WORKING");
+	player(0).setCurrentEra(ERA_MEDIEVAL);
+	CvCity* west = found(0, 5, 5);
+	CvCity* east = found(0, 15, 5);
+	CHECK(west->area() != east->area());
+	for (int x : {6, 16})
+	{
+		at(x, 6)->setPlotType(PLOT_HILLS);
+		at(x, 6)->setBonusType(type<BonusTypes>("BONUS_IRON"));
+		at(x, 6)->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_MINE"));
+	}
+	const int home = yield(6, 6, YIELD_PRODUCTION), abroad = yield(16, 6, YIELD_PRODUCTION);
+	CHECK(home > abroad);
+	const BuildingTypes palace = type<BuildingTypes>("BUILDING_PALACE");
+	west->setNumRealBuilding(palace, 0);
+	east->setNumRealBuilding(palace, 1);
+	CHECK(east->isCapital());
+	CHECK_EQUAL(abroad, yield(6, 6, YIELD_PRODUCTION));
+	CHECK_EQUAL(home, yield(16, 6, YIELD_PRODUCTION));
+}

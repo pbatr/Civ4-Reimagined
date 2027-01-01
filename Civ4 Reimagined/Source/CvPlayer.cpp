@@ -13088,6 +13088,12 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			}
 		}
 
+		// Civ4 Reimagined: Russia's resources and workshops give more on the continent of the capital
+		if (pOldCapitalCity == NULL || pNewCapitalCity == NULL || pOldCapitalCity->getArea() != pNewCapitalCity->getArea())
+		{
+			updateYield();
+		}
+
 		// Civ4 Reimagined: before updateMaintenance, because colonies pay more
 		updateColonialCities();
 		updateMaintenance();
