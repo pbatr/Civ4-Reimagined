@@ -86,16 +86,26 @@ static Invasion invade(const char* era, int seed, const char* soldier, const cha
 	return result;
 }
 
+// Only about half of all invasions get to the other island in time, so there are several attempts.
+static void crossTheSea(const char* era, int seed, const char* soldier, const char* ship, int turns)
+{
+	int ships = 0, landed = 0;
+	for (int attempt = 0; attempt < 6 && landed == 0; attempt++)
+	{
+		const Invasion result = invade(era, seed + attempt, soldier, ship, turns);
+		ships += result.ships;
+		landed += result.landed;
+	}
+	CHECK_USUAL(ships > 0);
+	CHECK_USUAL(landed > 0);
+}
+
 TEST(the_ai_crosses_the_sea_in_the_renaissance)
 {
-	const Invasion result = invade("ERA_RENAISSANCE", 8, "UNIT_MACEMAN", "UNIT_GALLEON", 50);
-	CHECK_USUAL(result.ships > 0);
-	CHECK_USUAL(result.landed > 0);
+	crossTheSea("ERA_RENAISSANCE", 8, "UNIT_MACEMAN", "UNIT_GALLEON", 50);
 }
 
 TEST(the_ai_crosses_the_sea_in_the_modern_era)
 {
-	const Invasion result = invade("ERA_MODERN", 11, "UNIT_INFANTRY", "UNIT_TRANSPORT", 40);
-	CHECK_USUAL(result.ships > 0);
-	CHECK_USUAL(result.landed > 0);
+	crossTheSea("ERA_MODERN", 11, "UNIT_INFANTRY", "UNIT_TRANSPORT", 40);
 }

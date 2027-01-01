@@ -311,3 +311,84 @@ static void lookAtDebugTexts(const char* era, int turns, int seed)
 
 TEST(debug_texts_of_a_renaissance_game) { lookAtDebugTexts("ERA_RENAISSANCE", 10, 4); }
 TEST(debug_texts_of_a_modern_game) { lookAtDebugTexts("ERA_MODERN", 6, 6); }
+
+static std::wstring plotText(CvPlot* plot)
+{
+	CvWStringBuffer text;
+	GAMETEXT.setPlotHelp(text, plot);
+	return text.getCString();
+}
+
+static std::string readable(const std::wstring& text)
+{
+	std::string result;
+	for (wchar_t c : text)
+		result += c == L'\n' ? '|' : c < 32 || c > 126 ? '?' : (char)c;
+	return result;
+}
+
+// The active player has seen these plots, but doesn't see them now. Whatever others do there, the text stays the same.
+TEST(texts_tell_nothing_new_about_plots_in_the_fog)
+{
+	std::map<std::string, int> tried;
+	for (int seed = 1; seed <= 3; seed++)
+	{
+		startGame("ERA_RENAISSANCE", seed);
+		playTurns(5);
+		const HumanPlayer human(seed);
+		const TeamTypes active = GC.getGame().getActiveTeam();
+		for (int i = 1; i < 4; i++)
+			GET_TEAM((TeamTypes)i).meet(active, false);
+		const PlayerTypes other = (PlayerTypes)1;
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (plot->isWater() || plot->isImpassable() || plot->isCity() || plot->isVisible(active, false))
+				continue;
+			if (i % 4 == 0) // Some already have something when the player sees them.
+				for (const char* improvement : {"IMPROVEMENT_LUMBERMILL", "IMPROVEMENT_WORKSHOP", "IMPROVEMENT_FARM", "IMPROVEMENT_MINE"})
+					if (plot->canHaveImprovement(type<ImprovementTypes>(improvement), other, true))
+						plot->setImprovementType(type<ImprovementTypes>(improvement));
+			plot->setRevealed(active, true, false, NO_TEAM, false);
+			if (plot->getBonusType(active) == NO_BONUS && i % 5 != 0)
+				continue;
+			std::wstring before = plotText(plot);
+			CHECK(!before.empty());
+			const auto check = [&](const std::string& what)
+			{
+				const std::wstring after = plotText(plot);
+				if (after != before)
+					failTest(__FILE__, __LINE__, what + " is known: " + readable(before) + " -> " + readable(after));
+				before = after;
+				tried[what]++;
+			};
+			for (int improvement = 0; improvement < GC.getNumImprovementInfos(); improvement++)
+				if (plot->canHaveImprovement((ImprovementTypes)improvement, other, true) && plot->getImprovementType() != improvement)
+				{
+					plot->setImprovementType((ImprovementTypes)improvement);
+					check("an improvement");
+				}
+			plot->setImprovementType(NO_IMPROVEMENT);
+			check("pillaging");
+			for (const char* route : {"ROUTE_ROAD", "ROUTE_RAILROAD"})
+			{
+				plot->setRouteType(type<RouteTypes>(route), true);
+				check("a road");
+			}
+			plot->setRouteType(NO_ROUTE, true);
+			check("a lost road");
+			CvUnit* unit = GET_PLAYER(other).initUnit(type<UnitTypes>("UNIT_WORKER"), plot->getX(), plot->getY());
+			check("a unit");
+			unit->kill(false);
+			if (!plot->isOwned() && !plot->isAdjacentVisible(active, false)) // Borders next to visible land are visible.
+			{
+				plot->setOwner(other, false, false);
+				check("a new owner");
+				plot->setOwner(NO_PLAYER, false, false);
+				check("a lost owner");
+			}
+		}
+	}
+	for (const char* what : {"an improvement", "pillaging", "a road", "a unit", "a new owner"})
+		CHECK_USUAL(tried[what] > 10);
+}

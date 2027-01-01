@@ -972,3 +972,45 @@ TEST(the_ai_prefers_to_help_its_friends)
 	}
 	CHECK_USUAL(gifts > 0);
 }
+
+// Player 0 has an event with player 1. Who has met only one of them doesn't hear about it.
+TEST(news_are_only_for_those_who_know_both_sides)
+{
+	EventTypes event = type<EventTypes>("EVENT_HEROIC_GESTURE_2");
+	EventTriggerTypes trigger = NO_EVENTTRIGGER;
+	for (int i = 0; i < GC.getNumEventTriggerInfos(); i++)
+		for (int j = 0; j < GC.getEventTriggerInfo((EventTriggerTypes)i).getNumEvents(); j++)
+			if (GC.getEventTriggerInfo((EventTriggerTypes)i).getEvent(j) == event)
+				trigger = (EventTriggerTypes)i;
+	CHECK(trigger != NO_EVENTTRIGGER);
+	for (int known = 0; known < 4; known++)
+	{
+		startGame("ERA_RENAISSANCE", 7, ISLANDS);
+		CHECK(!GET_TEAM((TeamTypes)3).isHasMet((TeamTypes)0) && !GET_TEAM((TeamTypes)3).isHasMet((TeamTypes)1));
+		GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+		for (int i = 0; i < 2; i++)
+			if (known & 1 << i)
+				GET_TEAM((TeamTypes)3).meet((TeamTypes)i, false);
+		GC.getInitCore().setSlotStatus((PlayerTypes)3, SS_TAKEN);
+		CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+		EventTriggeredData* data = player.addEventTriggered();
+		data->m_eTrigger = trigger;
+		data->m_ePlayer = (PlayerTypes)0;
+		data->m_eOtherPlayer = (PlayerTypes)1;
+		data->m_iTurn = GC.getGame().getGameTurn();
+		data->m_iCityId = data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+		data->m_iPlotX = data->m_iPlotY = INVALID_PLOT_COORD;
+		data->m_eReligion = NO_RELIGION;
+		data->m_eCorporation = NO_CORPORATION;
+		data->m_eBuilding = NO_BUILDING;
+		data->m_szGlobalText = L"Something happened.";
+		std::vector<std::wstring>& news = TestEngine::userInterface().news;
+		news.clear();
+		player.setTriggerFired(*data, false, true);
+		CHECK_EQUAL(known == 3, !news.empty());
+		news.clear();
+		data->m_szGlobalText.clear(); // only the news about the choice
+		player.applyEvent(event, data->getID());
+		CHECK_EQUAL(known == 3, !news.empty());
+	}
+}

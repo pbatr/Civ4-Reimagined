@@ -155,3 +155,51 @@ TEST(colonies_get_random_personalities)
 	CHECK_USUAL(changed >= 3);
 	CHECK_USUAL(personalities.size() >= 3);
 }
+
+TEST(the_worker_limit_is_the_promised_one)
+{
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER");
+	const std::wstring help = gDLL->getText("TXT_KEY_GAMEOPTION_UNLIMITED_WORKERS_HELP").GetCString();
+	const size_t number = help.find_first_of(L"0123456789");
+	CHECK(number != std::wstring::npos);
+	const int limit = std::stoi(help.substr(number));
+	for (const bool unlimited : {false, true})
+	{
+		TestEngine::GameRules rules;
+		if (unlimited)
+			rules.options.push_back(GAMEOPTION_UNLIMITED_WORKERS);
+		startCrowdedGame("ERA_MEDIEVAL", 3, 3, ONE_CONTINENT, rules);
+		playTurns(1);
+		CvCity* city = player(0).getCapitalCity();
+		int workers = player(0).getUnitClassCount((UnitClassTypes)GC.getUnitInfo(worker).getUnitClassType());
+		while (city->canTrain(worker) && workers < 3 * limit)
+		{
+			player(0).initUnit(worker, city->getX(), city->getY());
+			workers++;
+		}
+		CHECK_EQUAL(unlimited ? 3 * limit : limit, workers);
+	}
+}
+
+// Nobody meets the same leader twice, no matter who behaves like whom.
+TEST(colonies_get_leaders_that_are_not_in_the_game)
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_RANDOM_PERSONALITIES);
+	rules.options.push_back(GAMEOPTION_LEAD_ANY_CIV);
+	startCrowdedGame("ERA_ANCIENT", 2, 6, ONE_CONTINENT, rules);
+	std::set<LeaderHeadTypes> leaders;
+	for (int i = 0; i < 6; i++)
+		leaders.insert(player(i).getLeaderType());
+	CivLeaderArray possible;
+	CHECK(player(0).getSplitEmpireLeaders(possible));
+	std::set<LeaderHeadTypes> found;
+	for (const auto& choice : possible)
+	{
+		CHECK(!leaders.count(choice.second));
+		found.insert(choice.second);
+	}
+	// Everybody else is possible, even if somebody has that personality.
+	for (int i = 0; i < GC.getNumLeaderHeadInfos(); i++)
+		CHECK_EQUAL(!leaders.count((LeaderHeadTypes)i), found.count((LeaderHeadTypes)i) > 0);
+}

@@ -3554,6 +3554,14 @@ bool CvSelectionGroup::groupBuild(BuildTypes eBuild)
 
 	pPlot = plot();
 
+	// Civ4 Reimagined: Workers whose way was blocked built the improvement where they stood, for example a farm in place of a hamlet.
+	// They think again instead. Roads are different, because those are built on the way.
+	const CvPlot* pMissionAIPlot = AI_getMissionAIPlot();
+	if (AI_isControlled() && pMissionAIPlot != NULL && pMissionAIPlot != pPlot && GC.getBuildInfo(eBuild).getImprovement() != NO_IMPROVEMENT)
+	{
+		return false;
+	}
+
     /* original bts code
 	ImprovementTypes eImprovement = (ImprovementTypes)GC.getBuildInfo(eBuild).getImprovement();
 	if (eImprovement != NO_IMPROVEMENT)

@@ -1804,7 +1804,8 @@ void CvPlayerAI::AI_conquerCity(CvCity* pCity)
 		int iCloseness = pCity->AI_playerCloseness(getID());
 
 		// Reasons to always raze
-		if( 2*pCity->getCulture(pCity->getPreviousOwner()) > pCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()) )
+		// Civ4 Reimagined: Without the cultural victory the threshold is 1 and no cities are needed, so this was true for nearly every city.
+		if( GC.getGameINLINE().culturalVictoryValid() && 2*pCity->getCulture(pCity->getPreviousOwner()) > pCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()) )
 		{
 			CvCity* pLoopCity;
 			int iLoop;
@@ -19164,7 +19165,7 @@ void CvPlayerAI::AI_doCommerce()
 				iEspionageTargetRate /= 140; // was 110
 			}
 
-			iEspionageTargetRate *= GC.getLeaderHeadInfo(getLeaderType()).getEspionageWeight();
+			iEspionageTargetRate *= GC.getLeaderHeadInfo(getPersonalityType()).getEspionageWeight();
 			iEspionageTargetRate /= 100;
 
 			int iCap = AI_isDoStrategy(AI_STRATEGY_BIG_ESPIONAGE) ? 20 : 10;
@@ -23420,13 +23421,14 @@ void CvPlayerAI::AI_updateVictoryStrategyHash()
 // K-Mod, based on BBAI
 void CvPlayerAI::AI_initStrategyRand()
 {
-	const unsigned iBits = 24;
-	m_iStrategyRand = GC.getGameINLINE().getSorenRandNum((1<<(iBits+1))-1, "AI Strategy Rand");
+	// Civ4 Reimagined: The limit is an unsigned short, so there can't be more than 16 random bits. K-Mod wanted 24, and the missing ones
+	// made all numbers of AI_getStrategyRand even for most eras.
+	m_iStrategyRand = GC.getGameINLINE().getSorenRandNum(MAX_UNSIGNED_SHORT, "AI Strategy Rand");
 }
 
 int CvPlayerAI::AI_getStrategyRand(int iShift) const
 {
-	const unsigned iBits = 24; // cf bits in AI_initStrategyRand
+	const unsigned iBits = 16; // cf bits in AI_initStrategyRand
 
 	iShift += getCurrentEra();
 	while (iShift < 0)
@@ -24384,7 +24386,7 @@ void CvPlayerAI::AI_updateStrategyHash()
 				}
 				else if (kVictory.getCityCulture() > 0)
 				{
-					if (m_iStrategyHash & AI_VICTORY_CULTURE1)
+					if (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE1)) // Civ4 Reimagined: was a comparison with m_iStrategyHash
 					{
 						iAchieveVictories++;
 					}

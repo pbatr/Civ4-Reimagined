@@ -7422,7 +7422,8 @@ void CvGame::createBarbarianCities()
 				
 					if (iTargetCitiesMultiplier > 100)
 					{
-						iValue *= pLoopPlot->area()->getNumOwnedTiles();
+						// Civ4 Reimagined: The rating used to be multiplied by 0 on continents without owned land, so the first plot always won.
+						iValue *= pLoopPlot->area()->getNumOwnedTiles() + NUM_CITY_PLOTS;
 					}
 
 					iValue += (100 + getSorenRandNum(50, "Barb City Found"));

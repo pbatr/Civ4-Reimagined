@@ -238,16 +238,7 @@ TEST(vassals_give_the_resource_or_fight)
 	{
 		startGame("ERA_RENAISSANCE", seed);
 		playTurns(3);
-		for (int i = 1; i < 4; i++)
-			team(0).meet((TeamTypes)i, false);
-		for (int i = 0; i < GC.getMap().numPlots(); i++)
-		{
-			CvPlot* plot = GC.getMap().plotByIndex(i);
-			for (int j = 0; j < 4; j++)
-				plot->setRevealed((TeamTypes)j, true, false, NO_TEAM, true); // Nobody trades through unknown land.
-			if (!plot->isWater() && !plot->isPeak())
-				plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
-		}
+		connectEverybody();
 		int resource = 0;
 		for (int i = 1; i < 4; i++)
 			for (int given = 0; given < 3; resource++)
@@ -279,7 +270,7 @@ TEST(vassals_give_the_resource_or_fight)
 	}
 	if (getenv("SHOW_TURNS"))
 		printf("given %d, refused %d\n", given, refused);
-	CHECK_USUAL(given > 0);
+	CHECK_USUAL(given > 10);
 }
 
 // The button of a deal asks before it cancels the deal, or says that it isn't possible yet.

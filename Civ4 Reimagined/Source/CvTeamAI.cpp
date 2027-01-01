@@ -1430,7 +1430,7 @@ int CvTeamAI::AI_warSpoilsValue(TeamTypes eTarget, WarPlanTypes eWarPlan) const
 
 			// denied
 			iDeniedValue += iCityValue * iDenyFactor / 100;
-			if (2*pLoopCity->getCulture(eLoopPlayer) > pLoopCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()))
+			if (GC.getGameINLINE().culturalVictoryValid() && 2*pLoopCity->getCulture(eLoopPlayer) > pLoopCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel())) // Civ4 Reimagined: added the first condition
 			{
 				iDeniedValue += (kLoopPlayer.AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4) ? 100 : 30) * iDenyFactor / 100;
 			}
@@ -2842,6 +2842,12 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 
 		for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		{
+			// Civ4 Reimagined
+			if (!GC.getGameINLINE().isVictoryValid((VictoryTypes)i))
+			{
+				continue;
+			}
+
 			bool bPopulationThreat = true;
 			if (GC.getGameINLINE().getAdjustedPopulationPercent((VictoryTypes)i) > 0)
 			{
@@ -5417,6 +5423,7 @@ void CvTeamAI::AI_doWar()
 					{
 						logBBAI("      Team %d (%S) abandoning WARPLAN_LIMITED against team %d (%S) after %d turns with enemy power percent %d", getID(), GET_PLAYER(getLeaderID()).getCivilizationDescription(0), eLoopTeam, GET_PLAYER(GET_TEAM(eLoopTeam).getLeaderID()).getCivilizationDescription(0), AI_getWarPlanStateCounter(eLoopTeam), iEnemyPowerPercent );
 					}
+					AI_setWarPlan(eLoopTeam, NO_WARPLAN); // Civ4 Reimagined: The plan was only abandoned in the log.
 				}
 				// K-Mod end
 			}

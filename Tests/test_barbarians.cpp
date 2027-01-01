@@ -249,3 +249,70 @@ TEST(pirates_loot_the_coast)
 	CHECK_USUAL(sunk > 0);
 	CHECK_USUAL(blockades > 5);
 }
+
+// Three players have two cities each, and nobody lives on the island of the fourth. Returns that island.
+static CvArea* startWithEmptyIsland(int seed)
+{
+	startGame("ERA_ANCIENT", seed, ISLANDS);
+	playTurns(1);
+	CvPlayer& missing = GET_PLAYER((PlayerTypes)3);
+	CvArea* island = missing.getStartingPlot()->area();
+	missing.killCities();
+	missing.killUnits();
+	missing.verifyAlive();
+	CHECK(!missing.isAlive());
+	for (int i = 0; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		for (int j = 0; j < GC.getMap().numPlots() && player.getNumCities() < 2; j++)
+		{
+			const CvPlot* plot = GC.getMap().plotByIndex(j);
+			if (plot->area() == player.getStartingPlot()->area() && player.canFound(plot->getX(), plot->getY()))
+				player.found(plot->getX(), plot->getY());
+		}
+	}
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		if (GC.getMap().plotByIndex(i)->area() == island)
+			GC.getMap().plotByIndex(i)->setOwner(NO_PLAYER, false, false);
+	barbarians().killUnits();
+	for (int i = 0; i < 200; i++)
+		GC.getGame().incrementElapsedGameTurns();
+	CHECK_EQUAL(0, island->getNumOwnedTiles());
+	return island;
+}
+
+static std::map<const CvPlot*, int> ratings(const CvArea* area)
+{
+	CvPlayerAI::CvFoundSettings settings(barbarians(), false);
+	settings.iMinRivalRange = GC.getDefineINT("MIN_BARBARIAN_CITY_STARTING_DISTANCE");
+	std::map<const CvPlot*, int> result;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		const CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->area() == area)
+			result[plot] = barbarians().AI_foundValue_bulk(plot->getX(), plot->getY(), settings);
+	}
+	return result;
+}
+
+TEST(barbarians_choose_good_places_on_uninhabited_continents)
+{
+	int founded = 0;
+	for (int seed = 1; seed <= 6; seed++)
+	{
+		const CvArea* island = startWithEmptyIsland(seed);
+		const std::map<const CvPlot*, int> rated = ratings(island);
+		int best = 0;
+		for (const auto& place : rated)
+			best = std::max(best, place.second);
+		for (int attempt = 0; attempt < 300 && barbarians().getNumCities() == 0; attempt++)
+			Access::cities(GC.getGame());
+		int loop;
+		const CvCity* city = barbarians().firstCity(&loop);
+		if (!city || city->area() != island)
+			continue;
+		founded++;
+		CHECK(best > 0 && rated.at(city->plot()) >= best * 9 / 10);
+	}
+	CHECK_USUAL(founded >= 4);
+}

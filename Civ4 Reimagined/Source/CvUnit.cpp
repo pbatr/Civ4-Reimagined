@@ -13060,7 +13060,7 @@ bool CvUnit::isPromotionValid(PromotionTypes ePromotion) const
 
 	CvPromotionInfo& promotionInfo = GC.getPromotionInfo(ePromotion);
 
-	// Civ4 Reimagined: The limits only concern promotions that raise the value.
+	// Civ4 Reimagined: The limits only matter for promotions that raise the chance. Units over the limit, for example after an upgrade, couldn't get any.
 	if (promotionInfo.getWithdrawalChange() > 0 && promotionInfo.getWithdrawalChange() + m_pUnitInfo->getWithdrawalProbability() + getExtraWithdrawal() > GC.getDefineINT("MAX_WITHDRAWAL_PROBABILITY"))
 	{
 		return false;

@@ -101,3 +101,62 @@ TEST(exhausted_paratroopers_stay_behind)
 	CHECK_EQUAL(2, units[3]->getGroup()->getNumUnits());
 	checkTotals("after the jump");
 }
+
+// A worker of the AI is on its way to build a workshop. When the way gets blocked, it must not build it where it stands.
+TEST(workers_dont_build_in_the_wrong_place)
+{
+	const ImprovementTypes hamlet = type<ImprovementTypes>("IMPROVEMENT_HAMLET"), workshop = type<ImprovementTypes>("IMPROVEMENT_WORKSHOP");
+	const BuildTypes build = type<BuildTypes>("BUILD_WORKSHOP");
+	for (const bool blocked : {false, true})
+	{
+		startGame("ERA_RENAISSANCE", 7);
+		playTurns(3);
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+		CHECK(!player.isHuman());
+		player.killUnits();
+		player.setTurnActive(true, false); // Nobody can do anything out of turn.
+		CvMap& map = GC.getMap();
+		CvCity* capital = player.getCapitalCity();
+		// Grassland with hamlets from the capital to the target
+		CvPlot *start = map.plot(capital->getX() + 1, capital->getY()), *target = map.plot(capital->getX() + 5, capital->getY());
+		std::vector<CvPlot*> others;
+		for (int x = 0; x < 7; x++)
+			for (int y = -1; y <= 1; y++)
+			{
+				CvPlot* plot = map.plot(start->getX() + x, start->getY() + y);
+				plot->setFeatureType(NO_FEATURE);
+				plot->setBonusType(NO_BONUS);
+				plot->setPlotType(PLOT_LAND, false, false);
+				plot->setTerrainType(type<TerrainTypes>("TERRAIN_GRASS"), false, false);
+				plot->setRouteType(NO_ROUTE, false);
+				plot->setOwner((PlayerTypes)1, false, false);
+				plot->setImprovementType(plot == target ? NO_IMPROVEMENT : hamlet);
+				if (plot != target)
+					others.push_back(plot);
+			}
+		map.recalculateAreas();
+		CvUnit* worker = newGroupOf(player, "UNIT_WORKER", start, UNITAI_WORKER);
+		CHECK(worker->canBuild(start, build) && worker->canBuild(target, build)); // It could replace a hamlet.
+		CvSelectionGroup* group = worker->getGroup();
+		group->pushMission(MISSION_MOVE_TO, target->getX(), target->getY(), 0, false, false, MISSIONAI_BUILD, target);
+		group->pushMission(MISSION_BUILD, build, -1, 0, true, false, MISSIONAI_BUILD, target);
+		CHECK_EQUAL(2, group->getLengthMissionQueue()); // It needs several turns.
+		CHECK_EQUAL(target, group->AI_getMissionAIPlot());
+		if (blocked)
+			for (int x = -1; x <= 1; x++)
+				for (int y = -1; y <= 1; y++)
+					if (x || y)
+						map.plot(target->getX() + x, target->getY() + y)->setPlotType(PLOT_PEAK, false, false);
+		for (int step = 0; step < 10 && group->getLengthMissionQueue() > 0; step++)
+		{
+			worker->setMoves(0);
+			group->autoMission();
+		}
+		CHECK_EQUAL(0, group->getLengthMissionQueue());
+		for (CvPlot* plot : others)
+			if (!plot->isPeak())
+				CHECK(plot->getImprovementType() == hamlet && plot->getBuildProgress(build) == 0);
+		CHECK_EQUAL(!blocked, worker->plot() == target);
+		CHECK_EQUAL(!blocked, target->getImprovementType() == workshop);
+	}
+}

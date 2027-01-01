@@ -7041,6 +7041,14 @@ int CvPlot::calculateYield(YieldTypes eYield, bool bDisplay) const
 	if (eImprovement != NO_IMPROVEMENT)
 	{
 		iYield += calculateImprovementYieldChange(eImprovement, eYield, ePlayer);
+
+		// Civ4 Reimagined: The line above counts the real route. Players shouldn't notice when others build a railroad out of their sight.
+		if (bDisplay && eRoute != getRouteType())
+		{
+			const CvImprovementInfo& kImprovement = GC.getImprovementInfo(eImprovement);
+			iYield -= (getRouteType() != NO_ROUTE) ? kImprovement.getRouteYieldChanges(getRouteType(), eYield) : 0;
+			iYield += (eRoute != NO_ROUTE) ? kImprovement.getRouteYieldChanges(eRoute, eYield) : 0;
+		}
 	}
 
 	if (eRoute != NO_ROUTE)
