@@ -221,6 +221,122 @@ TEST(archers_in_a_city_attack_enemies_next_to_it)
 	CHECK(ordered(group, 6, 5));
 }
 
+// getUpgradeCity finds a better unit type even if there is no gold or the unit can never be upgraded.
+TEST(only_units_that_can_be_upgraded_now_count_as_upgradable)
+{
+	startWar();
+	for (const char* tech : {"TECH_GUNPOWDER", "TECH_RIFLING"})
+		GET_TEAM((TeamTypes)1).setHasTech(type<TechTypes>(tech), true, (PlayerTypes)1, false, false);
+	player(1).initCity(5, 5, true, true);
+	for (int x = 4; x <= 6; x++)
+		plot(x, 5)->setOwner((PlayerTypes)1, false, false);
+	CvUnitAI* unit = (CvUnitAI*)place(1, 5, 5, {{"UNIT_MACEMAN", 1}}, UNITAI_ATTACK_CITY)->getHeadUnit();
+	CHECK(unit->getUpgradeCity(false) != NULL);
+	player(1).setGold(0);
+	CHECK(!unit->AI_canUpgradeNow());
+	player(1).setGold(1000);
+	CHECK(unit->AI_canUpgradeNow());
+	unit->setHasPromotion(type<PromotionTypes>("PROMOTION_MERCENARY"), true);
+	CHECK(!unit->AI_canUpgradeNow());
+}
+
+TEST(armies_do_not_wait_for_units_that_can_never_be_upgraded)
+{
+	startWar();
+	for (const char* tech : {"TECH_GUNPOWDER", "TECH_RIFLING"})
+		GET_TEAM((TeamTypes)1).setHasTech(type<TechTypes>(tech), true, (PlayerTypes)1, false, false);
+	player(1).initCity(5, 10, true, true);
+	place(1, 5, 10, {{"UNIT_LONGBOWMAN", 3}}, UNITAI_CITY_DEFENSE);
+	enemyCity({{"UNIT_WARRIOR", 1}});
+	CvSelectionGroupAI* army = place(1, 5, 10, {{"UNIT_MACEMAN", 14}}, UNITAI_ATTACK_CITY);
+	for (CLLNode<IDInfo>* node = army->headUnitNode(); node; node = army->nextUnitNode(node))
+		::getUnit(node->m_data)->setHasPromotion(type<PromotionTypes>("PROMOTION_MERCENARY"), true);
+	player(1).setGold(5000);
+	player(1).changeCommerceRate(COMMERCE_GOLD, 5000); // in hundredths
+	player(1).AI_updateAvailableIncome();
+	CHECK(!player(1).AI_isFinancialTrouble());
+	// Some units may stay behind to guard the city. Then the others decide again.
+	bool marching = false;
+	for (int i = 0; i < 5; i++)
+	{
+		int loop;
+		for (CvSelectionGroup* group = player(1).firstSelectionGroup(&loop); group; group = player(1).nextSelectionGroup(&loop))
+			if (group->getNumUnits() >= 10 && !marching)
+			{
+				((CvUnitAI*)group->getHeadUnit())->AI_update();
+				const CLLNode<MissionData>* mission = group->headMissionQueueNode();
+				marching = mission && mission->m_data.eMissionType == MISSION_MOVE_TO;
+			}
+	}
+	CHECK(marching);
+}
+
+// Player 0 owns a strip of land from top to bottom between the cities of players 1 and 2.
+static void separatedByPlayer0()
+{
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_ANCIENT", 20, 1);
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < i; j++)
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+	player(1).initCity(4, 10, true, true);
+	player(2).initCity(15, 10, true, true);
+	for (int y = 0; y < 20; y++)
+		for (int x : {0, 10})
+			plot(x, y)->setOwner((PlayerTypes)0, false, false);
+}
+
+TEST(closed_borders_of_others_keep_armies_from_reaching_an_enemy)
+{
+	separatedByPlayer0();
+	CvTeamAI& team = GET_TEAM((TeamTypes)1);
+	CHECK(!team.AI_canReachCities((TeamTypes)2));
+	team.setOpenBorders((TeamTypes)0, true);
+	CHECK(team.AI_canReachCities((TeamTypes)2));
+	team.setOpenBorders((TeamTypes)0, false);
+	place(1, 4, 10, {{"UNIT_GALLEY", 1}}, UNITAI_ASSAULT_SEA);
+	CHECK(team.AI_canReachCities((TeamTypes)2));
+}
+
+TEST(war_plans_against_enemies_out_of_reach_are_given_up)
+{
+	separatedByPlayer0();
+	place(1, 4, 10, {{"UNIT_MACEMAN", 10}}, UNITAI_ATTACK_CITY);
+	CvTeamAI& team = GET_TEAM((TeamTypes)1);
+	team.AI_setWarPlan((TeamTypes)2, WARPLAN_PREPARING_LIMITED);
+	team.AI_setWarPlanStateCounter((TeamTypes)2, 100);
+	team.AI_doTurnPost();
+	CHECK_EQUAL((int)NO_WARPLAN, (int)team.AI_getWarPlan((TeamTypes)2));
+}
+
+// After its preparations, the AI only goes on with a planned war if its army can get there.
+TEST(the_ai_only_attacks_enemies_that_its_army_can_reach)
+{
+	for (bool open : {false, true})
+	{
+		separatedByPlayer0();
+		place(1, 4, 10, {{"UNIT_MACEMAN", 30}}, UNITAI_ATTACK_CITY);
+		CvTeamAI& team = GET_TEAM((TeamTypes)1);
+		team.setOpenBorders((TeamTypes)0, open);
+		player(1).AI_changeAttitudeExtra((PlayerTypes)2, -20);
+		for (int y : {6, 10, 14}) // rich and badly defended
+		{
+			CvCity* city = plot(15, y)->getPlotCity() ? plot(15, y)->getPlotCity() : player(2).initCity(15, y, true, true);
+			city->setPopulation(12);
+			for (int dx = -1; dx <= 1; dx++)
+				for (int dy = -1; dy <= 1; dy++)
+					if (dx || dy)
+						plot(15 + dx, y + dy)->setBonusType(type<BonusTypes>("BONUS_GOLD"));
+			city->plot()->setRevealed((TeamTypes)1, true, false, NO_TEAM, false);
+		}
+		team.AI_updateAreaStragies();
+		team.AI_setWarPlan((TeamTypes)2, WARPLAN_PREPARING_LIMITED);
+		team.AI_setWarPlanStateCounter((TeamTypes)2, 100);
+		CHECK(team.AI_startWarVal((TeamTypes)2, WARPLAN_LIMITED) > 0); // It would like to.
+		team.AI_doTurnPost();
+		CHECK_EQUAL((int)(open ? WARPLAN_LIMITED : NO_WARPLAN), (int)team.AI_getWarPlan((TeamTypes)2));
+	}
+}
+
 // Archers can't kill when they attack either, but they aren't siege for the invasion.
 TEST(archers_in_cities_do_not_stop_the_production_of_siege)
 {

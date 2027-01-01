@@ -983,6 +983,77 @@ bool CvTeamAI::AI_isWarPossible() const
 	return false;
 }
 
+// Whether our land units could get to any of their cities if we were at war with them.
+// Unlike AI_isLandTarget, this takes closed borders of other teams into account.
+bool CvTeamAI::AI_canReachCities(TeamTypes eTeam) const
+{
+	PROFILE_FUNC();
+	const CvMap& kMap = GC.getMapINLINE();
+	const CvTeam& kTheirTeam = GET_TEAM(eTeam);
+	std::vector<bool> reached(kMap.numPlotsINLINE(), false);
+	std::vector<const CvPlot*> open;
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayerAI& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (!kLoopPlayer.isAlive() || kLoopPlayer.getTeam() != getID())
+			continue;
+
+		if (kLoopPlayer.AI_totalUnitAIs(UNITAI_ASSAULT_SEA) > 0)
+			return true;
+
+		int iLoop;
+		for (const CvCity* pLoopCity = kLoopPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kLoopPlayer.nextCity(&iLoop))
+		{
+			reached[kMap.plotNumINLINE(pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE())] = true;
+			open.push_back(pLoopCity->plot());
+		}
+	}
+
+	bool bSharedArea = false;
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayerAI& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (!kLoopPlayer.isAlive() || kLoopPlayer.getTeam() != eTeam)
+			continue;
+
+		int iLoop;
+		for (const CvCity* pLoopCity = kLoopPlayer.firstCity(&iLoop); pLoopCity != NULL && !bSharedArea; pLoopCity = kLoopPlayer.nextCity(&iLoop))
+			bSharedArea = countNumCitiesByArea(pLoopCity->area()) > 0;
+	}
+	if (!bSharedArea)
+		return true; // An invasion by sea. The transports are built when the war is planned.
+
+	while (!open.empty())
+	{
+		const CvPlot* pPlot = open.back();
+		open.pop_back();
+
+		if (pPlot->isCity() && pPlot->getTeam() == eTeam)
+			return true;
+
+		for (int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
+		{
+			const CvPlot* pNext = plotDirection(pPlot->getX_INLINE(), pPlot->getY_INLINE(), (DirectionTypes)iI);
+			if (pNext == NULL || pNext->isWater() || pNext->isImpassable())
+				continue;
+
+			const int iNext = kMap.plotNumINLINE(pNext->getX_INLINE(), pNext->getY_INLINE());
+			const TeamTypes eOwner = pNext->getTeam();
+			if (reached[iNext])
+				continue;
+
+			if (eOwner == NO_TEAM || eOwner == getID() || isAtWar(eOwner) || isOpenBorders(eOwner) || isVassal(eOwner) || GET_TEAM(eOwner).isVassal(getID()) ||
+				GET_TEAM(eOwner).getMasterTeam() == kTheirTeam.getMasterTeam())
+			{
+				reached[iNext] = true;
+				open.push_back(pNext);
+			}
+		}
+	}
+	return false;
+}
+
 // This function has been completely rewritten for K-Mod. The original BtS code, and the BBAI code have been deleted.
 bool CvTeamAI::AI_isLandTarget(TeamTypes eTeam) const
 {
@@ -5401,7 +5472,7 @@ void CvTeamAI::AI_doWar()
 
 			if (AI_getWarPlanStateCounter(eLoopTeam) > ((5 * iTimeModifier) / (bEnemyVictoryLevel4 ? 400 : 100)))
 			{
-				if (AI_startWarVal(eLoopTeam, WARPLAN_LIMITED) > 0) // K-Mod. Last chance to change our mind if circumstances have changed
+				if (AI_canReachCities(eLoopTeam) && AI_startWarVal(eLoopTeam, WARPLAN_LIMITED) > 0) // K-Mod. Last chance to change our mind if circumstances have changed
 				{
 					if( gTeamLogLevel >= 1 )
 					{
@@ -5416,6 +5487,7 @@ void CvTeamAI::AI_doWar()
 					{
 						logBBAI("      Team %d (%S) abandoning WARPLAN_LIMITED against team %d (%S) after %d turns with enemy power percent %d", getID(), GET_PLAYER(getLeaderID()).getCivilizationDescription(0), eLoopTeam, GET_PLAYER(GET_TEAM(eLoopTeam).getLeaderID()).getCivilizationDescription(0), AI_getWarPlanStateCounter(eLoopTeam), iEnemyPowerPercent );
 					}
+					AI_setWarPlan(eLoopTeam, NO_WARPLAN);
 				}
 				// K-Mod end
 			}
@@ -5509,7 +5581,7 @@ void CvTeamAI::AI_doWar()
 				}
 
 				if (((bAreaValid && iEnemyPowerPercent < 140) || (!bShareValid && iEnemyPowerPercent < 110) || GET_TEAM(eLoopTeam).AI_getLowestVictoryCountdown() >= 0) &&
-					AI_startWarVal(eLoopTeam, WARPLAN_TOTAL) > 0) // K-Mod. Last chance to change our mind if circumstances have changed
+					AI_canReachCities(eLoopTeam) && AI_startWarVal(eLoopTeam, WARPLAN_TOTAL) > 0) // K-Mod. Last chance to change our mind if circumstances have changed
 				{
 					if( gTeamLogLevel >= 1 )
 					{
@@ -5889,7 +5961,8 @@ void CvTeamAI::AI_doWar()
 									FAssertMsg(!(GET_TEAM((TeamTypes)iI).isBarbarian()), "Expected to not be declaring war on the barb civ");
 									FAssertMsg(iI != getID(), "Expected not to be declaring war on self (DOH!)");
 
-									if ((iPass > 1 && !bLocalWarPlan) || AI_isLandTarget((TeamTypes)iI) || AI_isAnyCapitalAreaAlone() || GET_TEAM((TeamTypes)iI).AI_isAnyMemberDoVictoryStrategyLevel4())
+									if (((iPass > 1 && !bLocalWarPlan) || AI_isLandTarget((TeamTypes)iI) || AI_isAnyCapitalAreaAlone() || GET_TEAM((TeamTypes)iI).AI_isAnyMemberDoVictoryStrategyLevel4()) &&
+										AI_canReachCities((TeamTypes)iI))
 									{
 										if ((iPass > 0) || (AI_calculateAdjacentLandPlots((TeamTypes)iI) >= ((getTotalLand() * AI_maxWarMinAdjacentLandPercent()) / 100)) || GET_TEAM((TeamTypes)iI).AI_isAnyMemberDoVictoryStrategyLevel4())
 										{
@@ -5953,7 +6026,7 @@ void CvTeamAI::AI_doWar()
 
 						if (iNoWarRoll >= AI_noWarAttitudeProb(AI_getAttitude((TeamTypes)iI)) && (!bVassal || iNoWarRoll >= AI_noWarAttitudeProb(AI_getAttitude(eLoopMasterTeam))))
 						{
-							if (AI_isLandTarget((TeamTypes)iI) || (AI_isAnyCapitalAreaAlone() && GET_TEAM((TeamTypes)iI).AI_isAnyCapitalAreaAlone()))
+							if ((AI_isLandTarget((TeamTypes)iI) || (AI_isAnyCapitalAreaAlone() && GET_TEAM((TeamTypes)iI).AI_isAnyCapitalAreaAlone())) && AI_canReachCities((TeamTypes)iI))
 							{
 								// Civ4 Reimagined
 								if (GET_TEAM((TeamTypes)iI).getDefensivePower(getID(), AI_isAnyMemberDoVictoryStrategy(AI_VICTORY_CONQUEST3 | AI_VICTORY_CONQUEST4)) < ((iOurPower * AI_limitedWarPowerRatio()) / 100))
