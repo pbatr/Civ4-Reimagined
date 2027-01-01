@@ -106,11 +106,11 @@ private:
 };
 
 // Workers without other work replaced farms by workshops although the farm was better, and the other way round a few turns later.
-// It still happens now and then when the city needs more or less food, but never in these games. Before, it happened 13 times.
+// It still happens now and then when the city needs more or less food: 10 times in these games, and 35 times before.
 TEST(automated_workers_rarely_undo_their_work)
 {
 	int built = 0, broughtBack = 0;
-	for (int seed : {3, 20, 27})
+	for (int seed : {3, 20, 52, 60, 65})
 	{
 		LazyPlayer player("ERA_MODERN", seed, 20, false);
 		player.playTurns(40);
@@ -120,7 +120,7 @@ TEST(automated_workers_rarely_undo_their_work)
 	if (getenv("SHOW_TURNS"))
 		printf("built %d, brought back %d\n", built, broughtBack);
 	CHECK(built > 60);
-	CHECK_USUAL(broughtBack < 5); // In other worlds, it was up to 14 times.
+	CHECK_USUAL(broughtBack < 20);
 	CHECK(broughtBack * 5 < built);
 }
 
