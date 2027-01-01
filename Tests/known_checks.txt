@@ -46,3 +46,6 @@ CvSelectionGroupAI.cpp: FAssert(!pHeadUnit->isDelayedDeath())
 # A player who loses the last city dies at once, even if the game still shows a battle of one of the units. The battle then ends.
 CvUnit.cpp: FAssert(!isFighting())
 CvUnit.cpp: FAssertMsg(getCombatUnit() == NULL, "The current unit instance's combat unit is expected to be NULL")
+
+# Harmless, as K-Mod's own note says: while a war is being declared, the plan for it is still the one from before.
+CvTeam.cpp: FAssert(!(AI_isSneakAttackPreparing((TeamTypes)iI)))

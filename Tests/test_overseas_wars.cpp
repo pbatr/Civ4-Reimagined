@@ -72,6 +72,7 @@ static Invasion invade(const char* era, int seed, const char* soldier, const cha
 	for (int turn = 0; turn < turns && player(1).isAlive() && player(0).isAlive(); turn++)
 	{
 		preventBankruptcy(1000);
+		preventCrises(); // An army that is needed at home doesn't cross the sea.
 		playTurns(1);
 		checkTotals("overseas war, turn " + std::to_string(turn));
 		result.ships = std::max(result.ships, countUnits(0, UNITAI_ASSAULT_SEA));
