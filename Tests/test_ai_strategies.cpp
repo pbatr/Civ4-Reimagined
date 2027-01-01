@@ -94,3 +94,46 @@ TEST(the_personality_decides_how_much_is_spent_on_espionage)
 			CHECK_EQUAL(personality == often, player(1).getCommercePercent(COMMERCE_ESPIONAGE) > 0);
 		}
 }
+
+// Units desert because there's no gold left. Then cities don't train any more of them, but look for buildings that bring gold.
+TEST(bankrupt_ai_builds_what_brings_gold)
+{
+	for (bool strike : {false, true})
+	{
+		int units = 0, forGold = 0, all = 0;
+		for (int seed = 1; seed <= 2; seed++)
+		{
+			startGame("ERA_MEDIEVAL", seed);
+			playTurns(25);
+			for (int i = 0; i < 4; i++)
+			{
+				CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+				if (strike)
+					player.setGold(0);
+				player.setStrike(strike);
+				int loop;
+				for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				{
+					if (city->isOccupation())
+						continue;
+					city->clearOrderQueue();
+					((CvCityAI*)city)->AI_chooseProduction();
+					all++;
+					units += city->getProductionUnit() != NO_UNIT;
+					if (city->getProductionBuilding() == NO_BUILDING)
+						continue;
+					const CvBuildingInfo& info = GC.getBuildingInfo(city->getProductionBuilding());
+					forGold += info.getMaintenanceModifier() < 0 || info.getCommerceModifier(COMMERCE_GOLD) > 0 || info.getCommerceChange(COMMERCE_GOLD) > 0;
+				}
+			}
+		}
+		CHECK(all > 5);
+		if (strike)
+		{
+			CHECK_EQUAL(0, units);
+			CHECK_USUAL(forGold > all * 3 / 4);
+		}
+		else
+			CHECK_USUAL(units > all / 4);
+	}
+}
