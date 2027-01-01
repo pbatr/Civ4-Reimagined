@@ -8499,6 +8499,19 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_NO_FOREIGN_CULTURE_UNHAPPINESS"));
 	}
 	
+	// Civ4 Reimagined
+	if (GC.getCivicInfo(eCivic).getResearchToProductionPercent() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_RESEARCH_TO_PRODUCTION", GC.getCivicInfo(eCivic).getResearchToProductionPercent()));
+	}
+
+	if (GC.getCivicInfo(eCivic).getProductionPerAngryCitizen() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_PRODUCTION_PER_ANGRY_CITIZEN", GC.getCivicInfo(eCivic).getProductionPerAngryCitizen()));
+	}
+
 	// Production Per Surplus Happiness (Civ4 Reimagined)
 	if (GC.getCivicInfo(eCivic).getProductionPerSurplusHappiness() != 0)
 	{
@@ -17296,7 +17309,7 @@ void CvGameTextMgr::setProductionHelp(CvWStringBuffer &szBuffer, CvCity& city)
 	iBaseModifier += city.getBaseYieldRateModifier(YIELD_PRODUCTION);
 
 	// Civ4 Reimagined
-	int iModProduction = iFoodProduction + std::max(1,ROUND_DIVIDE(iBaseModifier * iBaseProduction * iProductionMultiplier, 10000));	
+	int iModProduction = std::max(1, ROUND_DIVIDE(iBaseModifier * iBaseProduction * iProductionMultiplier, 10000) + iFoodProduction + city.getProductionFromResearch());
 	szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_FINAL_YIELD", iModProduction));
 
 	const int iOverflowReduction = iModProduction - city.getCurrentProductionDifference(false, !bIsProcess);
@@ -17672,7 +17685,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 	{
 		int iResearchPerCultureCommerce = 0;
 		iResearchPerCultureCommerce += iResearchPerCultureRate * ((city.getBaseCommerceRateTimes100(COMMERCE_CULTURE) * city.getTotalCommerceRateModifier(COMMERCE_CULTURE)) / 10000);
-		iResearchPerCultureCommerce += iResearchPerCultureRate * (city.getYieldRate(YIELD_PRODUCTION) * city.getProductionToCommerceModifier(COMMERCE_CULTURE) / 100);	
+		iResearchPerCultureCommerce += iResearchPerCultureRate * ((city.getYieldRate(YIELD_PRODUCTION) - city.getProductionFromResearch()) * city.getProductionToCommerceModifier(COMMERCE_CULTURE) / 100);
 	
 		CvWString szRate = CvWString::format(L"%d.%02d", iResearchPerCultureCommerce/100, iResearchPerCultureCommerce%100);
 
@@ -17928,6 +17941,14 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 
 	int iModYield = (iModifier * iBaseCommerceRate) / 100;
 
+	// Civ4 Reimagined
+	if (eCommerceType == COMMERCE_RESEARCH && city.getProductionFromResearch() > 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_RESEARCH_TO_PRODUCTION", -city.getProductionFromResearch()));
+		szBuffer.append(NEWLINE);
+		iModYield -= 100 * city.getProductionFromResearch();
+	}
+
 	int iProductionToCommerce = city.getProductionToCommerceModifier(eCommerceType) * city.getYieldRate(YIELD_PRODUCTION);
 	if (0 != iProductionToCommerce)
 	{
@@ -18010,6 +18031,13 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 	if (iSurplusHappinessProduction > 0)
 	{
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_SURPLUS_HAPPINESS", iSurplusHappinessProduction));
+		szBuffer.append(NEWLINE);
+	}
+
+	// Civ4 Reimagined
+	if (eYieldType == YIELD_PRODUCTION && city.getProductionFromAngryCitizens() > 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_ANGRY_CITIZENS", city.getProductionFromAngryCitizens()));
 		szBuffer.append(NEWLINE);
 	}
 
@@ -18117,7 +18145,15 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		iBaseModifier += iCivicMod;
 	}
 
-	FAssertMsg((iBaseModifier * iBaseProduction) / 100 == city.getYieldRate(eYieldType), "Yield Modifier in setProductionHelp does not agree with actual value");
+	// Civ4 Reimagined
+	const int iFromResearch = eYieldType == YIELD_PRODUCTION ? city.getProductionFromResearch() : 0;
+	if (iFromResearch > 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_FROM_RESEARCH", iFromResearch));
+		szBuffer.append(NEWLINE);
+	}
+
+	FAssertMsg((iBaseModifier * iBaseProduction) / 100 + iFromResearch == city.getYieldRate(eYieldType), "Yield Modifier in setProductionHelp does not agree with actual value");
 }
 
 void CvGameTextMgr::setConvertHelp(CvWStringBuffer& szBuffer, PlayerTypes ePlayer, ReligionTypes eReligion)

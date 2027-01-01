@@ -513,6 +513,8 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iBuildingOnlyHealthyCount = 0;
 	m_iFood = 0;
 	m_iFoodKept = 0;
+	m_iProductionFromResearch = 0; // Civ4 Reimagined
+	m_iAngryWorkers = 0; // Civ4 Reimagined
 	m_iMaxFoodKeptPercent = 0;
 	m_iOverflowProduction = 0;
 	m_iFeatureProduction = 0;
@@ -1035,6 +1037,7 @@ void CvCity::doTurn()
 	setDrafted(false);
 	setAirliftTargeted(false);
 	setCurrAirlift(0);
+	updateAngryWorkers(); // Civ4 Reimagined
 	
 	AI_doTurn();
 
@@ -1218,6 +1221,8 @@ void CvCity::doTurn()
 				{
 					iCount += getImmigrants();
 				}
+
+				iCount += getProductionFromAngryCitizens();
 			}
 
 			if (iCount != getBaseYieldRate((YieldTypes)iI))
@@ -3634,7 +3639,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	const int iOverflow = ((bOverflow) ? (getOverflowProduction() + iFeatureProduction) : 0);
 	const int iProductionModfiers = iProductionMultiplier * getBaseYieldRateModifier(YIELD_PRODUCTION, iProductionModifier);
 	
-	int iResult = std::max(1, (ROUND_DIVIDE((getBaseYieldRate(YIELD_PRODUCTION) + iOverflow) * iProductionModfiers, 10000) + iFoodProduction));
+	int iResult = std::max(1, (ROUND_DIVIDE((getBaseYieldRate(YIELD_PRODUCTION) + iOverflow) * iProductionModfiers, 10000) + iFoodProduction + getProductionFromResearch())); // Civ4 Reimagined: added production from research
 	
 	// Civ4 Reimagined: Don't transfer unit specific feature production bonus to overflow
 	const int iProductionLeft = iProductionNeeded - iProduction;
@@ -6400,6 +6405,7 @@ void CvCity::setPopulation(int iNewValue)
 
 		// Civ4 Reimagined
 		updateExtraSpecialistYield();
+		updateAngryWorkers();
 		updateCommerce();
 
 		// Civ4 Reimagined: City States only help the largest cities, so another city can gain or lose the bonus now
@@ -9967,7 +9973,24 @@ int CvCity::getAdditionalYieldByBuilding(YieldTypes eIndex, BuildingTypes eBuild
 {
 	int iRate = getBaseYieldRate(eIndex);
 	int iModifier = getBaseYieldRateModifier(eIndex);
-	int iExtra = ((iRate + getAdditionalBaseYieldRateByBuilding(eIndex, eBuilding)) * (iModifier + getAdditionalYieldRateModifierByBuilding(eIndex, eBuilding)) / 100) - (iRate * iModifier / 100);
+	int iExtraRate = getAdditionalBaseYieldRateByBuilding(eIndex, eBuilding);
+
+	// Civ4 Reimagined: A happier city has fewer angry citizens who work
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen() != 0)
+	{
+		int iGood = 0;
+		int iBad = 0;
+		getAdditionalHappinessByBuilding(eBuilding, iGood, iBad);
+		iExtraRate += getAdditionalAngryPopuplation(iGood, iBad) * GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen();
+	}
+
+	int iExtra = ((iRate + iExtraRate) * (iModifier + getAdditionalYieldRateModifierByBuilding(eIndex, eBuilding)) / 100) - (iRate * iModifier / 100);
+
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() != 0)
+	{
+		iExtra += getAdditionalProductionFromResearch(getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_RESEARCH, eBuilding));
+	}
 
 	return iExtra;
 }
@@ -10192,6 +10215,12 @@ int CvCity::getAdditionalYieldBySpecialist(YieldTypes eIndex, SpecialistTypes eS
 	int iModifier = getBaseYieldRateModifier(eIndex);
 	int iExtra = ((iRate + getAdditionalBaseYieldRateBySpecialist(eIndex, eSpecialist, iChange)) * iModifier / 100) - (iRate * iModifier / 100);
 
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() != 0)
+	{
+		iExtra += getAdditionalProductionFromResearch(getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_RESEARCH, eSpecialist, iChange));
+	}
+
 	return iExtra;
 }
 
@@ -10238,6 +10267,8 @@ int CvCity::getBaseYieldRate(YieldTypes eIndex)	const
 		{
 			iBaseYield += std::min(getPopulation(), std::max(0, (happyLevel() - unhappyLevel())) * GET_PLAYER(getOwnerINLINE()).getProductionPerSurplusHappiness() / 100);
 		}
+
+		iBaseYield += getProductionFromAngryCitizens(); // Civ4 Reimagined
 	}
 	
 	return iBaseYield;
@@ -10282,7 +10313,8 @@ int CvCity::getBaseYieldRateModifier(YieldTypes eIndex, int iExtra) const
 
 int CvCity::getYieldRate(YieldTypes eIndex) const
 {
-	return ((getBaseYieldRate(eIndex) * getBaseYieldRateModifier(eIndex)) / 100);
+	const int iYield = getBaseYieldRate(eIndex) * getBaseYieldRateModifier(eIndex) / 100;
+	return eIndex == YIELD_PRODUCTION ? iYield + getProductionFromResearch() : iYield; // Civ4 Reimagined
 }
 
 
@@ -10966,6 +10998,11 @@ int CvCity::getCommerceRateTimes100(CommerceTypes eIndex) const
 	if (!isDisorder())
 	{
 		iCommerce += (getBaseCommerceRateTimes100(eIndex) * getTotalCommerceRateModifier(eIndex)) / 100;
+		if (eIndex == COMMERCE_RESEARCH)
+		{
+			FAssertMsg(getProductionFromResearch() == iCommerce * GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() / 10000, "production from research is invalid");
+			iCommerce -= 100 * getProductionFromResearch();
+		}
 		iCommerce += getYieldRate(YIELD_PRODUCTION) * getProductionToCommerceModifier(eIndex);
 	}
 
@@ -11036,7 +11073,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	{
 		int iRate = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
 		iBaseCommerceRate += iRate * ((getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE)) / 10000);
-		iBaseCommerceRate += iRate * (getYieldRate(YIELD_PRODUCTION) * getProductionToCommerceModifier(COMMERCE_CULTURE) / 100);	
+		iBaseCommerceRate += iRate * ((getYieldRate(YIELD_PRODUCTION) - getProductionFromResearch()) * getProductionToCommerceModifier(COMMERCE_CULTURE) / 100); // Production from research doesn't become research again
 	}
 	
 	// Civ4 Reimagined: Gold from Happiness Resources
@@ -11109,13 +11146,28 @@ void CvCity::updateCommerce(CommerceTypes eIndex)
 
 	iOldCommerce = m_aiCommerceRate[eIndex];
 
+	const int iOldProductionFromResearch = getProductionFromResearch(); // Civ4 Reimagined
+
 	if (isDisorder())
 	{
 		iNewCommerce = 0;
+
+		if (eIndex == COMMERCE_RESEARCH)
+		{
+			m_iProductionFromResearch = 0;
+		}
 	}
 	else
 	{
 		iNewCommerce = (getBaseCommerceRateTimes100(eIndex) * getTotalCommerceRateModifier(eIndex)) / 100;
+
+		// Civ4 Reimagined
+		if (eIndex == COMMERCE_RESEARCH)
+		{
+			m_iProductionFromResearch = iNewCommerce * GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() / 10000;
+			iNewCommerce -= 100 * m_iProductionFromResearch;
+		}
+
 		iNewCommerce += getYieldRate(YIELD_PRODUCTION) * getProductionToCommerceModifier(eIndex);
 	}
 
@@ -11142,6 +11194,12 @@ void CvCity::updateCommerce(CommerceTypes eIndex)
 			gDLL->getInterfaceIFace()->setDirty(CityScreen_DIRTY_BIT, true);
 		}
 	}
+
+	// Civ4 Reimagined
+	if (getProductionFromResearch() != iOldProductionFromResearch)
+	{
+		updateAfterProductionChange();
+	}
 }
 
 
@@ -11157,8 +11215,79 @@ void CvCity::updateCommerce()
 
 
 // Civ4 Reimagined
+int CvCity::getProductionFromResearch() const
+{
+	return m_iProductionFromResearch;
+}
+
+
+// Civ4 Reimagined: What more research would add to it
+int CvCity::getAdditionalProductionFromResearch(int iExtraResearchTimes100) const
+{
+	const int iPercent = GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent();
+
+	if (iPercent == 0)
+	{
+		return 0;
+	}
+
+	const int iResearchTimes100 = getBaseCommerceRateTimes100(COMMERCE_RESEARCH) * getTotalCommerceRateModifier(COMMERCE_RESEARCH) / 100;
+	return (iResearchTimes100 + iExtraResearchTimes100) * iPercent / 10000 - iResearchTimes100 * iPercent / 10000;
+}
+
+
+// Civ4 Reimagined
+int CvCity::getAngryWorkers() const
+{
+	return m_iAngryWorkers;
+}
+
+
+// Civ4 Reimagined: The number is stored, because it depends on too many things to count it whenever somebody asks for the production.
+void CvCity::updateAngryWorkers()
+{
+	const int iAngryWorkers = GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen() > 0 ? angryPopulation() : 0;
+
+	if (getAngryWorkers() != iAngryWorkers)
+	{
+		m_iAngryWorkers = iAngryWorkers;
+		updateAfterProductionChange();
+	}
+}
+
+
+// Civ4 Reimagined
+int CvCity::getProductionFromAngryCitizens() const
+{
+	return getAngryWorkers() * GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen();
+}
+
+
+// Civ4 Reimagined: The city may be turning its production into commerce.
+void CvCity::updateAfterProductionChange()
+{
+	GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(YIELD_PRODUCTION);
+
+	for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
+	{
+		if (getProductionToCommerceModifier((CommerceTypes)iI) != 0)
+		{
+			updateCommerce((CommerceTypes)iI);
+		}
+	}
+
+	if (getTeam() == GC.getGameINLINE().getActiveTeam())
+	{
+		setInfoDirty(true);
+	}
+}
+
+
+// Civ4 Reimagined
 void CvCity::updateHappinessCommerce()
 {
+	updateAngryWorkers();
+
 	if (!isCapital())
 	{
 		return;
@@ -11340,7 +11469,9 @@ int CvCity::getAdditionalCommerceTimes100ByBuilding(CommerceTypes eIndex, Buildi
 			return getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_CULTURE, eBuilding) + getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_ESPIONAGE, eBuilding);
 		}
 	}
-	return getAdditionalCommerceTimes100ByBuildingImpl(eIndex, eBuilding);
+
+	const int iExtra = getAdditionalCommerceTimes100ByBuildingImpl(eIndex, eBuilding);
+	return eIndex == COMMERCE_RESEARCH ? iExtra - 100 * getAdditionalProductionFromResearch(iExtra) : iExtra; // Civ4 Reimagined
 }
 
 int CvCity::getAdditionalCommerceTimes100ByBuildingImpl(CommerceTypes eIndex, BuildingTypes eBuilding) const
@@ -11609,7 +11740,9 @@ int CvCity::getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, Spec
 			return getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_CULTURE, eSpecialist, iChange) + getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_ESPIONAGE, eSpecialist, iChange);
 		}
 	}
-	return getAdditionalCommerceTimes100BySpecialistImpl(eIndex, eSpecialist, iChange);
+
+	const int iExtra = getAdditionalCommerceTimes100BySpecialistImpl(eIndex, eSpecialist, iChange);
+	return eIndex == COMMERCE_RESEARCH ? iExtra - 100 * getAdditionalProductionFromResearch(iExtra) : iExtra; // Civ4 Reimagined
 }
 
 int CvCity::getAdditionalCommerceTimes100BySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
@@ -16909,13 +17042,20 @@ void CvCity::read(FDataStreamBase* pStream)
 		pStream->Read(&iChange);
 		m_aBuildingHealthChange.push_back(std::make_pair((BuildingClassTypes)iBuildingClass, iChange));
 	}
+
+	// Civ4 Reimagined
+	if (uiFlag >= 2)
+	{
+		pStream->Read(&m_iProductionFromResearch);
+		pStream->Read(&m_iAngryWorkers);
+	}
 }
 
 void CvCity::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag=1;
+	uint uiFlag=2; // Civ4 Reimagined: 2 for the production of the communist civics
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iID);
@@ -17158,6 +17298,10 @@ void CvCity::write(FDataStreamBase* pStream)
 		pStream->Write((*it).first);
 		pStream->Write((*it).second);
 	}
+
+	// Civ4 Reimagined, uiFlag >= 2
+	pStream->Write(m_iProductionFromResearch);
+	pStream->Write(m_iAngryWorkers);
 }
 
 

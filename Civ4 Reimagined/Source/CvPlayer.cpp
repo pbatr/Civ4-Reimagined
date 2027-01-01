@@ -1087,6 +1087,8 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iNoForeignCultureUnhappinessCount = 0; // Civ4 Reimagined
 	m_iNoCityResistanceCount = 0; // Civ4 Reimagined
 	m_iProductionPerSurplusHappiness = 0; // Civ4 Reimagined
+	m_iResearchToProductionPercent = 0; // Civ4 Reimagined
+	m_iProductionPerAngryCitizen = 0; // Civ4 Reimagined
 	m_bUpdateBonusRatio = true; // Civ4 Reimagined
 	m_bCivicEffect = false; // Civ4 Reimagined
 	m_bFaithConquest = false; // Civ4 Reimagined
@@ -21570,6 +21572,8 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 	changeNoForeignCultureUnhappinessCount(GC.getCivicInfo(eCivic).isNoForeignCultureUnhappiness() * iChange); //Civ4 Reimagined
 	changeNoCityResistanceCount(GC.getCivicInfo(eCivic).isNoCityResistance() * iChange); //Civ4 Reimagined
 	changeProductionPerSurplusHappiness(GC.getCivicInfo(eCivic).getProductionPerSurplusHappiness() * iChange); //Civ4 Reimagined
+	changeResearchToProductionPercent(GC.getCivicInfo(eCivic).getResearchToProductionPercent() * iChange); // Civ4 Reimagined
+	changeProductionPerAngryCitizen(GC.getCivicInfo(eCivic).getProductionPerAngryCitizen() * iChange); // Civ4 Reimagined
 	changeMaxGlobalBuildingProductionModifier(GC.getCivicInfo(eCivic).getWonderProductionBonus() * iChange); //Civ4 Reimagined
 	changeUnitUpgradeCostModifier(GC.getCivicInfo(eCivic).getUnitUpgradeCostModifier() * iChange); //Civ4 Reimagined
 	changeForeignUnitSupply(GC.getCivicInfo(eCivic).getForeignUnitSupply() * iChange); //Civ4 Reimagined
@@ -21940,6 +21944,8 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_iNoForeignCultureUnhappinessCount); // Civ4 Reimagined
 	pStream->Read(&m_iNoCityResistanceCount); // Civ4 Reimagined
 	pStream->Read(&m_iProductionPerSurplusHappiness); // Civ4 Reimagined
+	pStream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
+	pStream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
 	pStream->Read(&m_bUpdateBonusRatio); // Civ4 Reimagined
 	pStream->Read(&m_bCivicEffect); // Civ4 Reimagined
 	pStream->Read(&m_bFaithConquest); // Civ4 Reimagined
@@ -22651,6 +22657,8 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_iNoForeignCultureUnhappinessCount); // Civ4 Reimagined
 	pStream->Write(m_iNoCityResistanceCount); // Civ4 Reimagined
 	pStream->Write(m_iProductionPerSurplusHappiness); // Civ4 Reimagined
+	pStream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
+	pStream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
 	pStream->Write(m_bUpdateBonusRatio); // Civ4 Reimagined
 	pStream->Write(m_bCivicEffect); // Civ4 Reimagined
 	pStream->Write(m_bFaithConquest); // Civ4 Reimagined
@@ -29214,6 +29222,46 @@ void CvPlayer::updateBonusRatio(bool bAlwaysUpdate)
 		}
 	}
 	m_bUpdateBonusRatio = true;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getResearchToProductionPercent() const
+{
+	return m_iResearchToProductionPercent;
+}
+
+// Civ4 Reimagined
+void CvPlayer::changeResearchToProductionPercent(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iResearchToProductionPercent += iChange;
+		FAssert(m_iResearchToProductionPercent >= 0);
+		updateCommerce();
+	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getProductionPerAngryCitizen() const
+{
+	return m_iProductionPerAngryCitizen;
+}
+
+// Civ4 Reimagined
+void CvPlayer::changeProductionPerAngryCitizen(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iProductionPerAngryCitizen += iChange;
+		FAssert(m_iProductionPerAngryCitizen >= 0);
+
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			pLoopCity->updateAngryWorkers();
+			pLoopCity->updateAfterProductionChange();
+		}
+	}
 }
 
 // Civ4 Reimagined

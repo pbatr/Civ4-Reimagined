@@ -929,6 +929,18 @@
 		<French>Absolutisme</French>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_PROD_ANGRY_CITIZENS</Tag>
+		<English>(incl. %D1[ICON_PRODUCTION] from [ICON_ANGRYPOP] citizens)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_PROD_FROM_RESEARCH</Tag>
+		<English>[ICON_BULLET]%D1[ICON_PRODUCTION] from [ICON_RESEARCH]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_RESEARCH_TO_PRODUCTION</Tag>
+		<English>[ICON_BULLET]%D1[ICON_RESEARCH] becomes [ICON_PRODUCTION]</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_MISC_HELP_PROD_SURPLUS_HAPPINESS</Tag>
 		<English>(incl. %D1[ICON_PRODUCTION] from Surplus [ICON_HAPPY])</English>
 		<French>(incl. %D1[ICON_PRODUCTION] grâce au [ICON_HAPPY] en surplus)</French>

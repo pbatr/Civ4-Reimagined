@@ -980,6 +980,8 @@
 	<ElementType name="iEconomicInstabilityModifier" content="textOnly" dt:type="int"/>
 	<ElementType name="iHealthInstabilityModifier" content="textOnly" dt:type="int"/>
 	<ElementType name="bNoReligionInstability" content="textOnly" dt:type="boolean"/>
+	<ElementType name="iResearchToProductionPercent" content="textOnly" dt:type="int"/>
+	<ElementType name="iProductionPerAngryCitizen" content="textOnly" dt:type="int"/>
 	<!-- Civ4 Reimagined end -->
 	<ElementType name="CivicInfo" content="eltOnly">
 		<element type="CivicOptionType"/>
@@ -1105,6 +1107,8 @@
 		<element type="iEconomicInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iHealthInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="bNoReligionInstability" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iResearchToProductionPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iProductionPerAngryCitizen" minOccurs="0"/> <!-- Civ4 Reimagined -->
 	</ElementType>
 	<ElementType name="CivicInfos" content="eltOnly">
 		<element type="CivicInfo" maxOccurs="*"/>

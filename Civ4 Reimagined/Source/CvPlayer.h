@@ -1405,6 +1405,10 @@ public:
 	void changeNoCityResistanceCount(int iChange); // Civ4 Reimagined
 	int getProductionPerSurplusHappiness() const; // Civ4 Reimagined
 	void changeProductionPerSurplusHappiness(int iChange); // Civ4 Reimagined
+	int getResearchToProductionPercent() const; // Civ4 Reimagined
+	void changeResearchToProductionPercent(int iChange); // Civ4 Reimagined
+	int getProductionPerAngryCitizen() const; // Civ4 Reimagined
+	void changeProductionPerAngryCitizen(int iChange); // Civ4 Reimagined
 	int getForeignUnitSupply() const; // Civ4 Reimagined
 	void changeForeignUnitSupply(int iChange); // Civ4 Reimagined
 	int getPillageGainModifier() const; // Civ4 Reimagined
@@ -1656,6 +1660,7 @@ public:
 	int getInstabilityModifier(CrisisTypes eCrisis) const; // Civ4 Reimagined: from civics, with a lower limit
 	int getCivicInstabilitySum(CrisisTypes eCrisis) const; // Civ4 Reimagined: without the limit
 	bool isNoReligionInstability() const; // Civ4 Reimagined
+	int getCivicSum(int (CvCivicInfo::*getValue)() const) const; // Civ4 Reimagined
 	void doInstability();
 	void updateEconomicInstabilityFromCurrencyDevaluation();
 	void updateEconomicInstabilityFromEconomicGrowth();
@@ -1875,6 +1880,8 @@ protected:
 	int m_iCapitalTradeModifier; // Civ4 Reimagined
 	int m_iUnitUpgradeCostModifier; // Civ4 Reimagined
 	int m_iProductionPerSurplusHappiness; // Civ4 Reimagined
+	int m_iResearchToProductionPercent; // Civ4 Reimagined: this percentage of each city's research becomes production
+	int m_iProductionPerAngryCitizen; // Civ4 Reimagined: angry citizens still work
 	int m_iForeignUnitSupply; // Civ4 Reimagined
 	int m_iPillageGainModifier; // Civ4 Reimagined
 	int m_iTechValue; // Civ4 Reimagined
@@ -1958,7 +1965,6 @@ protected:
 	int m_iHealthInstabilityProgress; // Civ4 Reimagined
 	int m_aiInstabilityRemainder[NUM_CRISIS_TYPES]; // Civ4 Reimagined: hundredths of a point
 	int getModifiedInstability(CrisisTypes eCrisis, int iChange); // Civ4 Reimagined
-	int getCivicSum(int (CvCivicInfo::*getValue)() const) const; // Civ4 Reimagined
 	
 	uint m_uiStartTime;  // XXX save these?
 

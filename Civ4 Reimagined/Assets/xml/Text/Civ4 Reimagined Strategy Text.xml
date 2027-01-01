@@ -720,7 +720,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_ONE_PARTY_STATE_STRATEGY</Tag>
-		<English>More [ICON_PRODUCTION] in all cities and more Spies, but fewer Great People.</English>
+		<English>More [ICON_PRODUCTION] in all cities and more Spies, but fewer Great People. Even [ICON_ANGRYPOP] citizens have to work.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_CITY_STATES_STRATEGY</Tag>
@@ -776,7 +776,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_COLLECTIVISM_STRATEGY</Tag>
-		<English>Productive workshops, fast Workers and cheap factories.</English>
+		<English>Productive workshops and cheap factories.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_EGALITARIANISM_STRATEGY</Tag>
@@ -804,7 +804,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_CENTRAL_PLANNING_STRATEGY</Tag>
-		<English>[ICON_PRODUCTION] in every city and rich workshops. Towns earn less, and foreign Corporations are not allowed.</English>
+		<English>A part of your [ICON_RESEARCH] becomes [ICON_PRODUCTION]: you build fast but slowly fall behind in technology. Rich workshops, but resources get scarcer, Towns earn less, and foreign Corporations are not allowed.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_PANTHEON_STRATEGY</Tag>

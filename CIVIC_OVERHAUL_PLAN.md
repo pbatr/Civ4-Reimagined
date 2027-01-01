@@ -21,7 +21,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | City States | Code of Laws | High | +2 happiness in the largest cities (4-6, depending on map size) · +2 commerce per specialist in those cities if they work at most 6 tiles · +100% domestic trade · +100% maintenance from distance, number of cities and colonies | Political +25% |
 | Theocracy | Monotheism | High | +2 happiness from the state religion, -1 per other religion in a city · +1 gold from each state religion building · Double priest slots, +1 production per priest | Political -15% |
 | Republic | Democracy | Medium | Cottages grow 50% faster · 15% of culture is added as research · Unhappiness in civs that aren't a Republic | Political -25% |
-| One-Party State | Assembly Line | Medium | +25% production in all cities · Double spy slots · -25% great people | Political -10% |
+| One-Party State | Assembly Line | Medium | +25% production in all cities · Angry citizens still work and give 1 production each · Double spy slots · -25% great people | Political -10% |
 
 ## Organization
 
@@ -42,7 +42,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Caste System | Priesthood | Low | Double artist and merchant slots · +1 happiness in all cities · Cottages grow 25% slower | Political -15% |
 | Manorialism | Crop Rotation | Low | +1 commerce from farms, +1 food from pastures · Double production speed for granaries · Cottages grow 25% slower | Health -20% |
 | Individualism | Liberalism | Medium | +1 commerce from towns · +50% great people | Economic +15% |
-| Collectivism | Assembly Line | Medium | +1 production from workshops · Workers build 50% faster · Double engineer slots · Double production speed for factories, coal plants and industrial parks | Economic -15% |
+| Collectivism | Assembly Line | Medium | Breadbaskets can feed every city with up to 4 food, even without culture · +1 production for each food that a city gets from breadbaskets · +1 production from workshops · Double production speed for factories, coal plants and industrial parks | Economic -15% |
 | Egalitarianism | Medicine | High | 1 free specialist in every city · +50% culture · Double artist and scientist slots · Double production speed for hospitals | Health -25% |
 
 ## Economy
@@ -54,7 +54,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Guilds | Guilds | Low | +1 gold per specialist · Double production speed for markets, grocers and harbors | Economic -15% |
 | Mercantilism | Banking | Low | +3 gold in the capital per happiness resource · +200% trade through the capital, +100% domestic sea trade · +100% production of ships · No foreign trade | Political +10% |
 | Free Market | Economics | Low | +1 trade route per city, +50% trade income · Buy buildings with gold · Double merchant slots, +1 gold per merchant · -34% corporation maintenance | Economic +25% |
-| Central Planning | Utopia | Medium | +4 production in every city, +1 production per spy · +2 commerce from workshops, +1 food from watermills, -1 commerce from towns · -25% resource ratios · No foreign corporations | Economic -25%, health +30% |
+| Central Planning | Utopia | Medium | 20% of the research in every city becomes production · +2 commerce from workshops, +1 food from watermills, -1 commerce from towns · -25% resource ratios · No foreign corporations | Economic -25%, health +30% |
 
 ## Religion
 
@@ -127,6 +127,16 @@ With #33, only the Reform after a crisis allows a change to another ideology. A 
 | Free Market | 1 | 5 | -5 |
 | Central Planning | -2 | -7 | 10 |
 
+## How the communist civics work together
+
+Farms feed the factory towns, science pays for the factories, and people who are unhappy about shortages work anyway.
+
+It fails without a timer. Every turn costs a part of the research, so the civ falls behind in technology. Resources then get scarcer for its growing population, more citizens get angry, and each of them adds political instability. The Reform after the next crisis is the chance to leave.
+
+- The production from research is a share of what each city makes, so it depends neither on the map size nor on conquered resources. Factories don't increase it.
+- Production that a city turns back into research never counts twice.
+- Collectivism creates no food. Only the culture of the receiving city does that, as before.
+
 ## Historic combinations
 
 | Combination | Civics | Political | Economic | Health | Weak spot |
@@ -163,6 +173,8 @@ These stay as they are, unless noted. Civic texts should mention them.
 5. No instability from religions under Secularism.
 6. 5 instead of 12 for Liberalism without economic growth.
 7. AI: rate crisis percentages and Autocracy's growth. Today the AI ignores instability when it rates civics.
+
+8. Research that becomes production, production from angry citizens and from imported food, and food for cities without culture. The AI rates all of them.
 
 All other effects exist already and only need XML.
 

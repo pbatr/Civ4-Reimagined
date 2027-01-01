@@ -261,6 +261,7 @@ struct CityNumbers
 			values[GC.getYieldInfo((YieldTypes)i).getType()] = city.getYieldRate((YieldTypes)i);
 		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
 			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getBaseCommerceRateTimes100((CommerceTypes)i) * city.getTotalCommerceRateModifier((CommerceTypes)i) / 100;
+		values["COMMERCE_RESEARCH"] -= 100 * city.getProductionFromResearch();
 		if (GC.getGame().isOption(GAMEOPTION_NO_ESPIONAGE))
 		{
 			values["COMMERCE_CULTURE"] += values["COMMERCE_ESPIONAGE"];
@@ -326,6 +327,8 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue; // Some civics give more commerce for every happy citizen in the capital.
 		if (changesCommerce && value.first.find("COMMERCE_") == 0)
 			continue; // The text shows more commerce as commerce, and not as what the player turns it into.
+		if (value.first == "YIELD_PRODUCTION" && changesCommerce && player(city.getOwner()).getResearchToProductionPercent() != 0)
+			continue; // Some of the commerce becomes research and then production.
 		if (value.first == "YIELD_PRODUCTION" && onlyForSomeProduction(info))
 			continue; // The text also counts bonuses that only apply to units or buildings.
 		const int real = after.values.at(value.first) - value.second;
@@ -362,6 +365,10 @@ static void compareSpecialist(CvCity& city, SpecialistTypes specialist, std::map
 	for (const auto& value : values)
 		if (value.first.find("COMMERCE_") == 0 && (values["YIELD_COMMERCE"].first != 0 || (values["YIELD_PRODUCTION"].first != 0 && city.isProductionProcess())))
 			continue; // The text shows commerce and production, and not what they are turned into.
+		else if (value.first == "YIELD_PRODUCTION" && values["YIELD_COMMERCE"].first != 0 && GET_PLAYER(city.getOwner()).getResearchToProductionPercent() != 0)
+			continue; // Some of the commerce becomes research and then production.
+		else if (value.first == "YIELD_PRODUCTION" && values["happiness"].first != 0 && GET_PLAYER(city.getOwner()).getProductionPerAngryCitizen() != 0)
+			continue; // Fewer angry citizens have to work.
 		else if (value.first.find("COMMERCE_") == 0 && values["happiness"].first != 0 && city.isCapital())
 			continue; // Some civics give more commerce for every happy citizen in the capital.
 		else if (value.second.first != value.second.second)

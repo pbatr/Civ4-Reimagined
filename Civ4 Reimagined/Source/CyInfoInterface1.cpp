@@ -438,6 +438,8 @@ void CyInfoPythonInterface1()
 		.def("getEconomicInstabilityModifier", &CvCivicInfo::getEconomicInstabilityModifier, "int ()")
 		.def("getHealthInstabilityModifier", &CvCivicInfo::getHealthInstabilityModifier, "int ()")
 		.def("isNoReligionInstability", &CvCivicInfo::isNoReligionInstability, "bool ()")
+		.def("getResearchToProductionPercent", &CvCivicInfo::getResearchToProductionPercent, "int ()")
+		.def("getProductionPerAngryCitizen", &CvCivicInfo::getProductionPerAngryCitizen, "int ()")
 		.def("getCommunist", &CvCivicInfo::getCommunist, "int ()")
 
 		.def("pyGetWeLoveTheKing", &CvCivicInfo::pyGetWeLoveTheKing, "wstring ()")

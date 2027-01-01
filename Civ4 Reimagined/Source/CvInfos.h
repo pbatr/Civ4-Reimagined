@@ -1445,6 +1445,8 @@ public:
 	int getHealthInstabilityModifier() const; // Civ4 Reimagined
 	int getInstabilityModifier(CrisisTypes eCrisis) const; // Civ4 Reimagined
 	bool isNoReligionInstability() const; // Civ4 Reimagined
+	int getResearchToProductionPercent() const; // Civ4 Reimagined: this percentage of each city's research becomes production
+	int getProductionPerAngryCitizen() const; // Civ4 Reimagined: angry citizens still work
 
 	std::wstring pyGetWeLoveTheKing() { return getWeLoveTheKing(); }			// Exposed to Python
 	const wchar* getWeLoveTheKing();
@@ -1603,6 +1605,8 @@ protected:
 	int m_iEconomicInstabilityModifier; // Civ4 Reimagined
 	int m_iHealthInstabilityModifier; // Civ4 Reimagined
 	bool m_bNoReligionInstability; // Civ4 Reimagined
+	int m_iResearchToProductionPercent; // Civ4 Reimagined
+	int m_iProductionPerAngryCitizen; // Civ4 Reimagined
 
 	CvWString m_szWeLoveTheKingKey;
 

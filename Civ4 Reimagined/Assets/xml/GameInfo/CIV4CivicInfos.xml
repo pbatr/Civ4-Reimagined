@@ -474,6 +474,7 @@
 			<iAuthoritarian>5</iAuthoritarian>
 			<iLiberal>-10</iLiberal>
 			<iCommunist>5</iCommunist>
+			<iProductionPerAngryCitizen>1</iProductionPerAngryCitizen>
 			<iPoliticalInstabilityModifier>-10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -1350,7 +1351,7 @@
 			<iCorporationMaintenanceModifier>0</iCorporationMaintenanceModifier>
 			<iExtraHealth>0</iExtraHealth>
 			<iFreeExperience>0</iFreeExperience>
-			<iWorkerSpeedModifier>50</iWorkerSpeedModifier>
+			<iWorkerSpeedModifier>0</iWorkerSpeedModifier>
 			<iImprovementUpgradeRateModifier>0</iImprovementUpgradeRateModifier>
 			<iMilitaryProductionModifier>0</iMilitaryProductionModifier>
 			<iBaseFreeUnits>0</iBaseFreeUnits>
@@ -1389,12 +1390,7 @@
 			<SpecialistExtraCommerces/>
 			<Hurrys/>
 			<SpecialBuildingNotRequireds/>
-			<SpecialistValids>
-				<SpecialistValid>
-					<SpecialistType>SPECIALIST_ENGINEER</SpecialistType>
-					<bValid>1</bValid>
-				</SpecialistValid>
-			</SpecialistValids>
+			<SpecialistValids/>
 			<BuildingHappinessChanges/>
 			<BuildingHealthChanges/>
 			<BuildingProductionModifiers>
@@ -1988,11 +1984,7 @@
 			<iStateReligionFreeExperience>0</iStateReligionFreeExperience>
 			<iBonusRatioModifier>-25</iBonusRatioModifier>
 			<YieldModifiers/>
-			<ExtraYields>
-				<iYield>0</iYield>
-				<iYield>4</iYield>
-				<iYield>0</iYield>
-			</ExtraYields>
+			<ExtraYields/>
 			<CapitalYieldModifiers/>
 			<TradeYieldModifiers/>
 			<CommerceModifiers/>
@@ -2002,16 +1994,7 @@
 			<Hurrys/>
 			<SpecialBuildingNotRequireds/>
 			<SpecialistValids/>
-			<SpecialistYieldChanges>
-				<SpecialistYieldChange>
-					<SpecialistType>SPECIALIST_SPY</SpecialistType>
-					<SpecialistYields>
-						<iYield>0</iYield>
-						<iYield>1</iYield>
-						<iYield>0</iYield>
-					</SpecialistYields>
-				</SpecialistYieldChange>
-			</SpecialistYieldChanges>
+			<SpecialistYieldChanges/>
 			<SpecialistCommerceChanges/>
 			<BuildingHappinessChanges/>
 			<BuildingHealthChanges/>
@@ -2046,6 +2029,7 @@
 			<iAuthoritarian>-2</iAuthoritarian>
 			<iLiberal>-7</iLiberal>
 			<iCommunist>10</iCommunist>
+			<iResearchToProductionPercent>20</iResearchToProductionPercent>
 			<iEconomicInstabilityModifier>-25</iEconomicInstabilityModifier>
 			<iHealthInstabilityModifier>30</iHealthInstabilityModifier>
 		</CivicInfo>

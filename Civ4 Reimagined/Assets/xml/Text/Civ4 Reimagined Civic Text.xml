@@ -283,6 +283,14 @@
 		<French>dans la capitale par ville suppl&#233;mentaire</French>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_RESEARCH_TO_PRODUCTION</Tag>
+		<English>[ICON_BULLET]%d1%% of the [ICON_RESEARCH] in every city becomes [ICON_PRODUCTION]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_PRODUCTION_PER_ANGRY_CITIZEN</Tag>
+		<English>[ICON_BULLET]+%d1[ICON_PRODUCTION] from every [ICON_ANGRYPOP] citizen</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_NO_CAPITAL</Tag>
 		<English>[ICON_BULLET]No Effects from Capital</English>
 		<French>[ICON_BULLET]Aucun effet de la capitale</French>

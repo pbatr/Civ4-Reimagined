@@ -17016,6 +17016,26 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		iValue += iTempValue;
 	}
 
+	// Civ4 Reimagined: Production from research and from angry citizens
+	if (kCivic.getResearchToProductionPercent() != 0 || kCivic.getProductionPerAngryCitizen() != 0)
+	{
+		int iFromResearch = 0;
+		int iFromAngryCitizens = 0;
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			if (!pLoopCity->isDisorder())
+			{
+				iFromResearch += pLoopCity->getBaseCommerceRateTimes100(COMMERCE_RESEARCH) * pLoopCity->getTotalCommerceRateModifier(COMMERCE_RESEARCH) / 100 * kCivic.getResearchToProductionPercent() / 10000;
+			}
+			iFromAngryCitizens += pLoopCity->angryPopulation() * kCivic.getProductionPerAngryCitizen() * pLoopCity->AI_yieldMultiplier(YIELD_PRODUCTION) / 100;
+		}
+
+		const int iTempValue = ((iFromResearch + iFromAngryCitizens) * AI_yieldWeight(YIELD_PRODUCTION) - iFromResearch * AI_commerceWeight(COMMERCE_RESEARCH)) / 100;
+		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of production from research and angry citizens: %d", iTempValue);
+		iValue += iTempValue;
+	}
+
 	// K-Mod: count bonus specialists,
 	// so that we can more accurately gauge the representation bonus
 	int iTotalBonusSpecialists = -1;
@@ -17167,7 +17187,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 			{
 				int iCityResearchBonus = iRate * ((pLoopCity->getBaseCommerceRateTimes100(COMMERCE_CULTURE) * pLoopCity->getTotalCommerceRateModifier(COMMERCE_CULTURE)) / 10000);
-				iCityResearchBonus += iRate * (pLoopCity->getYieldRate(YIELD_PRODUCTION) * pLoopCity->getProductionToCommerceModifier(COMMERCE_CULTURE) / 100);
+				iCityResearchBonus += iRate * ((pLoopCity->getYieldRate(YIELD_PRODUCTION) - pLoopCity->getProductionFromResearch()) * pLoopCity->getProductionToCommerceModifier(COMMERCE_CULTURE) / 100);
 
 				iTempValue += iCityResearchBonus * pLoopCity->getTotalCommerceRateModifier(COMMERCE_RESEARCH) / 100;
 			}
