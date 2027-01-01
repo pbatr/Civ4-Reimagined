@@ -10694,6 +10694,14 @@ int CvGame::getIdeologyCount(IdeologyTypes eIdeology) const
 	return m_aiIdeologyPlayerCount[(int)eIdeology];
 }
 
+// Civ4 Reimagined: 125 becomes 2 in a quarter of all cases, and 1 otherwise. Small numbers would always lose their bonus if we rounded down.
+int CvGame::roundByChance(int iTimes100)
+{
+	FAssert(iTimes100 >= 0);
+	const int iRest = iTimes100 % 100;
+	return iTimes100 / 100 + ((iRest > 0 && getSorenRandNum(100, "Round by chance") < iRest) ? 1 : 0);
+}
+
 // Civ4 Reimagined
 void CvGame::changeIdeologyCombatExperience(IdeologyTypes eIdeology, int iChange)
 {
@@ -10704,7 +10712,7 @@ void CvGame::changeIdeologyCombatExperience(IdeologyTypes eIdeology, int iChange
 
 	if (ePlayer != NO_PLAYER)
 	{
-		const int iCombatExperience = (GET_PLAYER(ePlayer).getIdeologyCombatExperienceModifier(eIdeology) * iChange) / 100;
+		const int iCombatExperience = roundByChance(GET_PLAYER(ePlayer).getIdeologyCombatExperienceModifier(eIdeology) * iChange);
 		GET_PLAYER(ePlayer).changeCombatExperience(iCombatExperience);
 	}
 }

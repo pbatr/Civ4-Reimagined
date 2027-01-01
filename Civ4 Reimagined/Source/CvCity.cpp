@@ -9529,7 +9529,7 @@ void CvCity::setWeLoveTheKingDay(bool bNewValue)
 			}
 		}
 
-		if (eCivic != NO_CIVIC)
+		if (eCivic != NO_CIVIC && bNewValue) // Civ4 Reimagined: not when the celebration ends
 		{
 			szBuffer = gDLL->getText("TXT_KEY_CITY_CELEBRATE", getNameKey(), GC.getCivicInfo(eCivic).getWeLoveTheKing());
 			gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_WELOVEKING", MESSAGE_TYPE_MINOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("INTERFACE_HAPPY_PERSON")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), getX_INLINE(), getY_INLINE(), true, true);
