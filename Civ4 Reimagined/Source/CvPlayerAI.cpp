@@ -14430,14 +14430,20 @@ int CvPlayerAI::AI_corporationValue(CorporationTypes eCorporation, const CvCity*
 	}
 	
 	// Civ4 Reimagined
-	if (GC.getCorporationInfo(eCorporation).isSlaves())
+	if (GC.getCorporationInfo(eCorporation).isSlaves() && iBonuses > 0) // They don't help without resources.
 	{
 		iBonuses += getNumSlaveUnits() + (hasSlavery() ? 1 : 0); 
 	}
+	if (iBonuses > 0 && hasHeadquarters(eCorporation))
+	{
+		iBonuses += GC.getDefineINT("FREE_CORP_BONUS_FOR_HEADQUARTERS");
+	}
+	// Civ4 Reimagined: the same rules as in CvCity::calculateCorporationOutput and CvCity::calculateCorporationMaintenanceTimes100
+	const int iBonusValue = pCity != NULL ? pCity->getBonusValueTimes100(1) : getBonusValueTimes100(1);
 
 	for (int iI = (CommerceTypes)0; iI < NUM_COMMERCE_TYPES; ++iI)
 	{
-		int iTempValue = kCorp.getCommerceProduced((CommerceTypes)iI) * iBonuses;
+		int iTempValue = 100 * calculateCorporationOutput(kCorp.getCommerceProduced((CommerceTypes)iI), iBonuses, iBonusValue);
 
 		if (iTempValue != 0)
 		{
@@ -14448,21 +14454,16 @@ int CvPlayerAI::AI_corporationValue(CorporationTypes eCorporation, const CvCity*
 			// I'd feel more comfortable if they named it "multiplier" when it included the base 100%.
 			iTempValue /= 100;
 
-			iTempValue *= GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent();
-			iTempValue /= 100;
-
 			iTempValue *= AI_commerceWeight((CommerceTypes)iI, pCity);
 			iTempValue /= 100;
 
 			iValue += iTempValue;
 		}
-
-		iMaintenance += 100 * kCorp.getHeadquarterCommerce(iI);
 	}
 
 	for (int iI = 0; iI < NUM_YIELD_TYPES; ++iI)
 	{
-		int iTempValue = kCorp.getYieldProduced((YieldTypes)iI) * iBonuses;
+		int iTempValue = 100 * calculateCorporationOutput(kCorp.getYieldProduced((YieldTypes)iI), iBonuses, iBonusValue);
 		if (iTempValue != 0)
 		{
 			if (pCity == NULL)
@@ -14470,8 +14471,6 @@ int CvPlayerAI::AI_corporationValue(CorporationTypes eCorporation, const CvCity*
 			else
 				iTempValue *= pCity->getBaseYieldRateModifier((YieldTypes)iI);
 
-			iTempValue /= 100;
-			iTempValue *= GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent();
 			iTempValue /= 100;
 
 			iTempValue *= AI_yieldWeight((YieldTypes)iI);
@@ -14488,19 +14487,22 @@ int CvPlayerAI::AI_corporationValue(CorporationTypes eCorporation, const CvCity*
 		iValue /= 100;
 	}
 
-	// maintenance cost
-	int iMaintenanceCost = kCorp.getMaintenance() * iBonuses;
-
-	iMaintenanceCost *= GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent();
-	iMaintenanceCost /= 100;
-
-	iMaintenanceCost *= 100 + getCorporationMaintenanceModifier();
-	iMaintenanceCost /= 100;
-
-	iMaintenance += iMaintenanceCost;
-	// Inflation, population, and maintenance modifiers... lets just approximate them like this:
-	iMaintenance *= 2;
-	iMaintenance /= 3;
+	// Civ4 Reimagined: maintenance cost. It doesn't depend on the resources. Courthouses lower it, and inflation raises it.
+	if (pCity != NULL)
+	{
+		iMaintenance = pCity->calculateCorporationMaintenanceTimes100(eCorporation) * std::max(0, 100 + pCity->getMaintenanceModifier()) / 100;
+	}
+	else if (getNumCities() > 0)
+	{
+		int iLoop;
+		for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			iMaintenance += pLoopCity->calculateCorporationMaintenanceTimes100(eCorporation) * std::max(0, 100 + pLoopCity->getMaintenanceModifier()) / 100;
+		}
+		iMaintenance /= getNumCities();
+	}
+	iMaintenance *= std::max(0, 100 + getInflationRate());
+	iMaintenance /= 100;
 
 	iMaintenance *= AI_commerceWeight(COMMERCE_GOLD);
 	iMaintenance /= 100;
