@@ -285,3 +285,50 @@ TEST(the_queue_of_a_city_keeps_every_order_in_its_place)
 		CHECK_EQUAL(first && expected[0].kind == ORDER_TRAIN && GC.getUnitInfo((UnitTypes)expected[0].what).isFoodProduction(), city->isFoodProduction());
 	}
 }
+
+// A city keeps up to the price of what it finished. Everything above that becomes gold, without the bonus for this kind of item.
+TEST(too_much_production_becomes_overflow_and_gold)
+{
+	startGame("ERA_MODERN", 29);
+	playTurns(2);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	CvCity* city = player.getCapitalCity();
+	const UnitTypes unit = type<UnitTypes>("UNIT_INFANTRY");
+	const BuildingTypes building = type<BuildingTypes>("BUILDING_OBSERVATORY");
+	const ProjectTypes project = type<ProjectTypes>("PROJECT_SS_CASING");
+	const int percents[] = {GC.getDefineINT("MAXED_UNIT_GOLD_PERCENT"), GC.getDefineINT("MAXED_BUILDING_GOLD_PERCENT"), GC.getDefineINT("MAXED_PROJECT_GOLD_PERCENT")};
+	for (bool withBonus : {false, true})
+		for (OrderTypes order : {ORDER_TRAIN, ORDER_CONSTRUCT, ORDER_CREATE})
+			for (int extra : {0, 40, 5000})
+			{
+				if (order == ORDER_TRAIN && extra == 5000)
+					continue; // builds more units of the same kind instead
+				while (city->getOrderQueueLength() > 0)
+					city->popOrder(0);
+				city->setNumRealBuilding(building, 0);
+				if (GET_TEAM(player.getTeam()).getProjectCount(project) > 0)
+					GET_TEAM(player.getTeam()).changeProjectCount(project, -1);
+				city->setOverflowProduction(0);
+				const int what = order == ORDER_TRAIN ? (int)unit : order == ORDER_CONSTRUCT ? (int)building : (int)project;
+				const int wanted = withBonus ? 50 : 0;
+				if (order == ORDER_TRAIN)
+					city->changeMilitaryProductionModifier(wanted);
+				else if (order == ORDER_CREATE)
+					city->changeSpaceProductionModifier(wanted);
+				const int bonus = order == ORDER_TRAIN ? city->getProductionModifier(unit) : order == ORDER_CONSTRUCT ? city->getProductionModifier(building) : city->getProductionModifier(project);
+				CHECK(order == ORDER_CONSTRUCT || bonus >= wanted);
+				city->pushOrder(order, what, order == ORDER_TRAIN ? UNITAI_ATTACK : -1, false, false, false, true);
+				const int needed = city->getProductionNeeded();
+				city->setProduction(needed + extra);
+				const int kept = std::min(extra, std::max(needed, city->getCurrentProductionDifference(false, false)));
+				const int gold = player.getGold();
+				city->popOrder(0, true);
+				CHECK_EQUAL(100 * kept / city->getBaseYieldRateModifier(YIELD_PRODUCTION, bonus), city->getOverflowProduction());
+				const int lost = (extra - kept) * city->getBaseYieldRateModifier(YIELD_PRODUCTION) / city->getBaseYieldRateModifier(YIELD_PRODUCTION, bonus);
+				CHECK_EQUAL(gold + lost * percents[order == ORDER_TRAIN ? 0 : order == ORDER_CONSTRUCT ? 1 : 2] / 100, player.getGold());
+				if (order == ORDER_TRAIN)
+					city->changeMilitaryProductionModifier(-wanted);
+				else if (order == ORDER_CREATE)
+					city->changeSpaceProductionModifier(-wanted);
+			}
+}
