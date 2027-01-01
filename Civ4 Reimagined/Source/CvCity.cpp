@@ -958,6 +958,11 @@ void CvCity::kill(bool bUpdatePlotGroups)
 
 	GET_PLAYER(getOwnerINLINE()).deleteCity(getID());
 
+	// Civ4 Reimagined: the remaining cities move up
+	GET_PLAYER(eOwner).invalidatePopulationRankCache();
+	GET_PLAYER(eOwner).invalidateYieldRankCache();
+	GET_PLAYER(eOwner).invalidateCommerceRankCache();
+
 	pPlot->updateCulture(true, false);
 
 	for (iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
@@ -14173,6 +14178,7 @@ void CvCity::setHasReligion(ReligionTypes eIndex, bool bNewValue, bool bAnnounce
 		}
 
 		GET_PLAYER(getOwnerINLINE()).changeHasReligionCount(eIndex, ((isHasReligion(eIndex)) ? 1 : -1));
+		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(); // Civ4 Reimagined: India gets food from religions
 
 		updateMaintenance();
 		updateReligionHappiness();

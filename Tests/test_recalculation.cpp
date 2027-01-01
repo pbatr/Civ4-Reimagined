@@ -288,3 +288,211 @@ TEST(everything_is_updated_when_the_capital_moves)
 	checkTotals("after moving the capitals");
 	recalculate("after moving the capitals");
 }
+
+namespace
+{
+
+// Something random that can happen in a game, or nothing if it isn't possible right now
+std::string changeSomething(CvRandom& random)
+{
+	const auto pick = [&](int count) { return (int)random.get(count); };
+	const PlayerTypes first = (PlayerTypes)pick(4), second = (PlayerTypes)((first + 1 + pick(3)) % 4);
+	CvPlayer& player = GET_PLAYER(first);
+	CvTeam& team = GET_TEAM(player.getTeam());
+	CvTeam& otherTeam = GET_TEAM(GET_PLAYER(second).getTeam());
+	if (!player.isAlive() || player.getNumCities() == 0 || !GET_PLAYER(second).isAlive())
+		return "";
+	int loop;
+	CvCity* city = player.firstCity(&loop);
+	for (int i = pick(player.getNumCities()); i > 0; i--)
+		city = player.nextCity(&loop);
+	CvPlot* plot = city->getCityIndexPlot(1 + pick(NUM_CITY_PLOTS - 1));
+	const bool canChangePlot = plot && !plot->isCity() && plot->getOwner() == first;
+
+	switch (pick(25))
+	{
+	case 0:
+		if (player.getNumCities() == 1)
+			return "";
+		GET_PLAYER(second).acquireCity(city, true, false, true);
+		return "a conquest";
+	case 1:
+		if (player.getNumCities() == 1)
+			return "";
+		GET_PLAYER(second).acquireCity(city, false, true, true);
+		return "trading a city";
+	case 2:
+		if (player.getNumCities() == 1)
+			return "";
+		player.disband(city);
+		return "razing a city";
+	case 3:
+		if (team.isVassal(otherTeam.getID()))
+			team.setVassal(otherTeam.getID(), false, false);
+		else if (!team.isAVassal() && !otherTeam.isAVassal() && team.getVassalCount() == 0)
+			team.setVassal(otherTeam.getID(), true, false);
+		return "a change of vassals";
+	case 4:
+		player.changeGoldenAgeTurns(player.isGoldenAge() ? -player.getGoldenAgeTurns() : 5);
+		return "a golden age";
+	case 5:
+		player.changeAnarchyTurns(player.isAnarchy() ? -player.getAnarchyTurns() : 2);
+		return "anarchy";
+	case 6:
+	{
+		const CivicTypes civic = (CivicTypes)pick(GC.getNumCivicInfos());
+		player.setCivics((CivicOptionTypes)GC.getCivicInfo(civic).getCivicOptionType(), civic);
+		return GC.getCivicInfo(civic).getType();
+	}
+	case 7:
+		player.setLastStateReligion((ReligionTypes)(pick(GC.getNumReligionInfos() + 1) - 1));
+		return "a new state religion";
+	case 8:
+		city->changePopulation(city->getPopulation() > 3 && pick(2) ? -2 : 3);
+		return "a change of the population";
+	case 9:
+	{
+		const BuildingTypes building = (BuildingTypes)pick(GC.getNumBuildingInfos());
+		if (GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(GC.getBuildingInfo(building).getBuildingClassType()) != building)
+			return "";
+		city->setNumRealBuilding(building, city->getNumRealBuilding(building) ? 0 : 1);
+		return GC.getBuildingInfo(building).getType();
+	}
+	case 10:
+	{
+		const TechTypes tech = (TechTypes)pick(GC.getNumTechInfos());
+		if (team.isHasTech(tech) || player.isAnarchy())
+			return "";
+		team.setHasTech(tech, true, first, true, false);
+		return GC.getTechInfo(tech).getType();
+	}
+	case 11:
+	{
+		const ReligionTypes religion = (ReligionTypes)pick(GC.getNumReligionInfos());
+		city->setHasReligion(religion, !city->isHasReligion(religion), false, true);
+		return "a change of religions";
+	}
+	case 12:
+		city->setOccupationTimer(city->getOccupationTimer() ? 0 : 3);
+		return "a revolt";
+	case 13:
+	{
+		const ImprovementTypes improvement = (ImprovementTypes)(pick(GC.getNumImprovementInfos() + 1) - 1);
+		if (!canChangePlot || (improvement != NO_IMPROVEMENT && !plot->canHaveImprovement(improvement, first)))
+			return "";
+		plot->setImprovementType(improvement);
+		return "a new improvement";
+	}
+	case 14:
+	{
+		const FeatureTypes feature = (FeatureTypes)(pick(GC.getNumFeatureInfos() + 1) - 1);
+		if (!canChangePlot || (feature != NO_FEATURE && !plot->canHaveFeature(feature)))
+			return "";
+		plot->setFeatureType(feature);
+		return "a new feature";
+	}
+	case 15:
+		if (!canChangePlot || plot->isWater())
+			return "";
+		plot->setRouteType((RouteTypes)(pick(GC.getNumRouteInfos() + 1) - 1), true);
+		return "a new route";
+	case 16:
+		if (!canChangePlot)
+			return "";
+		plot->setBonusType((BonusTypes)(pick(GC.getNumBonusInfos() + 1) - 1));
+		return "a new resource";
+	case 17:
+		if (!canChangePlot)
+			return "";
+		plot->setOwner(second, true, true);
+		return "a new owner of a plot";
+	case 18:
+	{
+		const CorporationTypes corporation = (CorporationTypes)pick(GC.getNumCorporationInfos());
+		city->setHasCorporation(corporation, !city->isHasCorporation(corporation), false, true);
+		return "a change of corporations";
+	}
+	case 19:
+	{
+		const SpecialistTypes specialist = (SpecialistTypes)pick(GC.getNumSpecialistInfos());
+		city->changeFreeSpecialistCount(specialist, city->getFreeSpecialistCount(specialist) > 0 && pick(2) ? -1 : 1);
+		return GC.getSpecialistInfo(specialist).getType();
+	}
+	case 20:
+		city->changeCulture(first, 1000 * pick(20), true, true);
+		return "more culture";
+	case 21:
+		if (team.isAVassal() || otherTeam.isAVassal())
+			return "";
+		if (team.isAtWar(otherTeam.getID()))
+			team.makePeace(otherTeam.getID());
+		else
+			team.declareWar(otherTeam.getID(), false, NO_WARPLAN);
+		return "war or peace";
+	case 22:
+	{
+		const ProjectTypes project = (ProjectTypes)pick(GC.getNumProjectInfos());
+		team.changeProjectCount(project, 1);
+		return GC.getProjectInfo(project).getType();
+	}
+	case 23:
+	{
+		const BuildingTypes palace = (BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(type<BuildingClassTypes>("BUILDINGCLASS_PALACE"));
+		if (city->isCapital() || !player.getCapitalCity())
+			return "";
+		player.getCapitalCity()->setNumRealBuilding(palace, 0);
+		city->setNumRealBuilding(palace, 1);
+		return "a new capital";
+	}
+	default:
+		player.setCommercePercent((CommerceTypes)pick(NUM_COMMERCE_TYPES), 10 * pick(11));
+		return "a change of the sliders";
+	}
+}
+
+void checkRandomChanges(const char* era, int seed, MapKind mapKind, int changes)
+{
+	startGame(era, seed, mapKind);
+	playTurns(4);
+	CvRandom random;
+	random.init(changes);
+	recalculate(std::string(era) + ", at the start");
+	for (int i = 0; i < 100; i++)
+	{
+		const std::string change = changeSomething(random);
+		updateBonusRatios(); // Otherwise only updated every turn
+		if (!change.empty())
+			recalculate(std::string(era) + ", change " + std::to_string(i) + ", after " + change);
+	}
+	checkTotals("after 100 random changes");
+}
+
+} // namespace
+
+TEST(everything_is_updated_after_random_changes_in_the_ancient_era) { checkRandomChanges("ERA_ANCIENT", 31, ONE_CONTINENT, 31); }
+TEST(everything_is_updated_after_random_changes_in_the_renaissance) { checkRandomChanges("ERA_RENAISSANCE", 12, ISLANDS, 12); }
+TEST(everything_is_updated_after_random_changes_in_the_modern_era) { checkRandomChanges("ERA_MODERN", 213, ONE_CONTINENT, 33); } // also finds outdated ranks of cities after one is lost
+
+// India gets food from every religion. That changes which of its cities has the most.
+TEST(ranks_of_cities_follow_their_religions)
+{
+	TestEngine::newGame({"CIVILIZATION_INDIA", "CIVILIZATION_FRANCE"});
+	CvPlayer& india = GET_PLAYER((PlayerTypes)0);
+	for (int x : {5, 10})
+		india.found(x, 5);
+	CvCity* capital = GC.getMap().plot(5, 5)->getPlotCity();
+	CvCity* second = GC.getMap().plot(10, 5)->getPlotCity();
+	for (int i = 0; i < 3; i++) // A city without religions comes second.
+	{
+		CvCity* city = i % 2 ? second : capital;
+		CvCity* other = i % 2 ? capital : second;
+		calculateCityRanks();
+		for (int j = 0; j < GC.getNumReligionInfos(); j++)
+			city->setHasReligion((ReligionTypes)j, true, false, true);
+		for (int j = 0; j < GC.getNumReligionInfos(); j++)
+			other->setHasReligion((ReligionTypes)j, false, false, true);
+		CHECK(city->getBaseYieldRate(YIELD_FOOD) > other->getBaseYieldRate(YIELD_FOOD));
+		CHECK_EQUAL(1, city->findBaseYieldRateRank(YIELD_FOOD));
+		CHECK_EQUAL(2, other->findBaseYieldRateRank(YIELD_FOOD));
+	}
+}
