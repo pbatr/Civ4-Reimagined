@@ -114,3 +114,31 @@ TEST(citizens_change_their_job_when_the_player_clicks)
 		}
 	}
 }
+
+struct Pilot : CvUnitAI
+{
+	static int rate(CvUnit* plane, CvPlot* base) { return (static_cast<CvUnitAI*>(plane)->*&Pilot::AI_airOffenseBaseValue)(base); }
+};
+
+// A city that lost its airport can have more planes than space. This must not be a problem if it needs no planes for its defense.
+TEST(planes_can_stay_in_cities_without_enough_space)
+{
+	TestEngine::GameRules rules;
+	rules.options = {GAMEOPTION_ALWAYS_PEACE};
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN", 20, 1, rules);
+	CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
+	ai.found(8, 8);
+	CvCity* city = ai.getCapitalCity();
+	CHECK_EQUAL(0, static_cast<CvCityAI*>(city)->AI_neededAirDefenders());
+	for (int i = 0; i < 20; i++) // Planes only stay where there are enough defenders.
+		ai.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 8, 8);
+	CvUnit* plane = NULL;
+	for (int i = 0; i < city->getAirUnitCapacity(city->getTeam()); i++)
+		plane = ai.initUnit(type<UnitTypes>("UNIT_BOMBER"), 8, 8);
+	CHECK_EQUAL(0, city->plot()->airUnitSpaceAvailable(city->getTeam()));
+	const int full = Pilot::rate(plane, city->plot());
+	for (int i = 0; i < 3; i++)
+		ai.initUnit(type<UnitTypes>("UNIT_BOMBER"), 8, 8);
+	CHECK_EQUAL(-3, city->plot()->airUnitSpaceAvailable(city->getTeam()));
+	CHECK(Pilot::rate(plane, city->plot()) < full);
+}
