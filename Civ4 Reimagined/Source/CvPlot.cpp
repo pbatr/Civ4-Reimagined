@@ -1743,6 +1743,28 @@ bool CvPlot::canHavePotentialIrrigation() const
 
 bool CvPlot::isIrrigationAvailable(bool bIgnoreSelf) const
 {
+	return isIrrigationAvailableFor(getOwnerINLINE(), bIgnoreSelf);
+}
+
+
+// Civ4 Reimagined: What the active player knows. The Maya have water everywhere, so the water would tell that they own a plot in the fog now.
+bool CvPlot::isRevealedIrrigationAvailable() const
+{
+	const TeamTypes eActiveTeam = GC.getGameINLINE().getActiveTeam();
+	PlayerTypes eOwner = getRevealedOwner(eActiveTeam, false);
+
+	if (eOwner == NO_PLAYER)
+	{
+		eOwner = GC.getGameINLINE().getActivePlayer(); // as in calculateYield
+	}
+
+	return isIrrigationAvailableFor(eOwner, !isVisible(eActiveTeam, false));
+}
+
+
+// Civ4 Reimagined: whether the plot has water if it belongs to this player
+bool CvPlot::isIrrigationAvailableFor(PlayerTypes eOwner, bool bIgnoreSelf) const
+{
 	CvPlot* pAdjacentPlot;
 	int iI;
 
@@ -1757,7 +1779,7 @@ bool CvPlot::isIrrigationAvailable(bool bIgnoreSelf) const
 	}
 
 	// Civ4 Reimagined
-	if (getOwnerINLINE() != NO_PLAYER && GET_PLAYER(getOwnerINLINE()).isAlwaysFreshWater())
+	if (eOwner != NO_PLAYER && GET_PLAYER(eOwner).isAlwaysFreshWater())
 	{
 		return true;
 	}
@@ -5398,6 +5420,8 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 				}
 			}
 
+			const bool bLosesWater = isOwned() && GET_PLAYER(getOwnerINLINE()).isAlwaysFreshWater(); // Civ4 Reimagined
+
 			m_eOwner = eNewValue;
 
 			setWorkingCityOverride(NULL);
@@ -5470,6 +5494,25 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 			}
 
 			updateIrrigated();
+
+			// Civ4 Reimagined: Without the Maya, their farms need water from somewhere else.
+			if (bLosesWater && isIrrigated())
+			{
+				bool bFoundFreshWater = false;
+				FAStar* pIrrigatedFinder = gDLL->getFAStarIFace()->create();
+				gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, checkFreshWater, &bFoundFreshWater);
+				gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, getX_INLINE(), getY_INLINE(), -1, -1);
+
+				if (!bFoundFreshWater)
+				{
+					bool bIrrigated = false;
+					gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, changeIrrigated, &bIrrigated);
+					gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, getX_INLINE(), getY_INLINE(), -1, -1);
+				}
+
+				gDLL->getFAStarIFace()->destroy(pIrrigatedFinder);
+			}
+
 			updateYield();
 
 			if (bUpdatePlotGroup)
@@ -6859,7 +6902,7 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 
 	// Looking for water around the plot is slow, and most improvements get nothing from it.
 	const int iIrrigatedYieldChange = GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield);
-	if (iIrrigatedYieldChange != 0 && (bOptimal || isIrrigationAvailable()))
+	if (iIrrigatedYieldChange != 0 && (bOptimal || isIrrigationAvailableFor(ePlayer != NO_PLAYER ? ePlayer : getOwnerINLINE())))
 	{
 		iYield += iIrrigatedYieldChange;
 	}
@@ -7043,7 +7086,15 @@ int CvPlot::calculateYield(YieldTypes eYield, bool bDisplay) const
 	{
 		iYield += calculateImprovementYieldChange(eImprovement, eYield, ePlayer);
 
-		// Civ4 Reimagined: The line above counts the real route. Players shouldn't notice when others build a railroad out of their sight.
+		// Civ4 Reimagined: The line above counts the real water.
+		const int iIrrigatedYieldChange = bDisplay ? GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield) : 0;
+		if (iIrrigatedYieldChange != 0)
+		{
+			iYield += isRevealedIrrigationAvailable() ? iIrrigatedYieldChange : 0;
+			iYield -= isIrrigationAvailableFor(ePlayer != NO_PLAYER ? ePlayer : getOwnerINLINE()) ? iIrrigatedYieldChange : 0;
+		}
+
+		// Civ4 Reimagined: It also counts the real route. Players shouldn't notice when others build a railroad out of their sight.
 		if (bDisplay && eRoute != getRouteType())
 		{
 			const CvImprovementInfo& kImprovement = GC.getImprovementInfo(eImprovement);

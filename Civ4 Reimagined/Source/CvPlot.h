@@ -102,6 +102,8 @@ public:
 	bool isFreshWater() const;																												// Exposed to Python
 	bool isPotentialIrrigation() const;																													// Exposed to Python
 	bool canHavePotentialIrrigation() const;																										// Exposed to Python
+	bool isIrrigationAvailableFor(PlayerTypes eOwner, bool bIgnoreSelf = false) const; // Civ4 Reimagined
+	bool isRevealedIrrigationAvailable() const; // Civ4 Reimagined
 	DllExport bool isIrrigationAvailable(bool bIgnoreSelf = false) const;												// Exposed to Python
 
 	DllExport bool isRiverMask() const;

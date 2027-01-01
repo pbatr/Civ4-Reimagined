@@ -5868,7 +5868,7 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 
 			if (bFound)
 			{
-				if (pPlot->isIrrigationAvailable())
+				if (pPlot->isRevealedIrrigationAvailable()) // Civ4 Reimagined
 				{
 					szString.append(gDLL->getText("TXT_KEY_PLOT_IRRIGATED"));
 				}
