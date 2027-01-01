@@ -10470,7 +10470,7 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 						if (!bEmphasizeFood)
 						{
 							if (bFillingBar)
-								iDevalueRate = 25 + 15 * (iFoodLevel + iAdjustedFoodPerTurn) / iFoodToGrow;
+								iDevalueRate = std::max(0, 25 + 15 * (iFoodLevel + iAdjustedFoodPerTurn) / iFoodToGrow); // Civ4 Reimagined: food isn't bad for a starving city
 							else
 								iDevalueRate = 20 - std::min(5, iPopToGrow)*3;
 

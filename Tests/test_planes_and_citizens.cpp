@@ -308,3 +308,25 @@ TEST(planes_avoid_cities_that_will_fall)
 		}
 	}
 }
+
+// When a city is founded in a late era, many citizens start to work at once. Food must not seem bad because there is so little of it at first.
+TEST(food_is_good_for_starving_cities)
+{
+	TestEngine::GameRules rules;
+	rules.speed = "GAMESPEED_ONLINE";
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE"}, "ERA_FUTURE", 24, 1, rules);
+	GET_PLAYER((PlayerTypes)1).found(8, 8);
+	CvCity* city = GC.getMap().plot(8, 8)->getPlotCity();
+	city->setPopulation(40);
+	city->changeExtraHealth(60);
+	for (int i = 1; i < NUM_CITY_PLOTS; i++)
+	{
+		city->setWorkingPlot(i, false);
+		city->getCityIndexPlot(i)->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_TOWN"));
+	}
+	for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+		city->setSpecialistCount((SpecialistTypes)i, 0);
+	city->changeExtraHappiness(city->unhappyLevel() - city->happyLevel()); // just enough, so that it doesn't want to grow
+	CHECK(2 * city->growthThreshold() < city->foodConsumption() - city->getYieldRate(YIELD_FOOD));
+	city->AI_assignWorkingPlots(); // A check of the DLL fails if food is worth less than nothing.
+}
