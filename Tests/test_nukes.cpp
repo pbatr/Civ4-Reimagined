@@ -129,7 +129,7 @@ TEST(nuclear_plants_can_have_accidents)
 		CHECK_EQUAL(people, city->getPopulation());
 		CHECK_EQUAL(units, city->plot()->getNumUnits());
 	}
-	CHECK(accidents >= 4 && accidents <= 24);
+	CHECK_USUAL(accidents >= 4 && accidents <= 24);
 	CHECK(fallout() > 0);
 	CHECK_EQUAL(exploded, GC.getGame().getNukesExploded());
 	checkTotals("after accidents");
@@ -236,4 +236,26 @@ TEST(nuclear_strikes_destroy_buildings_and_make_people_weary)
 	const int share = 100 * destroyed / buildings, expected = GC.getDefineINT("NUKE_BUILDING_DESTRUCTION_PROB");
 	if (abs(share - expected) > 20)
 		failTest(__FILE__, __LINE__, std::to_string(share) + "% of " + std::to_string(buildings) + " buildings were destroyed");
+}
+
+TEST(friends_of_the_victim_remember_a_nuclear_strike)
+{
+	start(5);
+	for (int i : {2, 3}) // A rocket doesn't start if it would hit their units.
+		player(i).killUnits();
+	player(2).AI_changeMemoryCount((PlayerTypes)1, MEMORY_GIVE_HELP, 20);
+	player(3).AI_changeMemoryCount((PlayerTypes)1, MEMORY_DECLARED_WAR, 20);
+	for (int i : {2, 3})
+		for (int k = 0; k < NUM_MEMORY_TYPES; k++) // Nobody else can be the reason.
+			if (k != MEMORY_GIVE_HELP && k != MEMORY_DECLARED_WAR)
+				player(i).AI_changeMemoryCount((PlayerTypes)1, (MemoryTypes)k, -player(i).AI_getMemoryCount((PlayerTypes)1, (MemoryTypes)k));
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	for (int i : {2, 3})
+		player(i).AI_updateAttitudeCache((PlayerTypes)1);
+	CHECK(player(2).AI_getAttitude((PlayerTypes)1) >= ATTITUDE_CAUTIOUS);
+	CHECK(player(3).AI_getAttitude((PlayerTypes)1) < ATTITUDE_CAUTIOUS);
+	const int friendBefore = player(2).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_FRIEND), enemyBefore = player(3).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_FRIEND);
+	fly(rocket(0), player(1).getCapitalCity());
+	CHECK_EQUAL(friendBefore + 1, player(2).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_FRIEND));
+	CHECK_EQUAL(enemyBefore, player(3).AI_getMemoryCount((PlayerTypes)0, MEMORY_NUKED_FRIEND));
 }

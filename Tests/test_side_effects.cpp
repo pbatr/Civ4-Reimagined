@@ -669,3 +669,59 @@ TEST(a_new_capital_changes_the_commerce_of_both_cities_at_once)
 	}
 	CHECK(civics > 0);
 }
+
+TEST(conquered_cities_keep_their_religions_and_corporations)
+{
+	start("ERA_MODERN", 6);
+	CvCity* city = player(1).getCapitalCity();
+	city->setPopulation(12);
+	const CvPlot* plot = city->plot();
+	const CorporationTypes corporation = (CorporationTypes)0;
+	const ReligionTypes religion = (ReligionTypes)2;
+	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+		city->setHasCorporation((CorporationTypes)i, i == corporation, false);
+	city->setHasReligion(religion, true, false);
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	player(0).acquireCity(city, true, false, false);
+	city = plot->getPlotCity();
+	CHECK_EQUAL(0, city->getOwner());
+	for (int i = 0; i < GC.getNumCorporationInfos(); i++)
+		CHECK_EQUAL(i == corporation, city->isHasCorporation((CorporationTypes)i));
+	CHECK(city->isHasReligion(religion));
+	checkTotals("after a conquest");
+}
+
+TEST(people_forget_wars_faster_in_peace)
+{
+	start("ERA_RENAISSANCE", 6);
+	const int perTurn = -100 * GC.getDefineINT("WW_DECAY_RATE"), rest = GC.getDefineINT("WW_DECAY_PEACE_PERCENT");
+	CHECK(perTurn > 0 && rest < 100);
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	struct Access : CvTeam { static void turn(CvTeam& team) { (team.*&Access::doWarWeariness)(); } };
+	team(0).setWarWeariness((TeamTypes)1, 50000);
+	team(0).setWarWeariness((TeamTypes)2, 50000); // from an older war
+	Access::turn(team(0));
+	CHECK_EQUAL(50000 - perTurn, team(0).getWarWeariness((TeamTypes)1));
+	CHECK_EQUAL((50000 - perTurn) * rest / 100, team(0).getWarWeariness((TeamTypes)2));
+}
+
+TEST(cities_that_change_sides_get_defenders)
+{
+	start("ERA_RENAISSANCE", 6);
+	CvCity* city = player(1).getCapitalCity();
+	city->setPopulation(20);
+	const CvPlot* plot = city->plot();
+	const int expected = GC.getDefineINT("BASE_REVOLT_FREE_UNITS") + 20 * GC.getDefineINT("REVOLT_FREE_UNITS_PERCENT") / 100;
+	city->plot()->setOwner((PlayerTypes)2, true, true);
+	CHECK_EQUAL(2, plot->getPlotCity()->getOwner());
+	int defenders = 0;
+	for (int i = 0; i < plot->getNumUnits(); i++)
+	{
+		const CvUnit& unit = *plot->getUnitByIndex(i);
+		CHECK_EQUAL(2, unit.getOwner());
+		CHECK_EQUAL(UNITAI_CITY_DEFENSE, unit.AI_getUnitAIType());
+		CHECK(unit.canDefend());
+		defenders++;
+	}
+	CHECK_EQUAL(expected, defenders);
+}
