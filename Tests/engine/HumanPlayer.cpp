@@ -322,36 +322,55 @@ void HumanPlayer::endTurn()
 	CHECK(game.getGameTurn() == turn + 1 || game.getGameState() != GAMESTATE_ON); // the player can also lose
 }
 
+void HumanPlayer::giveOrders(int clicks, int buttons)
+{
+	executeOrders();
+	for (int i = 0; i < clicks; i++)
+	{
+		int loop;
+		const int what = random(10);
+		if (what == 0)
+			clickForPlayer();
+		else if (what < 4 && player.getNumCities() > 0)
+		{
+			CvCity* city = player.firstCity(&loop);
+			for (int j = random(player.getNumCities()); j > 0; j--)
+				city = player.nextCity(&loop);
+			clickForCity(city);
+		}
+		else if (player.getNumUnits() > 0)
+		{
+			CvUnit* unit = player.firstUnit(&loop);
+			for (int j = random(player.getNumUnits()); j > 0; j--)
+				unit = player.nextUnit(&loop);
+			clickForUnit(unit);
+		}
+	}
+	for (int i = 0; i < buttons; i++)
+		clickSomeButton();
+}
+
 void HumanPlayer::playTurns(int turns, int clicksPerTurn, int buttonsPerTurn)
 {
 	for (int turn = 0; turn < turns && player.isAlive(); turn++)
 	{
-		executeOrders();
-		for (int i = 0; i < clicksPerTurn; i++)
-		{
-			int loop;
-			const int what = random(10);
-			if (what == 0)
-				clickForPlayer();
-			else if (what < 4 && player.getNumCities() > 0)
-			{
-				CvCity* city = player.firstCity(&loop);
-				for (int j = random(player.getNumCities()); j > 0; j--)
-					city = player.nextCity(&loop);
-				clickForCity(city);
-			}
-			else if (player.getNumUnits() > 0)
-			{
-				CvUnit* unit = player.firstUnit(&loop);
-				for (int j = random(player.getNumUnits()); j > 0; j--)
-					unit = player.nextUnit(&loop);
-				clickForUnit(unit);
-			}
-		}
-		for (int i = 0; i < buttonsPerTurn; i++)
-			clickSomeButton();
+		giveOrders(clicksPerTurn, buttonsPerTurn);
 		endTurn();
 		waitForTurn();
 		checkTotals("human player, turn " + std::to_string(GC.getGame().getGameTurn()));
 	}
+}
+
+void HumanPlayer::passTurn()
+{
+	CvGame& game = GC.getGame();
+	const auto waiting = [&]() { return game.getGameState() == GAMESTATE_ON && (game.getActivePlayer() == player.getID() || !GET_PLAYER(game.getActivePlayer()).isTurnActive()); };
+	for (int i = 0; i < 300 && waiting(); i++)
+	{
+		if (player.isAlive() && player.isTurnActive() && !player.isEndTurn())
+			CvMessageControl::getInstance().sendTurnComplete();
+		executeOrders();
+		updateGame();
+	}
+	CHECK(!waiting());
 }
