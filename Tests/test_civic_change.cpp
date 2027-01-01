@@ -45,7 +45,7 @@ static int percent(int value, int percent) { return value * percent / 100; }
 static int baseCost() { return GC.getDefineINT("BASE_CIVIC_CHANGE_GOLD_COST"); }
 static const CvHandicapInfo& difficulty() { return GC.getHandicapInfo(GC.getGame().getHandicapType()); }
 
-static const std::vector<const char*> LIBERAL_CIVICS = {"CIVIC_REPUBLIC", "CIVIC_REPRESENTATION", "CIVIC_CAPITALISM", "CIVIC_FREE_MARKET"};
+static const std::vector<const char*> LIBERAL_CIVICS = {"CIVIC_REPUBLIC", "CIVIC_REPRESENTATION", "CIVIC_INDIVIDUALISM", "CIVIC_FREE_MARKET"};
 
 static void unlockLiberalCivics(CvPlayer& p)
 {
@@ -66,9 +66,9 @@ TEST(every_changed_civic_costs_gold)
 TEST(losing_influence_of_the_own_ideology_costs_extra)
 {
 	newGame();
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player(0).getIdeology());
-	const int loss = GC.getCivicInfo(type<CivicTypes>("CIVIC_DIRECT_RULE")).getConservative()
-		- GC.getCivicInfo(type<CivicTypes>("CIVIC_BUREAUCRACY")).getConservative();
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).getIdeology());
+	const int loss = GC.getCivicInfo(type<CivicTypes>("CIVIC_DIRECT_RULE")).getAuthoritarian()
+		- GC.getCivicInfo(type<CivicTypes>("CIVIC_BUREAUCRACY")).getAuthoritarian();
 	CHECK(loss > 0);
 	const int extra = loss * GC.getDefineINT("IDEOLOGICAL_INFLUENCE_LOSS_COST_PERCENT");
 	CHECK(extra > 0);
@@ -78,7 +78,7 @@ TEST(losing_influence_of_the_own_ideology_costs_extra)
 TEST(gaining_influence_of_the_own_ideology_costs_nothing_extra)
 {
 	newGame();
-	CHECK(GC.getCivicInfo(type<CivicTypes>("CIVIC_DYNASTICISM")).getConservative() > GC.getCivicInfo(type<CivicTypes>("CIVIC_TYRANNY")).getConservative());
+	CHECK(GC.getCivicInfo(type<CivicTypes>("CIVIC_DYNASTICISM")).getAuthoritarian() > GC.getCivicInfo(type<CivicTypes>("CIVIC_AUTOCRACY")).getAuthoritarian());
 	CHECK_EQUAL(percent(baseCost(), difficulty().getCivicChangeGoldModifier()), cost(player(0), {"CIVIC_DYNASTICISM"}));
 }
 
@@ -216,7 +216,7 @@ static CvPlayer& newFrenchGame()
 	france.setCurrentEra(ERA_RENAISSANCE);
 	france.setGold(10000);
 	CHECK(france.isFrenchRevolution());
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 	CHECK_EQUAL(0, greatGenerals(france));
 	return france;
 }
@@ -225,7 +225,7 @@ TEST(france_becomes_liberal_without_a_reform_and_gets_a_golden_age)
 {
 	CvPlayer& france = newFrenchGame();
 	std::vector<CivicTypes> civics = civicsWith(france, LIBERAL_CIVICS);
-	CHECK(!france.canAdoptIdeology(IDEOLOGY_FASCISM));
+	CHECK(!france.canAdoptIdeology(IDEOLOGY_COMMUNISM));
 	CHECK(france.canRevolution(&civics[0]));
 	france.revolution(&civics[0], false, false);
 	CHECK(france.getGold() < 10000);
@@ -252,16 +252,16 @@ TEST(france_gets_its_power_when_a_tech_makes_it_liberal)
 TEST(france_does_not_get_its_power_from_a_momentary_ideology)
 {
 	CvPlayer& france = newFrenchGame();
-	const CvCivicInfo& tyranny = GC.getCivicInfo(type<CivicTypes>("CIVIC_TYRANNY"));
-	CHECK(france.isCivic(type<CivicTypes>("CIVIC_TYRANNY")));
-	const int lead = france.getIdeologyInfluence(IDEOLOGY_CONSERVATISM) - france.getIdeologyInfluence(IDEOLOGY_LIBERALISM);
+	const CvCivicInfo& autocracy = GC.getCivicInfo(type<CivicTypes>("CIVIC_AUTOCRACY"));
+	CHECK(france.isCivic(type<CivicTypes>("CIVIC_AUTOCRACY")));
+	const int lead = france.getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM) - france.getIdeologyInfluence(IDEOLOGY_LIBERALISM);
 	france.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, lead - 1);
-	CHECK(tyranny.getConservative() - tyranny.getLiberal() > 1); // Without Tyranny, France would be liberal
+	CHECK(autocracy.getAuthoritarian() - autocracy.getLiberal() > 1); // Without Autocracy, France would be liberal
 	std::vector<CivicTypes> civics = civicsWith(france, {"CIVIC_DYNASTICISM"});
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.computeIdeologyFromCivics(&civics[0]));
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.computeIdeologyFromCivics(&civics[0]));
 	france.revolution(&civics[0], false, false);
 	CHECK(france.isCivic(type<CivicTypes>("CIVIC_DYNASTICISM")));
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 	france.doTurn();
 	CHECK(!france.isGoldenAge());
 	CHECK_EQUAL(0, greatGenerals(france));
@@ -354,12 +354,12 @@ TEST(losing_ideological_influence_causes_political_instability)
 {
 	newGame();
 	player(0).setGold(1000);
-	const int before = player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM);
+	const int before = player(0).getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM);
 	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
 	player(0).revolution(&civics[0], false, false);
-	const int loss = before - player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM);
+	const int loss = before - player(0).getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM);
 	CHECK(loss > 0);
-	CHECK_EQUAL(2 * loss, player(0).getPoliticalInstabilityProgress());
+	CHECK_EQUAL(2 * loss * (100 + player(0).getInstabilityModifier(CRISIS_POLITICAL)) / 100, player(0).getPoliticalInstabilityProgress());
 }
 
 TEST(progressive_leaders_can_weaken_their_ideology_without_instability)
@@ -368,10 +368,10 @@ TEST(progressive_leaders_can_weaken_their_ideology_without_instability)
 	GC.getInitCore().setLeader(player(0).getID(), type<LeaderHeadTypes>("LEADER_LINCOLN"));
 	CHECK(player(0).hasTrait(type<TraitTypes>("TRAIT_PROGRESSIVE")));
 	player(0).setGold(1000);
-	const int before = player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM);
+	const int before = player(0).getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM);
 	std::vector<CivicTypes> civics = civicsWith(player(0), {"CIVIC_BUREAUCRACY"});
 	player(0).revolution(&civics[0], false, false);
-	CHECK(player(0).getIdeologyInfluence(IDEOLOGY_CONSERVATISM) < before);
+	CHECK(player(0).getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM) < before);
 	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
@@ -391,7 +391,7 @@ TEST(a_new_ideology_needs_a_reform)
 	unlockLiberalCivics(player(0));
 	player(0).setGold(10000);
 	std::vector<CivicTypes> civics = civicsWith(player(0), LIBERAL_CIVICS);
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player(0).getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).getIdeology());
 	CHECK_EQUAL(IDEOLOGY_LIBERALISM, player(0).computeIdeologyFromCivics(&civics[0]));
 	CHECK(!player(0).canRevolution(&civics[0]));
 
@@ -414,7 +414,7 @@ TEST(the_predicted_ideology_does_not_change_the_player)
 	player(0).computeIdeologyFromCivics(&civics[0]);
 	CHECK(before == civicsWith(player(0), {}));
 	CHECK_EQUAL(influence, player(0).getIdeologyInfluence(IDEOLOGY_LIBERALISM));
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player(0).computeIdeologyFromCivics(NULL));
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).computeIdeologyFromCivics(NULL));
 }
 
 TEST(an_ideology_needs_its_tech)
@@ -422,7 +422,7 @@ TEST(an_ideology_needs_its_tech)
 	newGame();
 	giveTechs(player(0), {"TECH_DEMOCRACY", "TECH_CONSTITUTION", "TECH_ECONOMICS"});
 	std::vector<CivicTypes> civics = civicsWith(player(0), LIBERAL_CIVICS);
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player(0).computeIdeologyFromCivics(&civics[0]));
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).computeIdeologyFromCivics(&civics[0]));
 }
 
 TEST(the_civics_screen_explains_why_a_change_is_not_possible)
@@ -456,11 +456,65 @@ TEST(ideologies_matter_from_the_first_era)
 	CHECK(GC.getGame().getStartEra() == ERA_ANCIENT);
 	makeLiberal(player(0));
 	CHECK_EQUAL(IDEOLOGY_LIBERALISM, player(0).getIdeology());
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player(1).getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(1).getIdeology());
 	CHECK(player(0).AI_getDifferentIdeologyAttitude((PlayerTypes)1) < 0);
 	makeLiberal(player(1));
 	CHECK_EQUAL(0, player(0).AI_getDifferentIdeologyAttitude((PlayerTypes)1));
 	CHECK(player(0).AI_getSameIdeologyAttitude((PlayerTypes)1) > 0);
+}
+
+static void adopt(CvPlayer& p, const std::vector<const char*>& names)
+{
+	const std::vector<CivicTypes> civics = civicsWith(p, names);
+	for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+		p.setCivics((CivicOptionTypes)i, civics[i]);
+}
+
+// Everybody starts with the same ideology, so only modern dictatorships form alliances because of it.
+TEST(totalitarian_civs_with_the_same_ideology_form_a_bloc)
+{
+	newGame();
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	const auto attitude = [](int from, int to) { return player(from).AI_getSameIdeologyAttitude((PlayerTypes)to) + player(from).AI_getDifferentIdeologyAttitude((PlayerTypes)to); };
+	CHECK_EQUAL(0, attitude(0, 1));
+	adopt(player(0), {"CIVIC_TOTALITARIANISM"});
+	CHECK_EQUAL(0, attitude(0, 1));
+	CHECK_EQUAL(0, attitude(1, 0));
+	const int before = player(1).AI_getAttitudeVal((PlayerTypes)0);
+	adopt(player(1), {"CIVIC_TOTALITARIANISM"});
+	CHECK_EQUAL(3, attitude(0, 1));
+	CHECK_EQUAL(3, attitude(1, 0));
+	CHECK_EQUAL(before + 3, player(1).AI_getAttitudeVal((PlayerTypes)0));
+
+	// The kind of government doesn't matter, but the ideology does.
+	adopt(player(1), {"CIVIC_AUTOCRACY"});
+	CHECK_EQUAL(3, attitude(0, 1));
+	giveTechs(player(1), {"TECH_UTOPIA"});
+	adopt(player(1), {"CIVIC_CENTRAL_PLANNING", "CIVIC_COLLECTIVISM"});
+	CHECK_EQUAL(IDEOLOGY_COMMUNISM, player(1).getIdeology());
+	CHECK_EQUAL(-4, attitude(0, 1));
+}
+
+TEST(the_olympiastadion_needs_totalitarianism)
+{
+	newGame();
+	const BuildingTypes stadium = type<BuildingTypes>("BUILDING_OLYMPIASTADION");
+	CHECK(player(0).isWrongCivicBuilding(stadium));
+	adopt(player(0), {"CIVIC_TOTALITARIANISM"});
+	CHECK(!player(0).isWrongCivicBuilding(stadium));
+	CHECK_EQUAL(25, GC.getBuildingInfo(stadium).getIdeologyCombatExperience(IDEOLOGY_AUTHORITARIANISM));
+}
+
+TEST(modern_dictatorships_stay_authoritarian_without_a_reform)
+{
+	newGame();
+	giveTechs(player(0), {"TECH_FASCISM", "TECH_LIBERALISM", "TECH_UTOPIA"});
+	adopt(player(0), {"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_SLAVERY", "CIVIC_MERCANTILISM"});
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).getIdeology());
+	const auto ideology = [](const std::vector<const char*>& names) { return player(0).computeIdeologyFromCivics(&civicsWith(player(0), names)[0]); };
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, ideology({"CIVIC_AUTOCRACY", "CIVIC_TOTALITARIANISM", "CIVIC_COLLECTIVISM"}));
+	CHECK_EQUAL(IDEOLOGY_COMMUNISM, ideology({"CIVIC_REPUBLIC", "CIVIC_BUREAUCRACY", "CIVIC_COLLECTIVISM", "CIVIC_CENTRAL_PLANNING"}));
+	CHECK_EQUAL(IDEOLOGY_LIBERALISM, ideology(LIBERAL_CIVICS));
 }
 
 // -------- The AI --------
@@ -545,7 +599,7 @@ TEST(the_ai_keeps_its_ideology_until_a_reform)
 	const int withoutReform = ai.AI_selectCivicChanges(civics, gain, 100000);
 	CHECK(withoutReform > 0); // Some of the civics are still possible
 	CHECK(civics != wanted);
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, ai.computeIdeologyFromCivics(&civics[0]));
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, ai.computeIdeologyFromCivics(&civics[0]));
 
 	ai.changeGoldenAgeTurns(5);
 	civics = wanted;

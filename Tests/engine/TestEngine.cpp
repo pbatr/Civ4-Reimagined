@@ -71,7 +71,11 @@ namespace
 			else
 				user.popups.push_back(std::move(popup));
 		}
-		void popupAddGenericButton(CvPopup*, CvWString, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override { user.buttons.push_back(id); }
+		void popupAddGenericButton(CvPopup*, CvWString text, const char*, int id, WidgetTypes, int, int, bool, PopupControlLayout, unsigned int) override
+		{
+			user.buttons.push_back(id);
+			user.buttonTexts.push_back(text.GetCString());
+		}
 		void popupCreateRadioButtons(CvPopup*, int count, int, WidgetTypes, PopupControlLayout) override { for (int i = 0; i < count; i++) user.buttons.push_back(i); }
 
 	private:
@@ -122,6 +126,9 @@ namespace
 			// These are the answers of BugGameUtils.py.
 			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
 				*result = 1;
+			// The original CvGameUtils.py, which the mod still uses: Nobody wins in the first turns, while others still look for a place for their first city.
+			if (function == "isVictoryTest")
+				*result = GC.getGame().getElapsedGameTurns() > 10;
 			if (function == "getOptionBOOL")
 				*result = user.bugOptions && !(user.bugOptions == 2 && ++user.bugQuestions % 5 == 0);
 			if (function == "getOptionINT")
@@ -185,6 +192,7 @@ namespace
 		TestTexts texts;
 		std::vector<std::string> messages;
 		std::function<void(const char*)> logListener;
+		std::function<void(const std::wstring&)> textListener;
 
 		CvDLLEntityIFaceBase* getEntityIFace() override { return &entity; }
 		CvDLLInterfaceIFaceBase* getInterfaceIFace() override { return &interface_; }
@@ -261,6 +269,8 @@ namespace
 			va_start(args, tag);
 			const std::wstring result = texts.format(tag.c_str(), args);
 			va_end(args);
+			if (textListener)
+				textListener(result);
 			return result.c_str();
 		}
 		CvWString getObjectText(CvWString tag, uint, bool) override { return getText(tag); }
@@ -319,6 +329,7 @@ void TestEngine::selectSomething()
 	user.shift = turn % 2; // without the city screen
 }
 void TestEngine::onLog(std::function<void(const char*)> listener) { utility.logListener = listener; }
+void TestEngine::onText(std::function<void(const std::wstring&)> listener) { utility.textListener = listener; }
 const std::vector<std::string>& TestEngine::messages() { return utility.messages; }
 void TestEngine::addText(const char* tag, const wchar_t* text) { utility.texts.add(tag, text); }
 const std::set<std::string>& TestEngine::textProblems() { return utility.texts.problems; }
@@ -387,6 +398,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	}
 	if (getenv("TEAMS")) // players in each team, for every test
 		rules.playersPerTeam = std::max(1, atoi(getenv("TEAMS")));
+	if (getenv("TEAM_DISTANCE"))
+		rules.teamDistance = std::max(1, atoi(getenv("TEAM_DISTANCE")));
 	if (const char* wraps = getenv("WRAPS")) // "X", "Y" or "XY": for every test
 	{
 		rules.wrapsX = strchr(wraps, 'X') != NULL;
@@ -409,13 +422,14 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setGameSpeed(type<GameSpeedTypes>(rules.speed));
 	for (GameOptionTypes option : rules.options)
 		initCore.setOption(option, true);
+	initCore.resetAdvancedStartPoints(); // The original does this in the menu.
 	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
 	initCore.setSyncRandSeed(seed);
 	initCore.setMapRandSeed(seed);
 
 	for (size_t i = 0; i < civilizations.size(); i++)
 	{
-		const PlayerTypes player = (PlayerTypes)i;
+		const PlayerTypes player = (PlayerTypes)(i * rules.playerDistance);
 		const CivilizationTypes civilization = type<CivilizationTypes>(civilizations[i]);
 		initCore.setCiv(player, civilization);
 		std::vector<LeaderHeadTypes> leaders;
@@ -423,8 +437,8 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 			if (GC.getCivilizationInfo(civilization).isLeaders(leader))
 				leaders.push_back((LeaderHeadTypes)leader);
 		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
-		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam));
-		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
+		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam * rules.teamDistance));
+		initCore.setHandicap(player, i == 0 && !rules.onlyAI ? type<HandicapTypes>(rules.handicap) : (HandicapTypes)GC.getDefineINT("AI_HANDICAP"));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
 	}
@@ -438,7 +452,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	CvEventReporter::getInstance().resetStatistics();
 	GC.getGame().init(type<HandicapTypes>(rules.handicap));
-	CvMapInitData mapData(mapSize, mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
+	CvMapInitData mapData(rules.width ? rules.width : mapSize, rules.height ? rules.height : mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
 	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);

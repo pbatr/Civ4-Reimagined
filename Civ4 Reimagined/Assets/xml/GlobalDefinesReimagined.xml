@@ -495,4 +495,30 @@
 		<DefineName>BASE_CRISIS_LENGTH</DefineName>
 		<iDefineIntVal>12</iDefineIntVal> <!-- Civ4 Reimagined: Base crisis length in turns (scales with game speed) -->
 	</Define>
+	<Define>
+		<DefineName>RIVALRY_TURNS</DefineName>
+		<iDefineIntVal>20</iDefineIntVal> <!-- Civ4 Reimagined: City States: turns with more production after a wonder (scales with game speed) -->
+	</Define>
+	<Define>
+		<DefineName>TURNS_PER_TRUST</DefineName>
+		<iDefineIntVal>6</iDefineIntVal> <!-- Civ4 Reimagined: Turns without a crisis for +1% commerce (scales with game speed) -->
+	</Define>
+	<Define>
+		<DefineName>MIN_POPULATION_FOR_EMIGRATION</DefineName>
+		<iDefineIntVal>4</iDefineIntVal> <!-- Civ4 Reimagined: Smaller cities keep their citizens in a crisis -->
+	</Define>
+	<Define>
+		<DefineName>HOLY_WAR_PEACE_TREATY_PERCENT</DefineName>
+		<iDefineIntVal>50</iDefineIntVal> <!-- Civ4 Reimagined: Length of peace treaties with civs of another state religion -->
+	</Define>
+	<!-- Civics can slow down each kind of instability by this percentage at most -->
+	<Define>
+		<DefineName>MAX_CIVIC_INSTABILITY_REDUCTION</DefineName>
+		<iDefineIntVal>50</iDefineIntVal>
+	</Define>
+	<!-- The AI expects that crises cost this percentage of its commerce and production -->
+	<Define>
+		<DefineName>AI_CRISIS_COST_PERCENT</DefineName>
+		<iDefineIntVal>20</iDefineIntVal>
+	</Define>
 </Civ4Defines>

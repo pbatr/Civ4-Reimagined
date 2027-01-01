@@ -34,7 +34,10 @@ static void start(int seed)
 	}
 	target->setNumRealBuilding(type<BuildingTypes>("BUILDING_WALLS"), 1);
 	target->setNumRealBuilding(type<BuildingTypes>("BUILDING_LIBRARY"), 1);
+	target->clearOrderQueue(); // It could produce gold instead.
+	target->pushOrder(ORDER_TRAIN, type<UnitTypes>("UNIT_SETTLER"), UNITAI_SETTLE, false, false, false);
 	target->setProduction(50);
+	CHECK_EQUAL(50, target->getProduction());
 	team(1).changeProjectCount(type<ProjectTypes>("PROJECT_SS_CASING"), 2);
 	for (int i = 0; i < GC.getNumTechInfos(); i++)
 		if (player(0).canResearch((TechTypes)i))
@@ -53,7 +56,16 @@ static CvPlot* improvedPlot(int owner)
 		if (plot->getOwner() == owner && plot->getImprovementType() != NO_IMPROVEMENT && !plot->isCity())
 			return plot;
 	}
-	return NULL;
+	CvPlot* plot = NULL; // In some worlds, nobody has built anything yet.
+	for (int i = 1; !plot && i < NUM_CITY_PLOTS; i++)
+	{
+		plot = GET_PLAYER((PlayerTypes)owner).getCapitalCity()->getCityIndexPlot(i);
+		if (plot && (plot->getOwner() != owner || plot->isWater() || plot->isImpassable() || plot->isCity()))
+			plot = NULL;
+	}
+	CHECK(plot != NULL);
+	plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_WORKSHOP"));
+	return plot;
 }
 
 // The DLL checks itself that the explanation adds up to the real cost.
@@ -64,6 +76,50 @@ static void explainCost(EspionageMissionTypes mission, CvPlot* plot, int data)
 	CvWStringBuffer buffer;
 	GAMETEXT.setEspionageCostHelp(buffer, mission, (PlayerTypes)1, plot, data, NULL);
 	GC.getInitCore().setActivePlayer(active);
+}
+
+struct Victim // what a mission can change
+{
+	int gold, spyGold, happiness, health, revolt, culture, production, counter, improvement;
+	explicit Victim(const CvPlot* plot)
+	{
+		const CvCity* city = player(1).getCapitalCity();
+		gold = player(1).getGold(), spyGold = player(0).getGold();
+		happiness = city->getEspionageHappinessCounter(), health = city->getEspionageHealthCounter(), revolt = city->getOccupationTimer();
+		culture = city->plot()->getCulture((PlayerTypes)0), production = city->getProduction();
+		counter = team(0).getCounterespionageTurnsLeftAgainstTeam((TeamTypes)1);
+		improvement = plot->getImprovementType();
+	}
+};
+
+static void checkEffect(const CvEspionageMissionInfo& info, const CvPlot* plot, int data, const Victim& before, int buildings, int projects)
+{
+	const CvCity* city = player(1).getCapitalCity();
+	const Victim after(plot);
+	if (info.isDestroyImprovement())
+		CHECK_EQUAL(GC.getImprovementInfo((ImprovementTypes)before.improvement).getImprovementPillage(), after.improvement);
+	if (info.getDestroyBuildingCostFactor() > 0)
+		CHECK_EQUAL(buildings - 1, city->getNumRealBuilding((BuildingTypes)data));
+	if (info.getDestroyProjectCostFactor() > 0)
+		CHECK_EQUAL(projects - 1, team(1).getProjectCount((ProjectTypes)data));
+	if (info.getDestroyProductionCostFactor() > 0)
+		CHECK(before.production > 0 && after.production == 0);
+	if (info.getBuyTechCostFactor() > 0)
+		CHECK(team(0).isHasTech((TechTypes)data));
+	if (info.getSwitchCivicCostFactor() > 0)
+		CHECK(player(1).isCivic((CivicTypes)data) && player(1).getRevolutionTimer() > 0);
+	if (info.getSwitchReligionCostFactor() > 0)
+		CHECK_EQUAL(data, (int)player(1).getStateReligion());
+	if (info.getStealTreasuryTypes() > 0)
+		CHECK(after.gold < before.gold && after.spyGold > before.spyGold);
+	else
+		CHECK(after.gold == before.gold && after.spyGold == before.spyGold);
+	if (info.getCityInsertCultureAmountFactor() > 0)
+		CHECK(after.culture > before.culture);
+	CHECK_EQUAL(before.happiness + info.getCityUnhappinessCounter(), after.happiness);
+	CHECK_EQUAL(before.health + info.getCityPoisonWaterCounter(), after.health);
+	CHECK_EQUAL(before.revolt + info.getCityRevoltCounter(), after.revolt);
+	CHECK_EQUAL(info.getCounterespionageNumTurns() > 0, after.counter > before.counter);
 }
 
 // A mission must cost what the player was told, and change nothing else that is counted.
@@ -78,8 +134,13 @@ static int doMission(EspionageMissionTypes mission, CvPlot* plot, int data)
 	const int gold = spy.getGold() + player(1).getGold();
 	player(0).AI_espionageVal((PlayerTypes)1, mission, plot, data);
 	explainCost(mission, plot, data);
+	const CvEspionageMissionInfo& info = GC.getEspionageMissionInfo(mission);
+	const Victim before(plot);
+	const int buildings = info.getDestroyBuildingCostFactor() > 0 ? player(1).getCapitalCity()->getNumRealBuilding((BuildingTypes)data) : 0;
+	const int projects = info.getDestroyProjectCostFactor() > 0 ? team(1).getProjectCount((ProjectTypes)data) : 0;
 	if (!spy.doEspionageMission(mission, (PlayerTypes)1, plot, data, NULL))
 		return 0;
+	checkEffect(info, plot, data, before, buildings, projects);
 	if (points - cost != team(0).getEspionagePointsAgainstTeam((TeamTypes)1))
 		failTest(__FILE__, __LINE__, what + " should cost " + std::to_string(cost) + ", but costs " + std::to_string(points - team(0).getEspionagePointsAgainstTeam((TeamTypes)1)));
 	CHECK_EQUAL(gold, spy.getGold() + player(1).getGold());
@@ -244,4 +305,40 @@ TEST(a_large_empire_does_not_overrate_the_mines_of_others)
 	}
 	CHECK_EQUAL(player(0).getNumCities(), cities + 3);
 	CHECK_EQUAL(player(0).AI_espionageVal((PlayerTypes)1, mission, field, -1), before);
+}
+
+// Who spends more on espionage than the other side pays less for missions, down to half. Who spends less pays up to twice as much.
+// Because of wrong brackets, almost everyone always paid the normal price.
+TEST(espionage_costs_depend_on_the_spending_of_both_sides)
+{
+	startGame("ERA_MEDIEVAL", 2);
+	playTurns(4);
+	team(0).meet((TeamTypes)1, false);
+	for (int i = 0; i < 2; i++)
+		player(i).getCapitalCity()->setPopulation(5);
+	const auto cost = [] { return player(0).getEspionageMissionCostModifier(NO_ESPIONAGEMISSION, (PlayerTypes)1); };
+	team(0).setEspionagePointsEver(0);
+	team(1).setEspionagePointsEver(0);
+	const int normal = cost(); // depends on religion and trade, too
+	const auto factor = [&](int ours, int theirs)
+	{
+		team(0).setEspionagePointsEver(ours);
+		team(1).setEspionagePointsEver(theirs);
+		const int modifier = getEspionageModifier((TeamTypes)0, (TeamTypes)1);
+		CHECK_EQUAL(normal * modifier / 100, cost());
+		return modifier;
+	};
+	CHECK_EQUAL(100, factor(0, 0));
+	const int equal = factor(10000, 10000);
+	CHECK(equal >= 95 && equal <= 105); // One side can have a few more inhabitants.
+	CHECK_EQUAL(50, factor(10000, 0));
+	CHECK_EQUAL(200, factor(0, 10000));
+	int before = 200;
+	for (int ours : {2000, 5000, 10000, 20000, 40000})
+	{
+		const int now = factor(ours, 10000);
+		CHECK(now < before);
+		CHECK(now >= 50);
+		before = now;
+	}
 }

@@ -22,6 +22,7 @@ public:
 	void AI_reset();
 
 	void AI_doTurn();
+	bool AI_isWorthSecularizing() const; // Civ4 Reimagined
 
 	void AI_assignWorkingPlots();
 	void AI_updateAssignWork();

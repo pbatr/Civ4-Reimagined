@@ -36,7 +36,7 @@ MODES = {
                  "-fsanitize=address,bounds,signed-integer-overflow,integer-divide-by-zero,shift-exponent,float-cast-overflow,return",
                  f"-fsanitize-ignorelist={TESTS / 'no_sanitize.txt'}"],
     "fast": ["-O2", *OPTIMIZED, *NO_DIVISION_BY_ZERO],
-    "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping"],
+    "coverage": ["-fprofile-instr-generate", "-fcoverage-mapping", *NO_DIVISION_BY_ZERO],
 }
 MODE = next((mode for mode in MODES if f"--{mode}" in sys.argv), "normal")
 COMPUTER, COMPUTERS = next((map(int, arg.removeprefix("--part=").split("/")) for arg in sys.argv if arg.startswith("--part=")), (1, 1))

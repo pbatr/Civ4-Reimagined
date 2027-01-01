@@ -701,7 +701,7 @@ int CvArea::getFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding) co
 
 
 // Civ4 Reimagined
-void CvArea::changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding, int iChange)
+void CvArea::changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding, int iChange, bool bUpdateCities)
 {
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be >= 0");
 	FAssertMsg(eIndex < MAX_PLAYERS, "eIndex is expected to be < MAX_PLAYERS");
@@ -713,7 +713,10 @@ void CvArea::changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding
 		m_aaiFreeBuilding[eIndex][eBuilding] = (m_aaiFreeBuilding[eIndex][eBuilding] + iChange);
 		FAssert(getFreeBuildingCount(eIndex, eBuilding) >= 0);
 
-		GET_PLAYER(eIndex).changeAreaFreeBuildings(eBuilding, getID(), iChange);
+		if (bUpdateCities)
+		{
+			GET_PLAYER(eIndex).changeAreaFreeBuildings(eBuilding, getID(), iChange);
+		}
 	}
 }
 
@@ -941,7 +944,7 @@ int CvArea::getTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2) const
 
 
 // Civ4 Reimagined
-void CvArea::changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, int iChange)
+void CvArea::changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, int iChange, bool bUpdateCities)
 {
 	FAssertMsg(eIndex1 >= 0, "eIndex1 is expected to be >= 0");
 	FAssertMsg(eIndex1 < MAX_PLAYERS, "eIndex1 is expected to be < MAX_PLAYERS");
@@ -952,7 +955,10 @@ void CvArea::changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, i
 	{
 		m_aaiTradeYieldModifier[eIndex1][eIndex2] = (m_aaiTradeYieldModifier[eIndex1][eIndex2] + iChange);
 
-		GET_PLAYER(eIndex1).updateTradeRoutes();
+		if (bUpdateCities)
+		{
+			GET_PLAYER(eIndex1).updateTradeRoutes();
+		}
 	}
 }
 

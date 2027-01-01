@@ -97,6 +97,10 @@ void CvDLLWidgetData::parseHelp(CvWStringBuffer &szBuffer, CvWidgetDataStruct &w
 		szBuffer.append(gDLL->getText("TXT_KEY_MAIN_MENU"));
 		break;
 
+	case WIDGET_SECULARIZE: // Civ4 Reimagined
+		parseSecularizeHelp(szBuffer);
+		break;
+
 	case WIDGET_CONSCRIPT:
 		parseConscriptHelp(widgetDataStruct, szBuffer);
 		break;
@@ -695,6 +699,10 @@ bool CvDLLWidgetData::executeAction( CvWidgetDataStruct &widgetDataStruct )
 
 	case WIDGET_MENU_ICON:
 		doMenu();
+		break;
+
+	case WIDGET_SECULARIZE: // Civ4 Reimagined
+		GC.getGameINLINE().selectedCitiesGameNetMessage(GAMEMESSAGE_DO_TASK, TASK_SECULARIZE);
 		break;
 
 	case WIDGET_CONSCRIPT:
@@ -1961,6 +1969,35 @@ void CvDLLWidgetData::parseHurryHelp(CvWidgetDataStruct &widgetDataStruct, CvWSt
 }
 
 
+// Civ4 Reimagined
+void CvDLLWidgetData::parseSecularizeHelp(CvWStringBuffer &szBuffer)
+{
+	CvCity* pCity = gDLL->getInterfaceIFace()->getHeadSelectedCity();
+
+	if (pCity == NULL)
+	{
+		return;
+	}
+
+	szBuffer.append(gDLL->getText("TXT_KEY_MISC_SECULARIZE_HELP", pCity->getSecularizationProduction()));
+
+	if (pCity->isSecularized())
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_SECULARIZE_DONE"));
+		return;
+	}
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (pCity->isDissolvable((BuildingTypes)iI))
+		{
+			szBuffer.append(NEWLINE);
+			szBuffer.append(gDLL->getText("TXT_KEY_MISC_SECULARIZE_BUILDING", GC.getBuildingInfo((BuildingTypes)iI).getTextKeyWide()));
+		}
+	}
+}
+
 void CvDLLWidgetData::parseConscriptHelp(CvWidgetDataStruct &widgetDataStruct, CvWStringBuffer &szBuffer)
 {
 	CvCity* pHeadSelectedCity;
@@ -2473,7 +2510,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 			{
 				if (pMissionCity != NULL)
 				{
-					if (!(pMissionCity->isProductionBuilding()))
+					if (!pMissionCity->isProductionBuilding() && !pMissionCity->isProductionProject()) // Civ4 Reimagined: can hurry projects
 					{
 						szBuffer.append(NEWLINE);
 						szBuffer.append(gDLL->getText("TXT_KEY_ACTION_BUILDING_HURRY"));
@@ -2616,7 +2653,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 						{
 							pSelectedUnit = ::getUnit(pSelectedUnitNode->m_data);
 
-							if (pSelectedUnit->canEspionage(pMissionPlot))
+							if (pSelectedUnit->canInfiltrate(pMissionPlot)) // Civ4 Reimagined: Great Spies can't do missions of normal spies.
 							{
 								szTempBuffer.Format(L"%s+%d%c", NEWLINE, pSelectedUnit->getEspionagePoints(pMissionPlot), GC.getCommerceInfo(COMMERCE_ESPIONAGE).getChar());
 								szBuffer.append(szTempBuffer);
@@ -2972,10 +3009,10 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 					{
 						// Civ4 Reimagined: Quantifiable Resource System
 						// Increase flat route cost when low on resources required to build the improvement
-						// Checks only if the starting plot is connected to the required resources, not the end plot
+						// The plot itself may not be connected before the route exists.
 						if (GC.getRouteInfo(eRoute).getPrereqBonus() != NO_BONUS)
 						{
-							int iBonusCount = pMissionPlot->getPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqBonus())));
+							int iBonusCount = pMissionPlot->getAdjacentPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqBonus())));
 
 							if (iBonusCount != 0)
 							{
@@ -2992,7 +3029,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 							if (NO_BONUS != GC.getRouteInfo(eRoute).getPrereqOrBonus(i))
 							{
 								bHasPrereqOrBonusRequirement = true;
-								iMaxBonusCount = std::max(iMaxBonusCount, pMissionPlot->getPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqOrBonus(i)))));
+								iMaxBonusCount = std::max(iMaxBonusCount, pMissionPlot->getAdjacentPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqOrBonus(i)))));
 							}
 						}
 						if (bHasPrereqOrBonusRequirement && iMaxBonusCount != 0)
@@ -4726,7 +4763,7 @@ void CvDLLWidgetData::parseTradeItem(CvWidgetDataStruct &widgetDataStruct, CvWSt
 			szBuffer.append(gDLL->getText("TXT_KEY_TRADE_PERMANENT_ALLIANCE"));
 			break;
 		case TRADE_PEACE_TREATY:
-			szBuffer.append(gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY", GC.getGameINLINE().getPeaceDealLength())); // Civ4 Reimagined: Added gamespeed modifier
+			szBuffer.append(gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY", GET_TEAM(GET_PLAYER(eWhoFrom).getTeam()).getPeaceTreatyLength(GET_PLAYER(eWhoTo).getTeam()))); // Civ4 Reimagined: Added gamespeed modifier and holy war
 			break;
 		}
 
@@ -5200,16 +5237,28 @@ void CvDLLWidgetData::parseInstabilityProgressBarHelp(CvWidgetDataStruct &widget
 		szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_POLITICAL"));
 		szBuffer.append(L": ");
 		szBuffer.append(CvWString::format(L"%d", iPoliticalInstability));
+		if (kPlayer.getInstabilityModifier(CRISIS_POLITICAL) != 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_FROM_CIVICS", kPlayer.getInstabilityModifier(CRISIS_POLITICAL)));
+		}
 		szBuffer.append(L"\n");
 		
 		szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_ECONOMIC"));
 		szBuffer.append(L": ");
 		szBuffer.append(CvWString::format(L"%d", iEconomicInstability));
+		if (kPlayer.getInstabilityModifier(CRISIS_ECONOMIC) != 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_FROM_CIVICS", kPlayer.getInstabilityModifier(CRISIS_ECONOMIC)));
+		}
 		szBuffer.append(L"\n");
 		
 		szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_HEALTH"));
 		szBuffer.append(L": ");
 		szBuffer.append(CvWString::format(L"%d", iHealthInstability));
+		if (kPlayer.getInstabilityModifier(CRISIS_HEALTH) != 0)
+		{
+			szBuffer.append(gDLL->getText("TXT_KEY_INSTABILITY_FROM_CIVICS", kPlayer.getInstabilityModifier(CRISIS_HEALTH)));
+		}
 		
 		if (iThreshold > 0)
 		{
@@ -5283,7 +5332,7 @@ void CvDLLWidgetData::parseEspionageCostHelp(CvWidgetDataStruct &widgetDataStruc
 	if (NULL != pUnit)
 	{
 		CvPlot* pPlot = pUnit->plot();
-		if (NULL != pPlot)
+		if (NULL != pPlot && pPlot->isOwned()) // Civ4 Reimagined: The plot can lose its owner while the missions are shown.
 		{
 			GAMETEXT.setEspionageCostHelp(szBuffer, (EspionageMissionTypes)widgetDataStruct.m_iData1, pPlot->getOwnerINLINE(), pPlot, widgetDataStruct.m_iData2, pUnit);
 		}

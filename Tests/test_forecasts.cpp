@@ -142,6 +142,7 @@ TEST(growing_improvements_need_the_announced_turns)
 {
 	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"});
 	CvPlayerAI& china = player(0);
+	china.changeImprovementUpgradeRateModifier(-china.getImprovementUpgradeRateModifier()); // Autocracy
 	CvCity* city = china.initCity(8, 8, true, true);
 	CvPlot* plot = GC.getMap().plot(9, 8);
 	for (int modifier : {0, 50, -50, 33})

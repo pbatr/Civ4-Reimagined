@@ -1332,8 +1332,10 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 				if (std::min(GC.getMAX_HIT_POINTS(), pDefender->getDamage() + iDefenderDamage) > combatLimit())
 				{
 					changeExperience(GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL"), pDefender->maxXPValue(getOwnerINLINE()), true, pPlot->getOwnerINLINE() == getOwnerINLINE(), !pDefender->isBarbarian());
-					combat_log.push_back(combatLimit() - pDefender->getDamage()); // K-Mod
-					pDefender->setDamage(combatLimit(), getOwnerINLINE());
+					// Civ4 Reimagined: The defender can already be above the limit, if others hurt it while this unit waited or if another unit made the attack possible. This must not heal it.
+					const int iNewDamage = std::max(pDefender->getDamage(), combatLimit());
+					combat_log.push_back(iNewDamage - pDefender->getDamage()); // K-Mod
+					pDefender->setDamage(iNewDamage, getOwnerINLINE());
 					break;
 				}
 
@@ -1386,9 +1388,8 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 				iExperience = ((iExperience * iAttackerStrength) / iDefenderStrength);
 				iExperience = range(iExperience, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
 				// Civ4 Reimagined
-				iExperience *= 100 + GET_PLAYER(pDefender->getOwnerINLINE()).getDomainExperienceGainModifier(pDefender->getDomainType());
-				iExperience /= 100;
-				pDefender->changeExperience(iExperience, maxXPValue(pDefender->getOwnerINLINE()), true, pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE(), (!isBarbarian() || GET_PLAYER(pDefender->getOwnerINLINE()).isBarbarianGreatGeneral())); // Civ4 Reimagined: Added great general experience from barbarians
+				iExperience *= 100 + GET_PLAYER(pDefender->getOwnerINLINE()).getDomainExperienceGainModifier(pDefender->getDomainType()); // now in hundredths
+				pDefender->gainCombatExperienceTimes100(iExperience, maxXPValue(pDefender->getOwnerINLINE()), pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE(), (!isBarbarian() || GET_PLAYER(pDefender->getOwnerINLINE()).isBarbarianGreatGeneral())); // Civ4 Reimagined: Added great general experience from barbarians
 			}
 			else
 			{
@@ -1398,9 +1399,8 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 				iExperience = ((iExperience * iDefenderStrength) / iAttackerStrength);
 				iExperience = range(iExperience, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
 				// Civ4 Reimagined
-				iExperience *= 100 + GET_PLAYER(getOwnerINLINE()).getDomainExperienceGainModifier(getDomainType());
-				iExperience /= 100;
-				changeExperience(iExperience, pDefender->maxXPValue(getOwnerINLINE()), true, pPlot->getOwnerINLINE() == getOwnerINLINE(), !pDefender->isBarbarian() || GET_PLAYER(getOwnerINLINE()).isBarbarianGreatGeneral()); // Civ4 Reimagined: Added great general experience from barbarians
+				iExperience *= 100 + GET_PLAYER(getOwnerINLINE()).getDomainExperienceGainModifier(getDomainType()); // now in hundredths
+				gainCombatExperienceTimes100(iExperience, pDefender->maxXPValue(getOwnerINLINE()), pPlot->getOwnerINLINE() == getOwnerINLINE(), !pDefender->isBarbarian() || GET_PLAYER(getOwnerINLINE()).isBarbarianGreatGeneral()); // Civ4 Reimagined: Added great general experience from barbarians
 			}
 
 			break;
@@ -1450,7 +1450,7 @@ void CvUnit::updateCombat(bool bQuick)
 
 	if (getCombatTimer() > 0)
 	{
-		FAssert(getCombatUnit() && getCombatUnit()->getAttackPlot() == NULL); // K-Mod
+		FAssert(getDomainType() == DOMAIN_AIR || (getCombatUnit() && getCombatUnit()->getAttackPlot() == NULL)); // K-Mod. Civ4 Reimagined: Air strikes have no single opponent.
 		changeCombatTimer(-1);
 
 		if (getCombatTimer() > 0)
@@ -2638,7 +2638,7 @@ TeamTypes CvUnit::getDeclareWarMove(const CvPlot* pPlot) const
 		{
 			if (!canEnterArea(eRevealedTeam, pPlot->area()) || (getDomainType() == DOMAIN_SEA && !canCargoEnterArea(eRevealedTeam, pPlot->area(), false) && getGroup()->isAmphibPlot(pPlot)))
 			{
-				if (GET_TEAM(getTeam()).canDeclareWar(pPlot->getTeam()))
+				if (GET_TEAM(getTeam()).canDeclareWar(eRevealedTeam)) // Civ4 Reimagined: the plot can belong to nobody by now
 				{
 					return eRevealedTeam;
 				}
@@ -3429,6 +3429,12 @@ void CvUnit::automate(AutomateTypes eAutomate)
 	if (!canAutomate(eAutomate))
 	{
 		return;
+	}
+
+	// Civ4 Reimagined: The first unit of a group decides what an automated group does. If it can't do this work, for example because it is the escort of a missionary, we work alone.
+	if (!getGroup()->getHeadUnit()->canAutomate(eAutomate))
+	{
+		joinGroup(NULL);
 	}
 
 	getGroup()->setAutomateType(eAutomate);
@@ -8310,6 +8316,12 @@ CvCity* CvUnit::getUpgradeCity(UnitTypes eUnit, bool bSearch, int* iSearchValue)
 								// if we do not care about distance, then the first match will do
 								if (bIgnoreDistance)
 								{
+									// Civ4 Reimagined: but the city needs space for another airplane
+									if (!atPlot(cityPlot) && !canMoveInto(cityPlot))
+									{
+										continue;
+									}
+
 									// if we do not care about distance, then return 1 for value
 									if (iSearchValue != NULL)
 									{
@@ -10060,6 +10072,17 @@ int CvUnit::getCombatXPModifier() const
 	return m_pUnitInfo->getCombatXPModifier();
 }
 
+// Civ4 Reimagined: what this unit learns from a fight, with all of its bonuses. The preview of a fight shows the same number.
+int CvUnit::getCombatExperienceTimes100(int iExperienceTimes100, bool bInBorders) const
+{
+	if (bInBorders)
+	{
+		iExperienceTimes100 += iExperienceTimes100 * GET_PLAYER(getOwnerINLINE()).getExpInBorderModifier() / 100;
+	}
+	iExperienceTimes100 = iExperienceTimes100 * std::max(0, 100 + getExperiencePercent()) / 100;
+	return iExperienceTimes100 * std::max(0, 100 + getCombatXPModifier()) / 100;
+}
+
 // Civ4 Reimagined
 int CvUnit::getBlockadeGoldModifier() const
 {
@@ -11526,48 +11549,43 @@ void CvUnit::setExperience(int iNewValue, int iMax)
 
 void CvUnit::changeExperience(int iChange, int iMax, bool bFromCombat, bool bInBorders, bool bUpdateGlobal)
 {
-	int iUnitExperience = iChange;
-
 	if (bFromCombat)
 	{
-		CvPlayer& kPlayer = GET_PLAYER(getOwnerINLINE());
+		gainCombatExperienceTimes100(100 * iChange, iMax, bInBorders, bUpdateGlobal);
+	}
+	else
+	{
+		setExperience((getExperience() + iChange), iMax);
+	}
+}
 
+
+// Civ4 Reimagined: Only the final result is rounded, and by chance. Most fights give one or two points, which would lose their bonuses otherwise.
+void CvUnit::gainCombatExperienceTimes100(int iExperienceTimes100, int iMax, bool bInBorders, bool bUpdateGlobal)
+{
+	CvPlayer& kPlayer = GET_PLAYER(getOwnerINLINE());
+
+	if (bUpdateGlobal)
+	{
 		// Civ4 Reimagined: English UP
 		int iCombatExperienceMod = 100 + kPlayer.getGreatGeneralRateModifier() + kPlayer.getDomainGreatGeneralRateModifier(getDomainType());
 
 		if (bInBorders)
 		{
 			iCombatExperienceMod += kPlayer.getDomesticGreatGeneralRateModifier() + kPlayer.getExpInBorderModifier();
-			iUnitExperience += (iChange * kPlayer.getExpInBorderModifier()) / 100;
 		}
 
-		if (bUpdateGlobal)
-		{
-			const int iCombatExperience = (iChange * iCombatExperienceMod) / 100;
-			kPlayer.changeCombatExperience(iCombatExperience);
+		const int iCombatExperience = GC.getGameINLINE().roundByChance(iExperienceTimes100 * iCombatExperienceMod / 100);
+		kPlayer.changeCombatExperience(iCombatExperience);
 
-			// Civ4 Reimagined
-			if (GC.getGameINLINE().getIdeologyCombatExperienceOwner(kPlayer.getIdeology()) != kPlayer.getID())
-			{
-				GC.getGameINLINE().changeIdeologyCombatExperience(kPlayer.getIdeology(), iCombatExperience);
-			}
-		}
-
-		if (getExperiencePercent() != 0)
-		{
-			iUnitExperience *= std::max(0, 100 + getExperiencePercent());
-			iUnitExperience /= 100;
-		}
-		
 		// Civ4 Reimagined
-		if (getCombatXPModifier() != 0)
+		if (GC.getGameINLINE().getIdeologyCombatExperienceOwner(kPlayer.getIdeology()) != kPlayer.getID())
 		{
-			iUnitExperience *= std::max(0, 100 + getCombatXPModifier());
-			iUnitExperience /= 100;
+			GC.getGameINLINE().changeIdeologyCombatExperience(kPlayer.getIdeology(), iCombatExperience);
 		}
 	}
 
-	setExperience((getExperience() + iUnitExperience), iMax);
+	setExperience(getExperience() + GC.getGameINLINE().roundByChance(getCombatExperienceTimes100(iExperienceTimes100, bInBorders)), iMax);
 }
 
 int CvUnit::getLevel() const
@@ -12632,7 +12650,8 @@ void CvUnit::setCombatUnit(CvUnit* pCombatUnit, bool bAttacking)
 		}
 
 		FAssertMsg(getCombatUnit() == NULL, "Combat Unit is not expected to be assigned");
-		FAssertMsg(!(plot()->isFighting()), "(plot()->isFighting()) did not return false as expected");
+		// Civ4 Reimagined: Several planes can start from the same plot, or meet interceptors from it, at the same time. See updateAirCombat.
+		FAssertMsg(!(plot()->isFighting()) || getDomainType() == DOMAIN_AIR || pCombatUnit->getDomainType() == DOMAIN_AIR, "(plot()->isFighting()) did not return false as expected");
 		m_bCombatFocus = (bAttacking && !(gDLL->getInterfaceIFace()->isFocusedWidget()) && ((getOwnerINLINE() == GC.getGameINLINE().getActivePlayer()) || ((pCombatUnit->getOwnerINLINE() == GC.getGameINLINE().getActivePlayer()) && !(GC.getGameINLINE().isMPOption(MPOPTION_SIMULTANEOUS_TURNS)))));
 		m_combatUnit = pCombatUnit->getIDInfo();
 		setCombatFirstStrikes((pCombatUnit->immuneToFirstStrikes()) ? 0 : (firstStrikes() + GC.getGameINLINE().getSorenRandNum(chanceFirstStrikes() + 1, "First Strike")));
@@ -13072,17 +13091,18 @@ bool CvUnit::isPromotionValid(PromotionTypes ePromotion) const
 
 	CvPromotionInfo& promotionInfo = GC.getPromotionInfo(ePromotion);
 
-	if (promotionInfo.getWithdrawalChange() + m_pUnitInfo->getWithdrawalProbability() + getExtraWithdrawal() > GC.getDefineINT("MAX_WITHDRAWAL_PROBABILITY"))
+	// Civ4 Reimagined: The limits only matter for promotions that raise the chance. Units over the limit, for example after an upgrade, couldn't get any.
+	if (promotionInfo.getWithdrawalChange() > 0 && promotionInfo.getWithdrawalChange() + m_pUnitInfo->getWithdrawalProbability() + getExtraWithdrawal() > GC.getDefineINT("MAX_WITHDRAWAL_PROBABILITY"))
 	{
 		return false;
 	}
 
-	if (promotionInfo.getInterceptChange() + maxInterceptionProbability() > GC.getDefineINT("MAX_INTERCEPTION_PROBABILITY"))
+	if (promotionInfo.getInterceptChange() > 0 && promotionInfo.getInterceptChange() + maxInterceptionProbability() > GC.getDefineINT("MAX_INTERCEPTION_PROBABILITY"))
 	{
 		return false;
 	}
 
-	if (promotionInfo.getEvasionChange() + evasionProbability() > GC.getDefineINT("MAX_EVASION_PROBABILITY"))
+	if (promotionInfo.getEvasionChange() > 0 && promotionInfo.getEvasionChange() + evasionProbability() > GC.getDefineINT("MAX_EVASION_PROBABILITY"))
 	{
 		return false;
 	}

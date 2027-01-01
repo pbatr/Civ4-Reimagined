@@ -929,6 +929,62 @@
 		<French>Absolutisme</French>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_PROD_ANGRY_CITIZENS</Tag>
+		<English>(incl. %D1[ICON_PRODUCTION] from [ICON_ANGRYPOP] citizens)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_PROD_SURPLUS_FOOD</Tag>
+		<English>(incl. %D1[ICON_PRODUCTION] from surplus [ICON_FOOD])</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_YIELD_TRUST</Tag>
+		<English>Trust in institutions: %D1%%%c2</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_YIELD_RIVALRY</Tag>
+		<English>Rivalry with the city of the wonder: %D1%%%c2 (%d3 turns left)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_RIVALRY</Tag>
+		<English>%s1 has completed %s2. Our other cities want to keep up: +%d3%% [ICON_PRODUCTION] for %d4 turns.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE</Tag>
+		<English>Dissolve</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE_HELP</Tag>
+		<English>Dissolve all religious buildings of this city for %d1 [ICON_PRODUCTION]. Every city can do this only once. Wonders and shrines remain.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE_DONE</Tag>
+		<English>This city has already dissolved its religious buildings.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE_BUILDING</Tag>
+		<English>[ICON_BULLET]%s1</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_LOST_TRUST</Tag>
+		<English>The crisis destroys trust in our institutions: +%d2%% [ICON_COMMERCE] instead of +%d1%%.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_CRISIS_IMMIGRANTS</Tag>
+		<English>Citizens flee from the crisis in %s2_CivName. %d1 of them find a new home in our cities.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_CRISIS_EMIGRANTS</Tag>
+		<English>%d1 of our citizens flee from the crisis to %s2_CivName.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_PROD_FROM_RESEARCH</Tag>
+		<English>[ICON_BULLET]%D1[ICON_PRODUCTION] from [ICON_RESEARCH]</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_RESEARCH_TO_PRODUCTION</Tag>
+		<English>[ICON_BULLET]%D1[ICON_RESEARCH] becomes [ICON_PRODUCTION]</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_MISC_HELP_PROD_SURPLUS_HAPPINESS</Tag>
 		<English>(incl. %D1[ICON_PRODUCTION] from Surplus [ICON_HAPPY])</English>
 		<French>(incl. %D1[ICON_PRODUCTION] grâce au [ICON_HAPPY] en surplus)</French>
@@ -1264,7 +1320,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_GAMEOPTION_UNLIMITED_WORKERS_HELP</Tag>
-		<English>Removes the restriction of 8 workers per player. Per default the number of workers is limited to reduce micro-managing and make expanding more challenging.</English>
+		<English>Removes the restriction of 6 workers per player. Per default the number of workers is limited to reduce micro-managing and make expanding more challenging.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_ESPIONAGE_TARGET_STEAL_TREASURY</Tag>

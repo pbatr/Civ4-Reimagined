@@ -2244,6 +2244,7 @@ class CvMainInterface:
 		# Conscript Button Show
 		screen.hide( "Conscript" )
 		#screen.hide( "Liberate" )
+		screen.hide( "Secularize" ) # Civ4 Reimagined
 		screen.hide( "AutomateProduction" )
 		screen.hide( "AutomateCitizens" )
 
@@ -2263,6 +2264,12 @@ class CvMainInterface:
 				#screen.setButtonGFC( "Liberate", szText, "", iBtnX, iBtnY, iBtnW, iBtnH, WidgetTypes.WIDGET_LIBERATE_CITY, -1, -1, ButtonStyles.BUTTON_STYLE_STANDARD )
 				#screen.setStyle( "Liberate", "Button_CityT1_Style" )
 				#screen.hide( "Liberate" )
+
+				# Civ4 Reimagined: dissolve the religious buildings
+				szText = "<font=1>" + localText.getText("TXT_KEY_MISC_SECULARIZE", ()) + "</font>"
+				screen.setButtonGFC( "Secularize", szText, "", iBtnX, iBtnY, iBtnW, iBtnH, WidgetTypes.WIDGET_SECULARIZE, -1, -1, ButtonStyles.BUTTON_STYLE_STANDARD )
+				screen.setStyle( "Secularize", "Button_CityT1_Style" )
+				screen.hide( "Secularize" )
 
 				iBtnSX = xResolution - 284
 				
@@ -2409,6 +2416,11 @@ class CvMainInterface:
 					screen.enable( "Conscript", True )
 				else:
 					screen.enable( "Conscript", False )
+
+				# Civ4 Reimagined
+				if (pHeadSelectedCity.canSecularize()):
+					screen.show( "Secularize" )
+					screen.enable( "Secularize", True )
 
 				# Liberate Button Show
 				#screen.show( "Liberate" )
@@ -3632,9 +3644,10 @@ class CvMainInterface:
 				if (not pHeadSelectedCity.isDisorder() and not pHeadSelectedCity.isFoodProduction()):
 				
 # BUG - Food Assist - start
+					# Civ4 Reimagined: with some civics, a part of the surplus becomes production and doesn't help the city to grow
+					iFoodYield = pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD)
+					iFoodEaten = iFoodYield - pHeadSelectedCity.foodDifference(False, True)
 					if (CityScreenOpt.isShowFoodAssist()):
-						iFoodYield = pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD)
-						iFoodEaten = pHeadSelectedCity.foodConsumption(False, 0)
 						if iFoodYield == iFoodEaten:
 							szBuffer = localText.getText("INTERFACE_CITY_FOOD_STAGNATE", (iFoodYield, iFoodEaten))
 						elif iFoodYield > iFoodEaten:
@@ -3642,7 +3655,7 @@ class CvMainInterface:
 						else:
 							szBuffer = localText.getText("INTERFACE_CITY_FOOD_SHRINK", (iFoodYield, iFoodEaten, iFoodYield - iFoodEaten))
 					else:
-						szBuffer = u"%d%c - %d%c" %(pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD), gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar(), pHeadSelectedCity.foodConsumption(False, 0), CyGame().getSymbolID(FontSymbols.EATEN_FOOD_CHAR))
+						szBuffer = u"%d%c - %d%c" %(iFoodYield, gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar(), iFoodEaten, CyGame().getSymbolID(FontSymbols.EATEN_FOOD_CHAR))
 # BUG - Food Assist - end
 # BUG - Food Rate Hover - start
 					# draw label below

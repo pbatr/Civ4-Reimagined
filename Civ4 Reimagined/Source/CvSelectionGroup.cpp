@@ -327,7 +327,6 @@ bool CvSelectionGroup::showMoves() const
 
 void CvSelectionGroup::updateTimers()
 {
-	CLLNode<IDInfo>* pUnitNode;
 	CvUnit* pLoopUnit;
 	bool bCombat;
 
@@ -337,14 +336,18 @@ void CvSelectionGroup::updateTimers()
 	{
 		bCombat = false;
 
-		pUnitNode = headUnitNode();
-
-		while (pUnitNode != NULL)
+		// Civ4 Reimagined: Copy the list of units. At the end of a battle, units can die, or leave the group because they can't advance.
+		std::vector<IDInfo> originalGroup;
+		for (CLLNode<IDInfo>* pUnitNode = headUnitNode(); pUnitNode != NULL; pUnitNode = nextUnitNode(pUnitNode))
 		{
-			pLoopUnit = ::getUnit(pUnitNode->m_data);
-			pUnitNode = nextUnitNode(pUnitNode);
+			originalGroup.push_back(pUnitNode->m_data);
+		}
 
-			if (pLoopUnit->isCombat())
+		for (std::vector<IDInfo>::iterator it = originalGroup.begin(); it != originalGroup.end(); ++it)
+		{
+			pLoopUnit = ::getUnit(*it);
+
+			if (pLoopUnit != NULL && pLoopUnit->getGroupID() == getID() && pLoopUnit->isCombat())
 			{
 				if (pLoopUnit->isAirCombat())
 				{
@@ -876,6 +879,9 @@ void CvSelectionGroup::startMission()
 					if (!isHuman() && canAllMove()) // AI groups might want to reconsider their action after pillaging.
 						break;
 				}
+				// Civ4 Reimagined: A battle against a ship on sea patrol can already be over. It clears the missions, so there is nothing left to do.
+				if (headMissionQueueNode() == NULL)
+					return;
 				if (pLoopUnit->isAttacking())
 					break; // Sea patrol intercept
 			}
@@ -3463,6 +3469,13 @@ bool CvSelectionGroup::groupPathTo(int iX, int iY, int iFlags)
 		{
 			return false;
 		}
+
+		// Civ4 Reimagined: the path can end where we could only attack. If nobody can enter, groupMove would put all units into a new group.
+		// That one would try the same again, and the turn of an AI player would never end.
+		if (!canMoveInto(pPathPlot))
+		{
+			return false;
+		}
 	}
 	
 	/* original bts code
@@ -3550,6 +3563,14 @@ bool CvSelectionGroup::groupBuild(BuildTypes eBuild)
 	bContinue = false;
 
 	pPlot = plot();
+
+	// Civ4 Reimagined: Workers whose way was blocked built the improvement where they stood, for example a farm in place of a hamlet.
+	// They think again instead. Roads are different, because those are built on the way.
+	const CvPlot* pMissionAIPlot = AI_getMissionAIPlot();
+	if (AI_isControlled() && pMissionAIPlot != NULL && pMissionAIPlot != pPlot && GC.getBuildInfo(eBuild).getImprovement() != NO_IMPROVEMENT)
+	{
+		return false;
+	}
 
     /* original bts code
 	ImprovementTypes eImprovement = (ImprovementTypes)GC.getBuildInfo(eBuild).getImprovement();

@@ -4,6 +4,7 @@
 struct Access : CvGame
 {
 	static void process(CvGame& game, const VoteTriggeredData& data, int change) { (game.*&Access::processVote)(data, change); }
+	static void count(CvGame& game) { (game.*&Access::doVoteResults)(); }
 };
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
@@ -70,7 +71,20 @@ static std::set<std::string> holdVotes(const char* building, int seed, int turns
 								CHECK(player(i).canDefyResolution(eSource, option));
 						}
 				}
-				const int choice = held++ % (int)selection->aVoteOptions.size();
+				// The game should go on, so nobody may win by vote if there is something else to choose. test_victories.cpp covers that.
+				std::vector<int> choices, others;
+				std::set<int> kinds;
+				for (int i = 0; i < (int)selection->aVoteOptions.size(); i++)
+				{
+					choices.push_back(i);
+					if (GC.getVoteInfo(selection->aVoteOptions[i].eVote).isVictory())
+						continue;
+					others.push_back(i);
+					kinds.insert(selection->aVoteOptions[i].eVote);
+				}
+				if (kinds.size() > 1)
+					choices = others;
+				const int choice = choices[held++ % choices.size()];
 				resolutions.insert(GC.getVoteInfo(selection->aVoteOptions[choice].eVote).getType());
 				game.setVoteChosen(choice, id);
 			}
@@ -133,6 +147,13 @@ static std::vector<VoteSelectionSubData> allOptions(VoteSourceTypes source)
 }
 
 // A deal that a resolution can forbid
+static void letDealsAge() // New deals can't be cancelled yet.
+{
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+		deal->setInitialGameTurn(GC.getGame().getGameTurn() - 100);
+}
+
 static void openBordersByDeal(int first, int second)
 {
 	CvGame& game = GC.getGame();
@@ -142,9 +163,7 @@ static void openBordersByDeal(int first, int second)
 	ours.insertAtEnd(openBorders);
 	theirs.insertAtEnd(openBorders);
 	game.implementDeal((PlayerTypes)first, (PlayerTypes)second, &ours, &theirs);
-	int loop;
-	for (CvDeal* deal = game.firstDeal(&loop); deal; deal = game.nextDeal(&loop))
-		deal->setInitialGameTurn(game.getGameTurn() - 100); // new deals can't be cancelled yet
+	letDealsAge();
 }
 
 enum Relations { PEACE, WAR, REBEL, OUTSIDER };
@@ -520,6 +539,7 @@ TEST(those_who_dislike_a_player_vote_for_the_embargo)
 		for (int i = 0; i < GC.getNumVoteInfos(); i++)
 			if (GC.getVoteInfo((VoteTypes)i).isForceNoTrade() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
 				option.eVote = (VoteTypes)i;
+		letDealsAge(); // The players may have made some on their own.
 		const TeamTypes secretary = game.getSecretaryGeneral(source);
 		for (int target = 0; target < 4; target++)
 		{
@@ -593,5 +613,99 @@ TEST(all_members_of_a_team_give_the_same_answer)
 		for (int i = 0; i < 4; i++)
 			CHECK(player(i).canDoResolution(source, war));
 		team(master).freeVassal((TeamTypes)vassal);
+	}
+}
+
+// When the team of the secretary general joins another one, the new team takes over the office, if it is a full member.
+TEST(an_alliance_keeps_the_office_of_the_secretary_general)
+{
+	int kept = 0, vacant = 0;
+	for (const char* building : {"BUILDING_UNITED_NATIONS", "BUILDING_APOSTOLIC_PALACE"})
+		for (const int partner : {0, 3}) // the owner of the palace and one with another religion
+		{
+			start(building, 2);
+			CvGame& game = GC.getGame();
+			const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>(building)).getVoteSourceType();
+			VoteTriggeredData result;
+			result.iId = 0;
+			result.eVoteSource = source;
+			result.kVoteOption.iCityId = -1;
+			result.kVoteOption.ePlayer = NO_PLAYER;
+			for (int i = 0; i < GC.getNumVoteInfos(); i++)
+				if (GC.getVoteInfo((VoteTypes)i).isSecretaryGeneral() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
+					result.kVoteOption.eVote = (VoteTypes)i;
+			game.setVoteOutcome(result, (PlayerVoteTypes)1);
+			CHECK_EQUAL((TeamTypes)1, game.getSecretaryGeneral(source));
+
+			if (team(partner).isAtWar((TeamTypes)1))
+				team(partner).makePeace((TeamTypes)1);
+			team(partner).addTeam((TeamTypes)1);
+			CHECK(!team(1).isAlive());
+			const bool member = team(partner).isFullMember(source);
+			CHECK_EQUAL(member ? partner : (int)NO_TEAM, (int)game.getSecretaryGeneral(source));
+			(member ? kept : vacant)++;
+			playTurns(2);
+		}
+	CHECK_EQUAL(3, kept);
+	CHECK_EQUAL(1, vacant);
+}
+
+// Who defied a resolution isn't a full member anymore, until they vote for one that passes.
+TEST(rebels_become_loyal_when_they_support_a_resolution)
+{
+	for (const bool support : {false, true})
+	{
+		start("BUILDING_UNITED_NATIONS", 21);
+		CvGame& game = GC.getGame();
+		const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_UNITED_NATIONS")).getVoteSourceType();
+		VoteSelectionSubData option;
+		option.eVote = NO_VOTE;
+		for (const VoteSelectionSubData& possible : allOptions(source))
+			if (option.eVote == NO_VOTE && !GC.getVoteInfo(possible.eVote).isSecretaryGeneral() && !GC.getVoteInfo(possible.eVote).isVictory() && game.isValidVoteSelection(source, possible))
+				option = possible;
+		CHECK(option.eVote != NO_VOTE);
+		player(2).setLoyalMember(source, false);
+		CHECK(!player(2).isFullMember(source));
+		const int id = game.addVoteTriggered(source, option)->getID();
+		for (int i = 0; i < 4; i++)
+		{
+			CHECK(player(i).isVotingMember(source));
+			game.setPlayerVote((PlayerTypes)i, id, i == 2 && !support ? PLAYER_VOTE_NO : PLAYER_VOTE_YES);
+		}
+		player(2).getCapitalCity()->setPopulation(1); // can't prevent it alone
+		Access::count(game);
+		CHECK(game.isVotePassed(option.eVote));
+		CHECK_EQUAL(support, player(2).isLoyalMember(source));
+		CHECK_EQUAL(support, player(2).isFullMember(source));
+	}
+}
+
+// Who wants to take a city away from somebody isn't their friend, but who votes against it is.
+TEST(owners_remember_votes_about_their_cities)
+{
+	start("BUILDING_APOSTOLIC_PALACE", 22);
+	CvGame& game = GC.getGame();
+	const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_APOSTOLIC_PALACE")).getVoteSourceType();
+	VoteSelectionSubData option;
+	option.eVote = NO_VOTE;
+	for (int i = 0; i < GC.getNumVoteInfos(); i++)
+		if (GC.getVoteInfo((VoteTypes)i).isAssignCity() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
+			option.eVote = (VoteTypes)i;
+	CHECK(option.eVote != NO_VOTE);
+	option.ePlayer = (PlayerTypes)1;
+	option.iCityId = player(1).getCapitalCity()->getID();
+	option.eOtherPlayer = (PlayerTypes)2;
+	const int id = game.addVoteTriggered(source, option)->getID();
+	const auto against = [](int voter) { return player(1).AI_getMemoryCount((PlayerTypes)voter, MEMORY_VOTED_AGAINST_US); };
+	const auto forUs = [](int voter) { return player(1).AI_getMemoryCount((PlayerTypes)voter, MEMORY_VOTED_FOR_US); };
+	const struct { int voter; PlayerVoteTypes vote; int against, forUs; } votes[] = {
+		{2, PLAYER_VOTE_YES, 1, 0}, {0, PLAYER_VOTE_NO, 0, 1}, {3, PLAYER_VOTE_ABSTAIN, 0, 0}, {1, PLAYER_VOTE_NO, 0, 0}};
+	for (const auto& entry : votes)
+	{
+		const int badBefore = against(entry.voter), goodBefore = forUs(entry.voter);
+		game.castVote((PlayerTypes)entry.voter, id, entry.vote);
+		CHECK_EQUAL((int)entry.vote, (int)game.getPlayerVote((PlayerTypes)entry.voter, id));
+		CHECK_EQUAL(badBefore + entry.against, against(entry.voter));
+		CHECK_EQUAL(goodBefore + entry.forUs, forUs(entry.voter));
 	}
 }

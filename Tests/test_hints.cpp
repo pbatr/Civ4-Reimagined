@@ -204,7 +204,7 @@ TEST(conquered_cities_give_slaves)
 	for (const bool slavery : {false, true})
 	{
 		start();
-		setCivic(0, slavery ? "CIVIC_SLAVERY" : "CIVIC_TRIBALISM");
+		setCivic(0, slavery ? "CIVIC_SLAVERY" : "CIVIC_CASTE_SYSTEM");
 		player(1).found(14, 12);
 		CvCity* city = at(14, 12)->getPlotCity();
 		city->setPopulation(8);

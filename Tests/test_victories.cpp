@@ -16,11 +16,18 @@ struct Access : CvGame
 	}
 };
 
+static void skipFirstTurns()
+{
+	while (GC.getGame().getElapsedGameTurns() <= 10) // Nobody can win earlier.
+		GC.getGame().incrementElapsedGameTurns();
+}
+
 // Only this victory is possible.
 static VictoryTypes start(const char* name, int seed = 2, const char* era = "ERA_RENAISSANCE")
 {
 	startGame(era, seed);
 	playTurns(2);
+	skipFirstTurns();
 	for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		GC.getInitCore().setVictory((VictoryTypes)i, false);
 	GC.getInitCore().setVictory(type<VictoryTypes>(name), true);
@@ -170,8 +177,7 @@ TEST(the_game_goes_on_with_the_same_score_at_the_end)
 		for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 			GC.getInitCore().setVictory((VictoryTypes)i, allVictories || i == victory);
 		CvGame& game = GC.getGame();
-		while (game.getElapsedGameTurns() < 10)
-			game.incrementElapsedGameTurns();
+		skipFirstTurns();
 		game.setMaxTurns(game.getElapsedGameTurns());
 		checkNoWinner();
 		CHECK_EQUAL(game.getTeamScore((TeamTypes)0), game.getTeamScore((TeamTypes)1));
@@ -208,4 +214,20 @@ TEST(the_first_to_reach_the_target_score_wins)
 	checkNoWinner();
 	game.setTargetScore(score);
 	checkWinner(2, victory);
+}
+
+// In the first turns, some may already have a city while others still look for a good place. That isn't a conquest yet.
+TEST(nobody_wins_while_others_look_for_a_place)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME"});
+	player(0).found(4, 10);
+	player(1).initUnit(type<UnitTypes>("UNIT_SETTLER"), 14, 10);
+	CvGame& game = GC.getGame();
+	while (game.getElapsedGameTurns() < 10)
+	{
+		game.incrementElapsedGameTurns();
+		checkNoWinner();
+	}
+	skipFirstTurns();
+	checkWinner(0, type<VictoryTypes>("VICTORY_CONQUEST"));
 }

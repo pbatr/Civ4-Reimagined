@@ -2,6 +2,7 @@
 #include "CvEventReporter.h"
 #include "CvGameTextMgr.h"
 #include "CvMapGenerator.h"
+#include <fstream>
 #include <functional>
 
 static bool isIsland(int x, int y)
@@ -99,16 +100,80 @@ static CvPlot* startingPlot(int x, int y)
 	return best;
 }
 
-void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
+static std::vector<const char*> chooseCivilizations(int seed, int players)
 {
-	if (getenv("WORLD")) // other civilizations on another map, for every test
-		seed += atoi(getenv("WORLD"));
 	std::vector<const char*> playable, civilizations;
 	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
 		if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable())
 			playable.push_back(GC.getCivilizationInfo((CivilizationTypes)i).getType());
 	for (int i = 0; i < players; i++)
 		civilizations.push_back(playable[(seed * 4 + i) % playable.size()]);
+	return civilizations;
+}
+
+static void startPlaying()
+{
+	GC.getGame().setAIAutoPlay(10000);
+	GC.getGame().setInitialItems();
+	GC.getGame().initScoreCalculation();
+}
+
+void startTotestraGame(const char* startEra, int seed, const char* mapFile)
+{
+	std::ifstream file(mapFile);
+	int players = 0;
+	TestEngine::GameRules rules;
+	rules.worldSize = "WORLDSIZE_TOTESTRA"; // no size has more plots
+	rules.speed = "GAMESPEED_ONLINE";
+	rules.handicap = "HANDICAP_EMPEROR";
+	rules.onlyAI = true;
+	rules.options.push_back(GAMEOPTION_NO_TECH_TRADING);
+	if (!(file >> rules.width >> rules.height >> rules.wrapsX >> rules.wrapsY >> players))
+		throw std::runtime_error(std::string("no map in ") + mapFile);
+	TestEngine::newGame(chooseCivilizations(seed, players), startEra, 0, seed, rules);
+	GC.getGame().setFinalInitialized(false);
+	CvMap& map = GC.getMap();
+	struct Row { int kind, variety, riverSouth, riverSouthDirection, riverEast, riverEastDirection; std::string terrain, feature, bonus; };
+	std::vector<Row> rows(map.numPlots());
+	for (Row& r : rows)
+		if (!(file >> r.kind >> r.terrain >> r.feature >> r.variety >> r.bonus >> r.riverSouth >> r.riverSouthDirection >> r.riverEast >> r.riverEastDirection))
+			throw std::runtime_error(std::string("the map ends too early: ") + mapFile);
+	for (size_t i = 0; i < rows.size(); i++)
+	{
+		map.plotByIndex(i)->setPlotType((PlotTypes)rows[i].kind, false, false);
+		map.plotByIndex(i)->setTerrainType(type<TerrainTypes>(rows[i].terrain.c_str()), false, false);
+	}
+	map.recalculateAreas();
+	for (size_t i = 0; i < rows.size(); i++)
+	{
+		const Row& r = rows[i];
+		CvPlot* plot = map.plotByIndex(i);
+		if (r.riverSouth)
+			plot->setNOfRiver(true, (CardinalDirectionTypes)r.riverSouthDirection);
+		if (r.riverEast)
+			plot->setWOfRiver(true, (CardinalDirectionTypes)r.riverEastDirection);
+		if (r.feature != "-")
+			plot->setFeatureType(type<FeatureTypes>(r.feature.c_str()), r.variety);
+		if (r.bonus != "-")
+			plot->setBonusType(type<BonusTypes>(r.bonus.c_str()));
+	}
+	CvMapGenerator::GetInstance().addGoodies();
+	GC.getGame().setFinalInitialized(true);
+	for (int i = 0; i < players; i++)
+	{
+		int x, y;
+		if (!(file >> x >> y))
+			throw std::runtime_error(std::string("a start is missing in ") + mapFile);
+		GET_PLAYER((PlayerTypes)i).setStartingPlot(map.plot(x, y), true);
+	}
+	startPlaying();
+}
+
+void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
+{
+	if (getenv("WORLD")) // other civilizations on another map, for every test
+		seed += atoi(getenv("WORLD"));
+	const std::vector<const char*> civilizations = chooseCivilizations(seed, players);
 
 	int columns = 1; // Everyone starts in the middle of a square of 14 x 14 plots.
 	while (columns * columns < players)
@@ -116,10 +181,8 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 	TestEngine::newGame(civilizations, startEra, 14 * columns, seed, rules);
 	createMap(mapKind);
 	for (int i = 0; i < players; i++)
-		GET_PLAYER((PlayerTypes)i).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
-	GC.getGame().setAIAutoPlay(10000);
-	GC.getGame().setInitialItems();
-	GC.getGame().initScoreCalculation();
+		GET_PLAYER((PlayerTypes)(i * rules.playerDistance)).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
+	startPlaying();
 }
 
 void startGame(const char* startEra, int seed, MapKind mapKind, const TestEngine::GameRules& rules)
@@ -234,19 +297,18 @@ template <class T> static void load(T& object, MemoryStream& stream)
 
 void loadGame(SavedGame& saved)
 {
-	// What was selected is deleted
-	TestEngine::userInterface().unit = NULL;
+	TestEngine::userInterface().unit = NULL; // Nothing is selected after loading.
 	TestEngine::userInterface().city = NULL;
-
 	load(GC.getInitCore(), saved.setup);
-	saved.statistics.Rewind();
-	CvEventReporter::getInstance().readStatistics(&saved.statistics);
 	load(GC.getGame(), saved.game);
 	load(GC.getMap(), saved.map);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		load(GET_TEAM((TeamTypes)i), saved.teams[i]);
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		load(GET_PLAYER((PlayerTypes)i), saved.players[i]);
+	saved.statistics.Rewind(); // the last part, because it depends on the players
+	CvEventReporter::getInstance().readStatistics(&saved.statistics);
+	CHECK(saved.statistics.AtEnd());
 }
 
 std::vector<std::string> findDifferences(const SavedGame& expected, const SavedGame& actual)
@@ -316,6 +378,14 @@ static void checkSums(const CvPlayer& p, const std::string& when)
 	typedef CvCivicInfo C;
 	typedef CvTraitInfo R;
 	const int general = GC.getDefineINT("COMBAT_EXPERIENCE_IN_BORDERS_PERCENT");
+	const auto perEra = [&](int (CvCivicInfo::*bonus)() const)
+	{
+		int sum = 0;
+		for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
+			if (p.getCivics((CivicOptionTypes)i) != NO_CIVIC)
+				sum += (GC.getCivicInfo(p.getCivics((CivicOptionTypes)i)).*bonus)();
+		return sum * std::max(0, (int)p.getCurrentEra());
+	};
 	// unique: what a unique power can add
 	const struct { const char* what; int stored; int start; Sources sources; int unique; } sums[] = {
 		{"trade routes", p.getTradeRoutes(), GC.getDefineINT("INITIAL_TRADE_ROUTES"), {&B::getGlobalTradeRoutes, &T::getTradeRoutes, &C::getTradeRoutes, NULL}, 0},
@@ -337,7 +407,7 @@ static void checkSums(const CvPlayer& p, const std::string& when)
 		{"corporation maintenance", p.getCorporationMaintenanceModifier(), 0, {NULL, NULL, &C::getCorporationMaintenanceModifier, NULL}, -50},
 		{"colony maintenance", p.getColonyMaintenanceModifier(), 0, {NULL, NULL, &C::getColonyMaintenanceModifier, NULL}, 0},
 		{"defense of all cities", p.getCityDefenseModifier(), 0, {&B::getAllCityDefenseModifier, NULL, NULL, NULL}, 5},
-		{"military production", p.getMilitaryProductionModifier(), 0, {NULL, NULL, &C::getMilitaryProductionModifier, NULL}, 25},
+		{"military production", p.getMilitaryProductionModifier(), perEra(&C::getMilitaryProductionPerEra), {NULL, NULL, &C::getMilitaryProductionModifier, NULL}, 25},
 		{"upkeep", p.getUpkeepModifier(), 0, {NULL, NULL, NULL, &R::getUpkeepModifier}, -50},
 		{"experience for levels", p.getLevelExperienceModifier(), 0, {NULL, NULL, NULL, &R::getLevelExperienceModifier}, 0},
 	};
@@ -520,7 +590,6 @@ static void checkCivics(const CvPlayer& p, const std::string& when)
 		{"gold for military units", &P::getGoldPerMilitaryUnit, &C::getGoldPerMilitaryUnit},
 		{"happiness for military units", &P::getHappyPerMilitaryUnit, &C::getHappyPerMilitaryUnit},
 		{"happiness of the largest cities", &P::getLargestCityHappiness, &C::getLargestCityHappiness},
-		{"units that make people happy", &P::getMilitaryHappinessLimit, &C::getMilitaryHappinessLimit},
 		{"pollution", &P::getPollutionModifier, &C::getPollutionModifier},
 		{"unhappiness for the population", &P::getPopulationUnhappinessModifier, &C::getPopulationUnhappinessModifier},
 		{"processes", &P::getProcessModifier, &C::getProcessModifier},
@@ -535,6 +604,8 @@ static void checkCivics(const CvPlayer& p, const std::string& when)
 	};
 	for (const auto& entry : numbers)
 		check(entry.what, (p.*entry.stored)(), [&](const CvCivicInfo& civic) { return (civic.*entry.bonus)(); });
+	check("units that make people happy", p.getMilitaryHappinessLimit(),
+		[&](const CvCivicInfo& civic) { return civic.getMilitaryHappinessLimit() + civic.getMilitaryHappinessPerEra() * std::max(0, (int)p.getCurrentEra()); });
 	int religions = 0;
 	for (int i = 0; i < GC.getNumCivicOptionInfos(); i++)
 		religions += p.getCivics((CivicOptionTypes)i) != NO_CIVIC && GC.getCivicInfo(p.getCivics((CivicOptionTypes)i)).isStateReligion();
@@ -859,9 +930,32 @@ static void checkTradeNetworks(const std::string& when)
 	}
 }
 
+// The civics decide about the ideology, as soon as its technology is known. Bonuses depend on how many players share one.
+static void checkIdeologies(const std::string& when)
+{
+	int players[NUM_IDEOLOGY_TYPES] = {};
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		const CvPlayer& p = GET_PLAYER((PlayerTypes)i);
+		if (!p.isAlive())
+			continue;
+		players[p.getIdeology()]++;
+		int best = IDEOLOGY_AUTHORITARIANISM;
+		for (int j = 0; j < NUM_IDEOLOGY_TYPES && !p.isBarbarian(); j++)
+			if (GET_TEAM(p.getTeam()).isHasTech((TechTypes)GC.getIdeologyInfo((IdeologyTypes)j).getTechPrereq()) && p.getIdeologyInfluence((IdeologyTypes)j) > p.getIdeologyInfluence((IdeologyTypes)best))
+				best = j;
+		if (best != p.getIdeology())
+			failTest(__FILE__, __LINE__, when + ", player " + std::to_string(i) + ": " + GC.getIdeologyInfo(p.getIdeology()).getType() + " instead of " + GC.getIdeologyInfo((IdeologyTypes)best).getType());
+	}
+	for (int j = 0; j < NUM_IDEOLOGY_TYPES; j++)
+		if (players[j] != GC.getGame().getIdeologyCount((IdeologyTypes)j))
+			failTest(__FILE__, __LINE__, when + ", players with " + GC.getIdeologyInfo((IdeologyTypes)j).getType() + ": " + std::to_string(GC.getGame().getIdeologyCount((IdeologyTypes)j)) + " instead of " + std::to_string(players[j]));
+}
+
 void checkTotals(const std::string& when)
 {
 	checkTradeNetworks(when);
+	checkIdeologies(when);
 	CvMap& map = GC.getMap();
 	checkPlots(when);
 	checkAreas(when);

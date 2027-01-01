@@ -268,6 +268,7 @@ public:
 	bool isDefensivePact(TeamTypes eIndex) const;															// Exposed to Python
 	void setDefensivePact(TeamTypes eIndex, bool bNewValue);
 
+	int getPeaceTreatyLength(TeamTypes eTeam) const; // Civ4 Reimagined
 	bool isForcePeace(TeamTypes eIndex) const;																// Exposed to Python
 	void setForcePeace(TeamTypes eIndex, bool bNewValue);
 

@@ -125,20 +125,20 @@ TEST(carthage_keeps_the_effect_of_its_first_government)
 {
 	startWithTwoContinents("CIVILIZATION_CARTHAGE", "ERA_CLASSICAL");
 	const CivicOptionTypes government = type<CivicOptionTypes>("CIVICOPTION_GOVERNMENT");
-	const CivicTypes autocracy = type<CivicTypes>("CIVIC_AUTOCRACY"), dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM"), cityStates = type<CivicTypes>("CIVIC_CITY_STATES");
-	const auto bonus = [&](CivicTypes civic) { return player(0).getMilitaryProductionModifier() - GC.getCivicInfo(civic).getMilitaryProductionModifier(); };
+	const CivicTypes autocracy = type<CivicTypes>("CIVIC_AUTOCRACY"), dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM"), republic = type<CivicTypes>("CIVIC_REPUBLIC");
+	const auto bonus = [&](CivicTypes civic) { return player(0).getImprovementUpgradeRateModifier() - GC.getCivicInfo(civic).getImprovementUpgradeRateModifier(); };
 	const int before = bonus(player(0).getCivics(government));
-	player(0).setCivics(government, autocracy);
-	CHECK_EQUAL(autocracy, player(0).getLegacyCivic());
-	CHECK_EQUAL(before, bonus(autocracy));
-	for (CivicTypes civic : {dynasticism, cityStates})
+	player(0).setCivics(government, republic);
+	CHECK_EQUAL(republic, player(0).getLegacyCivic());
+	CHECK_EQUAL(before, bonus(republic));
+	for (CivicTypes civic : {dynasticism, autocracy})
 	{
 		player(0).setCivics(government, civic);
-		CHECK_EQUAL(before + 25, bonus(civic));
+		CHECK_EQUAL(before + 50, bonus(civic));
 	}
-	player(0).setCivics(government, autocracy);
-	CHECK_EQUAL(before, bonus(autocracy));
-	CHECK_EQUAL(autocracy, player(0).getLegacyCivic());
+	player(0).setCivics(government, republic);
+	CHECK_EQUAL(before, bonus(republic));
+	CHECK_EQUAL(republic, player(0).getLegacyCivic());
 }
 
 TEST(colonies_become_more_expensive_when_other_civilizations_enter_a_new_era)

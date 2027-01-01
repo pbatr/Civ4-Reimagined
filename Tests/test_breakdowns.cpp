@@ -261,6 +261,7 @@ struct CityNumbers
 			values[GC.getYieldInfo((YieldTypes)i).getType()] = city.getYieldRate((YieldTypes)i);
 		for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
 			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = city.getBaseCommerceRateTimes100((CommerceTypes)i) * city.getTotalCommerceRateModifier((CommerceTypes)i) / 100;
+		values["COMMERCE_RESEARCH"] -= 100 * city.getProductionFromResearch();
 		if (GC.getGame().isOption(GAMEOPTION_NO_ESPIONAGE))
 		{
 			values["COMMERCE_CULTURE"] += values["COMMERCE_ESPIONAGE"];
@@ -326,6 +327,8 @@ static void comparePredictions(CvCity& city, BuildingTypes building, std::map<st
 			continue; // Some civics give more commerce for every happy citizen in the capital.
 		if (changesCommerce && value.first.find("COMMERCE_") == 0)
 			continue; // The text shows more commerce as commerce, and not as what the player turns it into.
+		if (value.first == "YIELD_PRODUCTION" && changesCommerce && player(city.getOwner()).getResearchToProductionPercent() != 0)
+			continue; // Some of the commerce becomes research and then production.
 		if (value.first == "YIELD_PRODUCTION" && onlyForSomeProduction(info))
 			continue; // The text also counts bonuses that only apply to units or buildings.
 		const int real = after.values.at(value.first) - value.second;
@@ -362,6 +365,10 @@ static void compareSpecialist(CvCity& city, SpecialistTypes specialist, std::map
 	for (const auto& value : values)
 		if (value.first.find("COMMERCE_") == 0 && (values["YIELD_COMMERCE"].first != 0 || (values["YIELD_PRODUCTION"].first != 0 && city.isProductionProcess())))
 			continue; // The text shows commerce and production, and not what they are turned into.
+		else if (value.first == "YIELD_PRODUCTION" && values["YIELD_COMMERCE"].first != 0 && GET_PLAYER(city.getOwner()).getResearchToProductionPercent() != 0)
+			continue; // Some of the commerce becomes research and then production.
+		else if (value.first == "YIELD_PRODUCTION" && values["happiness"].first != 0 && GET_PLAYER(city.getOwner()).getProductionPerAngryCitizen() != 0)
+			continue; // Fewer angry citizens have to work.
 		else if (value.first.find("COMMERCE_") == 0 && values["happiness"].first != 0 && city.isCapital())
 			continue; // Some civics give more commerce for every happy citizen in the capital.
 		else if (value.second.first != value.second.second)
@@ -591,6 +598,7 @@ TEST(cathedrals_give_france_the_announced_points)
 	startGame("ERA_RENAISSANCE", 6);
 	playTurns(3);
 	CvPlayerAI& france = player(0);
+	france.changeAnarchyTurns(-france.getAnarchyTurns()); // The announced points are those after the anarchy.
 	CvCity& city = *france.getCapitalCity();
 	france.changeGreatEngineerPointsFromCathedrals(6 - france.getGreatEngineerPointsFromCathedrals());
 	if (!france.isStateReligion())
@@ -620,3 +628,157 @@ TEST(cathedrals_give_france_the_announced_points)
 	}
 	CHECK(gains > 0 && gains < 12);
 }
+
+// Anger from different reasons is added up before it is rounded to angry citizens, and some cities don't know unhappiness at all.
+TEST(the_happiness_from_a_jail_is_predicted_correctly)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(4, 4);
+	player(0).found(4, 12);
+	player(1).found(15, 12);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	GET_TEAM((TeamTypes)0).setWarWeariness((TeamTypes)1, 60000);
+	player(0).updateWarWearinessPercentAnger();
+	CvCity &capital = *GC.getMap().plot(4, 4)->getPlotCity(), &other = *GC.getMap().plot(4, 12)->getPlotCity();
+	CHECK(capital.isCapital() && !other.isCapital());
+	const BuildingTypes jail = type<BuildingTypes>("BUILDING_JAIL");
+	const CivicTypes dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM"), usual = player(0).getCivics((CivicOptionTypes)GC.getCivicInfo(dynasticism).getCivicOptionType());
+	CHECK(usual != dynasticism);
+	int calmed = 0;
+	for (const CivicTypes civic : {usual, dynasticism})
+	{
+		player(0).setCivics((CivicOptionTypes)GC.getCivicInfo(dynasticism).getCivicOptionType(), civic);
+		for (CvCity* city : {&capital, &other})
+			for (int warming = 0; warming <= 9; warming += 3)
+				for (int population = 1; population <= 20; population++)
+				{
+					player(0).setGwPercentAnger(warming);
+					city->setPopulation(population);
+					int good = 0, bad = 0;
+					city->getAdditionalHappinessByBuilding(jail, good, bad);
+					const int before = city->unhappyLevel();
+					city->setNumRealBuilding(jail, 1);
+					const int change = city->unhappyLevel() - before;
+					city->setNumRealBuilding(jail, 0);
+					if (bad != change)
+						failTest(__FILE__, __LINE__, std::string(GC.getCivicInfo(civic).getType()) + (city->isCapital() ? ", capital" : ", other city") + ", population " + std::to_string(population)
+							+ ", global warming " + std::to_string(warming) + ": promised " + std::to_string(bad) + ", got " + std::to_string(change));
+					calmed -= change;
+				}
+	}
+	CHECK(calmed > 100);
+}
+
+// What the list of buildings in the city screen shows, compared with what the city gets from the building
+static void compareList(CvCity& city, BuildingTypes building, std::map<std::string, std::string>& wrong)
+{
+	const CvBuildingInfo& info = GC.getBuildingInfo(building);
+	if (info.getFreeBuildingClass() != NO_BUILDINGCLASS || info.getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
+		return; // The other building has its own line.
+	CvPlayer& owner = player(city.getOwner());
+	owner.changeExtraBuildingHappiness(building, 2); // as civics and wonders do
+	owner.changeExtraBuildingHealth(building, -1);
+	// Resources, the area and the whole civilization are listed elsewhere in the city screen.
+	const auto happiness = [&] { return city.happyLevel() - city.getBonusGoodHappiness() - std::max(0, city.area()->getBuildingHappiness(city.getOwner())) - std::max(0, owner.getBuildingHappiness()) + city.getBuildingBadHappiness(); };
+	const auto health = [&] { return city.getBuildingGoodHealth() + city.getExtraBuildingGoodHealth() + (city.isBuildingOnlyHealthy() ? 0 : city.getBuildingBadHealth() + city.getExtraBuildingBadHealth()); };
+	int before[2] = { happiness(), health() }, commerce[NUM_COMMERCE_TYPES];
+	for (int i = 0; i < NUM_COMMERCE_TYPES; i++)
+		commerce[i] = city.getBuildingCommerce((CommerceTypes)i);
+	city.setNumRealBuilding(building, 1);
+	std::map<std::string, std::pair<int, int> > values;
+	if (city.getNumActiveBuilding(building) > 0)
+	{
+		values["happiness"] = std::make_pair(city.getBuildingHappiness(building), happiness() - before[0]);
+		values["health"] = std::make_pair(city.getBuildingHealth(building), health() - before[1]);
+		for (int i = 0; i < NUM_COMMERCE_TYPES && !isWorldWonderClass((BuildingClassTypes)info.getBuildingClassType()) && info.getAirlift() == 0; i++) // Other buildings give more for a wonder or an airport.
+			values[GC.getCommerceInfo((CommerceTypes)i).getType()] = std::make_pair(city.getBuildingCommerceByBuilding((CommerceTypes)i, building), city.getBuildingCommerce((CommerceTypes)i) - commerce[i]);
+	}
+	city.setNumRealBuilding(building, 0);
+	owner.changeExtraBuildingHappiness(building, -2);
+	owner.changeExtraBuildingHealth(building, 1);
+	for (const auto& value : values) // Happiness from the culture slider is rounded for all buildings together.
+		if (std::abs(value.second.first - value.second.second) > (value.first == "happiness" && info.getCommerceHappiness(COMMERCE_CULTURE) != 0 ? 1 : 0))
+			wrong[std::string(info.getType()) + " " + value.first] = "shown " + std::to_string(value.second.first) + ", got " + std::to_string(value.second.second) + " " + GC.getCivilizationInfo(player(city.getOwner()).getCivilizationType()).getType();
+}
+
+// The city screen shows hundredths for every resource. Together, they are what the city gets, apart from rounding.
+static void compareResources(const CvCity& city)
+{
+	int happiness = 0, health = 0;
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		if (city.hasBonus((BonusTypes)i))
+		{
+			happiness += city.getBonusHappiness((BonusTypes)i);
+			health += city.getBonusHealth((BonusTypes)i);
+		}
+	CHECK(std::abs(happiness - 100 * (city.getBonusGoodHappiness() + city.getBonusBadHappiness())) < 100);
+	CHECK(std::abs(health - 100 * (city.getBonusGoodHealth() + city.getBonusBadHealth())) < 100);
+}
+
+static void checkList(const char* era, int turns, int seed)
+{
+	startAnyGame(era, seed, TestEngine::GameRules());
+	playTurns(turns);
+	dice.init(seed);
+	std::map<std::string, std::string> wrong;
+	for (int round = 0; round < 6; round++)
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			if (player.isAnarchy())
+				player.changeAnarchyTurns(-player.getAnarchyTurns());
+			if (round > 0)
+				changeSomething(player);
+			int loop;
+			for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			{
+				compareResources(*city);
+				for (int j = 0; j < GC.getNumBuildingInfos() && !city->isDisorder(); j++)
+					if (city->getNumBuilding((BuildingTypes)j) == 0 && city->canConstruct((BuildingTypes)j))
+						compareList(*city, (BuildingTypes)j, wrong);
+			}
+		}
+	for (const auto& entry : wrong)
+		failTest(__FILE__, __LINE__, entry.first + ": " + entry.second);
+}
+TEST(the_list_of_buildings_is_right_in_an_ancient_game) { checkList("ERA_ANCIENT", 40, 3); }
+TEST(the_list_of_buildings_is_right_in_a_renaissance_game) { checkList("ERA_RENAISSANCE", 5, 6); }
+TEST(the_list_of_buildings_is_right_in_a_modern_game) { checkList("ERA_MODERN", 3, 12); }
+
+// All kinds of anger are added up before they are rounded to whole citizens.
+static void checkJail(bool dynasticism)
+{
+	startGame("ERA_MODERN", 5);
+	playTurns(3);
+	CvPlayer& owner = player(0);
+	CvCity& capital = *owner.getCapitalCity();
+	capital.setPopulation(15);
+	const BuildingTypes jail = type<BuildingTypes>("BUILDING_JAIL");
+	capital.setNumRealBuilding(jail, 0);
+	owner.changeNoCapitalUnhappinessCount((dynasticism ? 1 : 0) - owner.getNoCapitalUnhappinessCount());
+	for (int i = 1; i < 4; i++)
+	{
+		if (!GET_TEAM((TeamTypes)0).isAtWar((TeamTypes)i))
+			GET_TEAM((TeamTypes)0).declareWar((TeamTypes)i, false, NO_WARPLAN);
+		GET_TEAM((TeamTypes)0).setWarWeariness((TeamTypes)i, 20000);
+	}
+	owner.updateWarWearinessPercentAnger();
+	CHECK(owner.getWarWearinessPercentAnger() > 0);
+	std::set<int> changes;
+	for (int warming = 0; warming <= 20; warming++)
+	{
+		owner.setGwPercentAnger(warming);
+		int good = 0, bad = 0;
+		capital.getAdditionalHappinessByBuilding(jail, good, bad);
+		const int before = capital.unhappyLevel();
+		capital.setNumRealBuilding(jail, 1);
+		CHECK_EQUAL(capital.unhappyLevel() - before, bad);
+		changes.insert(capital.unhappyLevel() - before);
+		capital.setNumRealBuilding(jail, 0);
+	}
+	CHECK_EQUAL(dynasticism ? 1 : 2, (int)changes.size()); // depends on the rounding
+	CHECK_EQUAL(dynasticism, changes.count(0) == 1 && changes.size() == 1);
+}
+TEST(the_forecast_of_a_jail_knows_the_anger_about_global_warming) { checkJail(false); }
+TEST(a_jail_changes_nothing_where_nobody_can_be_unhappy) { checkJail(true); }

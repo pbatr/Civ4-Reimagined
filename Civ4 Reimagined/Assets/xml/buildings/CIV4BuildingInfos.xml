@@ -34632,8 +34632,13 @@
 			<StateReligion>NONE</StateReligion>
 			<bStateReligion>0</bStateReligion>
 			<PrereqReligion>NONE</PrereqReligion>
-			<PrereqIdeology>IDEOLOGY_FASCISM</PrereqIdeology>
-			<PrereqCivics/>
+			<PrereqIdeology>NONE</PrereqIdeology>
+			<PrereqCivics>
+				<PrereqCivic>
+					<CivicType>CIVIC_TOTALITARIANISM</CivicType>
+					<bEnabled>1</bEnabled>
+				</PrereqCivic>
+			</PrereqCivics>
 			<PrereqCorporation>NONE</PrereqCorporation>
 			<FoundsCorporation>NONE</FoundsCorporation>
 			<GlobalReligionCommerce>NONE</GlobalReligionCommerce>
@@ -34789,8 +34794,8 @@
 			<BonusYieldModifiers/>
 			<IdeologySharedCombatExperience>
 				<SharedCombatExperience>
-					<IdeologyType>IDEOLOGY_FASCISM</IdeologyType>
-					<iCombatExperienceModifier>50</iCombatExperienceModifier>
+					<IdeologyType>IDEOLOGY_AUTHORITARIANISM</IdeologyType>
+					<iCombatExperienceModifier>25</iCombatExperienceModifier>
 				</SharedCombatExperience>
 			</IdeologySharedCombatExperience>
 			<ImprovementFreeSpecialists/>

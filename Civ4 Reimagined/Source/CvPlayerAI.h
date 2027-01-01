@@ -266,6 +266,7 @@ public:
 	// Civ4 Reimagined
 	CivicTypes AI_bestCivic(CivicOptionTypes eCivicOption, int* iBestValue = 0, bool bNoWarWeariness = false, bool bStateReligion = true, int iHappy = 1, IdeologyTypes eBestIdeology = NO_IDEOLOGY) const;
 	int AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness = false, bool bStateReligion = true, int iHappy = 1, IdeologyTypes eBestIdeology = NO_IDEOLOGY) const;
+	int AI_civicInstabilityValue(CivicTypes eCivic) const; // Civ4 Reimagined
 	int AI_getBonusRatioModfierValue(const int iModifier) const;
 
 	ReligionTypes AI_bestReligion() const;
@@ -394,6 +395,7 @@ public:
 	bool AI_isCrisisBankruptcy(int iExtraIncome = 0) const; // Civ4 Reimagined
 	inline int AI_getAvailableIncome() const { return m_iAvailableIncome; }
 	void AI_updateAvailableIncome();
+	int AI_getSpendableGold() const; // Civ4 Reimagined
 	int AI_estimateBreakEvenGoldPercent() const;
 	// K-Mod end
 
@@ -479,7 +481,8 @@ public:
 	void AI_ClearConstructionValueCache(); // K-Mod
 
 	// Civ4 Reimagined
-	IdeologyTypes AI_bestIdeology(CivicTypes* paeCivics) const;
+	IdeologyTypes AI_bestAdoptableIdeology() const;
+	void AI_bestCivicSets(std::vector<int>& aiValue, TechTypes eAssumedTech = NO_TECH, std::vector<std::vector<CivicTypes> >* paaeSet = NULL) const;
 
 	// for serialization
 	virtual void read(FDataStreamBase* pStream);

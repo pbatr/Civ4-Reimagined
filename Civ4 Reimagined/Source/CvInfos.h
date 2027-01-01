@@ -1434,10 +1434,25 @@ public:
 	bool isNoForeignCultureUnhappiness() const; //Civ4 Reimagined
 	bool isNoCityResistance() const; //Civ4 Reimagined
 
-	int getConservative() const; //Civ4 Reimagined
+	int getAuthoritarian() const; //Civ4 Reimagined
 	int getLiberal() const; //Civ4 Reimagined
 	int getCommunist() const; //Civ4 Reimagined
-	int getFascist() const; //Civ4 Reimagined
+	int getSharedCivicAttitude() const; //Civ4 Reimagined
+	int getMilitaryProductionPerEra() const; // Civ4 Reimagined
+	int getMilitaryHappinessPerEra() const; // Civ4 Reimagined
+	int getPoliticalInstabilityModifier() const; // Civ4 Reimagined
+	int getEconomicInstabilityModifier() const; // Civ4 Reimagined
+	int getHealthInstabilityModifier() const; // Civ4 Reimagined
+	int getInstabilityModifier(CrisisTypes eCrisis) const; // Civ4 Reimagined
+	bool isNoReligionInstability() const; // Civ4 Reimagined
+	int getResearchToProductionPercent() const; // Civ4 Reimagined: this percentage of each city's research becomes production
+	int getProductionPerAngryCitizen() const; // Civ4 Reimagined: angry citizens still work
+	int getSurplusFoodToProductionPercent() const; // Civ4 Reimagined: this percentage of each city's surplus food becomes production
+	int getRivalryProductionModifier() const; // Civ4 Reimagined: production of the other cities after one of them finishes a world wonder
+	int getSecularizationProduction() const; // Civ4 Reimagined: production per citizen when a city dissolves its religious buildings
+	int getMaxTrust() const; // Civ4 Reimagined: the commerce modifier grows up to this percentage while there is no crisis
+	int getImmigrationPercent() const; // Civ4 Reimagined: this percentage of the population of other civs comes here when they fall into a crisis
+	bool isHolyWar() const; // Civ4 Reimagined: wars against civs with another state religion
 
 	std::wstring pyGetWeLoveTheKing() { return getWeLoveTheKing(); }			// Exposed to Python
 	const wchar* getWeLoveTheKing();
@@ -1586,10 +1601,24 @@ protected:
 	bool m_bNoCityResistance; // Civ4 Reimagined
 	bool m_bAnyDomainProductionModifier; // Civ4 Reimagined
 	bool m_bAnyDomainExperienceModifier;
-	int m_iConservative; // Civ4 Reimagined
+	int m_iAuthoritarian; // Civ4 Reimagined
 	int m_iLiberal; // Civ4 Reimagined
 	int m_iCommunist; // Civ4 Reimagined
-	int m_iFascist; // Civ4 Reimagined
+	int m_iSharedCivicAttitude; // Civ4 Reimagined
+	int m_iMilitaryProductionPerEra; // Civ4 Reimagined
+	int m_iMilitaryHappinessPerEra; // Civ4 Reimagined
+	int m_iPoliticalInstabilityModifier; // Civ4 Reimagined
+	int m_iEconomicInstabilityModifier; // Civ4 Reimagined
+	int m_iHealthInstabilityModifier; // Civ4 Reimagined
+	bool m_bNoReligionInstability; // Civ4 Reimagined
+	int m_iResearchToProductionPercent; // Civ4 Reimagined
+	int m_iProductionPerAngryCitizen; // Civ4 Reimagined
+	int m_iSurplusFoodToProductionPercent; // Civ4 Reimagined
+	int m_iRivalryProductionModifier; // Civ4 Reimagined
+	int m_iSecularizationProduction; // Civ4 Reimagined
+	int m_iMaxTrust; // Civ4 Reimagined
+	int m_iImmigrationPercent; // Civ4 Reimagined
+	bool m_bHolyWar; // Civ4 Reimagined
 
 	CvWString m_szWeLoveTheKingKey;
 

@@ -67,3 +67,48 @@ TEST(values_of_resources_do_not_depend_on_who_asks_first)
 		CHECK_EQUAL(first, rater.AI_baseBonusVal(bonus, false));
 	}
 }
+
+// Losing a resource costs as much as getting it back is worth. Otherwise, somebody could trade the same resource to and fro and
+// earn something every time. The AI needs a certain number of each resource, and sometimes only a part of the last one.
+TEST(losing_a_resource_costs_as_much_as_getting_it_back)
+{
+	startGame("ERA_RENAISSANCE", 5, ONE_CONTINENT);
+	playTurns(5);
+	int enough = 0, partly = 0, scarce = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+		CvCity* city = player.getCapitalCity();
+		if (!city)
+			continue;
+		for (int wanted = 65; wanted < 700; wanted += 140) // hundredths of a resource
+		{
+			player.changeTechValue(player.getTotalPopulation() * 10000 / wanted - player.getTechValue());
+			const int needed = player.getRealNumBonusNeededTimes100();
+			for (int j = 0; j < GC.getNumBonusInfos(); j++)
+			{
+				const BonusTypes bonus = (BonusTypes)j;
+				if (GET_TEAM(player.getTeam()).isBonusObsolete(bonus))
+					continue;
+				const int original = city->getFreeBonus(bonus);
+				city->changeFreeBonus(bonus, 1);
+				for (int count = player.getNumAvailableBonuses(bonus); count < 7; count++)
+				{
+					const int before = player.AI_baseBonusVal(bonus, true), gain = player.AI_bonusVal(bonus, 1, true);
+					city->changeFreeBonus(bonus, 1);
+					CHECK_EQUAL(count + 1, player.getNumAvailableBonuses(bonus));
+					if (player.AI_baseBonusVal(bonus, true) != before)
+						continue; // With one more, the cities need less happiness or health.
+					const int loss = player.AI_bonusVal(bonus, -1, true), surplus = (count + 1) * 100 - needed;
+					(surplus <= 0 ? scarce : surplus < 100 ? partly : enough)++;
+					const int least = std::max(player.AI_baseBonusVal(bonus, false) / 5, 2) + player.AI_corporationBonusVal(bonus); // never for free
+					if (loss < gain || loss > std::max(gain, least))
+						failTest(__FILE__, __LINE__, std::string(GC.getBonusInfo(bonus).getType()) + ": has " + std::to_string(count) + ", needs " + std::to_string(needed)
+							+ " hundredths, another one is worth " + std::to_string(gain) + ", losing it again costs " + std::to_string(loss));
+				}
+				city->changeFreeBonus(bonus, original - city->getFreeBonus(bonus));
+			}
+		}
+	}
+	CHECK_USUAL(enough > 100 && partly > 100 && scarce > 100);
+}

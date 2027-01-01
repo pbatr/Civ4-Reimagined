@@ -6,6 +6,7 @@
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_UPGRADE</Type>
+			<bAll>1</bAll>
 		</CommandInfo>
 		<CommandInfo>
 			<Type>COMMAND_AUTOMATE</Type>

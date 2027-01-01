@@ -2441,7 +2441,7 @@ int CyPlayer::getBuildingYieldChange(int /*BuildingClassTypes*/ eIndex1, int /*Y
 // Civ4 Reimagined
 int /*IdeologyTypes*/ CyPlayer::getIdeology() const
 {
-	return m_pPlayer ? (int) m_pPlayer->getIdeology() : IDEOLOGY_CONSERVATISM;
+	return m_pPlayer ? (int) m_pPlayer->getIdeology() : IDEOLOGY_AUTHORITARIANISM;
 }
 
 bool CyPlayer::isCivilWarCrisis() {

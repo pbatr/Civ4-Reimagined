@@ -31,7 +31,8 @@ static void countCity(CvCity* city, const std::string& who, std::map<int, int>& 
 	compare(where + ", world wonders", worldWonders, city->getNumWorldWonders());
 	compare(where + ", national wonders", nationalWonders, city->getNumNationalWonders());
 	compare(where + ", government center", governmentCenters > 0, city->isGovernmentCenter());
-	compare(where + ", units that make it happy", city->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, city->getOwner()), city->getMilitaryHappinessUnits());
+	const int guards = city->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, city->getOwner()), limit = GET_PLAYER(city->getOwner()).getMilitaryHappinessLimit();
+	compare(where + ", units that make it happy", limit > 0 ? std::min(guards, limit) : guards, city->getMilitaryHappinessUnits());
 	for (int i = 0; i < NUM_CITY_PLOTS; i++)
 	{
 		if (!city->isWorkingPlot(i))
@@ -308,6 +309,7 @@ TEST(exports_of_all_players_are_the_imports_of_the_others)
 			GET_TEAM(player(i).getTeam()).setOpenBorders(player(j).getTeam(), true);
 			GET_TEAM(player(j).getTeam()).setOpenBorders(player(i).getTeam(), true);
 		}
+	connectEverybody();
 	allowForeignTrade();
 	playTurns(15);
 	int exports = 0, imports = 0, players = 0;
@@ -328,4 +330,23 @@ TEST(exports_of_all_players_are_the_imports_of_the_others)
 	}
 	CHECK_USUAL(exports > 0);
 	CHECK(abs(exports - imports) < players); // Each total is rounded down.
+}
+
+// When a player dies, the vassals get free before the units disappear.
+TEST(a_dead_player_has_no_units_abroad)
+{
+	startGame("ERA_RENAISSANCE", 5);
+	playTurns(3);
+	CvTeam& vassal = GET_TEAM((TeamTypes)2);
+	vassal.meet((TeamTypes)1, false);
+	vassal.setVassal((TeamTypes)1, true, false);
+	const CvCity* city = player(2).getCapitalCity();
+	const int before = player(1).getNumOutsideUnits();
+	for (int i = 0; i < 3; i++)
+		player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), city->getX(), city->getY());
+	CHECK_EQUAL(before, player(1).getNumOutsideUnits());
+	player(1).setAlive(false);
+	CHECK(!vassal.isVassal((TeamTypes)1));
+	CHECK_EQUAL(0, player(1).getNumUnits());
+	CHECK_EQUAL(0, player(1).getNumOutsideUnits());
 }

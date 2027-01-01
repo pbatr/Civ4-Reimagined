@@ -970,10 +970,24 @@
 	<!-- Leoreth end -->
 	<ElementType name="WeLoveTheKing" content="textOnly"/>
 	<!-- Civ4 Reimagined start -->
-	<ElementType name="iConservative" content="textOnly" dt:type="int"/>
+	<ElementType name="iAuthoritarian" content="textOnly" dt:type="int"/>
 	<ElementType name="iLiberal" content="textOnly" dt:type="int"/>
 	<ElementType name="iCommunist" content="textOnly" dt:type="int"/>
-	<ElementType name="iFascist" content="textOnly" dt:type="int"/>
+	<ElementType name="iSharedCivicAttitude" content="textOnly" dt:type="int"/>
+	<ElementType name="iMilitaryProductionPerEra" content="textOnly" dt:type="int"/>
+	<ElementType name="iMilitaryHappinessPerEra" content="textOnly" dt:type="int"/>
+	<ElementType name="iPoliticalInstabilityModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iEconomicInstabilityModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iHealthInstabilityModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="bNoReligionInstability" content="textOnly" dt:type="boolean"/>
+	<ElementType name="iResearchToProductionPercent" content="textOnly" dt:type="int"/>
+	<ElementType name="iProductionPerAngryCitizen" content="textOnly" dt:type="int"/>
+	<ElementType name="iSurplusFoodToProductionPercent" content="textOnly" dt:type="int"/>
+	<ElementType name="iRivalryProductionModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iSecularizationProduction" content="textOnly" dt:type="int"/>
+	<ElementType name="iMaxTrust" content="textOnly" dt:type="int"/>
+	<ElementType name="iImmigrationPercent" content="textOnly" dt:type="int"/>
+	<ElementType name="bHolyWar" content="textOnly" dt:type="boolean"/>
 	<!-- Civ4 Reimagined end -->
 	<ElementType name="CivicInfo" content="eltOnly">
 		<element type="CivicOptionType"/>
@@ -1089,10 +1103,24 @@
 		<element type="DomainProductionModifiers" minOccurs="0"/> <!-- Leoreth -->
 		<element type="DomainExperienceModifiers" minOccurs="0"/> <!-- Leoreth -->
 		<element type="WeLoveTheKing"/>
-		<element type="iConservative"/> <!-- Civ4 Reimagined -->
+		<element type="iAuthoritarian"/> <!-- Civ4 Reimagined -->
 		<element type="iLiberal"/> <!-- Civ4 Reimagined -->
 		<element type="iCommunist"/> <!-- Civ4 Reimagined -->
-		<element type="iFascist"/> <!-- Civ4 Reimagined -->
+		<element type="iSharedCivicAttitude" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iMilitaryProductionPerEra" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iMilitaryHappinessPerEra" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iPoliticalInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iEconomicInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iHealthInstabilityModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="bNoReligionInstability" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iResearchToProductionPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iProductionPerAngryCitizen" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iSurplusFoodToProductionPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iRivalryProductionModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iSecularizationProduction" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iMaxTrust" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iImmigrationPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="bHolyWar" minOccurs="0"/> <!-- Civ4 Reimagined -->
 	</ElementType>
 	<ElementType name="CivicInfos" content="eltOnly">
 		<element type="CivicInfo" maxOccurs="*"/>

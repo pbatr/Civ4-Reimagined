@@ -3,8 +3,8 @@
 <!-- Copyright Firaxis Games 2005 -->
 <Civ4GameText xmlns="http://www.firaxis.com">
 	<TEXT>
-		<Tag>TXT_KEY_IDEOLOGY_CONSERVATIVISM</Tag>
-		<English>Conservatism</English>
+		<Tag>TXT_KEY_IDEOLOGY_AUTHORITARIANISM</Tag>
+		<English>Authoritarianism</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_IDEOLOGY_LIBERALISM</Tag>
@@ -15,12 +15,8 @@
 		<English>Communism</English>
 	</TEXT>
 	<TEXT>
-		<Tag>TXT_KEY_IDEOLOGY_FASCISM</Tag>
-		<English>Fascism</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_IDEOLOGY_CONSERVATIVISM_ADJECTIVE</Tag>
-		<English>Conservative</English>
+		<Tag>TXT_KEY_IDEOLOGY_AUTHORITARIANISM_ADJECTIVE</Tag>
+		<English>Authoritarian</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_IDEOLOGY_LIBERALISM_ADJECTIVE</Tag>
@@ -31,16 +27,16 @@
 		<English>Communist</English>
 	</TEXT>
 	<TEXT>
-		<Tag>TXT_KEY_IDEOLOGY_FASCISM_ADJECTIVE</Tag>
-		<English>Fascist</English>
-	</TEXT>
-	<TEXT>
 		<Tag>TXT_KEY_MISC_ATTITUDE_SAME_IDEOLOGY</Tag>
 		<English>%D1: "We share the same Ideology."</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_MISC_ATTITUDE_DIFFERENT_IDEOLOGY</Tag>
 		<English>%D1: "We cannot agree with your Ideology"</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_SHARED_CIVIC_ATTITUDE</Tag>
+		<English>[ICON_BULLET]%D1 Relations with [LINK=CONCEPT_IDEOLOGIES]%s2[\LINK] Civs that have this Civic</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_FOREIGN_TRADE_ROUTE_IDEOLOGY_MOD</Tag>
@@ -84,7 +80,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CONCEPT_IDEOLOGIES_PEDIA</Tag>
-		<English>[H1]Ideologies[\H1][PARAGRAPH:2]Ideologies in Civ4 Reimagined are a concept similar to Religions. Every Civilization can "adopt" one Ideology and this will have a big impact on diplomatic relations. Unlike Religions, Ideologies are determined by your Civic choices. Every Civic gives influence to certain Ideologies and decreases the influence to others. Each Civilization gets assigned the Ideology which has the biggest influence from its chosen Civics. Ideologies can unlock certain Wonders which get stronger with each Civilization that adopts your Ideology.[PARAGRAPH:1]Civic changes that lead to another Ideology are only possible with a Reform, which you can choose at the end of a Crisis. Changing Civics costs more [ICON_GOLD] if your current Ideology loses influence.[PARAGRAPH:1]You can always see the different Ideology influences in your realm in the Civics screen. Also the icon next to a player in the scoreboard shows their current Ideology. Currently there exist four Ideologies in the game:[PARAGRAPH:1][H2]Conservatism [ICON_CONSERVATISM][\H2]This is the default Ideology. Conservative Civilizations choose Civics that are more authoritarian and protectionist. Choosing modern Civics will usually lead you away from Conservatism. Conservative Civilizations do not get a relation bonus towards each other.[PARAGRAPH:1][H2]Liberalism [ICON_LIBERALISM][\H2]Liberal Civics appear later in the game during the Industrial and Modern era. To adopt the liberal Ideology you need to choose liberal Civics in multiple directions. Establishing a free market and abolishing slavery is not enough if your Civilization is still ruled by a dictator.[PARAGRAPH:1][H2]Communism [ICON_COMMUNISM][\H2] Communism is characterized by a centrally planned economy. Still if you adopt other Civics like Capitalism that counter that approach too much, you will end up with another Ideology. Also adopting too totalitarian civics can push you towards becoming a fascist state.[PARAGRAPH:1][H2]Fascism [ICON_FASCISM][\H2]The fascist ideology is usually adopted by Civilizations going for all out wars with a totalitarian and autocratic government. The economic direction of a fascist state can be quite flexible as both capitalistic or socialist economies are plausible.</English>
+		<English>[H1]Ideologies[\H1][PARAGRAPH:2]Ideologies in Civ4 Reimagined are a concept similar to Religions. Every Civilization can "adopt" one Ideology and this will have a big impact on diplomatic relations. Unlike Religions, Ideologies are determined by your Civic choices. Every Civic gives influence to certain Ideologies and decreases the influence to others. Each Civilization gets assigned the Ideology which has the biggest influence from its chosen Civics. Ideologies can unlock certain Wonders which get stronger with each Civilization that adopts your Ideology.[PARAGRAPH:1]Civic changes that lead to another Ideology are only possible with a Reform, which you can choose at the end of a Crisis. Changing Civics costs more [ICON_GOLD] if your current Ideology loses influence.[PARAGRAPH:1]You can always see the different Ideology influences in your realm in the Civics screen. Also the icon next to a player in the scoreboard shows their current Ideology. Currently there exist three Ideologies in the game:[PARAGRAPH:1][H2]Authoritarianism [ICON_AUTHORITARIANISM][\H2]This is the default Ideology, from ancient kings to modern dictators. A few rule and the others obey, so new technologies cause political instability. Authoritarian Civilizations do not get a relation bonus towards each other, unless both have adopted Totalitarianism.[PARAGRAPH:1][H2]Liberalism [ICON_LIBERALISM][\H2]Liberal Civics appear later in the game during the Industrial and Modern era. To adopt the liberal Ideology you need to choose liberal Civics in multiple directions. Establishing a free market and abolishing slavery is not enough if your Civilization is still ruled by a dictator.[PARAGRAPH:1][H2]Communism [ICON_COMMUNISM][\H2] Communism is characterized by a centrally planned economy. Still if you adopt other Civics like Individualism that counter that approach too much, you will end up with another Ideology.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_ESPIONAGE_IDEOLOGY_INFLUENCE_MOD</Tag>

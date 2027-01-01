@@ -102,6 +102,7 @@ public:
 	int conscriptMinCityPopulation();
 	int flatConscriptAngerLength();
 	bool canConscript();
+	bool canSecularize(); // Civ4 Reimagined
 	void conscript();
 	int getBonusHealth(int /*BonusTypes*/ iBonus);
 	int getBonusHappiness(int /*BonusTypes*/ iBonus);

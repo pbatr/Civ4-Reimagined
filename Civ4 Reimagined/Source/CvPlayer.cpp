@@ -1087,6 +1087,11 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iNoForeignCultureUnhappinessCount = 0; // Civ4 Reimagined
 	m_iNoCityResistanceCount = 0; // Civ4 Reimagined
 	m_iProductionPerSurplusHappiness = 0; // Civ4 Reimagined
+	m_iResearchToProductionPercent = 0; // Civ4 Reimagined
+	m_iSurplusFoodToProductionPercent = 0; // Civ4 Reimagined
+	m_iProductionPerAngryCitizen = 0; // Civ4 Reimagined
+	m_iTrustTurns = 0; // Civ4 Reimagined
+	m_iTrustModifier = 0; // Civ4 Reimagined
 	m_bUpdateBonusRatio = true; // Civ4 Reimagined
 	m_bCivicEffect = false; // Civ4 Reimagined
 	m_bFaithConquest = false; // Civ4 Reimagined
@@ -1104,7 +1109,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iAdditionalMineBonusCommerce = 0; // Civ4 Reimagined
 	m_iPillageHeal = 0; // Civ4 Reimagined
 	m_iGreatPeopleRatePerReligionModifier = 0; // Civ4 Reimagined
-	m_eIdeology = IDEOLOGY_CONSERVATISM; // Civ4 Reimagined
+	m_eIdeology = IDEOLOGY_AUTHORITARIANISM; // Civ4 Reimagined
 	m_eUniquePowerBuilding = NO_BUILDING; // Civ4 Reimagined
 	m_eUniquePowerPromotion = NO_PROMOTION; // Civ4 Reimagined
 	m_bAlwaysFreshWater = false; // Civ4 Reimagined
@@ -1146,6 +1151,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iPoliticalInstabilityProgress = 0; // Civ4 Reimagined
 	m_iEconomicInstabilityProgress = 0; // Civ4 Reimagined
 	m_iHealthInstabilityProgress = 0; // Civ4 Reimagined
+	memset(m_aiInstabilityRemainder, 0, sizeof(m_aiInstabilityRemainder)); // Civ4 Reimagined
 	
 	m_eID = eID;
 	updateTeamType();
@@ -2175,7 +2181,7 @@ void CvPlayer::initFreeUnits()
 
 		if (!isHuman())
 		{
-			iPoints *= GC.getHandicapInfo(getHandicapType()).getAIAdvancedStartPercent();
+			iPoints *= GC.getHandicapInfo(GC.getGameINLINE().getHandicapType()).getAIAdvancedStartPercent(); // Civ4 Reimagined: The AI's own handicap is always the same, so the difficulty didn't matter.
 			iPoints /= 100;
 		}
 
@@ -3173,15 +3179,16 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 		GC.getMapINLINE().verifyUnitValidPlot();
 	}
 
+	// Civ4 Reimagined: Conquered cities convert because of the unique power for Arabia or a holy war
+	if (bConquest && (isHasFaithConquest() || isHolyWar()) && !pNewCity->isHasReligion(getStateReligion()))
+	{
+		pNewCity->setHasReligion(getStateReligion(), true, true, false);
+	}
+
 	// Civ4 Reimagined: Unique power for Arabia
 	if (isHasFaithConquest() && bConquest)
 	{
-		// Spread religion
 		ReligionTypes eOwnStateReligion = getStateReligion();
-		if (!pNewCity->isHasReligion(eOwnStateReligion))
-		{
-			pNewCity->setHasReligion(eOwnStateReligion, true, true, false);
-		}
 
 		// Build temples and monasteries
 		for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
@@ -4274,6 +4281,7 @@ void CvPlayer::doTurn()
 	doEvents();
 
 	doInstability();
+	doTrust(); // Civ4 Reimagined
 
 	updateEconomyHistory(GC.getGameINLINE().getGameTurn(), calculateTotalCommerce());
 	updateIndustryHistory(GC.getGameINLINE().getGameTurn(), calculateTotalYield(YIELD_PRODUCTION));
@@ -10243,17 +10251,14 @@ int CvPlayer::getCivicChangeGoldCost(CivicTypes* paeNewCivics) const
 
 			switch (eCurrentIdeology)
 			{
-			case IDEOLOGY_CONSERVATISM:
-				iInfluenceChange = GC.getCivicInfo(eNewCivic).getConservative() - GC.getCivicInfo(eCurrentCivic).getConservative();
+			case IDEOLOGY_AUTHORITARIANISM:
+				iInfluenceChange = GC.getCivicInfo(eNewCivic).getAuthoritarian() - GC.getCivicInfo(eCurrentCivic).getAuthoritarian();
 				break;
 			case IDEOLOGY_LIBERALISM:
 				iInfluenceChange = GC.getCivicInfo(eNewCivic).getLiberal() - GC.getCivicInfo(eCurrentCivic).getLiberal();
 				break;
 			case IDEOLOGY_COMMUNISM:
 				iInfluenceChange = GC.getCivicInfo(eNewCivic).getCommunist() - GC.getCivicInfo(eCurrentCivic).getCommunist();
-				break;
-			case IDEOLOGY_FASCISM:
-				iInfluenceChange = GC.getCivicInfo(eNewCivic).getFascist() - GC.getCivicInfo(eCurrentCivic).getFascist();
 				break;
 			}
 
@@ -10366,10 +10371,9 @@ IdeologyTypes CvPlayer::computeIdeologyFromCivics(CivicTypes* paeCivics) const
 		const CivicTypes eCurrentCivic = getCivics((CivicOptionTypes)iI);
 		if (eCurrentCivic != NO_CIVIC)
 		{
-			aiIdeologyInfluences[IDEOLOGY_CONSERVATISM] -= GC.getCivicInfo(eCurrentCivic).getConservative();
+			aiIdeologyInfluences[IDEOLOGY_AUTHORITARIANISM] -= GC.getCivicInfo(eCurrentCivic).getAuthoritarian();
 			aiIdeologyInfluences[IDEOLOGY_LIBERALISM] -= GC.getCivicInfo(eCurrentCivic).getLiberal();
 			aiIdeologyInfluences[IDEOLOGY_COMMUNISM] -= GC.getCivicInfo(eCurrentCivic).getCommunist();
-			aiIdeologyInfluences[IDEOLOGY_FASCISM] -= GC.getCivicInfo(eCurrentCivic).getFascist();
 		}
 	}
 	
@@ -10379,15 +10383,14 @@ IdeologyTypes CvPlayer::computeIdeologyFromCivics(CivicTypes* paeCivics) const
 		const CivicTypes eNewCivic = paeCivics[iI];
 		if (eNewCivic != NO_CIVIC)
 		{
-			aiIdeologyInfluences[IDEOLOGY_CONSERVATISM] += GC.getCivicInfo(eNewCivic).getConservative();
+			aiIdeologyInfluences[IDEOLOGY_AUTHORITARIANISM] += GC.getCivicInfo(eNewCivic).getAuthoritarian();
 			aiIdeologyInfluences[IDEOLOGY_LIBERALISM] += GC.getCivicInfo(eNewCivic).getLiberal();
 			aiIdeologyInfluences[IDEOLOGY_COMMUNISM] += GC.getCivicInfo(eNewCivic).getCommunist();
-			aiIdeologyInfluences[IDEOLOGY_FASCISM] += GC.getCivicInfo(eNewCivic).getFascist();
 		}
 	}
 
 	// Find the ideology with the highest influence (same logic as updateIdeology)
-	IdeologyTypes eBestIdeology = IDEOLOGY_CONSERVATISM;
+	IdeologyTypes eBestIdeology = IDEOLOGY_AUTHORITARIANISM;
 	int iBestValue = INT_MIN;
 
 	for (int iI = 0; iI < NUM_IDEOLOGY_TYPES; ++iI)
@@ -11324,7 +11327,7 @@ void CvPlayer::changeImprovementUpgradeRateModifier(int iChange)
 
 int CvPlayer::getMilitaryProductionModifier() const
 {
-	return m_iMilitaryProductionModifier;
+	return m_iMilitaryProductionModifier + getCivicSum(&CvCivicInfo::getMilitaryProductionPerEra) * std::max(0, (int)getCurrentEra()); // Civ4 Reimagined
 }
 
 
@@ -11786,7 +11789,7 @@ void CvPlayer::changeHappyPerMilitaryUnit(int iChange)
 // Leoreth
 int CvPlayer::getMilitaryHappinessLimit() const
 {
-	return m_iMilitaryHappinessLimit;
+	return m_iMilitaryHappinessLimit + getCivicSum(&CvCivicInfo::getMilitaryHappinessPerEra) * std::max(0, (int)getCurrentEra()); // Civ4 Reimagined
 }
 
 
@@ -12294,6 +12297,13 @@ int CvPlayer::getUnhealthyPopulationModifier() const
 void CvPlayer::changeUnhealthyPopulationModifier(int iChange)
 {
 	m_iUnhealthyPopulationModifier += iChange;
+
+	// Civ4 Reimagined: The surplus food may have changed
+	int iLoop;
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		pLoopCity->updateProductionFromFood();
+	}
 }
 /*
 ** K-Mod end
@@ -12790,7 +12800,7 @@ void CvPlayer::updateWarWearinessPercentAnger()
 			CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
 			if (kTeam.isAlive() && !kTeam.isMinorCiv())
 			{
-				if (kTeam.isAtWar(getTeam()))
+				if (kTeam.isAtWar(getTeam()) && !isHolyWarAgainst((TeamTypes)iI)) // Civ4 Reimagined: holy war
 				{
 					//iNewWarWearinessPercentAnger += (GET_TEAM(getTeam()).getWarWeariness((TeamTypes)iI) * std::max(0, 100 + kTeam.getEnemyWarWearinessModifier())) / 10000;
 					iNewWarWearinessPercentAnger += GET_TEAM(getTeam()).getWarWeariness((TeamTypes)iI, true) / 100; // K-Mod
@@ -12807,6 +12817,72 @@ void CvPlayer::updateWarWearinessPercentAnger()
 
 		AI_makeAssignWorkDirty();
 	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getHolyWarWearinessPercentAnger(ReligionTypes eReligion) const
+{
+	int iWarWeariness = 0;
+
+	if (!isBarbarian() && !isMinorCiv())
+	{
+		for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		{
+			const CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
+			if (kTeam.isAlive() && !kTeam.isMinorCiv() && kTeam.isAtWar(getTeam()) && isOtherStateReligion((TeamTypes)iI, eReligion))
+			{
+				iWarWeariness += GET_TEAM(getTeam()).getWarWeariness((TeamTypes)iI, true) / 100;
+			}
+		}
+	}
+
+	return getModifiedWarWearinessPercentAnger(iWarWeariness);
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isOtherStateReligion(TeamTypes eTeam, ReligionTypes eReligion) const
+{
+	if (eReligion == NO_RELIGION || eTeam == NO_TEAM || eTeam == getTeam())
+	{
+		return false;
+	}
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (kPlayer.isAlive() && kPlayer.getTeam() == eTeam && kPlayer.getStateReligion() != NO_RELIGION && kPlayer.getStateReligion() != eReligion)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isHolyWar() const
+{
+	if (getStateReligion() == NO_RELIGION)
+	{
+		return false;
+	}
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC && GC.getCivicInfo(eCivic).isHolyWar())
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isHolyWarAgainst(TeamTypes eTeam) const
+{
+	return isHolyWar() && isOtherStateReligion(eTeam, getStateReligion());
 }
 
 int CvPlayer::getModifiedWarWearinessPercentAnger(int iWarWearinessPercentAnger) const			
@@ -13015,6 +13091,7 @@ void CvPlayer::changeNoCorporationsCount(int iChange)
 		FAssert(getNoCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -13039,6 +13116,7 @@ void CvPlayer::changeNoForeignCorporationsCount(int iChange)
 		FAssert(getNoForeignCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -13398,6 +13476,12 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			{
 				pNewCapitalCity->plot()->updatePlotGroupBonus(true);
 			}
+		}
+
+		// Civ4 Reimagined: Russia's resources and workshops give more on the continent of the capital
+		if (pOldCapitalCity == NULL || pNewCapitalCity == NULL || pOldCapitalCity->getArea() != pNewCapitalCity->getArea())
+		{
+			updateYield();
 		}
 
 		// Civ4 Reimagined: before updateMaintenance, because colonies pay more
@@ -13844,6 +13928,9 @@ void CvPlayer::setAlive(bool bNewValue)
 				GET_PLAYER(getID()).AI_updateAttitudeCache(i);
 			}
 			// K-Mod end
+
+			// Civ4 Reimagined
+			GC.getGameINLINE().updateIdeologyCount();
 		}
 		else
 		{
@@ -14547,8 +14634,7 @@ void CvPlayer::setCurrentEra(EraTypes eNewValue)
 			FAssert(pLoopCity->getOwnerINLINE() == getID()); // K-Mod
 			{
 				pLoopCity->setLayoutDirty(true);
-				pLoopCity->changeMilitaryHappinessUnits(-pLoopCity->getMilitaryHappinessUnits()); //Civ4 Reimagined
-				pLoopCity->changeMilitaryHappinessUnits(pLoopCity->plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, getID())); //Civ4 Reimagined
+				pLoopCity->updateMilitaryHappinessUnits(); //Civ4 Reimagined
 				pLoopCity->AI_setAssignWorkDirty(true);
 			}
 		}
@@ -17086,6 +17172,16 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 		{
 			processCivics(getCivics(eIndex), 1);
 
+			// Civ4 Reimagined
+			updateTrust();
+
+			int iCityLoop;
+			for (CvCity* pLoopCity = firstCity(&iCityLoop); pLoopCity != NULL; pLoopCity = nextCity(&iCityLoop))
+			{
+				pLoopCity->updateRivalry();
+			}
+			updateWarWearinessPercentAnger();
+
 			// Civ4 Reimagined: Carthage UP
 			if (isLegacyCivic() && getLegacyCivic() == NO_CIVIC && eIndex == (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT")
 				&& eNewValue != GC.getCivilizationInfo(getCivilizationType()).getCivilizationInitialCivics(eIndex)) // the starting government has no legacy
@@ -17105,7 +17201,7 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 			// Civ4 Reimagined
 			if (! GET_TEAM(getTeam()).isTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_INDUSTRIALISM")))
 			{
-				if (getCivics(eIndex) == (CivicTypes)GC.getInfoTypeForString("CIVIC_INDUSTRIALISM"))
+				if (getCivics(eIndex) == (CivicTypes)GC.getInfoTypeForString("CIVIC_COLLECTIVISM"))
 				{
 					GET_TEAM(getTeam()).setTechBoosted((TechTypes)GC.getInfoTypeForString("TECH_INDUSTRIALISM"), getID(), true);
 				}
@@ -19311,7 +19407,7 @@ int CvPlayer::getEspionageMissionCostModifier(EspionageMissionTypes eMission, Pl
 		// K-Mod. Culture Mod. (Based on plot culture rather than city culture.)
 		if (eMission == NO_ESPIONAGEMISSION || GC.getEspionageMissionInfo(eMission).isSelectPlot() || GC.getEspionageMissionInfo(eMission).isTargetsCity())
 		{
-			iModifier *= 100 - (pPlot->getCulture(getID()) * GC.getDefineINT("ESPIONAGE_CULTURE_MULTIPLIER_MOD")) / std::max(1, pPlot->getCulture(eTargetPlayer) + pPlot->getCulture(getID()));
+			iModifier *= 100 - (int)((__int64)pPlot->getCulture(getID()) * GC.getDefineINT("ESPIONAGE_CULTURE_MULTIPLIER_MOD") / std::max(1, pPlot->getCulture(eTargetPlayer) + pPlot->getCulture(getID()))); // Civ4 Reimagined: __int64
 			iModifier /= 100;
 		}
 		// K-Mod end
@@ -21573,6 +21669,9 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 	changeNoForeignCultureUnhappinessCount(GC.getCivicInfo(eCivic).isNoForeignCultureUnhappiness() * iChange); //Civ4 Reimagined
 	changeNoCityResistanceCount(GC.getCivicInfo(eCivic).isNoCityResistance() * iChange); //Civ4 Reimagined
 	changeProductionPerSurplusHappiness(GC.getCivicInfo(eCivic).getProductionPerSurplusHappiness() * iChange); //Civ4 Reimagined
+	changeResearchToProductionPercent(GC.getCivicInfo(eCivic).getResearchToProductionPercent() * iChange); // Civ4 Reimagined
+	changeSurplusFoodToProductionPercent(GC.getCivicInfo(eCivic).getSurplusFoodToProductionPercent() * iChange); // Civ4 Reimagined
+	changeProductionPerAngryCitizen(GC.getCivicInfo(eCivic).getProductionPerAngryCitizen() * iChange); // Civ4 Reimagined
 	changeMaxGlobalBuildingProductionModifier(GC.getCivicInfo(eCivic).getWonderProductionBonus() * iChange); //Civ4 Reimagined
 	changeUnitUpgradeCostModifier(GC.getCivicInfo(eCivic).getUnitUpgradeCostModifier() * iChange); //Civ4 Reimagined
 	changeForeignUnitSupply(GC.getCivicInfo(eCivic).getForeignUnitSupply() * iChange); //Civ4 Reimagined
@@ -21590,10 +21689,9 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 
 	// Civ4 Reimagined: Ideologies
 	const IdeologyTypes eCurrentIdeology = getIdeology();
-	changeIdeologyInfluence(IDEOLOGY_CONSERVATISM, GC.getCivicInfo(eCivic).getConservative() * iChange);
+	changeIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM, GC.getCivicInfo(eCivic).getAuthoritarian() * iChange);
 	changeIdeologyInfluence(IDEOLOGY_LIBERALISM, GC.getCivicInfo(eCivic).getLiberal() * iChange);
 	changeIdeologyInfluence(IDEOLOGY_COMMUNISM, GC.getCivicInfo(eCivic).getCommunist() * iChange);
-	changeIdeologyInfluence(IDEOLOGY_FASCISM, GC.getCivicInfo(eCivic).getFascist() * iChange);
 	updateIdeology();
 	const IdeologyTypes eNewIdeology = getIdeology();
 	const bool bIdeologyChange = eCurrentIdeology != eNewIdeology;
@@ -21605,8 +21703,8 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 
 	if ( gPlayerLogLevel >= 2 )
 	{
-		logBBAI("%S Conservative: %d, Liberal: %d, Communist: %d, Fascist: %d --> Ideology: %d", getCivilizationDescription(0), getIdeologyInfluence(IDEOLOGY_CONSERVATISM),
-		getIdeologyInfluence(IDEOLOGY_LIBERALISM), getIdeologyInfluence(IDEOLOGY_COMMUNISM), getIdeologyInfluence(IDEOLOGY_FASCISM), (int)getIdeology());
+		logBBAI("%S Authoritarian: %d, Liberal: %d, Communist: %d --> Ideology: %d", getCivilizationDescription(0), getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM),
+		getIdeologyInfluence(IDEOLOGY_LIBERALISM), getIdeologyInfluence(IDEOLOGY_COMMUNISM), (int)getIdeology());
 	}
 	
 	for (iI = 0; iI < GC.getNumUnitClassInfos(); iI++)
@@ -21944,6 +22042,11 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_iNoForeignCultureUnhappinessCount); // Civ4 Reimagined
 	pStream->Read(&m_iNoCityResistanceCount); // Civ4 Reimagined
 	pStream->Read(&m_iProductionPerSurplusHappiness); // Civ4 Reimagined
+	pStream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
+	pStream->Read(&m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
+	pStream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	pStream->Read(&m_iTrustTurns); // Civ4 Reimagined
+	pStream->Read(&m_iTrustModifier); // Civ4 Reimagined
 	pStream->Read(&m_bUpdateBonusRatio); // Civ4 Reimagined
 	pStream->Read(&m_bCivicEffect); // Civ4 Reimagined
 	pStream->Read(&m_bFaithConquest); // Civ4 Reimagined
@@ -22006,6 +22109,10 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_iPoliticalInstabilityProgress); // Civ4 Reimagined
 	pStream->Read(&m_iEconomicInstabilityProgress); // Civ4 Reimagined
 	pStream->Read(&m_iHealthInstabilityProgress); // Civ4 Reimagined
+	if (uiFlag >= 8)
+	{
+		pStream->Read(NUM_CRISIS_TYPES, m_aiInstabilityRemainder); // Civ4 Reimagined
+	}
 	
 	pStream->Read(&m_bAlive);
 	pStream->Read(&m_bEverAlive);
@@ -22474,7 +22581,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag = 7;
+	uint uiFlag = 8; // Civ4 Reimagined: 7 for crisis rewards, 8 for the instability from civics
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iStartingX);
@@ -22651,6 +22758,11 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_iNoForeignCultureUnhappinessCount); // Civ4 Reimagined
 	pStream->Write(m_iNoCityResistanceCount); // Civ4 Reimagined
 	pStream->Write(m_iProductionPerSurplusHappiness); // Civ4 Reimagined
+	pStream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
+	pStream->Write(m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
+	pStream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	pStream->Write(m_iTrustTurns); // Civ4 Reimagined
+	pStream->Write(m_iTrustModifier); // Civ4 Reimagined
 	pStream->Write(m_bUpdateBonusRatio); // Civ4 Reimagined
 	pStream->Write(m_bCivicEffect); // Civ4 Reimagined
 	pStream->Write(m_bFaithConquest); // Civ4 Reimagined
@@ -22707,6 +22819,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_iPoliticalInstabilityProgress); // Civ4 Reimagined
 	pStream->Write(m_iEconomicInstabilityProgress); // Civ4 Reimagined
 	pStream->Write(m_iHealthInstabilityProgress); // Civ4 Reimagined
+	pStream->Write(NUM_CRISIS_TYPES, m_aiInstabilityRemainder); // Civ4 Reimagined, uiFlag >= 8
 
 	pStream->Write(m_bAlive);
 	pStream->Write(m_bEverAlive);
@@ -23418,7 +23531,7 @@ void CvPlayer::setTriggerFired(const EventTriggeredData& kTriggeredData, bool bO
 
 				if (kLoopPlayer.isAlive())
 				{
-					if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == kTriggeredData.m_eOtherPlayer || GET_TEAM(GET_PLAYER(kTriggeredData.m_eOtherPlayer).getTeam()).isHasMet(getTeam())))
+					if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == kTriggeredData.m_eOtherPlayer || GET_TEAM(GET_PLAYER(kTriggeredData.m_eOtherPlayer).getTeam()).isHasMet(kLoopPlayer.getTeam()))) // Civ4 Reimagined: was getTeam()
 					{
 						bool bShowPlot = kTrigger.isShowPlot();
 
@@ -24930,7 +25043,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 
 			if (kLoopPlayer.isAlive())
 			{
-				if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == pTriggeredData->m_eOtherPlayer || GET_TEAM(GET_PLAYER(pTriggeredData->m_eOtherPlayer).getTeam()).isHasMet(getTeam())))
+				if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == pTriggeredData->m_eOtherPlayer || GET_TEAM(GET_PLAYER(pTriggeredData->m_eOtherPlayer).getTeam()).isHasMet(kLoopPlayer.getTeam()))) // Civ4 Reimagined: was getTeam()
 				{
 					bool bShowPlot = GC.getEventTriggerInfo(pTriggeredData->m_eTrigger).isShowPlot();
 
@@ -25283,9 +25396,10 @@ void CvPlayer::doEvents()
 		{
 			if (GC.getGameINLINE().getGameTurn() >= pTriggeredData->m_iTurn)
 			{
-				applyEvent((EventTypes)i, pTriggeredData->m_iId);
+				const int iTriggeredId = pTriggeredData->m_iId; // Civ4 Reimagined: The reset deletes pTriggeredData.
+				applyEvent((EventTypes)i, iTriggeredId);
 				resetEventCountdown((EventTypes)i);
-				aCleanup.push_back(pTriggeredData->m_iId);
+				aCleanup.push_back(iTriggeredId);
 			}
 		}
 	}
@@ -25339,6 +25453,75 @@ void CvPlayer::doInstability()
 }
 
 // Civ4 Reimagined
+int CvPlayer::getCivicSum(int (CvCivicInfo::*getValue)() const) const
+{
+	int iSum = 0;
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC)
+		{
+			iSum += (GC.getCivicInfo(eCivic).*getValue)();
+		}
+	}
+
+	return iSum;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getCivicInstabilitySum(CrisisTypes eCrisis) const
+{
+	int iSum = 0;
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC)
+		{
+			iSum += GC.getCivicInfo(eCivic).getInstabilityModifier(eCrisis);
+		}
+	}
+
+	return iSum;
+}
+
+// Civ4 Reimagined: Civics change how fast instability grows, but they can't prevent crises.
+int CvPlayer::getInstabilityModifier(CrisisTypes eCrisis) const
+{
+	return std::max(-GC.getDefineINT("MAX_CIVIC_INSTABILITY_REDUCTION"), getCivicInstabilitySum(eCrisis));
+}
+
+// Civ4 Reimagined: Many sources only add one point, so the rest of the division counts for the next time.
+int CvPlayer::getModifiedInstability(CrisisTypes eCrisis, int iChange)
+{
+	if (iChange <= 0)
+	{
+		return iChange;
+	}
+
+	const int iHundredths = iChange * (100 + getInstabilityModifier(eCrisis)) + m_aiInstabilityRemainder[eCrisis];
+	m_aiInstabilityRemainder[eCrisis] = iHundredths % 100;
+
+	return iHundredths / 100;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isNoReligionInstability() const
+{
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC && GC.getCivicInfo(eCivic).isNoReligionInstability())
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined
 int CvPlayer::getInstabilityProgress() const
 {
 	return m_iInstabilityProgress;
@@ -25376,6 +25559,8 @@ void CvPlayer::changePoliticalInstabilityProgress(int iChange, std::string sLogM
 		return;
 	}
 
+	iChange = getModifiedInstability(CRISIS_POLITICAL, iChange); // Civ4 Reimagined
+
 	if (iChange != 0)
 	{
 		logBBAI("[Player %d] Political Instability from %s: %d", getID(), sLogMessage.c_str(), iChange);
@@ -25404,6 +25589,8 @@ void CvPlayer::changeEconomicInstabilityProgress(int iChange, std::string sLogMe
 		return;
 	}
 
+	iChange = getModifiedInstability(CRISIS_ECONOMIC, iChange); // Civ4 Reimagined
+
 	if (iChange != 0)
 	{
 		logBBAI("[Player %d] Economic Instability from %s: %d", getID(), sLogMessage.c_str(), iChange);
@@ -25431,6 +25618,8 @@ void CvPlayer::changeHealthInstabilityProgress(int iChange, std::string sLogMess
 	{
 		return;
 	}
+
+	iChange = getModifiedInstability(CRISIS_HEALTH, iChange); // Civ4 Reimagined
 
 	if (iChange != 0)
 	{
@@ -25476,6 +25665,7 @@ void CvPlayer::resetInstabilityProgress()
 	m_iPoliticalInstabilityProgress = 0;
 	m_iEconomicInstabilityProgress = 0;
 	m_iHealthInstabilityProgress = 0;
+	memset(m_aiInstabilityRemainder, 0, sizeof(m_aiInstabilityRemainder));
 }
 
 // Civ4 Reimagined
@@ -25521,6 +25711,8 @@ void CvPlayer::checkInstabilityProgressThreshold()
 		changeCrisisCount(1); // Increment crisis count
 		resetInstabilityProgress(); // TODO: Consider adding overflow
 		resetCrisisTurns();
+		loseTrust();
+		doEmigration();
 	}
 }
 
@@ -26481,7 +26673,7 @@ bool CvPlayer::getSplitEmpireLeaders(CivLeaderArray& aLeaders) const
 				{
 					for (int k = 0; k < MAX_CIV_PLAYERS; ++k)
 					{
-						if (GET_PLAYER((PlayerTypes)k).isEverAlive() && GET_PLAYER((PlayerTypes)k).getPersonalityType() == j)
+						if (GET_PLAYER((PlayerTypes)k).isEverAlive() && GET_PLAYER((PlayerTypes)k).getLeaderType() == j) // Civ4 Reimagined: was the personality, which can be random
 						{
 							bLeaderValid = false;
 						}
@@ -28154,7 +28346,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 		szString = gDLL->getText("TXT_KEY_TRADE_PERMANENT_ALLIANCE_STRING");
 		break;
 	case TRADE_PEACE_TREATY:
-		szString = gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY_STRING", GC.getGameINLINE().getPeaceDealLength()); // Civ4 Reimagined: Added gamespeed modifier
+		szString = gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY_STRING", GET_TEAM(getTeam()).getPeaceTreatyLength(GET_PLAYER(eOtherPlayer).getTeam())); // Civ4 Reimagined: Added gamespeed modifier and holy war
 		break;
 	case TRADE_TECHNOLOGIES:
 		szString = GC.getTechInfo((TechTypes)zTradeData.m_iData).getDescription();
@@ -28842,7 +29034,7 @@ void CvPlayer::getCultureLayerColors(std::vector<NiColorA>& aColors, std::vector
 			{
 				int iCurCultureAmount = pLoopPlot->getCulture((PlayerTypes)iPlayer);
 				//if (iCurCultureAmount != 0)
-				if (iCurCultureAmount * 100 / iTotalCulture >= 20) // K-Mod (to reduce visual spam from small amounts of culture)
+				if ((__int64)iCurCultureAmount * 100 / iTotalCulture >= 20) // K-Mod (to reduce visual spam from small amounts of culture)
 				{
 					//iNumNonzeroOwners ++;
 					plot_owners.push_back(std::pair<int,int>(iCurCultureAmount, iPlayer));
@@ -29064,6 +29256,14 @@ int CvPlayer::getBonusValueTimes100(int iBonusCount) const
 	return std::min(100, getBonusRatio() * iBonusCount);
 }
 
+// Civ4 Reimagined: yield or commerce of a corporation in a city, rounded up. iBonusValueTimes100 is the value of a single resource.
+int CvPlayer::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount, int iBonusValueTimes100) const
+{
+	const int iOutput = (iProducedPerBonusTimes100 * iBonusValueTimes100 * iBonusCount * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+
+	return (iOutput + 99) / 100;
+}
+
 // Civ4 Reimagined: Quantifiable Resource System
 int CvPlayer::calculateBonusRatioModifier() const
 {
@@ -29136,6 +29336,68 @@ void CvPlayer::updateBonusRatio(bool bAlwaysUpdate)
 		}
 	}
 	m_bUpdateBonusRatio = true;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getResearchToProductionPercent() const
+{
+	return m_iResearchToProductionPercent;
+}
+
+// Civ4 Reimagined
+void CvPlayer::changeResearchToProductionPercent(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iResearchToProductionPercent += iChange;
+		FAssert(m_iResearchToProductionPercent >= 0);
+		updateCommerce();
+	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getSurplusFoodToProductionPercent() const
+{
+	return m_iSurplusFoodToProductionPercent;
+}
+
+// Civ4 Reimagined
+void CvPlayer::changeSurplusFoodToProductionPercent(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iSurplusFoodToProductionPercent += iChange;
+		FAssert(m_iSurplusFoodToProductionPercent >= 0 && m_iSurplusFoodToProductionPercent <= 100);
+
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			pLoopCity->updateProductionFromFood();
+		}
+	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getProductionPerAngryCitizen() const
+{
+	return m_iProductionPerAngryCitizen;
+}
+
+// Civ4 Reimagined
+void CvPlayer::changeProductionPerAngryCitizen(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iProductionPerAngryCitizen += iChange;
+		FAssert(m_iProductionPerAngryCitizen >= 0);
+
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			pLoopCity->updateAngryWorkers();
+			pLoopCity->updateAfterProductionChange();
+		}
+	}
 }
 
 // Civ4 Reimagined
@@ -29259,7 +29521,7 @@ void CvPlayer::updateEconomicInstabilityFromLiberalEconomicStagnation()
 		{
 			if (iCurrentEconomy <= iPreviousEconomy)
 			{
-				changeEconomicInstabilityProgress(12, "Economic Stagnation");
+				changeEconomicInstabilityProgress(5, "Economic Stagnation");
 			}
 		}
 	}
@@ -29300,7 +29562,7 @@ void CvPlayer::updateIdeology()
 
 
 
-	IdeologyTypes eBestIdeology = IDEOLOGY_CONSERVATISM;
+	IdeologyTypes eBestIdeology = IDEOLOGY_AUTHORITARIANISM;
 	int iBestValue = INT_MIN;
 
 	for (int iI = 0; iI < NUM_IDEOLOGY_TYPES; ++iI)
@@ -29459,8 +29721,8 @@ int CvPlayer::getIdeologyChangeCivicModifier(CivicTypes eCivic) const
 	int iModifier = 100;
 
 	switch(getIdeology()) {
-		case IDEOLOGY_CONSERVATISM:
-			iModifier += (GC.getCivicInfo(eCivic).getConservative() < 0) ? -GC.getCivicInfo(eCivic).getConservative() * 10 : 0;
+		case IDEOLOGY_AUTHORITARIANISM:
+			iModifier += (GC.getCivicInfo(eCivic).getAuthoritarian() < 0) ? -GC.getCivicInfo(eCivic).getAuthoritarian() * 10 : 0;
 			break;
 
 		case IDEOLOGY_LIBERALISM:
@@ -29469,10 +29731,6 @@ int CvPlayer::getIdeologyChangeCivicModifier(CivicTypes eCivic) const
 
 		case IDEOLOGY_COMMUNISM:
 			iModifier += (GC.getCivicInfo(eCivic).getCommunist() < 0) ? -GC.getCivicInfo(eCivic).getCommunist() * 10 : 0;
-			break;
-
-		case IDEOLOGY_FASCISM:
-			iModifier += (GC.getCivicInfo(eCivic).getFascist() < 0) ? -GC.getCivicInfo(eCivic).getFascist() * 10 : 0;
 			break;
 
 		default: break;
@@ -30920,7 +31178,7 @@ UnitTypes CvPlayer::getCivicEffectGreatPerson(CivicTypes eIndex) const
 	{
 		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_SCIENTIST");
 	}
-	else if (eIndex == (CivicTypes)GC.getInfoTypeForString("CIVIC_TYRANNY"))
+	else if (eIndex == (CivicTypes)GC.getInfoTypeForString("CIVIC_ONE_PARTY_STATE"))
 	{
 		eUnit = (UnitTypes)GC.getInfoTypeForString("UNIT_ENGINEER");
 	}
@@ -31165,6 +31423,186 @@ int CvPlayer::getCrisisCount() const
 int CvPlayer::getCrisisTurns() const
 {
 	return m_iCrisisTurns;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getTrustModifier() const
+{
+	return m_iTrustModifier;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getMaxTrust() const
+{
+	return getCivicSum(&CvCivicInfo::getMaxTrust);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getTurnsPerTrust() const
+{
+	return std::max(1, GC.getDefineINT("TURNS_PER_TRUST") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getCrisisPercent() / 100);
+}
+
+// Civ4 Reimagined: Trust in institutions grows slowly while there is no crisis.
+void CvPlayer::doTrust()
+{
+	const int iMaxTrust = getMaxTrust();
+
+	if (iMaxTrust > 0 && !isCrisis())
+	{
+		m_iTrustTurns = std::min(m_iTrustTurns + 1, iMaxTrust * getTurnsPerTrust());
+		updateTrust();
+	}
+}
+
+// Civ4 Reimagined: A crisis destroys half of the trust.
+void CvPlayer::loseTrust()
+{
+	const int iOldTrust = getTrustModifier();
+
+	m_iTrustTurns /= 2;
+	updateTrust();
+
+	if (getTrustModifier() < iOldTrust)
+	{
+		gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_LOST_TRUST", iOldTrust, getTrustModifier()), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_WARNING_TEXT"));
+	}
+}
+
+// Civ4 Reimagined
+void CvPlayer::updateTrust()
+{
+	const int iMaxTrust = getMaxTrust();
+
+	if (iMaxTrust <= 0)
+	{
+		m_iTrustTurns = 0;
+	}
+
+	const int iTrust = std::min(iMaxTrust, m_iTrustTurns / getTurnsPerTrust());
+	const int iChange = iTrust - m_iTrustModifier;
+	m_iTrustModifier = iTrust;
+	changeYieldRateModifier(YIELD_COMMERCE, iChange);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getRivalryProductionModifier() const
+{
+	return getCivicSum(&CvCivicInfo::getRivalryProductionModifier);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getRivalryLength() const
+{
+	return std::max(1, GC.getDefineINT("RIVALRY_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getCrisisPercent() / 100);
+}
+
+// Civ4 Reimagined: With City States, the other cities want to keep up when one of them finishes a wonder.
+void CvPlayer::startRivalry(const CvCity* pWonderCity, BuildingTypes eWonder)
+{
+	if (getRivalryProductionModifier() == 0)
+	{
+		return;
+	}
+
+	int iLoop;
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity != pWonderCity)
+		{
+			pLoopCity->setRivalryTurns(getRivalryLength());
+		}
+	}
+
+	if (getNumCities() > 1)
+	{
+		gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_RIVALRY", pWonderCity->getNameKey(), GC.getBuildingInfo(eWonder).getTextKeyWide(), getRivalryProductionModifier(), getRivalryLength()), NULL, MESSAGE_TYPE_MINOR_EVENT, GC.getBuildingInfo(eWonder).getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), pWonderCity->getX_INLINE(), pWonderCity->getY_INLINE(), true, true);
+	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getSecularizationProduction() const
+{
+	return getCivicSum(&CvCivicInfo::getSecularizationProduction);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getImmigrationPercent() const
+{
+	return getCivicSum(&CvCivicInfo::getImmigrationPercent);
+}
+
+// Civ4 Reimagined: At the start of a crisis, some citizens leave for the happiest cities of other civs that welcome them.
+// Every city loses or gets one citizen at most. Nothing is random.
+void CvPlayer::doEmigration()
+{
+	if (isBarbarian() || isMinorCiv())
+	{
+		return;
+	}
+
+	int iLoop;
+	int iPercent = 0;
+	std::vector<std::pair<int, std::pair<int, int> > > destinations; // happiness, player, city
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (iI == getID() || !kPlayer.isAlive() || kPlayer.isMinorCiv() || kPlayer.isCrisis() || kPlayer.getImmigrationPercent() <= 0
+			|| !GET_TEAM(getTeam()).isHasMet(kPlayer.getTeam()) || atWar(getTeam(), kPlayer.getTeam()))
+		{
+			continue;
+		}
+
+		iPercent = std::max(iPercent, kPlayer.getImmigrationPercent());
+
+		for (const CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
+		{
+			const int iHappiness = pLoopCity->happyLevel() - pLoopCity->unhappyLevel();
+			if (iHappiness > 0 && !pLoopCity->isDisorder())
+			{
+				destinations.push_back(std::make_pair(-iHappiness, std::make_pair(iI, pLoopCity->getID())));
+			}
+		}
+	}
+
+	if (destinations.empty())
+	{
+		return;
+	}
+	std::sort(destinations.begin(), destinations.end());
+
+	// The unhappiest citizens leave first. Small cities keep their citizens.
+	std::vector<std::pair<int, int> > origins;
+	for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity->getPopulation() >= GC.getDefineINT("MIN_POPULATION_FOR_EMIGRATION"))
+		{
+			origins.push_back(std::make_pair(pLoopCity->happyLevel() - pLoopCity->unhappyLevel(), pLoopCity->getID()));
+		}
+	}
+	std::sort(origins.begin(), origins.end());
+
+	const int iEmigrants = std::min(std::max(1, getTotalPopulation() * iPercent / 100), (int)std::min(origins.size(), destinations.size()));
+	std::vector<int> aiImmigrants(MAX_CIV_PLAYERS, 0);
+
+	for (int iI = 0; iI < iEmigrants; iI++)
+	{
+		const PlayerTypes eDestination = (PlayerTypes)destinations[iI].second.first;
+		getCity(origins[iI].second)->changePopulation(-1);
+		GET_PLAYER(eDestination).getCity(destinations[iI].second.second)->changePopulation(1);
+		aiImmigrants[eDestination]++;
+	}
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		if (aiImmigrants[iI] > 0)
+		{
+			logBBAI("    %d citizens of player %d leave for player %d because of a crisis", aiImmigrants[iI], getID(), iI);
+			gDLL->getInterfaceIFace()->addHumanMessage((PlayerTypes)iI, false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_CRISIS_IMMIGRANTS", aiImmigrants[iI], getCivilizationShortDescriptionKey()), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_POSITIVE_TEXT"));
+			gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_CRISIS_EMIGRANTS", aiImmigrants[iI], GET_PLAYER((PlayerTypes)iI).getCivilizationShortDescriptionKey()), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_WARNING_TEXT"));
+		}
+	}
 }
 
 //Civ4 Reimagined
@@ -31512,6 +31950,7 @@ void CvPlayer::setIsInflationCrisis(bool bNewValue)
 	m_bInflationCrisis = bNewValue;
 
 	updateYield();
+	updateInflationRate(); // The costs change at once, not a turn later
 
 			if (bNewValue)
 		{
@@ -31771,11 +32210,7 @@ void CvPlayer::notifyNativeAmericanBonus(NativeBonusTypes eNativeBonus)
 
 void CvPlayer::processLegacyCivicBonus(int iChange)
 {
-	if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_AUTOCRACY"))
-	{
-		changeMilitaryProductionModifier(25 * iChange);
-	} 
-	else if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_CITY_STATES"))
+	if (getLegacyCivic() == (CivicTypes)GC.getInfoTypeForString("CIVIC_CITY_STATES"))
 	{
 		changeSpecialistCommerceChange((SpecialistTypes)GC.getInfoTypeForString("SPECIALIST_MERCHANT"), COMMERCE_GOLD, iChange);
 	} 

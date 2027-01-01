@@ -179,6 +179,8 @@ TEST(peace_with_the_worst_enemy)
 	team(0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	human.playTurns(12, 0);
 	team(0).AI_changeWarSuccess((TeamTypes)1, 200);
+	while (team(0).getPower(true) < 2 * team(1).getPower(true)) // A much stronger AI would want more than peace.
+		player(0).initUnit(type<UnitTypes>("UNIT_CUIRASSIER"), player(0).getCapitalCity()->getX(), player(0).getCapitalCity()->getY());
 	const TradeList peace = listOf(TRADE_PEACE_TREATY);
 	for (int other : {-100, 0})
 	{
@@ -308,4 +310,58 @@ TEST(every_item_has_a_text_on_the_diplomacy_screen)
 		CHECK_EQUAL(g.most, std::stoi(text));
 	}
 	CHECK(!player(0).getItemTradeString((PlayerTypes)1, true, false, listOf(TRADE_ITEM_NONE, 0).head()->m_data, text, icon));
+}
+
+// The culture of a city can get very high in a long game.
+TEST(famous_cities_belong_to_the_player_who_made_them_famous)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(4, 5);
+	player(1).found(15, 5);
+	player(0).found(10, 14);
+	player(0).found(10, 9);
+	CvCity* city = GC.getMap().plot(10, 9)->getPlotCity();
+	CHECK_EQUAL(0, (int)city->getLiberationPlayer(false) + 1);
+	for (int culture = 1000; culture <= 1000000; culture += culture / 5)
+	{
+		city->setCulture((PlayerTypes)1, culture, false, false);
+		if (city->getLiberationPlayer(false) != 1)
+			failTest(__FILE__, __LINE__, "a city with a culture of " + std::to_string(culture) + " belongs to player " + std::to_string(city->getLiberationPlayer(false)));
+	}
+}
+
+// Gold is worth more to players in financial trouble. An offer of gold has to count what it is worth to the one who gets it.
+TEST(gold_is_worth_more_to_players_in_trouble)
+{
+	for (const int poor : {0, 1, 2})
+	{
+		start(4);
+		connectEverybody();
+		HumanPlayer human(1);
+		if (poor < 2)
+		{
+			player(poor).setGold(0);
+			player(poor).changeGoldPerTurnByPlayer((PlayerTypes)3, -300);
+		}
+		for (int i = 0; i < 2; i++)
+			CHECK_EQUAL(i == poor, player(i).AI_isFinancialTrouble());
+		CHECK_EQUAL(poor == 0 ? 600 : 400, player(0).AI_goldTradeValuePercent());
+		setAttitude(1, 0, 50);
+		offerEverything(0, 1);
+	}
+}
+
+// How long a city resists after a conquest depends on how many of its citizens feel that they belong to the conqueror.
+TEST(famous_cities_remember_their_nationality)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(4, 5);
+	CvCity* city = GC.getMap().plot(4, 5)->getPlotCity();
+	for (int culture = 1000; culture <= 1000000; culture += culture / 5)
+	{
+		city->setCulture((PlayerTypes)0, 3 * culture, false, false);
+		city->setCulture((PlayerTypes)1, culture, false, false);
+		if (city->calculateCulturePercent((PlayerTypes)0) != 75 || city->calculateTeamCulturePercent((TeamTypes)1) != 25)
+			failTest(__FILE__, __LINE__, "with a culture of " + std::to_string(culture) + ", " + std::to_string(city->calculateCulturePercent((PlayerTypes)0)) + "% are English and " + std::to_string(city->calculateTeamCulturePercent((TeamTypes)1)) + "% French");
+	}
 }

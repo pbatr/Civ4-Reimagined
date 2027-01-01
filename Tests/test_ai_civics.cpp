@@ -32,7 +32,9 @@ static bool considerCivics(int i)
 	p.AI_setCivicTimer(0);
 	const int goldTarget = p.AI_getExtraGoldTarget();
 	SavedGame old, now;
+	GC.getGame().updateTradeRoutes(); // Trying out a civic updates them too.
 	calculateCityRanks(); // which are only calculated when somebody needs them
+	GC.getGame().updateIdeologyCount(); // like this number
 	saveGame(old);
 	Access::considerCivics(p);
 	if (before != civics(p) || p.getRevolutionTimer() > 0 || p.isAnarchy())
@@ -108,7 +110,7 @@ TEST(comparing_civics_neither_frees_slaves_nor_replaces_workers)
 	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
 	GET_TEAM(rome.getTeam()).setTechBoosted(liberalism, (PlayerTypes)1, false); // The AI usually starts with all of them.
 	const std::vector<int> before = units(rome);
-	for (const char* civic : {"CIVIC_TRIBALISM", "CIVIC_VASSALAGE", "CIVIC_DIRECT_RULE", "CIVIC_AGRARIANISM"})
+	for (const char* civic : {"CIVIC_CASTE_SYSTEM", "CIVIC_VASSALAGE", "CIVIC_DIRECT_RULE", "CIVIC_MANORIALISM"})
 		tryOut(rome, civic);
 	CHECK(before == units(rome));
 	CHECK_EQUAL(777, rome.getNewSlaveThreshold());
@@ -116,7 +118,7 @@ TEST(comparing_civics_neither_frees_slaves_nor_replaces_workers)
 	CHECK_EQUAL(2, rome.getFreeWorkers());
 
 	// If the AI really adopts the civics, the slaves are free and the workers leave.
-	adopt(rome, "CIVIC_TRIBALISM");
+	adopt(rome, "CIVIC_CASTE_SYSTEM");
 	adopt(rome, "CIVIC_DIRECT_RULE");
 	CHECK_EQUAL((int)before.size() - 3, rome.getNumUnits());
 	CHECK(GET_TEAM(rome.getTeam()).isTechBoosted(liberalism));
@@ -132,15 +134,15 @@ TEST(france_has_no_revolution_while_it_compares_civics)
 			for (int i = 0; i < 2; i++)
 				GET_TEAM((TeamTypes)i).setHasTech((TechTypes)tech, true, (PlayerTypes)i, false, false);
 	france.setIsFrenchRevolution(true);
-	for (const char* civic : {"CIVIC_DYNASTICISM", "CIVIC_REPRESENTATION", "CIVIC_TRIBALISM", "CIVIC_FREE_MARKET"})
+	for (const char* civic : {"CIVIC_DYNASTICISM", "CIVIC_REPRESENTATION", "CIVIC_CASTE_SYSTEM", "CIVIC_FREE_MARKET"})
 		adopt(france, civic);
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 	const std::vector<int> before = units(france);
 	tryOut(france, "CIVIC_REPUBLIC");
 	CHECK(before == units(france));
 	CHECK(!france.isGoldenAge());
 	CHECK(france.isFrenchRevolution());
-	CHECK_EQUAL(IDEOLOGY_CONSERVATISM, france.getIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, france.getIdeology());
 
 	adopt(france, "CIVIC_REPUBLIC");
 	france.checkFrenchRevolution(); // happens after the whole change of civics
@@ -192,13 +194,13 @@ TEST(the_ai_looks_at_the_best_cities_for_great_people)
 		cities.push_back(p.initCity(5 + 5 * i, 5, false, false));
 		cities.back()->setHasReligion(religion, true, false, false);
 	}
-	const CivicTypes scholasticism = type<CivicTypes>("CIVIC_SCHOLASTICISM"), autocracy = type<CivicTypes>("CIVIC_AUTOCRACY");
-	const int before = p.AI_civicValue(scholasticism), autocracyBefore = p.AI_civicValue(autocracy);
+	const CivicTypes scholasticism = type<CivicTypes>("CIVIC_SCHOLASTICISM"), oneParty = type<CivicTypes>("CIVIC_ONE_PARTY_STATE");
+	const int before = p.AI_civicValue(scholasticism), onePartyBefore = p.AI_civicValue(oneParty);
 	cities[4]->changeBaseGreatPeopleRate(40);
 	if (getenv("SHOW_TURNS"))
-		printf("scholasticism %d -> %d, autocracy %d -> %d\n", before, p.AI_civicValue(scholasticism), autocracyBefore, p.AI_civicValue(autocracy));
+		printf("scholasticism %d -> %d, one party %d -> %d\n", before, p.AI_civicValue(scholasticism), onePartyBefore, p.AI_civicValue(oneParty));
 	CHECK(p.AI_civicValue(scholasticism) > before + 20); // more great people
-	CHECK(p.AI_civicValue(autocracy) < autocracyBefore - 20); // no great people
+	CHECK(p.AI_civicValue(oneParty) < onePartyBefore - 5); // fewer great people
 }
 
 TEST(mercenaries_do_not_replace_resources_of_the_future)
@@ -220,6 +222,149 @@ TEST(mercenaries_do_not_replace_resources_of_the_future)
 		printf("mercenaries %d, horses %d\n", before, p.AI_baseBonusVal(type<BonusTypes>("BONUS_HORSE"), true));
 	city->changeNumBonuses(type<BonusTypes>("BONUS_HORSE"), 1);
 	CHECK(p.AI_civicValue(mercenaries) < before);
+}
+
+// Copper and iron are mostly for the same units. If both are missing, mercenaries don't help twice.
+TEST(mercenaries_replace_only_the_best_missing_resource)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_CLASSICAL");
+	CvPlayerAI& p = player(0);
+	CvCity* city = p.initCity(5, 5, false, false);
+	int values[2];
+	for (int i = 0; i < 2; i++)
+	{
+		const BonusTypes bonus = type<BonusTypes>(i == 0 ? "BONUS_COPPER" : "BONUS_IRON");
+		GET_TEAM((TeamTypes)0).setHasTech((TechTypes)GC.getBonusInfo(bonus).getTechReveal(), true, (PlayerTypes)0, false, false);
+	}
+	city->changeNumBonuses(type<BonusTypes>("BONUS_HORSE"), 1);
+	for (int i = 0; i < 2; i++)
+		values[i] = p.AI_baseBonusVal(type<BonusTypes>(i == 0 ? "BONUS_COPPER" : "BONUS_IRON"), true);
+	const BonusTypes best = type<BonusTypes>(values[0] > values[1] ? "BONUS_COPPER" : "BONUS_IRON");
+	const BonusTypes other = type<BonusTypes>(values[0] > values[1] ? "BONUS_IRON" : "BONUS_COPPER");
+	const CivicTypes mercenaries = type<CivicTypes>("CIVIC_MERCENARIES");
+	const int before = p.AI_civicValue(mercenaries);
+	if (getenv("SHOW_TURNS"))
+		printf("copper %d, iron %d, mercenaries %d\n", values[0], values[1], before);
+	CHECK(values[0] > 0 && values[1] > 0 && values[0] != values[1]);
+	city->changeNumBonuses(other, 1);
+	CHECK_EQUAL(p.AI_civicValue(mercenaries), before);
+	city->changeNumBonuses(best, 1);
+	CHECK(p.AI_civicValue(mercenaries) < before);
+}
+
+struct Victory : CvPlayerAI
+{
+	static void aim(CvPlayerAI& p, int strategy) { p.*&Victory::m_iVictoryStrategyHash = strategy; }
+};
+
+static CvCity* bigCity(int population)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"});
+	player(0).found(5, 5);
+	CvCity* city = GC.getMap().plot(5, 5)->getPlotCity();
+	city->setPopulation(population);
+	return city;
+}
+
+TEST(the_ai_values_slots_that_a_civic_would_double)
+{
+	CvCity* city = bigCity(10);
+	CvPlayerAI& p = player(0);
+	const CivicTypes caste = type<CivicTypes>("CIVIC_CASTE_SYSTEM"), slavery = type<CivicTypes>("CIVIC_SLAVERY");
+	const SpecialistTypes artist = type<SpecialistTypes>("SPECIALIST_ARTIST");
+	const int before = p.AI_civicValue(caste), other = p.AI_civicValue(slavery);
+	city->changeMaxSpecialistCount(artist, 1);
+	CHECK_EQUAL(0, city->getSpecialistCount(artist)); // Nobody works there yet.
+	const int one = p.AI_civicValue(caste);
+	CHECK(one > before);
+	city->changeMaxSpecialistCount(artist, 1);
+	const int two = p.AI_civicValue(caste);
+	CHECK(two > one);
+	city->changeMaxSpecialistCount(artist, 5);
+	CHECK_EQUAL(two, p.AI_civicValue(caste)); // not enough citizens for more
+	CHECK_EQUAL(other, p.AI_civicValue(slavery));
+}
+
+TEST(great_people_count_more_for_some_victories_whether_a_civic_helps_or_hurts)
+{
+	bigCity(10);
+	CvPlayerAI& p = player(0);
+	const CivicTypes individualism = type<CivicTypes>("CIVIC_INDIVIDUALISM"), oneParty = type<CivicTypes>("CIVIC_ONE_PARTY_STATE");
+	Victory::aim(p, 0);
+	const int helps = p.AI_civicValue(individualism), hurts = p.AI_civicValue(oneParty);
+	Victory::aim(p, AI_VICTORY_CULTURE2);
+	CHECK(p.AI_civicValue(individualism) > helps);
+	CHECK(p.AI_civicValue(oneParty) < hurts);
+}
+
+// A civ whose ideology the AI can choose, in the middle of a modern game
+static CvPlayerAI& reformer(const std::vector<const char*>& names)
+{
+	startGame("ERA_MODERN", 5);
+	playTurns(1);
+	CvPlayerAI& p = player(0);
+	for (const char* tech : {"TECH_UTOPIA", "TECH_LIBERALISM", "TECH_ASSEMBLY_LINE", "TECH_FASCISM", "TECH_MEDICINE"})
+		GET_TEAM(p.getTeam()).setHasTech(type<TechTypes>(tech), true, p.getID(), false, false);
+	for (const char* name : names)
+		adopt(p, name);
+	p.updateIdeology();
+	p.setHasFreeCivicChange(true);
+	return p;
+}
+
+static IdeologyTypes reform(CvPlayerAI& p)
+{
+	p.changeRevolutionTimer(-p.getRevolutionTimer());
+	p.AI_setCivicTimer(0);
+	Access::considerCivics(p);
+	return p.getIdeology();
+}
+
+TEST(the_ai_gets_the_ideology_that_it_wants_after_a_crisis)
+{
+	const std::vector<const char*> monarchy = {"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_MANORIALISM", "CIVIC_FREE_MARKET"};
+	int changed = 0;
+	for (int i = 0; i < 3; i++)
+	{
+		CvPlayerAI& p = reformer(monarchy);
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, p.getIdeology());
+		p.changeYieldRateModifier(YIELD_COMMERCE, i * 50); // so that the ratings differ
+		std::vector<int> values;
+		std::vector<std::vector<CivicTypes> > sets;
+		p.AI_bestCivicSets(values, NO_TECH, &sets);
+		for (int k = 0; k < NUM_IDEOLOGY_TYPES; k++)
+		{
+			CHECK(values[k] != MIN_INT); // All of them are possible.
+			CHECK_EQUAL(k, (int)p.computeIdeologyFromCivics(&sets[k][0]));
+		}
+		const IdeologyTypes wanted = p.AI_bestAdoptableIdeology();
+		CHECK_EQUAL(*std::max_element(values.begin(), values.end()), values[wanted]);
+		CHECK_EQUAL(wanted, reform(p));
+		changed += wanted != IDEOLOGY_AUTHORITARIANISM;
+	}
+	CHECK(changed > 0);
+}
+
+TEST(without_a_reform_the_ai_keeps_its_ideology)
+{
+	CvPlayerAI& p = reformer({"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_MANORIALISM", "CIVIC_FREE_MARKET"});
+	p.setHasFreeCivicChange(false);
+	p.setGold(100000);
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, p.AI_bestAdoptableIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, reform(p));
+}
+
+TEST(a_new_ideology_counts_before_its_technology_is_known)
+{
+	CvPlayerAI& p = reformer({"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_MANORIALISM", "CIVIC_FREE_MARKET"});
+	const TechTypes utopia = type<TechTypes>("TECH_UTOPIA");
+	GET_TEAM(p.getTeam()).setHasTech(utopia, false, p.getID(), false, false);
+	std::vector<int> without, with;
+	p.AI_bestCivicSets(without);
+	p.AI_bestCivicSets(with, utopia);
+	CHECK_EQUAL(MIN_INT, without[IDEOLOGY_COMMUNISM]);
+	CHECK(with[IDEOLOGY_COMMUNISM] != MIN_INT);
+	CHECK(with[IDEOLOGY_LIBERALISM] >= without[IDEOLOGY_LIBERALISM]);
 }
 
 // When the AI compares civics, it takes out the current one first. What it was must not matter for the value of the others.

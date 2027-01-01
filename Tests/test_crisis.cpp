@@ -5,7 +5,20 @@
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 static const PlayerTypes BARBARIANS = (PlayerTypes)BARBARIAN_PLAYER;
 
-static void newGame() { TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}); }
+// The civics of both players don't change how fast instability grows.
+static void newGame()
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"});
+	for (int i = 0; i < 2; i++)
+	{
+		for (const char* civic : {"CIVIC_AUTOCRACY", "CIVIC_DIRECT_RULE", "CIVIC_INDIVIDUALISM", "CIVIC_GUILDS", "CIVIC_PANTHEON", "CIVIC_CONSCRIPTION"})
+			player(i).setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>(civic)).getCivicOptionType(), type<CivicTypes>(civic));
+		for (int j = 0; j < NUM_CRISIS_TYPES; j++)
+			CHECK_EQUAL(0, player(i).getCivicInstabilitySum((CrisisTypes)j));
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(i).getIdeology());
+		player(i).resetInstabilityProgress();
+	}
+}
 
 static CvCity* foundCity(int owner, int x, int y, int population = 1)
 {
@@ -79,7 +92,7 @@ TEST(instability_does_not_grow_during_a_crisis)
 	CHECK_EQUAL(0, player(0).getInstabilityProgress());
 }
 
-TEST(new_techs_unsettle_conservative_civs)
+TEST(new_techs_unsettle_authoritarian_civs)
 {
 	newGame();
 	giveTech(0, "TECH_CIVIL_SERVICE");
@@ -312,7 +325,7 @@ TEST(only_liberal_civs_suffer_from_economic_stagnation)
 	makeIdeology(0, IDEOLOGY_LIBERALISM, "TECH_LIBERALISM");
 	player(0).updateEconomyHistory(49, player(0).calculateTotalCommerce());
 	player(0).updateEconomicInstabilityFromLiberalEconomicStagnation();
-	CHECK_EQUAL(12, player(0).getEconomicInstabilityProgress());
+	CHECK_EQUAL(5, player(0).getEconomicInstabilityProgress());
 }
 
 TEST(negative_income_causes_economic_instability)
@@ -545,7 +558,6 @@ TEST(part_of_the_army_joins_the_rebels)
 	foundCity(1, 10, 10);
 	foundCity(1, 16, 16);
 	giveUnits(1, "UNIT_AXEMAN", 30, 4, 4);
-	const int before = player(1).getNumUnits();
 	const int barbarians = GET_PLAYER(BARBARIANS).getNumUnits();
 	player(1).setGold(10000);
 	player(1).changePoliticalInstabilityProgress(1000, "test");
@@ -563,7 +575,10 @@ TEST(part_of_the_army_joins_the_rebels)
 	}
 	CHECK_EQUAL(34 * 30 / 100, rebels);
 	CHECK_EQUAL(barbarians + rebels, GET_PLAYER(BARBARIANS).getNumUnits());
-	CHECK_EQUAL(before - rebels, player(1).getNumUnits());
+	int loyal = 0;
+	for (CvUnit* unit = player(1).firstUnit(&loop); unit != NULL; unit = player(1).nextUnit(&loop))
+		loyal += unit->getUnitType() == type<UnitTypes>("UNIT_AXEMAN");
+	CHECK_EQUAL(30 - rebels, loyal);
 }
 
 TEST(rebels_keep_their_experience_and_promotions)
@@ -667,9 +682,10 @@ TEST(inflation_crisis_raises_the_inflation_rate)
 	player(0).updateInflationRate();
 	const int before = player(0).getInflationRate();
 	CHECK(before > 0);
-	player(0).setIsInflationCrisis(true);
-	player(0).updateInflationRate();
+	player(0).setIsInflationCrisis(true); // changes the costs at once
 	CHECK_EQUAL(8 * before, player(0).getInflationRate());
+	player(0).setIsInflationCrisis(false); // Afterwards nobody pays for the crisis anymore.
+	CHECK_EQUAL(before, player(0).getInflationRate());
 }
 
 TEST(inflation_and_famine_make_resources_less_useful)
@@ -761,7 +777,9 @@ static int unitsLost(CvPlayer& p, bool strike)
 	p.setGold(0);
 	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? -1000 : 1000);
 	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 1);
+	p.setIsInflationCrisis(true); // Otherwise the AI should never run out of gold.
 	(p.*&PlayerAccess::doGold)();
+	p.setIsInflationCrisis(false);
 	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? 1000 : -1000);
 	CHECK(p.isStrike() == strike);
 	return units - p.getNumUnits();

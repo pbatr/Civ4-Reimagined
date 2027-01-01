@@ -269,12 +269,12 @@ TEST(tech_boosts_from_politics)
 {
 	start("ERA_INDUSTRIAL", 7);
 	const CivicOptionTypes religion = (CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_SECULARISM")).getCivicOptionType();
-	const CivicOptionTypes economy = (CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_INDUSTRIALISM")).getCivicOptionType();
+	const CivicOptionTypes economy = (CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_COLLECTIVISM")).getCivicOptionType();
 	const CivicTypes initial = (CivicTypes)GC.getCivilizationInfo(us().getCivilizationType()).getCivilizationInitialCivics(religion);
 	us().setCivics(religion, initial);
 	check("TECH_CONSTITUTION", 1, [&]() { us().setCivics(religion, type<CivicTypes>("CIVIC_SECULARISM")); });
 	us().setCivics(economy, (CivicTypes)GC.getCivilizationInfo(us().getCivilizationType()).getCivilizationInitialCivics(economy));
-	check("TECH_INDUSTRIALISM", 1, [&]() { us().setCivics(economy, type<CivicTypes>("CIVIC_INDUSTRIALISM")); });
+	check("TECH_INDUSTRIALISM", 1, [&]() { us().setCivics(economy, type<CivicTypes>("CIVIC_COLLECTIVISM")); });
 	us().setCivics(religion, initial);
 	us().setLastStateReligion(NO_RELIGION);
 	check("TECH_MUSIC", 1, [&]() { us().setLastStateReligion((ReligionTypes)0); });
@@ -305,7 +305,7 @@ static CvPlot* emptyPlot()
 	{
 		CvPlot* plot = GC.getMap().plotByIndex(i);
 		CvPlot* next = plotDirection(plot->getX(), plot->getY(), DIRECTION_EAST);
-		if (next && !plot->isWater() && !plot->isPeak() && plot->getNumUnits() == 0 && !plot->isCity() && !next->isWater() && !next->isPeak() && next->getNumUnits() == 0 && !next->isCity() && plot->area() == next->area())
+		if (next && !plot->isWater() && !plot->isPeak() && plot->getNumUnits() == 0 && !plot->isCity() && !next->isWater() && !next->isPeak() && next->getNumUnits() == 0 && !next->isCity() && plot->area() == next->area() && !plot->isGoody() && !next->isGoody())
 			return plot;
 	}
 	return NULL;

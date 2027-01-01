@@ -4,6 +4,7 @@
 static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const CvPlot* plot, int data, const std::string& what)
 {
 	const int before = player.getAdvancedStartPoints();
+	const FeatureTypes feature = plot->getFeatureType();
 	player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, true);
 	const int price = before - player.getAdvancedStartPoints();
 	if (price == 0)
@@ -11,7 +12,8 @@ static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const
 	CHECK(price > 0);
 	checkTotals(what);
 	player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, false);
-	if (player.getAdvancedStartPoints() != before)
+	const int cut = action == ADVANCEDSTARTACTION_IMPROVEMENT && feature != NO_FEATURE && plot->getFeatureType() == NO_FEATURE ? GC.getFeatureInfo(feature).getAdvancedStartRemoveCost() : 0; // The forest doesn't come back.
+	if (player.getAdvancedStartPoints() != before - cut)
 		failTest(__FILE__, __LINE__, what + " costs " + std::to_string(price) + ", but returns " + std::to_string(price - before + player.getAdvancedStartPoints()));
 	checkTotals(what + ", returned");
 	return 1;
@@ -55,6 +57,7 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 	player.getCapitalCity()->setPopulation(std::max(8, home->getPlotCity()->getPopulation())); // Cities can't be made smaller than at the start.
 	bought[ADVANCEDSTARTACTION_POP] += buyAndReturn(player, ADVANCEDSTARTACTION_POP, home, -1, "population");
 	bought[ADVANCEDSTARTACTION_CULTURE] += buyAndReturn(player, ADVANCEDSTARTACTION_CULTURE, home, -1, "culture");
+	player.killUnits(); // Technologies that a unit needs can't be returned.
 	for (int j = 0; j < GC.getNumTechInfos(); j++)
 		bought[ADVANCEDSTARTACTION_TECH] += buyAndReturn(player, ADVANCEDSTARTACTION_TECH, home, j, GC.getTechInfo((TechTypes)j).getType());
 	for (int j = 0; j < GC.getMap().numPlots(); j++)
@@ -180,4 +183,152 @@ TEST(advanced_start_returns_only_what_belongs_to_the_player)
 	take(ADVANCEDSTARTACTION_IMPROVEMENT, ours, mine);
 	CHECK_EQUAL(NO_IMPROVEMENT, ours->getImprovementType());
 	checkTotals("after the returns");
+}
+
+// A whole game that begins with it: nobody has units at first, but everybody gets points, sees the land and builds something.
+TEST(games_with_an_advanced_start)
+{
+	int defenders = 0;
+	for (const char* era : {"ERA_ANCIENT", "ERA_MEDIEVAL"})
+	{
+		TestEngine::GameRules rules;
+		rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		startCrowdedGame(era, 2, 6, ONE_CONTINENT, rules);
+		const int range = GC.getDefineINT("ADVANCED_START_SIGHT_RANGE");
+		int points = 0;
+		for (int i = 0; i < 6; i++)
+		{
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			CHECK_EQUAL(0, player.getNumUnits());
+			CHECK(player.getAdvancedStartPoints() > 0);
+			points += player.getAdvancedStartPoints();
+			const CvPlot* start = player.getStartingPlot();
+			for (int j = 0; j < GC.getMap().numPlots(); j++)
+			{
+				const CvPlot* plot = GC.getMap().plotByIndex(j);
+				if (plotDistance(plot->getX(), plot->getY(), start->getX(), start->getY()) <= range)
+					CHECK(plot->isRevealed(player.getTeam(), false));
+			}
+		}
+		playTurns(1);
+		checkTotals("after an advanced start");
+		int left = 0;
+		for (int i = 0; i < 6; i++)
+		{
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			CHECK(player.getNumCities() > 0);
+			int loop;
+			for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+				defenders += unit->canFight() && unit->getUnitInfo().getUnitAIType(UNITAI_CITY_DEFENSE);
+			left += std::max(0, player.getAdvancedStartPoints());
+		}
+		if (getenv("SHOW_TURNS"))
+			printf("%s: %d points, %d left, %d defenders\n", era, points, left, defenders);
+		CHECK_EQUAL(0, left);
+		playTurns(10);
+		checkTotals("ten turns later");
+	}
+	CHECK(defenders > 4); // In the ancient era, the AI often spends everything on cities and gets its first unit later.
+	CHECK_USUAL(defenders > 8);
+}
+
+// The higher the difficulty, the more points the AI gets. Its own handicap is always that of a Noble player.
+TEST(the_ai_starts_with_more_points_on_higher_difficulties)
+{
+	const HandicapTypes noble = type<HandicapTypes>("HANDICAP_NOBLE");
+	int before = 0;
+	for (int i = 0; i < GC.getNumHandicapInfos(); i++)
+	{
+		const CvHandicapInfo& difficulty = GC.getHandicapInfo((HandicapTypes)i);
+		TestEngine::GameRules rules;
+		rules.handicap = difficulty.getType();
+		rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		startGame("ERA_ANCIENT", 4, ONE_CONTINENT, rules);
+		CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
+		CvPlayer& human = GET_PLAYER((PlayerTypes)2);
+		GC.getInitCore().setHandicap((PlayerTypes)1, noble);
+		GC.getInitCore().setHandicap((PlayerTypes)2, (HandicapTypes)i);
+		GC.getInitCore().setSlotStatus((PlayerTypes)2, SS_TAKEN);
+		CHECK(!ai.isHuman() && human.isHuman());
+		ai.initFreeUnits();
+		human.initFreeUnits();
+		const int points = GC.getGame().getNumAdvancedStartPoints();
+		CHECK(points > 0);
+		CHECK_EQUAL(points * GC.getHandicapInfo(noble).getAdvancedStartPointsMod() / 100 * difficulty.getAIAdvancedStartPercent() / 100, ai.getAdvancedStartPoints());
+		CHECK_EQUAL(points * difficulty.getAdvancedStartPointsMod() / 100, human.getAdvancedStartPoints());
+		CHECK(ai.getAdvancedStartPoints() >= before);
+		before = ai.getAdvancedStartPoints();
+	}
+	CHECK(before > GC.getGame().getNumAdvancedStartPoints());
+}
+
+// Nobody discovers a technology that was bought before the game begins. Its ideology still has to appear.
+TEST(liberalism_from_an_advanced_start_allows_its_ideology)
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_ADVANCED_START);
+	startGame("ERA_RENAISSANCE", 5, ONE_CONTINENT, rules);
+	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	const CvPlot* start = player.getStartingPlot();
+	const auto trade = [&](TechTypes tech, bool buy) { player.doAdvancedStartAction(ADVANCEDSTARTACTION_TECH, start->getX(), start->getY(), tech, buy); };
+	player.doAdvancedStartAction(ADVANCEDSTARTACTION_CITY, start->getX(), start->getY(), -1, true);
+	CHECK_EQUAL(1, player.getNumCities());
+	player.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, 1000);
+
+	player.setAdvancedStartPoints(20000); // The normal points aren't enough, but everybody can choose more in a custom game.
+	player.pushResearch(liberalism, true);
+	while (player.getCurrentResearch() != NO_TECH)
+	{
+		const TechTypes next = player.getCurrentResearch();
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player.getIdeology());
+		trade(next, true);
+		if (!GET_TEAM(player.getTeam()).isHasTech(next))
+			break;
+	}
+	CHECK(GET_TEAM(player.getTeam()).isHasTech(liberalism));
+	CHECK_EQUAL(IDEOLOGY_LIBERALISM, player.getIdeology());
+}
+
+// Scenarios and maps from the World Builder give technologies to the teams in the same way, in any era.
+TEST(liberalism_from_a_scenario_allows_its_ideology)
+{
+	startGame("ERA_ANCIENT", 5);
+	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
+	for (int i = 2; i >= 1; i--)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		player.changeIdeologyInfluence(IDEOLOGY_LIBERALISM, 1000);
+		player.updateIdeology();
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player.getIdeology());
+		GET_TEAM(player.getTeam()).setHasTech(liberalism, true, NO_PLAYER, false, false);
+		CHECK_EQUAL(IDEOLOGY_LIBERALISM, player.getIdeology());
+		checkTotals("with Liberalism");
+	}
+}
+
+// The civics that a player already has count as soon as Liberalism is known.
+TEST(liberalism_changes_the_ideology_immediately)
+{
+	for (const bool discovered : {true, false})
+	{
+		startGame("ERA_RENAISSANCE", 5);
+		playTurns(2);
+		CvPlayer& player = GET_PLAYER((PlayerTypes)1);
+		for (const char* civic : {"CIVIC_REPUBLIC", "CIVIC_REPRESENTATION", "CIVIC_INDIVIDUALISM", "CIVIC_FREE_MARKET"})
+			player.setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>(civic)).getCivicOptionType(), type<CivicTypes>(civic));
+		CHECK(player.getIdeologyInfluence(IDEOLOGY_LIBERALISM) > player.getIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM));
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player.getIdeology());
+		GET_TEAM(player.getTeam()).setHasTech(type<TechTypes>("TECH_LIBERALISM"), true, player.getID(), discovered, discovered);
+		CHECK_EQUAL(IDEOLOGY_LIBERALISM, player.getIdeology());
+		checkTotals("with Liberalism"); // also how many players have which ideology
+	}
+}
+
+// Everybody counts from the first turn on, also before somebody changes their ideology.
+TEST(ideologies_are_counted_from_the_start_of_an_industrial_game)
+{
+	startGame("ERA_INDUSTRIAL", 1);
+	checkTotals("at the start");
+	CHECK(GC.getGame().getIdeologyCount(IDEOLOGY_AUTHORITARIANISM) > 1);
 }

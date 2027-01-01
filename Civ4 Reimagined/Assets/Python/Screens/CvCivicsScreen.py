@@ -69,10 +69,9 @@ class CvCivicsScreen:
 		self.m_paeDisplayCivics = []
 		self.m_paeOriginalCivics = []
 
-		self.m_iConservative = 0
+		self.m_iAuthoritarian = 0
 		self.m_iLiberal = 0
 		self.m_iCommunist = 0
-		self.m_iFascist = 0
 
 	def getScreen(self):
 		return CyGInterfaceScreen(self.SCREEN_NAME, CvScreenEnums.CIVICS_SCREEN)
@@ -325,10 +324,9 @@ class CvCivicsScreen:
 
 		# Ideologies (Civ4 Reimagined)
 		szText += ", Ideology Influence: "
-		szText += u"%c" %(gc.getIdeologyInfo(0).getChar()) + str(self.m_iConservative) + ", ";
+		szText += u"%c" %(gc.getIdeologyInfo(0).getChar()) + str(self.m_iAuthoritarian) + ", ";
 		szText += u"%c" %(gc.getIdeologyInfo(1).getChar()) + str(self.m_iLiberal) + ", ";
-		szText += u"%c" %(gc.getIdeologyInfo(2).getChar()) + str(self.m_iCommunist) + ", ";
-		szText += u"%c" %(gc.getIdeologyInfo(3).getChar()) + str(self.m_iFascist);
+		szText += u"%c" %(gc.getIdeologyInfo(2).getChar()) + str(self.m_iCommunist);
 		
 		screen.setLabel("CivicsRevText", "Background", u"<font=3>" + szText + u"</font>", CvUtil.FONT_CENTER_JUSTIFY, self.X_SCREEN, self.BOTTOM_LINE_TOP + self.BOTTOM_LINE_HEIGHT/4 + 0 * self.TEXT_MARGIN//2, 0, FontTypes.GAME_FONT, WidgetTypes.WIDGET_GENERAL, -1, -1)
 
@@ -368,17 +366,15 @@ class CvCivicsScreen:
 
 	# Civ4 Reimagined
 	def calculateIdeologyInfluence(self):
-		self.m_iConservative = 0
+		self.m_iAuthoritarian = 0
 		self.m_iLiberal = 0
 		self.m_iCommunist = 0
-		self.m_iFascist = 0
 
 		for i in range (gc.getNumCivicOptionInfos()):
 			iCivic = self.m_paeDisplayCivics[i]
-			self.m_iConservative += gc.getCivicInfo(iCivic).getConservative()
+			self.m_iAuthoritarian += gc.getCivicInfo(iCivic).getAuthoritarian()
 			self.m_iLiberal += gc.getCivicInfo(iCivic).getLiberal()
 			self.m_iCommunist += gc.getCivicInfo(iCivic).getCommunist()
-			self.m_iFascist += gc.getCivicInfo(iCivic).getFascist()
 
 	# Will handle the input for this screen...
 	def handleInput(self, inputClass):

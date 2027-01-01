@@ -42,6 +42,7 @@ static void adoptReligion(int owner, const char* religion)
 TEST(america_builds_world_wonders_and_sends_executives_faster)
 {
 	CvCity* city = start("CIVILIZATION_AMERICA", false, "ERA_RENAISSANCE");
+	adopt(0, "CIVICOPTION_GOVERNMENT", "CIVIC_DYNASTICISM"); // Autocracy also gets stronger in a new era.
 	player(0).setCurrentEra(ERA_RENAISSANCE);
 	std::vector<int> buildings, units;
 	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
@@ -140,7 +141,7 @@ TEST(greek_governments_bring_four_great_people)
 {
 	start("CIVILIZATION_GREECE");
 	const struct { const char *civic, *unit; } governments[] = {
-		{"CIVIC_TYRANNY", "UNIT_ENGINEER"}, {"CIVIC_AUTOCRACY", "UNIT_GREAT_GENERAL"}, {"CIVIC_CITY_STATES", "UNIT_MERCHANT"},
+		{"CIVIC_AUTOCRACY", "UNIT_GREAT_GENERAL"}, {"CIVIC_ONE_PARTY_STATE", "UNIT_ENGINEER"}, {"CIVIC_CITY_STATES", "UNIT_MERCHANT"},
 		{"CIVIC_DYNASTICISM", "UNIT_ARTIST"}, {"CIVIC_THEOCRACY", "UNIT_PROPHET"}, {"CIVIC_REPUBLIC", "UNIT_SCIENTIST"}};
 	const int turns = 40 * GC.getGameSpeedInfo(GC.getGame().getGameSpeedType()).getResearchPercent() / 100;
 	int born = 0;
@@ -228,6 +229,7 @@ TEST(holy_romans_and_the_pope)
 	for (int early = 0; early < 2; early++)
 	{
 		CvCity* city = start("CIVILIZATION_HOLY_ROMAN");
+		adopt(0, "CIVICOPTION_GOVERNMENT", "CIVIC_DYNASTICISM"); // Autocracy also gets stronger in a new era.
 		CvCity* heretics = found(0, 5, 8);
 		for (int i = 0; i < 2; i++)
 			adoptReligion(i, "RELIGION_CHRISTIANITY");

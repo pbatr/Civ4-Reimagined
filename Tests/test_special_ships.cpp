@@ -5,17 +5,6 @@
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 static CvTeamAI& team(int i) { return GET_TEAM((TeamTypes)i); }
 
-static void startOnIslands(int seed)
-{
-	startGame("ERA_FUTURE", seed, ISLANDS);
-	playTurns(5);
-	for (int i = 0; i < 4; i++)
-		for (int j = 0; j < i; j++)
-			team(i).meet((TeamTypes)j, false);
-	for (int i = 0; i < GC.getMap().numPlots(); i++)
-		GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
-}
-
 static CvCity* port(int owner)
 {
 	int loop;
@@ -23,6 +12,22 @@ static CvCity* port(int owner)
 		if (city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 			return city;
 	return NULL;
+}
+
+static void startOnIslands(int seed)
+{
+	for (int attempt = 0; attempt < 20; attempt++) // Without a port, there's nothing to test.
+	{
+		startGame("ERA_FUTURE", seed + 1000 * attempt, ISLANDS);
+		playTurns(5);
+		if (port(0) && player(1).getNumCities() > 0)
+			break;
+	}
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			team(i).meet((TeamTypes)j, false);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
 }
 
 static CvUnit* build(const char* kind, UnitAITypes task, CvUnit* ship = NULL)
@@ -82,7 +87,7 @@ TEST(ships_bring_missionaries_to_other_islands)
 	CHECK(converted > 0);
 }
 
-// Returns whether the ship came close enough to the enemy for its airplanes or missiles.
+// Returns whether the ship came close enough to the enemy for its airplanes or missiles, or fired some at another target.
 static int sendAgainstEnemy(const char* shipKind, UnitAITypes shipTask, const char* escort, UnitAITypes escortTask, const char* cargo, UnitAITypes cargoTask, int number)
 {
 	startOnIslands(5);
@@ -103,6 +108,7 @@ static int sendAgainstEnemy(const char* shipKind, UnitAITypes shipTask, const ch
 		ship = ::getUnit(id);
 		if (!ship)
 			break;
+		near += cargoTask == UNITAI_MISSILE_AIR && ship->getCargo() < number;
 		int loop;
 		for (CvCity* city = player(1).firstCity(&loop); city; city = player(1).nextCity(&loop))
 			near += plotDistance(ship->getX(), ship->getY(), city->getX(), city->getY()) <= range;

@@ -227,9 +227,39 @@ void CvCityAI::AI_doTurn()
 
 	AI_doDraft();
 
+	// Civ4 Reimagined
+	if (canSecularize() && AI_isWorthSecularizing())
+	{
+		secularize();
+	}
+
 	AI_doHurry();
 
 	AI_doEmphasize();
+}
+
+
+// Civ4 Reimagined: The production is worth it, unless the city needs the happiness or we want to win with culture.
+bool CvCityAI::AI_isWorthSecularizing() const
+{
+	if (isSecularized() || GET_PLAYER(getOwnerINLINE()).AI_isDoVictoryStrategy(AI_VICTORY_CULTURE3))
+	{
+		return false;
+	}
+
+	int iLostHappiness = 0;
+	bool bAny = false;
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (isDissolvable((BuildingTypes)iI))
+		{
+			bAny = true;
+			iLostHappiness += std::max(0, getBuildingHappiness((BuildingTypes)iI));
+		}
+	}
+
+	return bAny && happyLevel() - iLostHappiness >= unhappyLevel();
 }
 
 
@@ -735,7 +765,8 @@ void CvCityAI::AI_chooseProduction()
 	{
 		pWaterSettlerArea = GC.getMap().findBiggestArea(true);
 
-		if( GET_PLAYER(getOwnerINLINE()).AI_totalWaterAreaUnitAIs(pWaterSettlerArea, UNITAI_SETTLER_SEA) == 0 )
+		// Civ4 Reimagined: There can be maps without any water.
+		if( pWaterSettlerArea != NULL && GET_PLAYER(getOwnerINLINE()).AI_totalWaterAreaUnitAIs(pWaterSettlerArea, UNITAI_SETTLER_SEA) == 0 )
 		{
 			pWaterSettlerArea = NULL;
 		}
@@ -1180,7 +1211,8 @@ void CvCityAI::AI_chooseProduction()
 		if( !(bLandWar && iWarSuccessRating < -30) && !bDanger )
 		{
 			// Civ4 Reimagined
-			const int iNumSeaUnits = kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA);
+			// Also counts ships in ports and ships that a city is still building
+			const int iNumSeaUnits = kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_RESERVE_SEA);
 			const bool bShipsNeeded = iNumSeaUnits < kPlayer.countNumCoastalCitiesByArea(pWaterArea);
 
 			if (bShipsNeeded && (bWaterDanger || (bPrimaryArea && kPlayer.AI_countNumAreaHostileUnits(pWaterArea, true, false, false, false) > 0)))
@@ -3078,7 +3110,7 @@ UnitTypes CvCityAI::AI_bestUnit(bool bAsync, AdvisorTypes eIgnoreAdvisor, UnitAI
 								if (kHurryInfo.getGoldPerProduction() > 0 && kHurryInfo.isUnits())
 								{
 									int iHurryGold = getHurryGold(i, getHurryCost(false, eUnit, false));
-									if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).getGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
+									if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).AI_getSpendableGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
 									{
 										//iProductionMultiplier = 25;
 										iProductionMultiplier = 100;
@@ -3195,7 +3227,7 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 						if (kHurryInfo.getGoldPerProduction() > 0 && kHurryInfo.isUnits())
 						{
 							int iHurryGold = getHurryGold(eHurry, getHurryCost(false, eLoopUnit, false));
-							if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).getGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
+							if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).AI_getSpendableGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
 							{
 								iProductionMultiplier = 100;
 								break;
@@ -4421,7 +4453,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 			{
 				iValue += (kOwner.AI_bonusVal((BonusTypes)(kBuilding.getFreeBonus()), 1) *
 					((kOwner.getNumTradeableBonuses((BonusTypes)(kBuilding.getFreeBonus())) == 0) ? 2 : 1) *
-					(iNumCities + kBuilding.getNumFreeBonuses()));
+					(iNumCities + GC.getGameINLINE().getNumFreeBonuses(eBuilding))); // Civ4 Reimagined: The building's own number is -1 if it depends on the size of the map.
 			}
 
 			if (kBuilding.getNoBonus() != NO_BONUS)
@@ -6047,6 +6079,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 			//iPriorityFactor += 20; // this could be adjusted based on iWonderConstructRand, or on rival's tech, or whatever...
 			// Civ4 Reimagined
 			iPriorityFactor += 20 + GC.getLeaderHeadInfo(getPersonalityType()).getWonderConstructRand();
+			iPriorityFactor += kOwner.getRivalryProductionModifier() * (kOwner.getNumCities() - 1) / std::max(1, kOwner.getNumCities()); // Civ4 Reimagined: the other cities will work harder
 			// Civ4 Reimagined
 			if (kOwner.AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY))
 			{
@@ -6945,6 +6978,12 @@ bool CvCityAI::AI_isAssignWorkDirty() const
 void CvCityAI::AI_setAssignWorkDirty(bool bNewValue)
 {
 	m_bAssignWorkDirty = bNewValue;
+
+	// Civ4 Reimagined: Everything that changes food or health comes here
+	if (bNewValue && getOwnerINLINE() != NO_PLAYER)
+	{
+		updateProductionFromFood();
+	}
 }
 
 
@@ -8672,7 +8711,7 @@ void CvCityAI::AI_doHurry(bool bForce)
 		int iGoldCost = 0;
 		if (iHurryGold > 0)
 		{
-			if (iHurryGold > kOwner.getGold() - kOwner.AI_goldTarget(true))
+			if (iHurryGold > kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 				continue; // we don't have enough gold for this hurry type.
 			iGoldTarget = kOwner.AI_goldTarget();
 			iGoldCost = iHurryGold;
@@ -9037,7 +9076,7 @@ bool CvCityAI::AI_chooseUnit(UnitAITypes eUnitAI, int iOdds)
 					if (!GET_PLAYER(getOwnerINLINE()).canHurry((HurryTypes)iI))
 						continue;
 					int iHurryGold = getHurryGold((HurryTypes)iI, getHurryCost(false, eBestUnit, false));
-					if (iHurryGold > 0 && iHurryGold <= kOwner.getGold() - kOwner.AI_goldTarget(true))
+					if (iHurryGold > 0 && iHurryGold <= kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 					{
 						pushOrder(ORDER_TRAIN, eBestUnit, eUnitAI);
 						if (gCityLogLevel >= 2)
@@ -9071,7 +9110,7 @@ bool CvCityAI::AI_chooseUnit(UnitTypes eUnit, UnitAITypes eUnitAI)
 				if (!GET_PLAYER(getOwnerINLINE()).canHurry((HurryTypes)iI))
 						continue;
 				int iHurryGold = getHurryGold((HurryTypes)iI, getHurryCost(false, eUnit, false));
-				if (iHurryGold > 0 && iHurryGold <= kOwner.getGold() - kOwner.AI_goldTarget(true))
+				if (iHurryGold > 0 && iHurryGold <= kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 				{
 					pushOrder(ORDER_TRAIN, eUnit, eUnitAI);
 					if (gCityLogLevel >= 2)
@@ -10508,7 +10547,7 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 						if (!bEmphasizeFood)
 						{
 							if (bFillingBar)
-								iDevalueRate = 25 + 15 * (iFoodLevel + iAdjustedFoodPerTurn) / iFoodToGrow;
+								iDevalueRate = std::max(0, 25 + 15 * (iFoodLevel + iAdjustedFoodPerTurn) / iFoodToGrow); // Civ4 Reimagined: food isn't bad for a starving city
 							else
 								iDevalueRate = 20 - std::min(5, iPopToGrow)*3;
 
@@ -10559,6 +10598,13 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 
 	if (iSlaveryValue > iFoodGrowthValue)
 		iFoodValue = (iSlaveryValue + iFoodGrowthValue)/2; // Use the average - to account for the fact that we won't always be making use of slavery.
+
+	// Civ4 Reimagined: A part of the surplus food becomes production, even in cities that can't grow.
+	const int iFoodToProduction = kOwner.getSurplusFoodToProductionPercent();
+	if (iFoodToProduction > 0 && !bIgnoreFood && !bFoodIsProduction && getYieldRate(YIELD_FOOD) >= foodConsumption())
+	{
+		iFoodValue = (iFoodValue * (100 - iFoodToProduction) + iFoodYieldTimes100 * iBaseProductionValue * iBaseProductionModifier / 100 * iFoodToProduction / 100) / 100;
+	}
 
 	// Civ4 Reimagined
 	iFoodValue *= 125;
@@ -10936,7 +10982,7 @@ int CvCityAI::AI_jobChangeValue(std::pair<bool, int> new_job, std::pair<bool, in
 			if (new_job.second >= 0 && new_job.first)
 				iExperience += GC.getSpecialistInfo((SpecialistTypes)new_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)new_job.second);
 			if (old_job.second >= 0 && old_job.first)
-				iExperience += GC.getSpecialistInfo((SpecialistTypes)old_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)old_job.second);
+				iExperience -= GC.getSpecialistInfo((SpecialistTypes)old_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)old_job.second);
 
 			if (iExperience != 0)
 			{
@@ -12019,7 +12065,7 @@ void CvCityAI::AI_buildGovernorChooseProduction()
 							if (!canHurry((HurryTypes)iI))
 								continue;
 							int iHurryGold = hurryGold((HurryTypes)iI);
-							if (iHurryGold > 0 && iHurryGold <= kOwner.getGold() - kOwner.AI_goldTarget(true))
+							if (iHurryGold > 0 && iHurryGold <= kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 							{
 								pushOrder(ORDER_TRAIN, eBestUnit, eUnitAI);
 								if (gCityLogLevel >= 2)
@@ -12372,11 +12418,13 @@ int CvCityAI::AI_getPlotMagicValue(CvPlot* pPlot, bool bHealthy, bool bWorkerOpt
 
 	FAssert(pPlot != NULL);
 
+	const BuildTypes ePlannedBuild = (bWorkerOptimization && pPlot->getWorkingCity() == this) ? AI_getBestBuild(getCityPlotIndex(pPlot)) : NO_BUILD;
+
 	for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
 	{
-		if ((bWorkerOptimization) && (pPlot->getWorkingCity() == this) && (AI_getBestBuild(getCityPlotIndex(pPlot)) != NO_BUILD))
+		if (ePlannedBuild != NO_BUILD)
 		{
-			aiYields[iI] = pPlot->getYieldWithBuild(AI_getBestBuild(getCityPlotIndex(pPlot)), (YieldTypes)iI, true);
+			aiYields[iI] = pPlot->getYieldWithBuild(ePlannedBuild, (YieldTypes)iI, true) * 100; // Civ4 Reimagined: in hundredths like below
 		}
 		else
 		{
@@ -12386,7 +12434,8 @@ int CvCityAI::AI_getPlotMagicValue(CvPlot* pPlot, bool bHealthy, bool bWorkerOpt
 
 	eCurrentImprovement = pPlot->getImprovementType();
 
-	if (eCurrentImprovement != NO_IMPROVEMENT)
+	// Civ4 Reimagined: The yields with the planned build already include upgrades, and it may even replace this improvement.
+	if (ePlannedBuild == NO_BUILD && eCurrentImprovement != NO_IMPROVEMENT)
 	{
 		eFinalImprovement = finalImprovementUpgrade(eCurrentImprovement);
 
@@ -12938,6 +12987,12 @@ int CvCityAI::AI_countNumImprovableBonuses( bool bIncludeNeutral, TechTypes eExt
 				{
 					if ( ((pLoopPlot->getOwnerINLINE() == getOwnerINLINE()) && (pLoopPlot->getWorkingCity() == this)) || (bIncludeNeutral && (!pLoopPlot->isOwned())))
 					{
+						// Civ4 Reimagined: Resources that are connected already don't need a worker, even if a fort could still be built there.
+						if (GET_PLAYER(getOwnerINLINE()).doesImprovementConnectBonus(pLoopPlot->getImprovementType(), eLoopBonus))
+						{
+							continue;
+						}
+
 						for (int iJ = 0; iJ < GC.getNumBuildInfos(); iJ++)
 						{
 							BuildTypes eBuild = ((BuildTypes)iJ);
@@ -12995,7 +13050,7 @@ int CvCityAI::AI_highestTeamCloseness(TeamTypes eTeam)
 	int iCloseness = -1;
 	for (PlayerTypes i = (PlayerTypes)0; i < MAX_PLAYERS; i=(PlayerTypes)(i+1))
 	{
-		if (GET_PLAYER(i).getTeam() == eTeam)
+		if (GET_PLAYER(i).isAlive() && GET_PLAYER(i).getTeam() == eTeam)
 		{
 			iCloseness = std::max(iCloseness, AI_playerCloseness(i, DEFAULT_PLAYER_CLOSENESS));
 		}

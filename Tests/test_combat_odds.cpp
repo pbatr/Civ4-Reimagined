@@ -32,9 +32,51 @@ static CvUnit* randomUnit(int player, CvPlot* plot, DomainTypes domain, bool att
 	}
 }
 
+// What the player sees when one of their units could attack
+static std::wstring combatHelp(CvUnit* attacker, CvPlot* to)
+{
+	TestEngine::userInterface().unit = attacker;
+	CvWStringBuffer buffer;
+	GAMETEXT.setCombatPlotHelp(buffer, to);
+	TestEngine::userInterface().unit = NULL;
+	to->setCenterUnit(NULL); // without graphics, the plot would remember its defender after the fight
+	return buffer.getCString();
+}
+
+// The numbers with a decimal point that follow a text, without the codes for colors
+static std::vector<double> numbersAfter(const std::wstring& text, const char* key, size_t count)
+{
+	std::vector<double> numbers;
+	size_t i = text.find(gDLL->getText(key).GetCString());
+	while (i != std::wstring::npos && numbers.size() < count && (i = text.find(L'.', i + 1)) != std::wstring::npos)
+		if (std::iswdigit(text[i - 1]) && i + 1 < text.size() && std::iswdigit(text[i + 1]))
+		{
+			size_t begin = i;
+			while (std::iswdigit(text[begin - 1]))
+				begin--;
+			numbers.push_back(std::stod(text.substr(begin)));
+		}
+	return numbers;
+}
+
+struct Average
+{
+	double sum = 0, squares = 0;
+	int count = 0;
+	void add(double value) { sum += value; squares += value * value; count++; }
+	bool fits(double expected) const
+	{
+		const double mean = sum / count, rare = std::min(100.0, std::max(1.0, expected * (100 - expected))); // for what may never happen in these fights
+		const double variance = std::max(rare, squares / count - mean * mean);
+		return std::fabs(mean - expected) < 5 * std::sqrt(variance / count) + 0.1;
+	}
+};
+
 static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 {
 	startGame("ERA_RENAISSANCE", seed);
+	HumanPlayer human(seed);
+	TestEngine::userInterface().bugOptions = 3;
 	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	CvPlot *from = NULL, *to = NULL;
 	for (int i = 0; i < GC.getMap().numPlots() && !to; i++)
@@ -47,6 +89,7 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 	CvRandom random;
 	random.init(seed);
 	double surprise = 0;
+	int shown = 0;
 	for (int pair = 0; pair < pairs; pair++)
 	{
 		CvUnit* attacker = randomUnit(0, from, domain, true, random);
@@ -55,6 +98,8 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 			defender->setDamage(0, NO_PLAYER); // otherwise, the attack isn't allowed
 		const int attackerDamage = attacker->getDamage(), defenderDamage = defender->getDamage();
 		const int odds = getCombatOdds(attacker, defender);
+		const std::wstring help = combatHelp(attacker, to);
+		Average health[2], unharmed[2], withdrawal, retreat;
 		int wins = 0, withdrawals = 0;
 		for (int i = 0; i < fights; i++)
 		{
@@ -65,6 +110,13 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 				wins++;
 			else if (!attacker->isDead())
 				withdrawals++;
+			const bool limit = !attacker->isDead() && !defender->isDead() && attacker->combatLimit() < 100 && defender->getDamage() >= attacker->combatLimit();
+			withdrawal.add(limit ? 100 : 0);
+			retreat.add(!limit && !attacker->isDead() && !defender->isDead() ? 100 : 0);
+			health[0].add(attacker->isDead() ? 0 : attacker->currHitPoints());
+			health[1].add(defender->isDead() ? 0 : defender->currHitPoints());
+			unharmed[0].add(attacker->getDamage() == attackerDamage ? 100 : 0);
+			unharmed[1].add(defender->getDamage() == defenderDamage ? 100 : 0);
 			attacker->setCombatUnit(NULL);
 			defender->setCombatUnit(NULL);
 			attacker->setDamage(attackerDamage, NO_PLAYER);
@@ -73,6 +125,25 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 		const double expected = odds / 1000.0, actual = (double)wins / fights;
 		const double deviation = (actual - expected) / std::sqrt(std::max(0.01, expected * (1 - expected)) / fights);
 		surprise = std::max(surprise, std::fabs(deviation));
+		const auto compare = [&](const char* key, const Average* actual, size_t count)
+		{
+			const std::vector<double> numbers = numbersAfter(help, key, count);
+			CHECK_EQUAL(count, numbers.size());
+			for (size_t i = 0; i < numbers.size(); i++)
+				if (!actual[i].fits(numbers[i]))
+					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " (damage " + std::to_string(attackerDamage) + ") attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + " (damage " + std::to_string(defenderDamage) + "): "
+						+ key + " " + std::to_string(i) + " is " + std::to_string(actual[i].sum / actual[i].count) + " instead of " + std::to_string(numbers[i]));
+		};
+		if (!help.empty())
+		{
+			shown++;
+			compare("TXT_ACO_AverageHP", health, 2);
+			compare("TXT_ACO_Unharmed", unharmed, 2);
+			if (attacker->combatLimit() < 100)
+				compare("TXT_ACO_Withdraw", &withdrawal, 1);
+			if (attacker->withdrawalProbability() > 0)
+				compare("TXT_ACO_Retreat", &retreat, 1);
+		}
 		if (std::fabs(deviation) > 5)
 			failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " (damage " + std::to_string(attackerDamage) + ", limit " + std::to_string(attacker->combatLimit()) + ", first strikes " + std::to_string(attacker->firstStrikes()) + "+" + std::to_string(attacker->chanceFirstStrikes())
 				+ ", withdrawal " + std::to_string(attacker->withdrawalProbability()) + ") attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + " (damage " + std::to_string(defenderDamage) + ", first strikes " + std::to_string(defender->firstStrikes()) + "+" + std::to_string(defender->chanceFirstStrikes())
@@ -81,7 +152,8 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 		defender->kill(false);
 	}
 	if (getenv("SHOW_TURNS"))
-		printf("largest deviation: %.1f\n", surprise);
+		printf("largest deviation: %.1f, shown: %d\n", surprise, shown);
+	CHECK(shown > pairs / 2);
 }
 
 TEST(combat_odds_on_land) { compareOdds(DOMAIN_LAND, 60, 1000, 4); }
@@ -199,6 +271,15 @@ static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 				defender->maxCombatStr(to, attacker, &details);
 				if (addLogged(details) != details.iModifierTotal && seen.size() < 12 && seen.insert("log").second)
 					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the combat log adds up to " + std::to_string(addLogged(details)) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
+				if (advanced)
+				{
+					size_t number = text.find(L'%', end);
+					while (std::iswdigit(text[number - 1]) || text[number - 1] == L'-')
+						number--;
+					const int shownTotal = std::stoi(text.substr(number));
+					if (shownTotal != details.iModifierTotal && seen.size() < 12 && seen.insert("total").second)
+						failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the total says " + std::to_string(shownTotal) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
+				}
 				compared++;
 				inCities += to->isCity();
 				if (shown != details.iModifierTotal && seen.size() < 12)
@@ -247,7 +328,7 @@ TEST(terrain_bonuses_help_against_unknown_defenders)
 	CHECK(tested > 0);
 }
 
-// The first number after the odds of a victory, and what is added to it for promotions
+// The first number after the odds of a victory, and what is added to it for promotions, in hundredths
 static int shownExperience(const CvUnit* attacker, CvPlot* to)
 {
 	TestEngine::UserInterface& user = TestEngine::userInterface();
@@ -261,11 +342,11 @@ static int shownExperience(const CvUnit* attacker, CvPlot* to)
 	CHECK(victory != std::wstring::npos);
 	size_t number = text.find(L"% ", victory) + 2;
 	CHECK(std::iswdigit(text[number]));
-	int sum = std::stoi(text.substr(number));
+	double sum = std::stod(text.substr(number));
 	const size_t end = text.find(L'\n', number), bonus = text.find(L'+', number);
 	if (bonus < end)
-		sum += std::stoi(text.substr(bonus + 1));
-	return sum;
+		sum += std::stod(text.substr(bonus + 1));
+	return (int)(100 * sum + 0.5);
 }
 
 TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
@@ -284,13 +365,15 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 			to = next;
 	}
 	CHECK(to);
-	int compared = 0;
+	int compared = 0, fractions = 0;
 	for (int wonder = 0; wonder < 2; wonder++) // the Terracotta Army
 	{
 		player.changeUnlimitedBarbXPCount(wonder);
-		for (int bonus = 0; bonus < 4; bonus++) // one of the Native Americans, and a promotion
+		for (int bonus = 0; bonus < 8; bonus++) // one of the Native Americans, a promotion, and a civic in our own land
 		{
-			const int hunting = bonus % 2, leadership = bonus / 2;
+			const int hunting = bonus % 2, leadership = bonus / 2 % 2, militia = bonus / 4;
+			player.changeExpInBorderModifier(25 * militia);
+			to->setOwner(militia ? (PlayerTypes)0 : NO_PLAYER, false, false);
 			player.changeDomainExperienceGainModifier(DOMAIN_LAND, 50 * hunting);
 			for (int enemy = 0; enemy < 3; enemy++)
 				for (int before : {0, 3, 4, 9, 30})
@@ -307,9 +390,12 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 						const bool won = defender->isDead() && !attacker->isDead();
 						if (won)
 						{
-							if (shown != attacker->getExperience() - before)
+							// A part of a point is a chance to get one more.
+							const int got = 100 * (attacker->getExperience() - before);
+							fractions += shown % 100 != 0;
+							if (got < shown / 100 * 100 || got > (shown + 99) / 100 * 100)
 								failTest(__FILE__, __LINE__, "enemy " + std::to_string(enemy) + ", wonder " + std::to_string(wonder) + ", bonus " + std::to_string(bonus) + ", experience " + std::to_string(before)
-									+ ": shown " + std::to_string(shown) + ", got " + std::to_string(attacker->getExperience() - before));
+									+ ": shown " + std::to_string(shown) + ", got " + std::to_string(got));
 							compared++;
 						}
 						player.getUnit(us)->kill(false);
@@ -318,9 +404,98 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 							break;
 					}
 			player.changeDomainExperienceGainModifier(DOMAIN_LAND, -50 * hunting);
+			player.changeExpInBorderModifier(-25 * militia);
 		}
 		player.changeUnlimitedBarbXPCount(-wonder);
 	}
-	CHECK(compared > 100);
+	CHECK(compared > 200);
+	CHECK(fractions > 30);
 	TestEngine::userInterface().unit = NULL;
+}
+
+// Most fights give one or two points. The bonuses used to be rounded down after every fight, so 25% more was nothing at all.
+TEST(small_fights_also_get_the_bonuses_for_experience)
+{
+	startGame("ERA_MEDIEVAL", 6);
+	playTurns(2);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	const CvPlot* home = player.getCapitalCity()->plot();
+	CvUnit* unit = player.initUnit(type<UnitTypes>("UNIT_AXEMAN"), home->getX(), home->getY());
+	const int fights = 2000, others = player.getExpInBorderModifier();
+	const auto average = [&](int points, bool inBorders, bool general) // in hundredths
+	{
+		int gained = 0;
+		for (int i = 0; i < fights; i++)
+		{
+			player.setCombatExperience(0); // before enough points bring a general
+			unit->setExperience(0);
+			unit->changeExperience(points, -1, true, inBorders, general);
+			gained += general ? player.getCombatExperience() : unit->getExperience();
+		}
+		return gained * 100 / fights;
+	};
+	const auto close = [&](int expected, int real) // five standard deviations
+	{
+		if (std::abs(expected - real) > 6)
+			failTest(__FILE__, __LINE__, "expected " + std::to_string(expected) + ", got " + std::to_string(real));
+	};
+	CHECK_EQUAL(100, average(1, false, false));
+	player.changeExpInBorderModifier(25 - others); // Militia
+	CHECK_EQUAL(100, average(1, false, false));
+	close(125, average(1, true, false));
+	close(250, average(2, true, false));
+	CHECK_EQUAL(500, average(4, true, false));
+	unit->changeExperiencePercent(50); // Jaguar Warriors
+	close(150, average(1, false, false));
+	close(187, average(1, true, false));
+
+	player.changeGreatGeneralRateModifier(75 - player.getGreatGeneralRateModifier()); // Warrior Code
+	const int domain = player.getDomainGreatGeneralRateModifier(DOMAIN_LAND);
+	close(175 + domain, average(1, false, true));
+	close(350 + 2 * domain, average(2, false, true));
+	player.changeGreatGeneralRateModifier(25);
+	CHECK_EQUAL(200 + domain, average(1, false, true)); // Imperialistic
+}
+
+// The Olympiastadion: a quarter of the points that other authoritarian civs get for Great Generals
+TEST(authoritarian_civs_share_the_experience_of_small_fights)
+{
+	startGame("ERA_MODERN", 6);
+	playTurns(2);
+	for (int i = 0; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		GET_TEAM(player.getTeam()).setHasTech((TechTypes)GC.getIdeologyInfo(IDEOLOGY_AUTHORITARIANISM).getTechPrereq(), true, (PlayerTypes)i, false, false);
+		player.changeIdeologyInfluence(i < 2 ? IDEOLOGY_AUTHORITARIANISM : IDEOLOGY_LIBERALISM, 1000);
+		player.updateIdeology();
+		CHECK_EQUAL(i < 2, player.getIdeology() == IDEOLOGY_AUTHORITARIANISM);
+	}
+	CvPlayer& owner = GET_PLAYER((PlayerTypes)0);
+	owner.setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_TOTALITARIANISM")).getCivicOptionType(), type<CivicTypes>("CIVIC_TOTALITARIANISM"));
+	owner.getCapitalCity()->setNumRealBuilding(type<BuildingTypes>("BUILDING_OLYMPIASTADION"), 1);
+	CHECK_EQUAL(0, GC.getGame().getIdeologyCombatExperienceOwner(IDEOLOGY_AUTHORITARIANISM));
+	const int fights = 2000;
+	for (int i = 1; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		const CvPlot* home = player.getCapitalCity()->plot();
+		CvUnit* unit = player.initUnit(type<UnitTypes>("UNIT_INFANTRY"), home->getX(), home->getY());
+		// One point for each fight, so that half of it is not a whole number
+		player.changeGreatGeneralRateModifier(-player.getGreatGeneralRateModifier() - player.getDomainGreatGeneralRateModifier(DOMAIN_LAND));
+		int own = 0, shared = 0;
+		for (int j = 0; j < fights; j++)
+		{
+			player.setCombatExperience(0);
+			owner.setCombatExperience(0);
+			unit->setExperience(0);
+			unit->changeExperience(1, -1, true, false, true);
+			own += player.getCombatExperience();
+			shared += owner.getCombatExperience();
+		}
+		CHECK_EQUAL(fights, own);
+		if (i == 1)
+			CHECK(std::abs(100 * shared / own - 25) <= 6);
+		else
+			CHECK_EQUAL(0, shared); // another ideology
+	}
 }

@@ -809,7 +809,7 @@ void CvPlot::verifyUnitValidPlot()
 
 	std::vector<std::pair<PlayerTypes, int> > bumped_groups; // K-Mod
 	
-	std::vector<CvUnit*> aUnits;
+	std::vector<IDInfo> aUnits; // Civ4 Reimagined: not pointers, because a ship without a valid plot is deleted together with its cargo
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -817,14 +817,14 @@ void CvPlot::verifyUnitValidPlot()
 		pUnitNode = nextUnitNode(pUnitNode);
 		if (NULL != pLoopUnit)
 		{
-			aUnits.push_back(pLoopUnit);
+			aUnits.push_back(pLoopUnit->getIDInfo());
 		}
 	}
 
-	std::vector<CvUnit*>::iterator it = aUnits.begin();
+	std::vector<IDInfo>::iterator it = aUnits.begin();
 	while (it != aUnits.end())
 	{
-		CvUnit* pLoopUnit = *it;
+		CvUnit* pLoopUnit = ::getUnit(*it);
 		bool bErased = false;
 
 		if (pLoopUnit != NULL)
@@ -866,7 +866,7 @@ void CvPlot::verifyUnitValidPlot()
 		it = aUnits.begin();
 		while (it != aUnits.end())
 		{
-			CvUnit* pLoopUnit = *it;
+			CvUnit* pLoopUnit = ::getUnit(*it);
 			bool bErased = false;
 
 			if (pLoopUnit != NULL)
@@ -936,7 +936,7 @@ void CvPlot::forceBumpEnemyNavalUnits(TeamTypes eTeam)
 
 	std::vector<std::pair<PlayerTypes, int> > bumped_groups; // K-Mod
 	
-	std::vector<CvUnit*> aUnits;
+	std::vector<IDInfo> aUnits; // Civ4 Reimagined: not pointers, because a ship without a valid plot is deleted together with its cargo
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -944,14 +944,14 @@ void CvPlot::forceBumpEnemyNavalUnits(TeamTypes eTeam)
 		pUnitNode = nextUnitNode(pUnitNode);
 		if (NULL != pLoopUnit && pLoopUnit->getDomainType() == DOMAIN_SEA)
 		{
-			aUnits.push_back(pLoopUnit);
+			aUnits.push_back(pLoopUnit->getIDInfo());
 		}
 	}
 
-	std::vector<CvUnit*>::iterator it = aUnits.begin();
+	std::vector<IDInfo>::iterator it = aUnits.begin();
 	while (it != aUnits.end())
 	{
-		CvUnit* pLoopUnit = *it;
+		CvUnit* pLoopUnit = ::getUnit(*it);
 		bool bErased = false;
 
 		if (pLoopUnit != NULL)
@@ -1012,7 +1012,7 @@ void CvPlot::forceBumpUnits()
 {
 	// Note: this function is almost certainly not optimal.
 	// I just took the code from another function and I don't want to mess it up.
-	std::vector<CvUnit*> aUnits;
+	std::vector<IDInfo> aUnits; // Civ4 Reimagined: not pointers, because a ship without a valid plot is deleted together with its cargo
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -1020,14 +1020,14 @@ void CvPlot::forceBumpUnits()
 		pUnitNode = nextUnitNode(pUnitNode);
 		if (NULL != pLoopUnit)
 		{
-			aUnits.push_back(pLoopUnit);
+			aUnits.push_back(pLoopUnit->getIDInfo());
 		}
 	}
 
-	std::vector<CvUnit*>::iterator it = aUnits.begin();
+	std::vector<IDInfo>::iterator it = aUnits.begin();
 	while (it != aUnits.end())
 	{
-		CvUnit* pLoopUnit = *it;
+		CvUnit* pLoopUnit = ::getUnit(*it);
 		bool bErased = false;
 
 		if (pLoopUnit != NULL)
@@ -1743,6 +1743,28 @@ bool CvPlot::canHavePotentialIrrigation() const
 
 bool CvPlot::isIrrigationAvailable(bool bIgnoreSelf) const
 {
+	return isIrrigationAvailableFor(getOwnerINLINE(), bIgnoreSelf);
+}
+
+
+// Civ4 Reimagined: What the active player knows. The Maya have water everywhere, so the water would tell that they own a plot in the fog now.
+bool CvPlot::isRevealedIrrigationAvailable() const
+{
+	const TeamTypes eActiveTeam = GC.getGameINLINE().getActiveTeam();
+	PlayerTypes eOwner = getRevealedOwner(eActiveTeam, false);
+
+	if (eOwner == NO_PLAYER)
+	{
+		eOwner = GC.getGameINLINE().getActivePlayer(); // as in calculateYield
+	}
+
+	return isIrrigationAvailableFor(eOwner, !isVisible(eActiveTeam, false));
+}
+
+
+// Civ4 Reimagined: whether the plot has water if it belongs to this player
+bool CvPlot::isIrrigationAvailableFor(PlayerTypes eOwner, bool bIgnoreSelf) const
+{
 	CvPlot* pAdjacentPlot;
 	int iI;
 
@@ -1757,7 +1779,7 @@ bool CvPlot::isIrrigationAvailable(bool bIgnoreSelf) const
 	}
 
 	// Civ4 Reimagined
-	if (getOwnerINLINE() != NO_PLAYER && GET_PLAYER(getOwnerINLINE()).isAlwaysFreshWater())
+	if (eOwner != NO_PLAYER && GET_PLAYER(eOwner).isAlwaysFreshWater())
 	{
 		return true;
 	}
@@ -5398,6 +5420,8 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 				}
 			}
 
+			const bool bLosesWater = isOwned() && GET_PLAYER(getOwnerINLINE()).isAlwaysFreshWater(); // Civ4 Reimagined
+
 			m_eOwner = eNewValue;
 
 			setWorkingCityOverride(NULL);
@@ -5470,6 +5494,25 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 			}
 
 			updateIrrigated();
+
+			// Civ4 Reimagined: Without the Maya, their farms need water from somewhere else.
+			if (bLosesWater && isIrrigated())
+			{
+				bool bFoundFreshWater = false;
+				FAStar* pIrrigatedFinder = gDLL->getFAStarIFace()->create();
+				gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, checkFreshWater, &bFoundFreshWater);
+				gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, getX_INLINE(), getY_INLINE(), -1, -1);
+
+				if (!bFoundFreshWater)
+				{
+					bool bIrrigated = false;
+					gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, changeIrrigated, &bIrrigated);
+					gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, getX_INLINE(), getY_INLINE(), -1, -1);
+				}
+
+				gDLL->getFAStarIFace()->destroy(pIrrigatedFinder);
+			}
+
 			updateYield();
 
 			if (bUpdatePlotGroup)
@@ -6199,6 +6242,7 @@ void CvPlot::setBonusType(BonusTypes eNewValue)
 		}
 		
 		updateYield();
+		updateYieldOfNeighbors(); // Civ4 Reimagined: Russia UP
 
 		setLayoutDirty(true);
 		
@@ -6870,7 +6914,7 @@ int CvPlot::calculateImprovementYieldChange(ImprovementTypes eImprovement, Yield
 
 	// Looking for water around the plot is slow, and most improvements get nothing from it.
 	const int iIrrigatedYieldChange = GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield);
-	if (iIrrigatedYieldChange != 0 && (bOptimal || isIrrigationAvailable()))
+	if (iIrrigatedYieldChange != 0 && (bOptimal || isIrrigationAvailableFor(ePlayer != NO_PLAYER ? ePlayer : getOwnerINLINE())))
 	{
 		iYield += iIrrigatedYieldChange;
 	}
@@ -7053,6 +7097,22 @@ int CvPlot::calculateYield(YieldTypes eYield, bool bDisplay) const
 	if (eImprovement != NO_IMPROVEMENT)
 	{
 		iYield += calculateImprovementYieldChange(eImprovement, eYield, ePlayer);
+
+		// Civ4 Reimagined: The line above counts the real water.
+		const int iIrrigatedYieldChange = bDisplay ? GC.getImprovementInfo(eImprovement).getIrrigatedYieldChange(eYield) : 0;
+		if (iIrrigatedYieldChange != 0)
+		{
+			iYield += isRevealedIrrigationAvailable() ? iIrrigatedYieldChange : 0;
+			iYield -= isIrrigationAvailableFor(ePlayer != NO_PLAYER ? ePlayer : getOwnerINLINE()) ? iIrrigatedYieldChange : 0;
+		}
+
+		// Civ4 Reimagined: It also counts the real route. Players shouldn't notice when others build a railroad out of their sight.
+		if (bDisplay && eRoute != getRouteType())
+		{
+			const CvImprovementInfo& kImprovement = GC.getImprovementInfo(eImprovement);
+			iYield -= (getRouteType() != NO_ROUTE) ? kImprovement.getRouteYieldChanges(getRouteType(), eYield) : 0;
+			iYield += (eRoute != NO_ROUTE) ? kImprovement.getRouteYieldChanges(eRoute, eYield) : 0;
+		}
 	}
 
 	if (eRoute != NO_ROUTE)
@@ -7239,6 +7299,21 @@ void CvPlot::updateYield()
 }
 
 
+// Civ4 Reimagined: Some improvements yield more next to other improvements or resources.
+void CvPlot::updateYieldOfNeighbors()
+{
+	for (int iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+	{
+		CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), (DirectionTypes)iI);
+
+		if (pAdjacentPlot != NULL)
+		{
+			pAdjacentPlot->updateYield();
+		}
+	}
+}
+
+
 // Civ4 Reimagined
 int CvPlot::calculateAdjacencyBonus(YieldTypes eYield, ImprovementTypes eImprovement, int iNeededAdjacentImprovements) const
 {
@@ -7331,7 +7406,7 @@ int CvPlot::calculateCulturePercent(PlayerTypes eIndex) const
 
 	if (iTotalCulture > 0)
 	{
-		return ((getCulture(eIndex) * 100) / iTotalCulture);
+		return (int)((__int64)getCulture(eIndex) * 100 / iTotalCulture); // Civ4 Reimagined: __int64, because plots get a lot of culture in long games
 	}
 
 	return 0;
@@ -9660,38 +9735,46 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 			{
 				pArea->changePower(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getPowerValue() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 
-				if (GC.getBuildingInfo((BuildingTypes) iI).getAreaHealth() > 0)
+				// Civ4 Reimagined: wonders also help the other members of the team, see CvCity::processBuilding
+				for (int iK = 0; iK < MAX_PLAYERS; iK++)
 				{
-					pArea->changeBuildingGoodHealth(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				}
-				else
-				{
-					pArea->changeBuildingBadHealth(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				}
-				pArea->changeBuildingHappiness(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaHappiness() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				pArea->changeFreeSpecialist(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaFreeSpecialist() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-
-				pArea->changeCleanPowerCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaCleanPower()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
-
-				pArea->changeBorderObstacleCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaBorderObstacle()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
-
-				for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
-				{
-					pArea->changeYieldRateModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-					// Civ4 Reimagined
-					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				}
-
-				// Civ4 Reimagined
-				pArea->changeDistanceMaintenanceModifier(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaDistanceMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				pArea->changeCorporationMaintenanceModifier(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaCorporationMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				if (GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
-				{
-					BuildingTypes eFreeBuilding = (BuildingTypes)GC.getCivilizationInfo(GET_PLAYER(getOwnerINLINE()).getCivilizationType()).getCivilizationBuildings(GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass());
-
-					if (eFreeBuilding != NO_BUILDING)
+					if (iK == pCity->getOwnerINLINE() || (GET_PLAYER((PlayerTypes)iK).getTeam() == pCity->getTeam() && GC.getBuildingInfo((BuildingTypes)iI).isTeamShare()))
 					{
-						pArea->changeFreeBuildingCount(pCity->getOwnerINLINE(), eFreeBuilding, iChange * pCity->getNumActiveBuilding((BuildingTypes)iI));
+						if (GC.getBuildingInfo((BuildingTypes) iI).getAreaHealth() > 0)
+						{
+							pArea->changeBuildingGoodHealth((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						}
+						else
+						{
+							pArea->changeBuildingBadHealth((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						}
+						pArea->changeBuildingHappiness((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaHappiness() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						pArea->changeFreeSpecialist((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaFreeSpecialist() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+
+						pArea->changeCleanPowerCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaCleanPower()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
+
+						pArea->changeBorderObstacleCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaBorderObstacle()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
+
+						for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
+						{
+							pArea->changeYieldRateModifier((PlayerTypes)iK, ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+							// Civ4 Reimagined
+							pArea->changeTradeYieldModifier((PlayerTypes)iK, ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)), false); // see CvMap::recalculateAreas
+						}
+
+						// Civ4 Reimagined
+						pArea->changeDistanceMaintenanceModifier((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaDistanceMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						pArea->changeCorporationMaintenanceModifier((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaCorporationMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						if (GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
+						{
+							BuildingTypes eFreeBuilding = (BuildingTypes)GC.getCivilizationInfo(GET_PLAYER((PlayerTypes)iK).getCivilizationType()).getCivilizationBuildings(GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass());
+
+							if (eFreeBuilding != NO_BUILDING)
+							{
+								// Only count here: other plots may not have an area at the moment, see CvMap::recalculateAreas.
+								pArea->changeFreeBuildingCount((PlayerTypes)iK, eFreeBuilding, iChange * pCity->getNumActiveBuilding((BuildingTypes)iI), false);
+							}
+						}
 					}
 				}
 			}

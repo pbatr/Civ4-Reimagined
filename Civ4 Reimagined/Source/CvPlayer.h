@@ -15,6 +15,7 @@
 class CvDiploParameters;
 class CvPopupInfo;
 class CvEventTriggerInfo;
+class CvCivicInfo; // Civ4 Reimagined
 class CvPlayerRecord; // K-Mod
 
 typedef std::list<CvTalkingHeadMessage> CvMessageQueue;
@@ -742,6 +743,7 @@ public:
 
 	int getWarWearinessPercentAnger() const;	// Exposed to Python 
 	void updateWarWearinessPercentAnger();
+	int getHolyWarWearinessPercentAnger(ReligionTypes eReligion) const; // Civ4 Reimagined: the part that comes from wars against civs with another state religion
 	int getModifiedWarWearinessPercentAnger(int iWarWearinessPercentAnger) const;
 
 	int getWarWearinessModifier() const;	// Exposed to Python
@@ -1401,9 +1403,18 @@ public:
 	bool isNoForeignCultureUnhappiness() const; // Civ4 Reimagined
 	void changeNoForeignCultureUnhappinessCount(int iChange); // Civ4 Reimagined
 	bool isNoCityResistance() const; // Civ4 Reimagined
+	bool isHolyWar() const; // Civ4 Reimagined
+	bool isHolyWarAgainst(TeamTypes eTeam) const; // Civ4 Reimagined
+	bool isOtherStateReligion(TeamTypes eTeam, ReligionTypes eReligion) const; // Civ4 Reimagined
 	void changeNoCityResistanceCount(int iChange); // Civ4 Reimagined
 	int getProductionPerSurplusHappiness() const; // Civ4 Reimagined
 	void changeProductionPerSurplusHappiness(int iChange); // Civ4 Reimagined
+	int getResearchToProductionPercent() const; // Civ4 Reimagined
+	void changeResearchToProductionPercent(int iChange); // Civ4 Reimagined
+	int getSurplusFoodToProductionPercent() const; // Civ4 Reimagined
+	void changeSurplusFoodToProductionPercent(int iChange); // Civ4 Reimagined
+	int getProductionPerAngryCitizen() const; // Civ4 Reimagined
+	void changeProductionPerAngryCitizen(int iChange); // Civ4 Reimagined
 	int getForeignUnitSupply() const; // Civ4 Reimagined
 	void changeForeignUnitSupply(int iChange); // Civ4 Reimagined
 	int getPillageGainModifier() const; // Civ4 Reimagined
@@ -1412,6 +1423,7 @@ public:
 	void changeTechValue(int dChange); // Civ4 Reimagined
 	int getRealNumBonusNeededTimes100() const; // Civ4 Reimagined
 	int getBonusValueTimes100(int bonusCount) const; // Civ4 Reimagined
+	int calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount, int iBonusValueTimes100) const; // Civ4 Reimagined
 	int calculateBonusRatioModifier() const; // Civ4 Reimagined // Exposed to Python
 	int getBonusRatio() const; // Civ4 Reimagined // Exposed to Python
 	void updateBonusRatio(bool bAlwaysUpdate = false); // Civ4 Reimagined
@@ -1618,6 +1630,18 @@ public:
 
 	// Civ4 Reimagined Crisis
 	int getCrisisTurns() const;
+	int getTrustModifier() const; // Civ4 Reimagined: commerce from trust in institutions
+	int getMaxTrust() const; // Civ4 Reimagined
+	int getRivalryProductionModifier() const; // Civ4 Reimagined
+	int getRivalryLength() const; // Civ4 Reimagined
+	void startRivalry(const CvCity* pWonderCity, BuildingTypes eWonder); // Civ4 Reimagined
+	int getSecularizationProduction() const; // Civ4 Reimagined
+	int getTurnsPerTrust() const; // Civ4 Reimagined
+	void doTrust(); // Civ4 Reimagined
+	void loseTrust(); // Civ4 Reimagined
+	void updateTrust(); // Civ4 Reimagined
+	int getImmigrationPercent() const; // Civ4 Reimagined
+	void doEmigration(); // Civ4 Reimagined: citizens leave at the start of a crisis
 	void changeCrisisTurns(int iChange);
 	void resetCrisisTurns();
 	void endCrisis(CrisisTypes eCrisis);
@@ -1652,6 +1676,10 @@ public:
 	int getInstabilityThreshold() const;
 	void checkInstabilityProgressThreshold();
 	void resetInstabilityProgress();
+	int getInstabilityModifier(CrisisTypes eCrisis) const; // Civ4 Reimagined: from civics, with a lower limit
+	int getCivicInstabilitySum(CrisisTypes eCrisis) const; // Civ4 Reimagined: without the limit
+	bool isNoReligionInstability() const; // Civ4 Reimagined
+	int getCivicSum(int (CvCivicInfo::*getValue)() const) const; // Civ4 Reimagined
 	void doInstability();
 	void updateEconomicInstabilityFromCurrencyDevaluation();
 	void updateEconomicInstabilityFromEconomicGrowth();
@@ -1871,6 +1899,11 @@ protected:
 	int m_iCapitalTradeModifier; // Civ4 Reimagined
 	int m_iUnitUpgradeCostModifier; // Civ4 Reimagined
 	int m_iProductionPerSurplusHappiness; // Civ4 Reimagined
+	int m_iResearchToProductionPercent; // Civ4 Reimagined: this percentage of each city's research becomes production
+	int m_iSurplusFoodToProductionPercent; // Civ4 Reimagined: this percentage of each city's surplus food becomes production
+	int m_iProductionPerAngryCitizen; // Civ4 Reimagined: angry citizens still work
+	int m_iTrustTurns; // Civ4 Reimagined: turns without a crisis since a civic builds up trust
+	int m_iTrustModifier; // Civ4 Reimagined: is already part of the commerce modifier
 	int m_iForeignUnitSupply; // Civ4 Reimagined
 	int m_iPillageGainModifier; // Civ4 Reimagined
 	int m_iTechValue; // Civ4 Reimagined
@@ -1952,6 +1985,8 @@ protected:
 	int m_iPoliticalInstabilityProgress; // Civ4 Reimagined
 	int m_iEconomicInstabilityProgress; // Civ4 Reimagined
 	int m_iHealthInstabilityProgress; // Civ4 Reimagined
+	int m_aiInstabilityRemainder[NUM_CRISIS_TYPES]; // Civ4 Reimagined: hundredths of a point
+	int getModifiedInstability(CrisisTypes eCrisis, int iChange); // Civ4 Reimagined
 	
 	uint m_uiStartTime;  // XXX save these?
 

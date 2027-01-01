@@ -351,10 +351,38 @@ TEST(the_ai_only_likes_bonuses_for_foreign_trade_where_there_is_some)
 				CHECK_USUAL(result.more > 0);
 		}
 	};
-	playSomeGames(look, ISLANDS, 20, true);
-	playSomeGames(look, ONE_CONTINENT, 20, true);
+	for (int seed : {30, 50}) // Few cities have foreign trade in such small games.
+	{
+		playSomeGames(look, ISLANDS, seed, true);
+		playSomeGames(look, ONE_CONTINENT, seed, true);
+	}
 	CHECK_USUAL(domestic > 0);
 	CHECK_USUAL(foreign > 0);
 	if (getenv("SHOW_TURNS"))
 		printf("%d cities with domestic and %d with foreign trade\n", domestic, foreign);
+}
+
+// Bureaucracy gives two free workers. That's no disadvantage for an AI that already has too many.
+TEST(free_workers_are_never_a_disadvantage)
+{
+	struct Access : CvCivicInfo { static int& freeWorkers(CvCivicInfo& info) { return info.*(&Access::m_iFreeWorkers); } };
+	startGame("ERA_MEDIEVAL", 21);
+	playTurns(6);
+	CvPlayerAI& p = player(1);
+	const CivicTypes civic = unusedCivic(p);
+	int& workers = Access::freeWorkers(GC.getCivicInfo(civic));
+	const int old = workers;
+	const auto gain = [&]() {
+		workers = 0;
+		const int without = p.AI_civicValue(civic);
+		workers = 2;
+		return p.AI_civicValue(civic) - without;
+	};
+	const CvCity* city = p.getCapitalCity();
+	for (int i = 0; i < 40; i++)
+		p.initUnit(type<UnitTypes>("UNIT_WORKER"), city->getX(), city->getY(), UNITAI_WORKER);
+	CHECK_EQUAL(0, gain());
+	p.killUnits();
+	CHECK(gain() > 0);
+	workers = old;
 }

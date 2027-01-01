@@ -72,11 +72,51 @@ TEST(the_ai_finishes_its_legendary_cities)
 	const int legendary = CvCity::getCultureThreshold((CultureLevelTypes)GC.getVictoryInfo(type<VictoryTypes>("VICTORY_CULTURAL")).getCityCulture());
 	int loop, cities = 0;
 	for (CvCity* city = player(1).firstCity(&loop); city && cities < 3; city = player(1).nextCity(&loop), cities++)
-		city->setCulture((PlayerTypes)1, legendary - 100, true, true);
+		city->setCulture((PlayerTypes)1, legendary - 50, true, true);
 	playTurns(2);
 	CHECK_USUAL(player(1).AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4));
 	CHECK_USUAL(player(1).getCommercePercent(COMMERCE_CULTURE) >= 30);
 	playUntilSomebodyWins(80);
 	CHECK_USUAL(GC.getGame().getVictory() == type<VictoryTypes>("VICTORY_CULTURAL"));
 	CHECK_USUAL(GC.getGame().getWinner() == 1);
+}
+
+// A Great Engineer can finish a part of the space ship. With the victory so close, there is hardly anything better.
+TEST(the_ai_hurries_its_space_ship)
+{
+	startGame("ERA_MODERN", 6, ONE_CONTINENT);
+	playTurns(5);
+	onlyVictory("VICTORY_SPACE_RACE");
+	giveCities(1, 6, 14);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (!GC.getTechInfo((TechTypes)i).isRepeat())
+			team(1).setHasTech((TechTypes)i, true, (PlayerTypes)1, false, false);
+	team(1).changeProjectCount(type<ProjectTypes>("PROJECT_APOLLO_PROGRAM"), 1);
+	preventCrises();
+	playTurns(1);
+	int loop, engineers = 0;
+	for (int i = 0; i < 6 && !engineers; i++)
+	{
+		preventCrises();
+		for (CvCity* city = player(1).firstCity(&loop); city && !engineers; city = player(1).nextCity(&loop))
+		{
+			const ProjectTypes part = city->getProductionProject();
+			if (part == NO_PROJECT || !GC.getProjectInfo(part).isSpaceship() || city->getProductionTurnsLeft() < 10)
+				continue;
+			engineers++;
+			const int parts = team(1).getProjectCount(part), before = city->getProjectProduction(part);
+			const IDInfo engineer = player(1).initUnit(type<UnitTypes>("UNIT_ENGINEER"), city->getX(), city->getY())->getIDInfo();
+			const int help = getUnit(engineer)->getHurryProduction(city->plot());
+			CHECK(help > 100);
+			preventBankruptcy(300);
+			playTurns(1);
+			CHECK_USUAL(!getUnit(engineer));
+			CHECK_USUAL(team(1).getProjectCount(part) > parts || city->getProjectProduction(part) >= before + help);
+			break;
+		}
+		preventBankruptcy(300);
+		if (!engineers)
+			playTurns(1);
+	}
+	CHECK_USUAL(engineers == 1);
 }

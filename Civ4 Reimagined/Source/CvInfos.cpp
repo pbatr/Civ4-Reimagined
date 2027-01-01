@@ -5553,10 +5553,24 @@ m_bNoForeignCorporations(false),
 m_bUnlimitedAnimalXP(false), // Civ4 Reimagined
 m_bStateReligion(false),
 m_bNoNonStateReligionSpread(false),
-m_iConservative(0), // Civ4 Reimagined
+m_iAuthoritarian(0), // Civ4 Reimagined
 m_iLiberal(0), // Civ4 Reimagined
 m_iCommunist(0), // Civ4 Reimagined
-m_iFascist(0), // Civ4 Reimagined
+m_iSharedCivicAttitude(0), // Civ4 Reimagined
+m_iMilitaryProductionPerEra(0), // Civ4 Reimagined
+m_iMilitaryHappinessPerEra(0), // Civ4 Reimagined
+m_iPoliticalInstabilityModifier(0), // Civ4 Reimagined
+m_iEconomicInstabilityModifier(0), // Civ4 Reimagined
+m_iHealthInstabilityModifier(0), // Civ4 Reimagined
+m_bNoReligionInstability(false), // Civ4 Reimagined
+m_iResearchToProductionPercent(0), // Civ4 Reimagined
+m_iProductionPerAngryCitizen(0), // Civ4 Reimagined
+m_iSurplusFoodToProductionPercent(0), // Civ4 Reimagined
+m_iRivalryProductionModifier(0), // Civ4 Reimagined
+m_iSecularizationProduction(0), // Civ4 Reimagined
+m_iMaxTrust(0), // Civ4 Reimagined
+m_iImmigrationPercent(0), // Civ4 Reimagined
+m_bHolyWar(false), // Civ4 Reimagined
 m_piYieldModifier(NULL),
 m_piUnitClassProductionModifiers(NULL), // Civ4 Reimagined
 m_piExtraYield(NULL), // Civ4 Reimagined
@@ -6115,9 +6129,9 @@ int CvCivicInfo::getSpecialistExtraYieldEraThreshold() const
 }
 
 // Civ4 Reimagind
-int CvCivicInfo::getConservative() const						
+int CvCivicInfo::getAuthoritarian() const						
 {
-	return m_iConservative;
+	return m_iAuthoritarian;
 }
 
 // Civ4 Reimagind
@@ -6133,9 +6147,103 @@ int CvCivicInfo::getCommunist() const
 }
 
 // Civ4 Reimagind
-int CvCivicInfo::getFascist() const						
+int CvCivicInfo::getMilitaryProductionPerEra() const
 {
-	return m_iFascist;
+	return m_iMilitaryProductionPerEra;
+}
+
+int CvCivicInfo::getMilitaryHappinessPerEra() const
+{
+	return m_iMilitaryHappinessPerEra;
+}
+
+int CvCivicInfo::getInstabilityModifier(CrisisTypes eCrisis) const
+{
+	switch (eCrisis)
+	{
+	case CRISIS_POLITICAL:
+		return m_iPoliticalInstabilityModifier;
+	case CRISIS_ECONOMIC:
+		return m_iEconomicInstabilityModifier;
+	case CRISIS_HEALTH:
+		return m_iHealthInstabilityModifier;
+	default:
+		FAssert(false);
+		return 0;
+	}
+}
+
+int CvCivicInfo::getPoliticalInstabilityModifier() const
+{
+	return m_iPoliticalInstabilityModifier;
+}
+
+int CvCivicInfo::getEconomicInstabilityModifier() const
+{
+	return m_iEconomicInstabilityModifier;
+}
+
+int CvCivicInfo::getHealthInstabilityModifier() const
+{
+	return m_iHealthInstabilityModifier;
+}
+
+bool CvCivicInfo::isNoReligionInstability() const
+{
+	return m_bNoReligionInstability;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getResearchToProductionPercent() const
+{
+	return m_iResearchToProductionPercent;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getProductionPerAngryCitizen() const
+{
+	return m_iProductionPerAngryCitizen;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getSurplusFoodToProductionPercent() const
+{
+	return m_iSurplusFoodToProductionPercent;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getRivalryProductionModifier() const
+{
+	return m_iRivalryProductionModifier;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getSecularizationProduction() const
+{
+	return m_iSecularizationProduction;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getMaxTrust() const
+{
+	return m_iMaxTrust;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getImmigrationPercent() const
+{
+	return m_iImmigrationPercent;
+}
+
+// Civ4 Reimagined
+bool CvCivicInfo::isHolyWar() const
+{
+	return m_bHolyWar;
+}
+
+int CvCivicInfo::getSharedCivicAttitude() const						
+{
+	return m_iSharedCivicAttitude;
 }
 
 // Arrays
@@ -6545,10 +6653,24 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_bNoGreatPeople); //Civ4 Reimagined
 	stream->Read(&m_bNoCultureFlip); //Civ4 Reimagined
 	stream->Read(&m_bNoCapital); // Civ4 Reimagined
-	stream->Read(&m_iConservative); // Civ4 Reimagined
+	stream->Read(&m_iAuthoritarian); // Civ4 Reimagined
 	stream->Read(&m_iLiberal); // Civ4 Reimagined
 	stream->Read(&m_iCommunist); // Civ4 Reimagined
-	stream->Read(&m_iFascist); // Civ4 Reimagined
+	stream->Read(&m_iSharedCivicAttitude); // Civ4 Reimagined
+	stream->Read(&m_iMilitaryProductionPerEra); // Civ4 Reimagined
+	stream->Read(&m_iMilitaryHappinessPerEra); // Civ4 Reimagined
+	stream->Read(&m_iPoliticalInstabilityModifier); // Civ4 Reimagined
+	stream->Read(&m_iEconomicInstabilityModifier); // Civ4 Reimagined
+	stream->Read(&m_iHealthInstabilityModifier); // Civ4 Reimagined
+	stream->Read(&m_bNoReligionInstability); // Civ4 Reimagined
+	stream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
+	stream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	stream->Read(&m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
+	stream->Read(&m_iRivalryProductionModifier); // Civ4 Reimagined
+	stream->Read(&m_iSecularizationProduction); // Civ4 Reimagined
+	stream->Read(&m_iMaxTrust); // Civ4 Reimagined
+	stream->Read(&m_iImmigrationPercent); // Civ4 Reimagined
+	stream->Read(&m_bHolyWar); // Civ4 Reimagined
 
 
 	// Arrays
@@ -6834,10 +6956,24 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	stream->Write(m_bNoGreatPeople); //Civ4 Reimagined
 	stream->Write(m_bNoCultureFlip); //Civ4 Reimagined
 	stream->Write(m_bNoCapital); //Civ4 Reimagined
-	stream->Write(m_iConservative); //Civ4 Reimagined
+	stream->Write(m_iAuthoritarian); //Civ4 Reimagined
 	stream->Write(m_iLiberal); //Civ4 Reimagined
 	stream->Write(m_iCommunist); //Civ4 Reimagined
-	stream->Write(m_iFascist); //Civ4 Reimagined
+	stream->Write(m_iSharedCivicAttitude); //Civ4 Reimagined
+	stream->Write(m_iMilitaryProductionPerEra); // Civ4 Reimagined
+	stream->Write(m_iMilitaryHappinessPerEra); // Civ4 Reimagined
+	stream->Write(m_iPoliticalInstabilityModifier); // Civ4 Reimagined
+	stream->Write(m_iEconomicInstabilityModifier); // Civ4 Reimagined
+	stream->Write(m_iHealthInstabilityModifier); // Civ4 Reimagined
+	stream->Write(m_bNoReligionInstability); // Civ4 Reimagined
+	stream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
+	stream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	stream->Write(m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
+	stream->Write(m_iRivalryProductionModifier); // Civ4 Reimagined
+	stream->Write(m_iSecularizationProduction); // Civ4 Reimagined
+	stream->Write(m_iMaxTrust); // Civ4 Reimagined
+	stream->Write(m_iImmigrationPercent); // Civ4 Reimagined
+	stream->Write(m_bHolyWar); // Civ4 Reimagined
 
 	// Arrays
 
@@ -6994,10 +7130,24 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_iResearchPerCulture, "iResearchPerCulture"); //Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iWonderProductionBonus, "iWonderProductionBonus"); //Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iExpInBorderModifier, "iExpInBorderModifier");
-	pXML->GetChildXmlValByName(&m_iConservative, "iConservative"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iAuthoritarian, "iAuthoritarian"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iLiberal, "iLiberal"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iCommunist, "iCommunist"); // Civ4 Reimagined
-	pXML->GetChildXmlValByName(&m_iFascist, "iFascist"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iSharedCivicAttitude, "iSharedCivicAttitude"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iMilitaryProductionPerEra, "iMilitaryProductionPerEra"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iMilitaryHappinessPerEra, "iMilitaryHappinessPerEra"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iPoliticalInstabilityModifier, "iPoliticalInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iEconomicInstabilityModifier, "iEconomicInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iHealthInstabilityModifier, "iHealthInstabilityModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_bNoReligionInstability, "bNoReligionInstability"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iResearchToProductionPercent, "iResearchToProductionPercent"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iProductionPerAngryCitizen, "iProductionPerAngryCitizen"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iSurplusFoodToProductionPercent, "iSurplusFoodToProductionPercent"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iRivalryProductionModifier, "iRivalryProductionModifier"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iSecularizationProduction, "iSecularizationProduction"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iMaxTrust, "iMaxTrust"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iImmigrationPercent, "iImmigrationPercent"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_bHolyWar, "bHolyWar"); // Civ4 Reimagined
 
 
 	if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"YieldModifiers"))

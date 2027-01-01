@@ -12,6 +12,8 @@ void createMap(MapKind mapKind);
 void startGame(const char* startEra, int seed, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
 // The same with up to 32 civilizations on a larger map
 void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind = ONE_CONTINENT, const TestEngine::GameRules& rules = TestEngine::GameRules());
+// The same on a map that Tests/mapscripts/make_map.py has made with the game's own Totestra script. At Emperor difficulty and Online speed, without trading technologies.
+void startTotestraGame(const char* startEra, int seed, const char* mapFile);
 // Roads everywhere, and everybody knows the whole world and each other. All wars end.
 void connectEverybody();
 void playTurns(int turns);

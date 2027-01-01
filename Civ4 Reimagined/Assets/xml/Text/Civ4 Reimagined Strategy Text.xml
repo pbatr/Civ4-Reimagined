@@ -503,7 +503,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_WESTMINSTER_STRATEGY</Tag>
-		<English>The [COLOR_BUILDING_TEXT]Westminster Strategy[COLOR_REVERT] reduces the hurry production cost. Use it in conjunction with [COLOR_UNIT_TEXT]Capitalism[COLOR_REVERT] or [COLOR_UNIT_TEXT]Slavery[COLOR_REVERT].</English>
+		<English>The [COLOR_BUILDING_TEXT]Westminster Strategy[COLOR_REVERT] reduces the hurry production cost. Use it in conjunction with [COLOR_UNIT_TEXT]Free Market[COLOR_REVERT] or [COLOR_UNIT_TEXT]Slavery[COLOR_REVERT].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_CERN_STRATEGY</Tag>
@@ -527,120 +527,16 @@
 		<English>The [COLOR_BUILDING_TEXT]Gutenberg Press[COLOR_REVERT] greatly spreads your state religion around the world and prevents other religions from entering your borders. It also negates the extra unhappiness for waging war against members of your own religion.</English>
 	</TEXT>
 	<TEXT>
-		<Tag>TXT_KEY_CIVIC_CORVEE_SYSTEM_STRATEGY</Tag>
-		<English>Granaries produce food.</English>
-	</TEXT>
-	<TEXT>
 		<Tag>TXT_KEY_CIVIC_CONSCRIPTION_STRATEGY</Tag>
 		<English>Can draft Units.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_STANDING_ARMY_STRATEGY</Tag>
-		<English>Increased experience for land and air units; Reduced upgrade cost.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_LEVY_ARMIES_STRATEGY</Tag>
-		<English>Free units; Military units produced with food.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_WARRIOR_CODE_STRATEGY</Tag>
-		<English>Reduced war weariness; Increased great general emergence; Increased barracks and stable production.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_FANATICISM_STRATEGY</Tag>
-		<English>Increased unit production with state religion. No non-state religion spread; Unhappiness for non-state religions.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_SCHOLASTICISM_STRATEGY</Tag>
-		<English>Higher great person rate with state religion; Unhappiness for non-state religions.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_ORGANIZED_RELIGION_STRATEGY</Tag>
-		<English>Quicker building production with state religion; Missionary training without monastery; Unhappiness for non-state religions.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_ENVIRONMENTALISM_STRATEGY</Tag>
 		<English>Reduced pollution; Commerce for windmill, forest preserve; Happiness for public transportation.</English>
 	</TEXT>
 	<TEXT>
-		<Tag>TXT_KEY_CIVIC_CENTRAL_PLANNING_STRATEGY</Tag>
-		<English>Massive gold bonus for workshops; Can hurry building production; Watermills grant more food; Free units.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_FREE_MARKET_STRATEGY</Tag>
-		<English>+1 trade route; Reduced maintenance from corporations.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_MERCANTILISM_STRATEGY</Tag>
-		<English>Bonus gold for capital; Improved domestic trade routes; No foreign trade routes or corporations.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_GUILDS_STRATEGY</Tag>
-		<English>Specialists grant gold; Improved production from workshops.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_PUBLIC_WELFARE_STRATEGY</Tag>
-		<English>Increased culture; Culture bolsters research; Unlimited slots for artists, scientists, merchants.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_INDUSTRIALISM_STRATEGY</Tag>
-		<English>Increased worker speed; Bonus production in all cities; Quicker factory and coal plant production.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_CAPITALISM_STRATEGY</Tag>
-		<English>Improved commerce in all cities; More commerce from towns.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_EGALITARIANISM_STRATEGY</Tag>
-		<English>Towns improve production; Unhappiness for civs without egalitarianism.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_TOTALITARIANISM_STRATEGY</Tag>
-		<English>First few military units in a city grant happiness; No war weariness.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_REPRESENTATION_STRATEGY</Tag>
-		<English>Specialists improve research.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_ABSOLUTISM_STRATEGY</Tag>
-		<English>Increased production and commerce in capital.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_VASSALAGE_STRATEGY</Tag>
-		<English>Production from castles; Experience bonus for units.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_REPUBLIC_STRATEGY</Tag>
-		<English>Free specialist in every city; Faster growth for cottage/hamlet/village.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_AUTOCRACY_STRATEGY</Tag>
-		<English>Military Production Bonus; Happiness from monuments.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_THEOCRACY_STRATEGY</Tag>
-		<English>Happiness from state religion; Unhappiness from non-state religions; Double priest slots; Priests grant additional production.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_CITY_STATES_STRATEGY</Tag>
-		<English>Happiness for largest towns; Commerce per specialist in each city which works a limited number of tiles; Increased maintenance from number of cities.</English>
-	</TEXT>
-	<TEXT>
 		<Tag>TXT_KEY_CIVIC_DYNASTICISM_STRATEGY</Tag>
-		<English>First few military units in a city grant happiness.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_AGRARIANISM_STRATEGY</Tag>
-		<English>Farms produce additional commerce; Pastures grant additional production.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_PANTHEON_STRATEGY</Tag>
-		<English>No state religion; Faster world wonder production; Unhappiness for each religion; Bonus happiness from monuments.</English>
-	</TEXT>
-	<TEXT>
-		<Tag>TXT_KEY_CIVIC_MERCENARIES_STRATEGY</Tag>
-		<English>Can spend gold to finish military unit production in a city; Hurried units start with the mercenary promotion.</English>
+		<English>A huge Capital: nobody is unhappy there, and every other city sends it a little [ICON_FOOD].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_CASTLE_STRATEGY</Tag>
@@ -760,7 +656,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_STATE_ATHEISM_STRATEGY</Tag>
-		<English>Espionage Bonus and less war weariness; Less unhappiness from overcrowding; No state religion; No religion spread; Unhappiness for religions.</English>
+		<English>Dissolve temples and monasteries to pay for factories. Good for big cities without religions: less unhappiness from overcrowding, but religions make people unhappy. More espionage.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_SEWER_STRATEGY</Tag>
@@ -784,7 +680,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_OLYMPIASTADION_STRATEGY</Tag>
-		<English>The [COLOR_BUILDING_TEXT]Olympiastadion[COLOR_REVERT] allows you to use the [LINK=CIVIC_CONSCRIPTION]Conscription[\LINK] civic without suffering from any unhappiness. Furthermore victories of other fascist civilizations will count towards your great general progress. It also increases its city's chances of generating a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT].</English>
+		<English>The [COLOR_BUILDING_TEXT]Olympiastadion[COLOR_REVERT] allows you to use the [LINK=CIVIC_CONSCRIPTION]Conscription[\LINK] civic without suffering from any unhappiness. Furthermore victories of other authoritarian civilizations will count towards your great general progress. It also increases its city's chances of generating a [COLOR_UNIT_TEXT]Great Engineer[COLOR_REVERT].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_UNIT_AMERICAN_SUPERCARRIER_STRATEGY</Tag>
@@ -819,7 +715,135 @@
 		<English>[COLOR_TECH_TEXT]Modern Combat[COLOR_REVERT] enables several strong modern units, such as [COLOR_UNIT_TEXT]Marines[COLOR_REVERT], and allows construction of [COLOR_BUILDING_TEXT]The Pentagon[COLOR_REVERT].</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_AUTOCRACY_STRATEGY</Tag>
+		<English>More [ICON_PRODUCTION] for military units, and [ICON_HAPPY] from units stationed in cities. Towns need longer to grow.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_ONE_PARTY_STATE_STRATEGY</Tag>
+		<English>More [ICON_PRODUCTION] in all cities and more Spies, but fewer Great People. Even [ICON_ANGRYPOP] citizens have to work.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_CITY_STATES_STRATEGY</Tag>
+		<English>A few small cities with many specialists that compete for wonders. Expensive in a large empire.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_THEOCRACY_STRATEGY</Tag>
+		<English>[ICON_HAPPY] and [ICON_GOLD] from the state religion, and productive Priests. Other religions cause [ICON_UNHAPPY].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_REPUBLIC_STRATEGY</Tag>
+		<English>Cottages grow faster, and [ICON_COMMERCE] rises the longer there is no crisis. Civilizations without a Republic get unhappy.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_DIRECT_RULE_STRATEGY</Tag>
+		<English>Helps a small, young Civilization.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_BUREAUCRACY_STRATEGY</Tag>
+		<English>Makes many cities affordable. Free Workers and better resource ratios.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_VASSALAGE_STRATEGY</Tag>
+		<English>Strong castles and forts, and experienced land units.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_ABSOLUTISM_STRATEGY</Tag>
+		<English>A rich and productive Capital. Distant cities cost less, which helps colonies.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_REPRESENTATION_STRATEGY</Tag>
+		<English>Specialists add research and culture, Towns add [ICON_PRODUCTION].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_TOTALITARIANISM_STRATEGY</Tag>
+		<English>For big wars: experienced units, little war weariness and no resistance in conquered cities. Other authoritarian Civilizations with this Civic like you more, but your culture suffers.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_SLAVERY_STRATEGY</Tag>
+		<English>Get Slaves from conquests and new colonies, and sacrifice population to finish buildings. Each sacrifice causes unrest, and research suffers.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_CASTE_SYSTEM_STRATEGY</Tag>
+		<English>Happy cities with many Artists and Merchants. Cottages need longer to grow.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_MANORIALISM_STRATEGY</Tag>
+		<English>Rich farms and pastures. Cottages need longer to grow.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_INDIVIDUALISM_STRATEGY</Tag>
+		<English>Towns produce more [ICON_COMMERCE], Great People appear more often, and citizens flee from crises abroad to happy cities here.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_COLLECTIVISM_STRATEGY</Tag>
+		<English>Farms feed the factories: half of the surplus [ICON_FOOD] becomes [ICON_PRODUCTION], but cities grow more slowly. Productive workshops and cheap factories.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_EGALITARIANISM_STRATEGY</Tag>
+		<English>A free specialist in every city, more culture and many Artists and Scientists. Expensive.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_RECIPROCITY_STRATEGY</Tag>
+		<English>People share what they have. It has no effects, but costs little.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_REDISTRIBUTION_STRATEGY</Tag>
+		<English>Granaries feed growing cities, and World Wonders are built faster.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_GUILDS_STRATEGY</Tag>
+		<English>Every specialist earns [ICON_GOLD]. Cheap markets, grocers and harbors.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_MERCANTILISM_STRATEGY</Tag>
+		<English>A rich Capital, profitable colonies and a large navy, but no foreign trade.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_FREE_MARKET_STRATEGY</Tag>
+		<English>More trade routes with a higher income, many Merchants, and buildings for [ICON_GOLD].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_CENTRAL_PLANNING_STRATEGY</Tag>
+		<English>A part of your [ICON_RESEARCH] becomes [ICON_PRODUCTION]: you build fast but slowly fall behind in technology. Rich workshops, but resources get scarcer, Towns earn less, and foreign Corporations are not allowed.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_PANTHEON_STRATEGY</Tag>
+		<English>No state religion. Every religion in a city causes [ICON_UNHAPPY].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_ORGANIZED_RELIGION_STRATEGY</Tag>
+		<English>Faster buildings with the state religion, and Missionaries without monasteries. Other religions cause [ICON_UNHAPPY].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_SCHOLASTICISM_STRATEGY</Tag>
+		<English>More Great People with the state religion, and cheap libraries and universities. Other religions cause [ICON_UNHAPPY].</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_FANATICISM_STRATEGY</Tag>
+		<English>Made for wars against other religions: faster units, no war weariness, and conquered cities convert. Peace with them is short. Other religions cannot spread and cause [ICON_UNHAPPY].</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_SECULARISM_STRATEGY</Tag>
-		<English>Increased research in all cities.</English>
+		<English>More research. No state religion.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_MILITIA_STRATEGY</Tag>
+		<English>Your units learn more when they fight at home. Cheap walls.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_STANDING_ARMY_STRATEGY</Tag>
+		<English>Experienced units and cheaper upgrades.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_WARRIOR_CODE_STRATEGY</Tag>
+		<English>More Great Generals and more [ICON_GOLD] from pillaging. Units abroad are free. Crowded cities get unhappy.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_MERCENARIES_STRATEGY</Tag>
+		<English>Buy military units with [ICON_GOLD], even without the needed resources. They get no experience from buildings.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_LEVY_ARMIES_STRATEGY</Tag>
+		<English>Many free units. Cities also use [ICON_FOOD] to build melee units.</English>
 	</TEXT>
 </Civ4GameText>

@@ -1,4 +1,7 @@
 #include "engine/WholeGame.h"
+#include "engine/HumanPlayer.h"
+#include "CvMessageControl.h"
+#include <functional>
 #include "CvEventReporter.h"
 #include <functional>
 
@@ -102,6 +105,7 @@ TEST(undo_buildings)
 				continue;
 		}
 		CvCity* city = player(owner).getCapitalCity();
+		city->changeHurryAngerTimer(-city->getHurryAngerTimer()); // Some buildings shorten it, which rounds.
 		const int old = city->getNumRealBuilding(type);
 		const bool gift = GC.getBuildingInfo(type).isGoldenAge() || type == findType("BUILDING_TERRACOTTA_ARMY"); // golden age, units
 		city->changeHurryAngerTimer(-city->getHurryAngerTimer()); // Some buildings shorten it, and that is rounded.
@@ -159,10 +163,27 @@ TEST(undo_golden_ages_and_state_religions)
 
 TEST(undo_vassals)
 {
-	startGame("ERA_MODERN", 8); // In some other games, this splits and rejoins trade networks, which gives them new numbers.
+	startGame("ERA_MODERN", 8);
 	playTurns(3);
 	CvTeam& team = GET_TEAM((TeamTypes)1);
-	checkUndone("vassal", [&] { team.setVassal((TeamTypes)0, true, false); }, [&] { team.setVassal((TeamTypes)0, false, false); });
+	const auto start = [&] { team.setVassal((TeamTypes)0, true, false); };
+	const auto end = [&] { team.setVassal((TeamTypes)0, false, false); };
+	if (!getenv("WORLD") && !getenv("SEED"))
+	{
+		checkUndone("vassal", start, end);
+		return;
+	}
+	// In some other games, this splits and rejoins trade networks, which gives them new numbers. Everything else has to be the same.
+	start();
+	end();
+	SavedGame before, after;
+	saveWithoutCounters(before);
+	start();
+	end();
+	saveWithoutCounters(after);
+	for (const std::string& difference : findDifferences(before, after))
+		if (difference.find("CvPlotGroup") == std::string::npos && difference.find("map: CvPlot::write") != 0)
+			failTest(__FILE__, __LINE__, "vassal, " + difference);
 }
 
 TEST(undo_resolutions)
@@ -295,4 +316,118 @@ TEST(buildings_work_when_the_ideology_fits)
 		checked++;
 	}
 	CHECK(checked > 0);
+}
+
+// A civic that brings free workers also raises the limit for workers. Without the civic, no more than the usual number may stay,
+// even if the free ones have died and the player has trained others instead.
+TEST(workers_above_the_limit_leave_with_their_civic)
+{
+	startModernGame();
+	CvPlayer& p = player(0);
+	const UnitClassTypes workers = type<UnitClassTypes>("UNITCLASS_WORKER");
+	const int limit = GC.getUnitClassInfo(workers).getMaxPlayerInstances();
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER");
+	const CvCity* capital = p.getCapitalCity();
+	int civics = 0;
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+	{
+		const CvCivicInfo& civic = GC.getCivicInfo((CivicTypes)i);
+		if (civic.getFreeWorkers() == 0)
+			continue;
+		civics++;
+		const CivicOptionTypes option = (CivicOptionTypes)civic.getCivicOptionType();
+		CivicTypes other = (CivicTypes)0;
+		while (GC.getCivicInfo(other).getCivicOptionType() != option || other == i)
+			other = (CivicTypes)(other + 1);
+		p.setCivics(option, (CivicTypes)i);
+		int loop;
+		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
+			if (unit->getUnitClassType() == workers)
+				unit->kill(false);
+		while (!p.isUnitClassMaxedOut(workers))
+			p.initUnit(worker, capital->getX(), capital->getY());
+		CHECK_EQUAL(limit + civic.getFreeWorkers(), p.getUnitClassCount(workers));
+		const int others = p.getNumUnits() - p.getUnitClassCount(workers);
+		p.setCivics(option, other);
+		CHECK_EQUAL(limit, p.getUnitClassCount(workers));
+		CHECK_EQUAL(others, p.getNumUnits() - p.getUnitClassCount(workers));
+		checkTotals("without the civic");
+	}
+	CHECK(civics > 0);
+}
+
+// Whoever changes their mind in the same turn must not gain or lose anything.
+TEST(undo_clicks)
+{
+	int orders = 0, technologies = 0;
+	for (int seed = 2; seed <= 5; seed++)
+	{
+		const char* eras[] = {"ERA_CLASSICAL", "ERA_RENAISSANCE", "ERA_INDUSTRIAL", "ERA_MODERN"};
+		startGame(eras[seed - 2], seed, seed % 2 ? ONE_CONTINENT : ISLANDS);
+		playTurns(12);
+		connectEverybody();
+		preventBankruptcy();
+		HumanPlayer human(seed);
+		human.playTurns(3, 10);
+		const CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+		CvMessageControl& control = CvMessageControl::getInstance();
+		const auto check = [&](const char* what, const std::function<void()>& click, const std::function<void()>& undo)
+		{
+			SavedGame before, after;
+			const auto save = [&](SavedGame& saved)
+			{
+				int loop;
+				for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+				{
+					city->AI_setAssignWorkDirty(false); // It doesn't matter if the city checks again who works where.
+					city->AI_setChooseProductionDirty(false);
+				}
+				calculateCityRanks();
+				saveGame(saved);
+			};
+			save(before);
+			click();
+			human.executeOrders();
+			undo();
+			human.executeOrders();
+			save(after);
+			checkEqual(before, after, what);
+		};
+		for (int i = 1; i < 4; i++)
+			if (player.getEspionageSpendingWeightAgainstTeam((TeamTypes)i) < 90)
+				check("espionage", [&]() { control.sendEspionageSpendingWeightChange((TeamTypes)i, 1); }, [&]() { control.sendEspionageSpendingWeightChange((TeamTypes)i, -1); });
+		const TechTypes current = player.getCurrentResearch();
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+			if (current != NO_TECH && i != current && player.getLengthResearchQueue() == 1 && player.canResearch((TechTypes)i))
+			{
+				check(GC.getTechInfo((TechTypes)i).getType(), [&]() { control.sendResearch((TechTypes)i, 0, false); }, [&]() { control.sendResearch(current, 0, false); });
+				technologies++;
+			}
+		int loop;
+		for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+		{
+			if (city->getOrderQueueLength() == 0)
+				continue;
+			const auto order = [&](OrderTypes kind, int thing, const char* name)
+			{
+				for (int place : {-1, 0}) // the last or the first in the queue
+					check(name, [&]() { control.sendPushOrder(city->getID(), kind, thing, false, false, place); }, [&]() { control.sendPopOrder(city->getID(), place ? city->getOrderQueueLength() - 1 : 0); });
+				orders++;
+			};
+			for (int i = 0; i < GC.getNumUnitInfos(); i++)
+				if (city->canTrain((UnitTypes)i))
+					order(ORDER_TRAIN, i, GC.getUnitInfo((UnitTypes)i).getType());
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+				if (city->canConstruct((BuildingTypes)i))
+					order(ORDER_CONSTRUCT, i, GC.getBuildingInfo((BuildingTypes)i).getType());
+			for (int i = 0; i < GC.getNumProjectInfos(); i++)
+				if (city->canCreate((ProjectTypes)i))
+					order(ORDER_CREATE, i, GC.getProjectInfo((ProjectTypes)i).getType());
+			for (int i = 0; i < GC.getNumProcessInfos(); i++)
+				if (city->canMaintain((ProcessTypes)i))
+					order(ORDER_MAINTAIN, i, GC.getProcessInfo((ProcessTypes)i).getType());
+		}
+	}
+	CHECK_USUAL(orders > 40);
+	CHECK_USUAL(technologies > 5);
 }

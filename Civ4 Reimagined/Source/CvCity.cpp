@@ -513,6 +513,12 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iBuildingOnlyHealthyCount = 0;
 	m_iFood = 0;
 	m_iFoodKept = 0;
+	m_iProductionFromResearch = 0; // Civ4 Reimagined
+	m_iProductionFromFood = 0; // Civ4 Reimagined
+	m_iRivalryTurns = 0; // Civ4 Reimagined
+	m_iRivalryModifier = 0; // Civ4 Reimagined
+	m_bSecularized = false; // Civ4 Reimagined
+	m_iAngryWorkers = 0; // Civ4 Reimagined
 	m_iMaxFoodKeptPercent = 0;
 	m_iOverflowProduction = 0;
 	m_iFeatureProduction = 0;
@@ -958,6 +964,11 @@ void CvCity::kill(bool bUpdatePlotGroups)
 
 	GET_PLAYER(getOwnerINLINE()).deleteCity(getID());
 
+	// Civ4 Reimagined: the remaining cities move up
+	GET_PLAYER(eOwner).invalidatePopulationRankCache();
+	GET_PLAYER(eOwner).invalidateYieldRankCache();
+	GET_PLAYER(eOwner).invalidateCommerceRankCache();
+
 	pPlot->updateCulture(true, false);
 
 	for (iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
@@ -1035,6 +1046,8 @@ void CvCity::doTurn()
 	setDrafted(false);
 	setAirliftTargeted(false);
 	setCurrAirlift(0);
+	updateAngryWorkers(); // Civ4 Reimagined
+	updateProductionFromFood(); // Civ4 Reimagined
 	
 	AI_doTurn();
 
@@ -1083,6 +1096,12 @@ void CvCity::doTurn()
 				}
 			}
 		}
+	}
+
+	// Civ4 Reimagined
+	if (getRivalryTurns() > 0)
+	{
+		setRivalryTurns(getRivalryTurns() - 1);
 	}
 
 	if (getCultureUpdateTimer() > 0)
@@ -1218,6 +1237,8 @@ void CvCity::doTurn()
 				{
 					iCount += getImmigrants();
 				}
+
+				iCount += getProductionFromAngryCitizens() + getProductionFromFood();
 			}
 
 			if (iCount != getBaseYieldRate((YieldTypes)iI))
@@ -1411,6 +1432,10 @@ void CvCity::doTask(TaskTypes eTask, int iData1, int iData2, bool bOption, bool 
 
 	case TASK_CLEAR_RALLY_PLOT:
 		setRallyPlot(NULL);
+		break;
+
+	case TASK_SECULARIZE: // Civ4 Reimagined
+		secularize();
 		break;
 
 	default:
@@ -3613,7 +3638,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	
 	// Civ4 Reimagined: Unit specific feature production bonus
 	int iBonusProduction = 0;
-	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) : 0;
+	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption() - getProductionFromFood()) : 0; // A part of the food may already be production
 
 	if (eUnit != NO_UNIT)
 	{
@@ -3634,7 +3659,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	const int iOverflow = ((bOverflow) ? (getOverflowProduction() + iFeatureProduction) : 0);
 	const int iProductionModfiers = iProductionMultiplier * getBaseYieldRateModifier(YIELD_PRODUCTION, iProductionModifier);
 	
-	int iResult = std::max(1, (ROUND_DIVIDE((getBaseYieldRate(YIELD_PRODUCTION) + iOverflow) * iProductionModfiers, 10000) + iFoodProduction));
+	int iResult = std::max(1, (ROUND_DIVIDE((getBaseYieldRate(YIELD_PRODUCTION) + iOverflow) * iProductionModfiers, 10000) + iFoodProduction + getProductionFromResearch())); // Civ4 Reimagined: added production from research
 	
 	// Civ4 Reimagined: Don't transfer unit specific feature production bonus to overflow
 	const int iProductionLeft = iProductionNeeded - iProduction;
@@ -5576,6 +5601,12 @@ int CvCity::foodDifference(bool bBottom, bool bIgnoreProduction) const
 	else
 	{
 		iDifference = (getYieldRate(YIELD_FOOD) - foodConsumption());
+
+		// Civ4 Reimagined: A part of the surplus becomes production
+		if (iDifference > 0)
+		{
+			iDifference = std::max(0, iDifference - getProductionFromFood());
+		}
 	}
 
 	if (bBottom)
@@ -6001,7 +6032,7 @@ int CvCity::culturePressureFactor() const
 				{
 					int iForeignCulture = pLoopPlot->getCulture((PlayerTypes)iP);
 					// scale it by how it compares to our culture
-					iForeignCulture = 100 * iForeignCulture / std::max(1, iForeignCulture + pLoopPlot->getCulture(getOwner()));
+					iForeignCulture = (int)((__int64)100 * iForeignCulture / std::max(1, iForeignCulture + pLoopPlot->getCulture(getOwner()))); // Civ4 Reimagined: __int64
 					// lower the value if the foreign culture is not allowed take control of the plot
 					// lower the value if the foreign culture is not allowed to flip the city
 					iForeignCulture *= 2;
@@ -6400,6 +6431,8 @@ void CvCity::setPopulation(int iNewValue)
 
 		// Civ4 Reimagined
 		updateExtraSpecialistYield();
+		updateAngryWorkers();
+		updateProductionFromFood();
 		updateCommerce();
 
 		// Civ4 Reimagined: City States only help the largest cities, so another city can gain or lose the bonus now
@@ -7364,6 +7397,7 @@ void CvCity::changeEspionageHealthCounter(int iChange)
 	if (iChange != 0)
 	{
 		m_iEspionageHealthCounter += iChange;
+		updateProductionFromFood(); // Civ4 Reimagined
 	}
 }
 
@@ -7812,6 +7846,13 @@ int CvCity::getMilitaryHappiness() const
 }
 
 
+// Civ4 Reimagined: counts them again. getMilitaryHappinessUnits() can't tell the old number, because civics limit it.
+void CvCity::updateMilitaryHappinessUnits()
+{
+	changeMilitaryHappinessUnits(plot()->plotCount(PUF_isMilitaryHappiness, -1, -1, getOwnerINLINE()) - m_iMilitaryHappinessUnits);
+}
+
+
 void CvCity::changeMilitaryHappinessUnits(int iChange)
 {
 	if (iChange != 0)
@@ -8065,6 +8106,7 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 		iBaseAngerPercent += getConscriptPercentAnger();
 		iBaseAngerPercent += getDefyResolutionPercentAnger();
 		iBaseAngerPercent += getColonyPercentAnger(); //Civ4 Reimagined
+		iBaseAngerPercent += std::max(0, GET_PLAYER(getOwnerINLINE()).getGwPercentAnger()*10); // Civ4 Reimagined: global warming, as in unhappyLevel
 		
 		for (iI = 0; iI < GC.getNumCivicInfos(); iI++)
 		{
@@ -8089,7 +8131,8 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	}
 	
 	// K-Mod. If the city is immune to unhappiness, then clear the "bad" from this building.
-	if (isNoUnhappiness())
+	// Civ4 Reimagined: or if the capital is
+	if (isNoUnhappiness() || (isCapital() && GET_PLAYER(getOwnerINLINE()).isNoCapitalUnhappiness()))
 	{
 		iBad = iStartingBad;
 	}
@@ -8762,6 +8805,7 @@ int CvCity::getUnhealthyPopulationModifier() const
 void CvCity::changeUnhealthyPopulationModifier(int iChange)
 {
 	m_iUnhealthyPopulationModifier += iChange;
+	updateProductionFromFood(); // Civ4 Reimagined
 }
 /*
 ** K-Mod end
@@ -9584,7 +9628,7 @@ void CvCity::setWeLoveTheKingDay(bool bNewValue)
 			}
 		}
 
-		if (eCivic != NO_CIVIC)
+		if (eCivic != NO_CIVIC && bNewValue) // Civ4 Reimagined: not when the celebration ends
 		{
 			szBuffer = gDLL->getText("TXT_KEY_CITY_CELEBRATE", getNameKey(), GC.getCivicInfo(eCivic).getWeLoveTheKing());
 			gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_WELOVEKING", MESSAGE_TYPE_MINOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("INTERFACE_HAPPY_PERSON")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), getX_INLINE(), getY_INLINE(), true, true);
@@ -9958,7 +10002,33 @@ int CvCity::getAdditionalYieldByBuilding(YieldTypes eIndex, BuildingTypes eBuild
 {
 	int iRate = getBaseYieldRate(eIndex);
 	int iModifier = getBaseYieldRateModifier(eIndex);
-	int iExtra = ((iRate + getAdditionalBaseYieldRateByBuilding(eIndex, eBuilding)) * (iModifier + getAdditionalYieldRateModifierByBuilding(eIndex, eBuilding)) / 100) - (iRate * iModifier / 100);
+	int iExtraRate = getAdditionalBaseYieldRateByBuilding(eIndex, eBuilding);
+
+	// Civ4 Reimagined: A happier city has fewer angry citizens who work
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen() != 0)
+	{
+		int iGood = 0;
+		int iBad = 0;
+		getAdditionalHappinessByBuilding(eBuilding, iGood, iBad);
+		iExtraRate += getAdditionalAngryPopuplation(iGood, iBad) * GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen();
+	}
+
+	// Civ4 Reimagined: More food or fewer sick citizens
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent() != 0)
+	{
+		int iGood = 0;
+		int iBad = 0;
+		getAdditionalHealthByBuilding(eBuilding, iGood, iBad);
+		iExtraRate += getAdditionalProductionFromFood(getAdditionalYieldByBuilding(YIELD_FOOD, eBuilding) - getAdditionalSpoiledFood(iGood, iBad));
+	}
+
+	int iExtra = ((iRate + iExtraRate) * (iModifier + getAdditionalYieldRateModifierByBuilding(eIndex, eBuilding)) / 100) - (iRate * iModifier / 100);
+
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() != 0)
+	{
+		iExtra += getAdditionalProductionFromResearch(getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_RESEARCH, eBuilding));
+	}
 
 	return iExtra;
 }
@@ -10181,7 +10251,21 @@ int CvCity::getAdditionalYieldBySpecialist(YieldTypes eIndex, SpecialistTypes eS
 {
 	int iRate = getBaseYieldRate(eIndex);
 	int iModifier = getBaseYieldRateModifier(eIndex);
-	int iExtra = ((iRate + getAdditionalBaseYieldRateBySpecialist(eIndex, eSpecialist, iChange)) * iModifier / 100) - (iRate * iModifier / 100);
+	int iExtraRate = getAdditionalBaseYieldRateBySpecialist(eIndex, eSpecialist, iChange);
+
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent() != 0)
+	{
+		iExtraRate += getAdditionalProductionFromFood(getAdditionalYieldBySpecialist(YIELD_FOOD, eSpecialist, iChange));
+	}
+
+	int iExtra = ((iRate + iExtraRate) * iModifier / 100) - (iRate * iModifier / 100);
+
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() != 0)
+	{
+		iExtra += getAdditionalProductionFromResearch(getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_RESEARCH, eSpecialist, iChange));
+	}
 
 	return iExtra;
 }
@@ -10229,6 +10313,8 @@ int CvCity::getBaseYieldRate(YieldTypes eIndex)	const
 		{
 			iBaseYield += std::min(getPopulation(), std::max(0, (happyLevel() - unhappyLevel())) * GET_PLAYER(getOwnerINLINE()).getProductionPerSurplusHappiness() / 100);
 		}
+
+		iBaseYield += getProductionFromAngryCitizens() + getProductionFromFood(); // Civ4 Reimagined
 	}
 	
 	return iBaseYield;
@@ -10262,6 +10348,12 @@ int CvCity::getBaseYieldRateModifier(YieldTypes eIndex, int iExtra) const
 		iModifier += GET_PLAYER(getOwnerINLINE()).getCapitalYieldRateModifier(eIndex);
 	}
 
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION)
+	{
+		iModifier += getRivalryModifier();
+	}
+
 	iModifier += iExtra;
 
 	// note: player->invalidateYieldRankCache() must be called for anything that is checked here
@@ -10273,7 +10365,8 @@ int CvCity::getBaseYieldRateModifier(YieldTypes eIndex, int iExtra) const
 
 int CvCity::getYieldRate(YieldTypes eIndex) const
 {
-	return ((getBaseYieldRate(eIndex) * getBaseYieldRateModifier(eIndex)) / 100);
+	const int iYield = getBaseYieldRate(eIndex) * getBaseYieldRateModifier(eIndex) / 100;
+	return eIndex == YIELD_PRODUCTION ? iYield + getProductionFromResearch() : iYield; // Civ4 Reimagined
 }
 
 
@@ -10289,6 +10382,12 @@ void CvCity::setBaseYieldRate(YieldTypes eIndex, int iNewValue)
 
 		m_aiBaseYieldRate[eIndex] = iNewValue;
 		FAssert(getYieldRate(eIndex) >= 0);
+
+		// Civ4 Reimagined
+		if (eIndex == YIELD_FOOD)
+		{
+			updateProductionFromFood();
+		}
 
 		updateCommerce();
 
@@ -10436,7 +10535,7 @@ void CvCity::changeTechYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -10957,6 +11056,11 @@ int CvCity::getCommerceRateTimes100(CommerceTypes eIndex) const
 	if (!isDisorder())
 	{
 		iCommerce += (getBaseCommerceRateTimes100(eIndex) * getTotalCommerceRateModifier(eIndex)) / 100;
+		if (eIndex == COMMERCE_RESEARCH)
+		{
+			FAssertMsg(getProductionFromResearch() == iCommerce * GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() / 10000, "production from research is invalid");
+			iCommerce -= 100 * getProductionFromResearch();
+		}
 		iCommerce += getYieldRate(YIELD_PRODUCTION) * getProductionToCommerceModifier(eIndex);
 	}
 
@@ -11027,7 +11131,7 @@ int CvCity::getBaseCommerceRateTimes100(CommerceTypes eIndex) const
 	{
 		int iRate = GET_PLAYER(getOwnerINLINE()).getResearchPerCulture();
 		iBaseCommerceRate += iRate * ((getBaseCommerceRateTimes100(COMMERCE_CULTURE) * getTotalCommerceRateModifier(COMMERCE_CULTURE)) / 10000);
-		iBaseCommerceRate += iRate * (getYieldRate(YIELD_PRODUCTION) * getProductionToCommerceModifier(COMMERCE_CULTURE) / 100);	
+		iBaseCommerceRate += iRate * ((getYieldRate(YIELD_PRODUCTION) - getProductionFromResearch()) * getProductionToCommerceModifier(COMMERCE_CULTURE) / 100); // Production from research doesn't become research again
 	}
 	
 	// Civ4 Reimagined: Gold from Happiness Resources
@@ -11100,13 +11204,28 @@ void CvCity::updateCommerce(CommerceTypes eIndex)
 
 	iOldCommerce = m_aiCommerceRate[eIndex];
 
+	const int iOldProductionFromResearch = getProductionFromResearch(); // Civ4 Reimagined
+
 	if (isDisorder())
 	{
 		iNewCommerce = 0;
+
+		if (eIndex == COMMERCE_RESEARCH)
+		{
+			m_iProductionFromResearch = 0;
+		}
 	}
 	else
 	{
 		iNewCommerce = (getBaseCommerceRateTimes100(eIndex) * getTotalCommerceRateModifier(eIndex)) / 100;
+
+		// Civ4 Reimagined
+		if (eIndex == COMMERCE_RESEARCH)
+		{
+			m_iProductionFromResearch = iNewCommerce * GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() / 10000;
+			iNewCommerce -= 100 * m_iProductionFromResearch;
+		}
+
 		iNewCommerce += getYieldRate(YIELD_PRODUCTION) * getProductionToCommerceModifier(eIndex);
 	}
 
@@ -11133,6 +11252,12 @@ void CvCity::updateCommerce(CommerceTypes eIndex)
 			gDLL->getInterfaceIFace()->setDirty(CityScreen_DIRTY_BIT, true);
 		}
 	}
+
+	// Civ4 Reimagined
+	if (getProductionFromResearch() != iOldProductionFromResearch)
+	{
+		updateAfterProductionChange();
+	}
 }
 
 
@@ -11148,8 +11273,230 @@ void CvCity::updateCommerce()
 
 
 // Civ4 Reimagined
+int CvCity::getProductionFromResearch() const
+{
+	return m_iProductionFromResearch;
+}
+
+
+// Civ4 Reimagined: What more research would add to it
+int CvCity::getAdditionalProductionFromResearch(int iExtraResearchTimes100) const
+{
+	const int iPercent = GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent();
+
+	if (iPercent == 0)
+	{
+		return 0;
+	}
+
+	const int iResearchTimes100 = getBaseCommerceRateTimes100(COMMERCE_RESEARCH) * getTotalCommerceRateModifier(COMMERCE_RESEARCH) / 100;
+	return (iResearchTimes100 + iExtraResearchTimes100) * iPercent / 10000 - iResearchTimes100 * iPercent / 10000;
+}
+
+
+// Civ4 Reimagined
+int CvCity::getProductionFromFood() const
+{
+	return m_iProductionFromFood;
+}
+
+
+// Civ4 Reimagined: The number is stored, so that the food that the city loses always matches the production that it gets.
+// Most changes of food and health come here through AI_setAssignWorkDirty.
+void CvCity::updateProductionFromFood()
+{
+	const int iPercent = GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent();
+	const int iProduction = iPercent > 0 ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) * iPercent / 100 : 0;
+
+	if (getProductionFromFood() != iProduction)
+	{
+		m_iProductionFromFood = iProduction;
+		updateAfterProductionChange();
+	}
+}
+
+
+// Civ4 Reimagined
+int CvCity::getRivalryTurns() const
+{
+	return m_iRivalryTurns;
+}
+
+// Civ4 Reimagined
+int CvCity::getRivalryModifier() const
+{
+	return m_iRivalryModifier;
+}
+
+// Civ4 Reimagined
+void CvCity::setRivalryTurns(int iNewValue)
+{
+	m_iRivalryTurns = std::max(0, iNewValue);
+	updateRivalry();
+}
+
+// Civ4 Reimagined
+void CvCity::updateRivalry()
+{
+	const int iCivicModifier = GET_PLAYER(getOwnerINLINE()).getRivalryProductionModifier();
+
+	if (iCivicModifier == 0)
+	{
+		m_iRivalryTurns = 0;
+	}
+
+	const int iModifier = m_iRivalryTurns > 0 ? iCivicModifier : 0;
+
+	if (iModifier != m_iRivalryModifier)
+	{
+		m_iRivalryModifier = iModifier;
+		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(YIELD_PRODUCTION);
+		updateCommerce();
+		AI_setAssignWorkDirty(true);
+
+		if (getTeam() == GC.getGameINLINE().getActiveTeam())
+		{
+			setInfoDirty(true);
+		}
+	}
+}
+
+// Civ4 Reimagined: temples, monasteries and cathedrals, but no wonders and no shrines
+bool CvCity::isDissolvable(BuildingTypes eBuilding) const
+{
+	const CvBuildingInfo& kBuilding = GC.getBuildingInfo(eBuilding);
+
+	return getNumRealBuilding(eBuilding) > 0 &&
+		(kBuilding.getReligionType() != NO_RELIGION || kBuilding.getPrereqReligion() != NO_RELIGION) &&
+		kBuilding.getHolyCity() == NO_RELIGION &&
+		!isLimitedWonderClass((BuildingClassTypes)kBuilding.getBuildingClassType());
+}
+
+// Civ4 Reimagined
+bool CvCity::isSecularized() const
+{
+	return m_bSecularized;
+}
+
+// Civ4 Reimagined
+bool CvCity::canSecularize() const
+{
+	if (isSecularized() || isDisorder() || GET_PLAYER(getOwnerINLINE()).getSecularizationProduction() <= 0)
+	{
+		return false;
+	}
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (isDissolvable((BuildingTypes)iI))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined: The size of the city counts, not the number of buildings. Otherwise, many religions would be an advantage.
+int CvCity::getSecularizationProduction() const
+{
+	return getPopulation() * GET_PLAYER(getOwnerINLINE()).getSecularizationProduction() * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getConstructPercent() / 100;
+}
+
+// Civ4 Reimagined
+void CvCity::secularize()
+{
+	if (!canSecularize())
+	{
+		return;
+	}
+
+	const int iProduction = getSecularizationProduction();
+	m_bSecularized = true;
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (isDissolvable((BuildingTypes)iI))
+		{
+			setNumRealBuilding((BuildingTypes)iI, 0);
+		}
+	}
+
+	changeOverflowProduction(iProduction, 0);
+
+	if (getTeam() == GC.getGameINLINE().getActiveTeam())
+	{
+		setInfoDirty(true);
+
+		if (isCitySelected())
+		{
+			gDLL->getInterfaceIFace()->setDirty(CityScreen_DIRTY_BIT, true);
+			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		}
+	}
+}
+
+// Civ4 Reimagined: What more food would add to it
+int CvCity::getAdditionalProductionFromFood(int iExtraFood) const
+{
+	const int iPercent = GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent();
+	const int iFood = getYieldRate(YIELD_FOOD) - foodConsumption();
+	return std::max(0, iFood + iExtraFood) * iPercent / 100 - std::max(0, iFood) * iPercent / 100;
+}
+
+
+// Civ4 Reimagined
+int CvCity::getAngryWorkers() const
+{
+	return m_iAngryWorkers;
+}
+
+
+// Civ4 Reimagined: The number is stored, because it depends on too many things to count it whenever somebody asks for the production.
+void CvCity::updateAngryWorkers()
+{
+	const int iAngryWorkers = GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen() > 0 ? angryPopulation() : 0;
+
+	if (getAngryWorkers() != iAngryWorkers)
+	{
+		m_iAngryWorkers = iAngryWorkers;
+		updateAfterProductionChange();
+	}
+}
+
+
+// Civ4 Reimagined
+int CvCity::getProductionFromAngryCitizens() const
+{
+	return getAngryWorkers() * GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen();
+}
+
+
+// Civ4 Reimagined: The city may be turning its production into commerce.
+void CvCity::updateAfterProductionChange()
+{
+	GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(YIELD_PRODUCTION);
+
+	for (int iI = 0; iI < NUM_COMMERCE_TYPES; iI++)
+	{
+		if (getProductionToCommerceModifier((CommerceTypes)iI) != 0)
+		{
+			updateCommerce((CommerceTypes)iI);
+		}
+	}
+
+	if (getTeam() == GC.getGameINLINE().getActiveTeam())
+	{
+		setInfoDirty(true);
+	}
+}
+
+
+// Civ4 Reimagined
 void CvCity::updateHappinessCommerce()
 {
+	updateAngryWorkers();
+
 	if (!isCapital())
 	{
 		return;
@@ -11331,7 +11678,9 @@ int CvCity::getAdditionalCommerceTimes100ByBuilding(CommerceTypes eIndex, Buildi
 			return getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_CULTURE, eBuilding) + getAdditionalCommerceTimes100ByBuildingImpl(COMMERCE_ESPIONAGE, eBuilding);
 		}
 	}
-	return getAdditionalCommerceTimes100ByBuildingImpl(eIndex, eBuilding);
+
+	const int iExtra = getAdditionalCommerceTimes100ByBuildingImpl(eIndex, eBuilding);
+	return eIndex == COMMERCE_RESEARCH ? iExtra - 100 * getAdditionalProductionFromResearch(iExtra) : iExtra; // Civ4 Reimagined
 }
 
 int CvCity::getAdditionalCommerceTimes100ByBuildingImpl(CommerceTypes eIndex, BuildingTypes eBuilding) const
@@ -11600,7 +11949,9 @@ int CvCity::getAdditionalCommerceTimes100BySpecialist(CommerceTypes eIndex, Spec
 			return getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_CULTURE, eSpecialist, iChange) + getAdditionalCommerceTimes100BySpecialistImpl(COMMERCE_ESPIONAGE, eSpecialist, iChange);
 		}
 	}
-	return getAdditionalCommerceTimes100BySpecialistImpl(eIndex, eSpecialist, iChange);
+
+	const int iExtra = getAdditionalCommerceTimes100BySpecialistImpl(eIndex, eSpecialist, iChange);
+	return eIndex == COMMERCE_RESEARCH ? iExtra - 100 * getAdditionalProductionFromResearch(iExtra) : iExtra; // Civ4 Reimagined
 }
 
 int CvCity::getAdditionalCommerceTimes100BySpecialistImpl(CommerceTypes eIndex, SpecialistTypes eSpecialist, int iChange) const
@@ -11813,10 +12164,7 @@ int CvCity::countCorporationBonuses(CorporationTypes eCorporation, bool bHeadqua
 // Civ4 Reimagined: yield or commerce of a corporation, rounded up. Every resource counts with the value of a single one.
 int CvCity::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const
 {
-	const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
-	const int iOutput = (iProducedPerBonusTimes100 * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
-
-	return (iOutput + 99) / 100;
+	return GET_PLAYER(getOwnerINLINE()).calculateCorporationOutput(iProducedPerBonusTimes100, iBonusCount, getBonusValueTimes100(1));
 }
 
 int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const
@@ -12176,7 +12524,7 @@ int CvCity::calculateCulturePercent(PlayerTypes eIndex) const
 
 	if (iTotalCulture > 0)
 	{
-		return ((getCultureTimes100(eIndex) * 100) / iTotalCulture);
+		return (int)((__int64)getCultureTimes100(eIndex) * 100 / iTotalCulture); // Civ4 Reimagined: too large for an int in long games
 	}
 
 	return 0;
@@ -13280,12 +13628,10 @@ void CvCity::alterSpecialistCount(SpecialistTypes eIndex, int iChange)
 			{
 				for (iI = 0; iI < iChange; iI++)
 				{
-					if ((extraPopulation() > 0) || AI_removeWorstCitizen(eIndex))
+					// Civ4 Reimagined: look for a free place first, otherwise somebody loses their job for nothing
+					if (isSpecialistValid(eIndex, 1) && ((extraPopulation() > 0) || AI_removeWorstCitizen(eIndex)))
 					{
-						if (isSpecialistValid(eIndex, 1))
-						{
-							changeSpecialistCount(eIndex, 1);
-						}
+						changeSpecialistCount(eIndex, 1);
 					}
 				}
 			}
@@ -14201,6 +14547,18 @@ void CvCity::setNumFreeBuilding(BuildingTypes eIndex, int iNewValue)
 }
 
 
+// Civ4 Reimagined: The buildings that the player gets for free in all cities or in the cities of this area
+void CvCity::updateFreeBuildings()
+{
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		const BuildingTypes eBuilding = (BuildingTypes)iI;
+		const bool bFree = GET_PLAYER(getOwnerINLINE()).isBuildingFree(eBuilding) || area()->getFreeBuildingCount(getOwnerINLINE(), eBuilding) > 0;
+		setNumFreeBuilding(eBuilding, bFree ? 1 : 0);
+	}
+}
+
+
 bool CvCity::isHasReligion(ReligionTypes eIndex) const													 
 {
 	FASSERT_BOUNDS(0, GC.getNumReligionInfos(), eIndex, "CvCity::isHasReligion");
@@ -14227,6 +14585,7 @@ void CvCity::setHasReligion(ReligionTypes eIndex, bool bNewValue, bool bAnnounce
 		}
 
 		GET_PLAYER(getOwnerINLINE()).changeHasReligionCount(eIndex, ((isHasReligion(eIndex)) ? 1 : -1));
+		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(); // Civ4 Reimagined: India gets food from religions
 
 		updateMaintenance();
 		updateReligionHappiness();
@@ -14241,7 +14600,7 @@ void CvCity::setHasReligion(ReligionTypes eIndex, bool bNewValue, bool bAnnounce
 			GC.getGameINLINE().makeReligionFounded(eIndex, getOwnerINLINE());
 
 			// Civ4 Reimagined
-			if (GET_PLAYER(getOwnerINLINE()).getStateReligion() != eIndex)
+			if (GET_PLAYER(getOwnerINLINE()).getStateReligion() != eIndex && !GET_PLAYER(getOwnerINLINE()).isNoReligionInstability())
 			{
 				GET_PLAYER(getOwnerINLINE()).changePoliticalInstabilityProgress(1, "spreading foreign religion");
 			}
@@ -15160,7 +15519,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 			// K-Mod. use excess production to build more of the same unit
 			int iToBuild = 1 + iLostProduction / iProductionNeeded;
 			int iBuilt = 0;
-			for (iBuilt = 0; iBuilt < iToBuild; iBuilt++)
+			while (iBuilt < iToBuild)
 			{
 				// original build code
 				CvUnit* pUnit = GET_PLAYER(getOwnerINLINE()).initUnit(eTrainUnit, getX_INLINE(), getY_INLINE(), eTrainAIUnit);
@@ -15216,6 +15575,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 					}
 				}
 				// end original build code
+				iBuilt++; // Civ4 Reimagined: also count the last unit that is allowed. Otherwise, its cost came back as gold
 				if (!canTrain(eTrainUnit))
 					break; //  can't build any more.
 			}
@@ -15308,6 +15668,12 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 			}
 
 			setNumRealBuilding(eConstructBuilding, getNumRealBuilding(eConstructBuilding) + 1);
+
+			// Civ4 Reimagined
+			if (isWorldWonderClass((BuildingClassTypes)GC.getBuildingInfo(eConstructBuilding).getBuildingClassType()))
+			{
+				GET_PLAYER(getOwnerINLINE()).startRivalry(this, eConstructBuilding);
+			}
 
 			const int iProductionNeeded = getProductionNeeded(eConstructBuilding);
 			// max overflow is the value of the item produced (to eliminate prebuild exploits)
@@ -16004,7 +16370,7 @@ bool CvCity::doCheckProduction()
 				FAssertMsg(eUpgradeUnit != iI, "eUpgradeUnit is expected to be different from iI");
 				iUpgradeProduction = getUnitProduction((UnitTypes)iI);
 				setUnitProduction(((UnitTypes)iI), 0);
-				setUnitProduction(eUpgradeUnit, iUpgradeProduction);
+				changeUnitProduction(eUpgradeUnit, iUpgradeProduction); // Civ4 Reimagined: was set, which lost what the city already had for the better unit
 
 				pOrderNode = headOrderQueueNode();
 
@@ -16889,13 +17255,27 @@ void CvCity::read(FDataStreamBase* pStream)
 		pStream->Read(&iChange);
 		m_aBuildingHealthChange.push_back(std::make_pair((BuildingClassTypes)iBuildingClass, iChange));
 	}
+
+	// Civ4 Reimagined
+	if (uiFlag >= 2)
+	{
+		pStream->Read(&m_iProductionFromResearch);
+		pStream->Read(&m_iProductionFromFood);
+		pStream->Read(&m_iAngryWorkers);
+	}
+	if (uiFlag >= 3)
+	{
+		pStream->Read(&m_iRivalryTurns);
+		pStream->Read(&m_iRivalryModifier);
+		pStream->Read(&m_bSecularized);
+	}
 }
 
 void CvCity::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag=1;
+	uint uiFlag=3; // Civ4 Reimagined: 2 for the production of the communist civics, 3 for City States and State Atheism
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iID);
@@ -17138,6 +17518,15 @@ void CvCity::write(FDataStreamBase* pStream)
 		pStream->Write((*it).first);
 		pStream->Write((*it).second);
 	}
+
+	// Civ4 Reimagined, uiFlag >= 2
+	pStream->Write(m_iProductionFromResearch);
+	pStream->Write(m_iProductionFromFood);
+	pStream->Write(m_iAngryWorkers);
+	// Civ4 Reimagined, uiFlag >= 3
+	pStream->Write(m_iRivalryTurns);
+	pStream->Write(m_iRivalryModifier);
+	pStream->Write(m_bSecularized);
 }
 
 
@@ -18584,7 +18973,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		}
 
 		//int iCultureTimes100 = getCultureTimes100(ePlayer);
-		int iCultureTimes100 = iBaseCulture + getCultureTimes100(ePlayer);// K-Mod
+		__int64 iCultureTimes100 = iBaseCulture + getCultureTimes100(ePlayer);// K-Mod // Civ4 Reimagined: too large for an int in long games
 
 		if (bConquest)
 		{
@@ -18610,7 +18999,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		// K-Mod end
 
 		//int iValue = std::max(100, iCultureTimes100) / std::max(1, iCapitalDistance);
-		int iValue = iCultureTimes100 / std::max(1, iCapitalDistance); // K-Mod (minimum culture moved higher up)
+		const int iValue = (int)std::min((__int64)MAX_INT, iCultureTimes100 / std::max(1, iCapitalDistance)); // K-Mod (minimum culture moved higher up)
 
 		if (iValue > iBestValue)
 		{
