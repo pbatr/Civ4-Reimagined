@@ -28,6 +28,7 @@ public:
 	void passTurn(); // until somebody else sits at the same computer
 
 	void clickForUnit(CvUnit* unit);
+	void selectStack(CvUnit* head);
 	bool canClick(CvUnit* unit, int action); // Is there a button for the action?
 	void click(CvUnit* unit, int action);
 	void clickForCity(CvCity* city);

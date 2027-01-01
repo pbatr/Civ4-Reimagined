@@ -149,7 +149,7 @@ bool CvUnitAI::AI_update()
 			}
 			else
 			{
-				FAssert(false);
+				getGroup()->setAutomateType(NO_AUTOMATE); // Civ4 Reimagined: We can't do this, so the player has to decide.
 			}
 			break;
 
@@ -226,6 +226,10 @@ bool CvUnitAI::AI_update()
 			if (AI_getUnitAIType() == UNITAI_MISSIONARY)
 			{
 				AI_missionaryMove();
+			}
+			else
+			{
+				getGroup()->setAutomateType(NO_AUTOMATE); // Civ4 Reimagined
 			}
 			break;
 

@@ -3421,6 +3421,12 @@ void CvUnit::automate(AutomateTypes eAutomate)
 		return;
 	}
 
+	// Civ4 Reimagined: The first unit of a group decides what an automated group does. If it can't do this work, for example because it is the escort of a missionary, we work alone.
+	if (!getGroup()->getHeadUnit()->canAutomate(eAutomate))
+	{
+		joinGroup(NULL);
+	}
+
 	getGroup()->setAutomateType(eAutomate);
 	// K-Mod. I'd like for the unit to automate immediately after the command is given, just so that the UI seems responsive. But doing so is potentially problematic.
 	if (isGroupHead() && GET_PLAYER(getOwnerINLINE()).isTurnActive() && getGroup()->readyToMove())
