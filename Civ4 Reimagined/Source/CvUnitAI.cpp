@@ -529,7 +529,8 @@ void CvUnitAI::AI_upgrade()
 			iValue *= 80 + GC.getGameINLINE().getSorenRandNum(21, "AI Upgrade");
 
 			// (believe it or not, AI_unitValue is faster than canUpgrade.)
-			if (iValue > iBestValue && canUpgrade(eLoopUnit))
+			// Civ4 Reimagined: don't spend the gold that we need to avoid a strike
+			if (iValue > iBestValue && canUpgrade(eLoopUnit) && upgradePrice(eLoopUnit) <= std::max(0, kPlayer.AI_getSpendableGold()))
 			{
 				iBestValue = iValue;
 				eBestUnit = eLoopUnit;

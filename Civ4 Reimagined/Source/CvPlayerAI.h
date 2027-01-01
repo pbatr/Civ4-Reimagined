@@ -384,6 +384,7 @@ public:
 	void AI_updateGoldToUpgradeAllUnits();
 	inline int AI_getAvailableIncome() const { return m_iAvailableIncome; }
 	void AI_updateAvailableIncome();
+	int AI_getSpendableGold() const; // Civ4 Reimagined
 	int AI_estimateBreakEvenGoldPercent() const;
 	// K-Mod end
 

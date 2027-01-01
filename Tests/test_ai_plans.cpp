@@ -1,5 +1,6 @@
 #include "engine/WholeGame.h"
 #include "CvCityAI.h"
+#include "CvUnitAI.h"
 #include "AI_Defines.h"
 
 // Many plans of the AI are rare: to win by culture, to sell technologies before the last war, or to hold out in the last city.
@@ -196,4 +197,46 @@ TEST(great_people_are_weighed_independently)
 		}
 	}
 	CHECK(compared > 20);
+}
+
+// A player who can't pay the costs at the end of the turn goes on strike and loses units.
+TEST(the_ai_does_not_spend_the_gold_that_it_needs_for_its_costs)
+{
+	const HurryTypes hurry = (HurryTypes)findType("HURRY_GOLD_BUILDINGS");
+	for (bool poor : {false, true})
+	{
+		startGame("ERA_RENAISSANCE", 6, ONE_CONTINENT);
+		playTurns(5);
+		CvPlayerAI& ai = GET_PLAYER((PlayerTypes)1);
+		for (int i = 0; i < GC.getNumCivicInfos(); i++)
+			if (GC.getCivicInfo((CivicTypes)i).isHurry(hurry))
+				ai.setCivics((CivicOptionTypes)GC.getCivicInfo((CivicTypes)i).getCivicOptionType(), (CivicTypes)i);
+		CvCity* city = ai.getCapitalCity();
+		const BuildingTypes library = (BuildingTypes)GC.getCivilizationInfo(ai.getCivilizationType()).getCivilizationBuildings(findType("BUILDINGCLASS_LIBRARY"));
+		city->setNumRealBuilding(library, 0);
+		city->clearOrderQueue();
+		city->pushOrder(ORDER_CONSTRUCT, library, -1, false, false, false);
+		city->setBuildingProduction(library, 1);
+
+		// A spare unit for an upgrade
+		const UnitTypes old = (UnitTypes)findType("UNIT_ARCHER");
+		const IDInfo archer = ai.initUnit(old, city->getX(), city->getY(), UNITAI_CITY_DEFENSE)->getIDInfo();
+
+		const int gold = 20 * city->hurryGold(hurry), income = ai.AI_getAvailableIncome() - ai.calculateInflatedCosts();
+		ai.setGold(gold);
+		CHECK(city->canHurry(hurry));
+		CHECK_EQUAL(gold + std::min(0, income), ai.AI_getSpendableGold());
+		if (poor) // has to pay nearly everything to somebody else
+		{
+			ai.changeGoldPerTurnByPlayer((PlayerTypes)2, -(income + gold - 10));
+			CHECK_EQUAL(10, ai.AI_getSpendableGold());
+		}
+		CityPlans::hurry(static_cast<CvCityAI&>(*city));
+		CHECK_EQUAL(!poor, ai.getGold() < gold);
+		ai.setGold(gold);
+		for (int i = 0; i < 30 && getUnit(archer); i++) // The AI doesn't always like the new unit better.
+			static_cast<CvUnitAI*>(getUnit(archer))->AI_upgrade();
+		CHECK_EQUAL(!poor, ai.getGold() < gold);
+		CHECK_EQUAL(poor, getUnit(archer) != NULL);
+	}
 }
