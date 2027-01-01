@@ -247,7 +247,7 @@ TEST(terrain_bonuses_help_against_unknown_defenders)
 	CHECK(tested > 0);
 }
 
-// The first number after the odds of a victory, and what is added to it for promotions
+// The first number after the odds of a victory, and what is added to it for promotions, in hundredths
 static int shownExperience(const CvUnit* attacker, CvPlot* to)
 {
 	TestEngine::UserInterface& user = TestEngine::userInterface();
@@ -261,11 +261,11 @@ static int shownExperience(const CvUnit* attacker, CvPlot* to)
 	CHECK(victory != std::wstring::npos);
 	size_t number = text.find(L"% ", victory) + 2;
 	CHECK(std::iswdigit(text[number]));
-	int sum = std::stoi(text.substr(number));
+	double sum = std::stod(text.substr(number));
 	const size_t end = text.find(L'\n', number), bonus = text.find(L'+', number);
 	if (bonus < end)
-		sum += std::stoi(text.substr(bonus + 1));
-	return sum;
+		sum += std::stod(text.substr(bonus + 1));
+	return (int)(100 * sum + 0.5);
 }
 
 TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
@@ -284,13 +284,15 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 			to = next;
 	}
 	CHECK(to);
-	int compared = 0;
+	int compared = 0, fractions = 0;
 	for (int wonder = 0; wonder < 2; wonder++) // the Terracotta Army
 	{
 		player.changeUnlimitedBarbXPCount(wonder);
-		for (int bonus = 0; bonus < 4; bonus++) // one of the Native Americans, and a promotion
+		for (int bonus = 0; bonus < 8; bonus++) // one of the Native Americans, a promotion, and a civic in our own land
 		{
-			const int hunting = bonus % 2, leadership = bonus / 2;
+			const int hunting = bonus % 2, leadership = bonus / 2 % 2, militia = bonus / 4;
+			player.changeExpInBorderModifier(25 * militia);
+			to->setOwner(militia ? (PlayerTypes)0 : NO_PLAYER, false, false);
 			player.changeDomainExperienceGainModifier(DOMAIN_LAND, 50 * hunting);
 			for (int enemy = 0; enemy < 3; enemy++)
 				for (int before : {0, 3, 4, 9, 30})
@@ -307,9 +309,12 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 						const bool won = defender->isDead() && !attacker->isDead();
 						if (won)
 						{
-							if (shown != attacker->getExperience() - before)
+							// A part of a point is a chance to get one more.
+							const int got = 100 * (attacker->getExperience() - before);
+							fractions += shown % 100 != 0;
+							if (got < shown / 100 * 100 || got > (shown + 99) / 100 * 100)
 								failTest(__FILE__, __LINE__, "enemy " + std::to_string(enemy) + ", wonder " + std::to_string(wonder) + ", bonus " + std::to_string(bonus) + ", experience " + std::to_string(before)
-									+ ": shown " + std::to_string(shown) + ", got " + std::to_string(attacker->getExperience() - before));
+									+ ": shown " + std::to_string(shown) + ", got " + std::to_string(got));
 							compared++;
 						}
 						player.getUnit(us)->kill(false);
@@ -318,9 +323,97 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 							break;
 					}
 			player.changeDomainExperienceGainModifier(DOMAIN_LAND, -50 * hunting);
+			player.changeExpInBorderModifier(-25 * militia);
 		}
 		player.changeUnlimitedBarbXPCount(-wonder);
 	}
-	CHECK(compared > 100);
+	CHECK(compared > 200);
+	CHECK(fractions > 30);
 	TestEngine::userInterface().unit = NULL;
+}
+
+// Most fights give one or two points. The bonuses used to be rounded down after every fight, so 25% more was nothing at all.
+TEST(small_fights_also_get_the_bonuses_for_experience)
+{
+	startGame("ERA_MEDIEVAL", 6);
+	playTurns(2);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	const CvPlot* home = player.getCapitalCity()->plot();
+	CvUnit* unit = player.initUnit(type<UnitTypes>("UNIT_AXEMAN"), home->getX(), home->getY());
+	const int fights = 2000, others = player.getExpInBorderModifier();
+	const auto average = [&](int points, bool inBorders, bool general) // in hundredths
+	{
+		int gained = 0;
+		for (int i = 0; i < fights; i++)
+		{
+			player.setCombatExperience(0); // before enough points bring a general
+			unit->setExperience(0);
+			unit->changeExperience(points, -1, true, inBorders, general);
+			gained += general ? player.getCombatExperience() : unit->getExperience();
+		}
+		return gained * 100 / fights;
+	};
+	const auto close = [&](int expected, int real) // five standard deviations
+	{
+		if (std::abs(expected - real) > 6)
+			failTest(__FILE__, __LINE__, "expected " + std::to_string(expected) + ", got " + std::to_string(real));
+	};
+	CHECK_EQUAL(100, average(1, false, false));
+	player.changeExpInBorderModifier(25 - others); // Militia
+	CHECK_EQUAL(100, average(1, false, false));
+	close(125, average(1, true, false));
+	close(250, average(2, true, false));
+	CHECK_EQUAL(500, average(4, true, false));
+	unit->changeExperiencePercent(50); // Jaguar Warriors
+	close(150, average(1, false, false));
+	close(187, average(1, true, false));
+
+	player.changeGreatGeneralRateModifier(75 - player.getGreatGeneralRateModifier()); // Warrior Code
+	const int domain = player.getDomainGreatGeneralRateModifier(DOMAIN_LAND);
+	close(175 + domain, average(1, false, true));
+	close(350 + 2 * domain, average(2, false, true));
+	player.changeGreatGeneralRateModifier(25);
+	CHECK_EQUAL(200 + domain, average(1, false, true)); // Imperialistic
+}
+
+// The Olympiastadion: half of the points that other Fascists get for Great Generals
+TEST(fascists_share_the_experience_of_small_fights)
+{
+	startGame("ERA_MODERN", 6);
+	playTurns(2);
+	for (int i = 0; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		GET_TEAM(player.getTeam()).setHasTech((TechTypes)GC.getIdeologyInfo(IDEOLOGY_FASCISM).getTechPrereq(), true, (PlayerTypes)i, false, false);
+		player.changeIdeologyInfluence(i < 2 ? IDEOLOGY_FASCISM : IDEOLOGY_CONSERVATISM, 1000);
+		player.updateIdeology();
+		CHECK_EQUAL(i < 2, player.getIdeology() == IDEOLOGY_FASCISM);
+	}
+	CvPlayer& owner = GET_PLAYER((PlayerTypes)0);
+	owner.getCapitalCity()->setNumRealBuilding(type<BuildingTypes>("BUILDING_OLYMPIASTADION"), 1);
+	CHECK_EQUAL(0, GC.getGame().getIdeologyCombatExperienceOwner(IDEOLOGY_FASCISM));
+	const int fights = 2000;
+	for (int i = 1; i < 3; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		const CvPlot* home = player.getCapitalCity()->plot();
+		CvUnit* unit = player.initUnit(type<UnitTypes>("UNIT_INFANTRY"), home->getX(), home->getY());
+		// One point for each fight, so that half of it is not a whole number
+		player.changeGreatGeneralRateModifier(-player.getGreatGeneralRateModifier() - player.getDomainGreatGeneralRateModifier(DOMAIN_LAND));
+		int own = 0, shared = 0;
+		for (int j = 0; j < fights; j++)
+		{
+			player.setCombatExperience(0);
+			owner.setCombatExperience(0);
+			unit->setExperience(0);
+			unit->changeExperience(1, -1, true, false, true);
+			own += player.getCombatExperience();
+			shared += owner.getCombatExperience();
+		}
+		CHECK_EQUAL(fights, own);
+		if (i == 1)
+			CHECK(std::abs(100 * shared / own - 50) <= 6);
+		else
+			CHECK_EQUAL(0, shared); // another ideology
+	}
 }
