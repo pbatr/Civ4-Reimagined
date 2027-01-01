@@ -4,6 +4,7 @@
 struct Access : CvGame
 {
 	static void process(CvGame& game, const VoteTriggeredData& data, int change) { (game.*&Access::processVote)(data, change); }
+	static void count(CvGame& game) { (game.*&Access::doVoteResults)(); }
 };
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
@@ -628,4 +629,34 @@ TEST(an_alliance_keeps_the_office_of_the_secretary_general)
 		}
 	CHECK_EQUAL(3, kept);
 	CHECK_EQUAL(1, vacant);
+}
+
+// Who defied a resolution isn't a full member anymore, until they vote for one that passes.
+TEST(rebels_become_loyal_when_they_support_a_resolution)
+{
+	for (const bool support : {false, true})
+	{
+		start("BUILDING_UNITED_NATIONS", 21);
+		CvGame& game = GC.getGame();
+		const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_UNITED_NATIONS")).getVoteSourceType();
+		VoteSelectionSubData option;
+		option.eVote = NO_VOTE;
+		for (const VoteSelectionSubData& possible : allOptions(source))
+			if (option.eVote == NO_VOTE && !GC.getVoteInfo(possible.eVote).isSecretaryGeneral() && !GC.getVoteInfo(possible.eVote).isVictory() && game.isValidVoteSelection(source, possible))
+				option = possible;
+		CHECK(option.eVote != NO_VOTE);
+		player(2).setLoyalMember(source, false);
+		CHECK(!player(2).isFullMember(source));
+		const int id = game.addVoteTriggered(source, option)->getID();
+		for (int i = 0; i < 4; i++)
+		{
+			CHECK(player(i).isVotingMember(source));
+			game.setPlayerVote((PlayerTypes)i, id, i == 2 && !support ? PLAYER_VOTE_NO : PLAYER_VOTE_YES);
+		}
+		player(2).getCapitalCity()->setPopulation(1); // can't prevent it alone
+		Access::count(game);
+		CHECK(game.isVotePassed(option.eVote));
+		CHECK_EQUAL(support, player(2).isLoyalMember(source));
+		CHECK_EQUAL(support, player(2).isFullMember(source));
+	}
 }

@@ -420,3 +420,50 @@ TEST(vassals_follow_their_master_into_an_alliance)
 		checkTotals("after the alliance");
 	}
 }
+
+// The Great Lighthouse gives every coastal city another trade route at once, and takes it away again.
+TEST(coastal_cities_get_more_trade_routes_at_once)
+{
+	startGame("ERA_CLASSICAL", 46, ISLANDS);
+	playTurns(4);
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			team(i).meet((TeamTypes)j, false);
+	CvPlayer& owner = player(1);
+	CvCity* city = NULL; // on the coast, unlike the capitals
+	for (int i = 0; i < GC.getMap().numPlots() && !city; i++)
+	{
+		const CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->area() == owner.getCapitalCity()->area() && plot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && owner.canFound(plot->getX(), plot->getY()))
+		{
+			owner.found(plot->getX(), plot->getY());
+			city = plot->getPlotCity();
+		}
+	}
+	CHECK(city != NULL);
+	connectEverybody();
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			team(i).setOpenBorders((TeamTypes)j, true), team(j).setOpenBorders((TeamTypes)i, true);
+	owner.updateTradeRoutes();
+	CHECK(city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()));
+	const int inland = owner.getCapitalCity()->getTradeRoutes();
+	const auto used = [&]
+	{
+		int result = 0;
+		for (int i = 0; i < city->getTradeRoutes(); i++)
+			result += city->getTradeCity(i) != NULL;
+		return result;
+	};
+	const int possible = city->getTradeRoutes(), routes = used(), income = city->getTradeYield(YIELD_COMMERCE);
+	owner.changeCoastalTradeRoutes(1);
+	CHECK_EQUAL(possible + 1, city->getTradeRoutes());
+	CHECK_EQUAL(inland, owner.getCapitalCity()->getTradeRoutes());
+	CHECK_USUAL(used() == routes + 1);
+	CHECK_USUAL(city->getTradeYield(YIELD_COMMERCE) > income);
+	const int incomeWith = city->getTradeYield(YIELD_COMMERCE);
+	owner.updateTradeRoutes();
+	CHECK_EQUAL(incomeWith, city->getTradeYield(YIELD_COMMERCE));
+	owner.changeCoastalTradeRoutes(-1);
+	CHECK_EQUAL(income, city->getTradeYield(YIELD_COMMERCE));
+}
