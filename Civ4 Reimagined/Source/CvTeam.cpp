@@ -4113,7 +4113,8 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bNewDiplo)
 
 		if (GC.getGameINLINE().isOption(GAMEOPTION_ALWAYS_WAR))
 		{
-			if (isHuman() && getID() != eIndex)
+			// Civ4 Reimagined: CvGame::updateWar declares war on the AI as soon as all moves are finished. Teams often meet in the middle of a move, and a war would disturb it.
+			if (isHuman() && getID() != eIndex && GET_TEAM(eIndex).isHuman())
 			{
 				declareWar(eIndex, false, NO_WARPLAN);
 			}
