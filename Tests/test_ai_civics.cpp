@@ -33,6 +33,7 @@ static bool considerCivics(int i)
 	const int goldTarget = p.AI_getExtraGoldTarget();
 	SavedGame old, now;
 	calculateCityRanks(); // which are only calculated when somebody needs them
+	GC.getGame().updateIdeologyCount(); // like this number
 	saveGame(old);
 	Access::considerCivics(p);
 	if (before != civics(p) || p.getRevolutionTimer() > 0 || p.isAnarchy())
@@ -293,6 +294,76 @@ TEST(great_people_count_more_for_some_victories_whether_a_civic_helps_or_hurts)
 	Victory::aim(p, AI_VICTORY_CULTURE2);
 	CHECK(p.AI_civicValue(individualism) > helps);
 	CHECK(p.AI_civicValue(oneParty) < hurts);
+}
+
+// A civ whose ideology the AI can choose, in the middle of a modern game
+static CvPlayerAI& reformer(const std::vector<const char*>& names)
+{
+	startGame("ERA_MODERN", 5);
+	playTurns(1);
+	CvPlayerAI& p = player(0);
+	for (const char* tech : {"TECH_UTOPIA", "TECH_LIBERALISM", "TECH_ASSEMBLY_LINE", "TECH_FASCISM", "TECH_MEDICINE"})
+		GET_TEAM(p.getTeam()).setHasTech(type<TechTypes>(tech), true, p.getID(), false, false);
+	for (const char* name : names)
+		adopt(p, name);
+	p.updateIdeology();
+	p.setHasFreeCivicChange(true);
+	return p;
+}
+
+static IdeologyTypes reform(CvPlayerAI& p)
+{
+	p.changeRevolutionTimer(-p.getRevolutionTimer());
+	p.AI_setCivicTimer(0);
+	Access::considerCivics(p);
+	return p.getIdeology();
+}
+
+TEST(the_ai_gets_the_ideology_that_it_wants_after_a_crisis)
+{
+	const std::vector<const char*> monarchy = {"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_MANORIALISM", "CIVIC_FREE_MARKET"};
+	int changed = 0;
+	for (int i = 0; i < 3; i++)
+	{
+		CvPlayerAI& p = reformer(monarchy);
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, p.getIdeology());
+		p.changeYieldRateModifier(YIELD_COMMERCE, i * 50); // so that the ratings differ
+		std::vector<int> values;
+		std::vector<std::vector<CivicTypes> > sets;
+		p.AI_bestCivicSets(values, NO_TECH, &sets);
+		for (int k = 0; k < NUM_IDEOLOGY_TYPES; k++)
+		{
+			CHECK(values[k] != MIN_INT); // All of them are possible.
+			CHECK_EQUAL(k, (int)p.computeIdeologyFromCivics(&sets[k][0]));
+		}
+		const IdeologyTypes wanted = p.AI_bestAdoptableIdeology();
+		CHECK_EQUAL(*std::max_element(values.begin(), values.end()), values[wanted]);
+		CHECK_EQUAL(wanted, reform(p));
+		changed += wanted != IDEOLOGY_AUTHORITARIANISM;
+	}
+	CHECK(changed > 0);
+}
+
+TEST(without_a_reform_the_ai_keeps_its_ideology)
+{
+	CvPlayerAI& p = reformer({"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_MANORIALISM", "CIVIC_FREE_MARKET"});
+	p.setHasFreeCivicChange(false);
+	p.setGold(100000);
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, p.AI_bestAdoptableIdeology());
+	CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, reform(p));
+}
+
+TEST(a_new_ideology_counts_before_its_technology_is_known)
+{
+	CvPlayerAI& p = reformer({"CIVIC_DYNASTICISM", "CIVIC_ABSOLUTISM", "CIVIC_MANORIALISM", "CIVIC_FREE_MARKET"});
+	const TechTypes utopia = type<TechTypes>("TECH_UTOPIA");
+	GET_TEAM(p.getTeam()).setHasTech(utopia, false, p.getID(), false, false);
+	std::vector<int> without, with;
+	p.AI_bestCivicSets(without);
+	p.AI_bestCivicSets(with, utopia);
+	CHECK_EQUAL(MIN_INT, without[IDEOLOGY_COMMUNISM]);
+	CHECK(with[IDEOLOGY_COMMUNISM] != MIN_INT);
+	CHECK(with[IDEOLOGY_LIBERALISM] >= without[IDEOLOGY_LIBERALISM]);
 }
 
 // When the AI compares civics, it takes out the current one first. What it was must not matter for the value of the others.

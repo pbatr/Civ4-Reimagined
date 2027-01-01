@@ -481,7 +481,8 @@ public:
 	void AI_ClearConstructionValueCache(); // K-Mod
 
 	// Civ4 Reimagined
-	IdeologyTypes AI_bestIdeology(CivicTypes* paeCivics) const;
+	IdeologyTypes AI_bestAdoptableIdeology() const;
+	void AI_bestCivicSets(std::vector<int>& aiValue, TechTypes eAssumedTech = NO_TECH, std::vector<std::vector<CivicTypes> >* paaeSet = NULL) const;
 
 	// for serialization
 	virtual void read(FDataStreamBase* pStream);

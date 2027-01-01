@@ -6331,6 +6331,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 	}
 
 	/* ------------------ Civic Value  ------------------ */
+	int iSingleCivicsValue = 0;
 	for (int iJ = 0; iJ < GC.getNumCivicInfos(); iJ++)
 	{
 		if (GC.getCivicInfo((CivicTypes)iJ).getTechPrereq() == eTech && !canDoCivics((CivicTypes)iJ))
@@ -6366,7 +6367,26 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 				if (gPlayerLogLevel > 2) logBBAI("	%S Tech Civic Value: %d", GC.getCivicInfo(eNewCivic).getDescription(0), iCivicValue);
 
 				iValue += iCivicValue;
+				iSingleCivicsValue += iCivicValue;
 			}
+		}
+	}
+
+	// Civ4 Reimagined: A new ideology can be worth it even if none of its civics is better on its own.
+	for (int iJ = 0; iJ < GC.getNumIdeologyInfos(); iJ++)
+	{
+		if (GC.getIdeologyInfo((IdeologyTypes)iJ).getTechPrereq() == eTech && !GET_TEAM(getTeam()).isAVassal())
+		{
+			std::vector<int> aiOldValue;
+			std::vector<int> aiNewValue;
+			AI_bestCivicSets(aiOldValue);
+			AI_bestCivicSets(aiNewValue, eTech);
+			const int iGain = *std::max_element(aiNewValue.begin(), aiNewValue.end()) - *std::max_element(aiOldValue.begin(), aiOldValue.end());
+
+			// Half of the usual weight, because we have to wait for a reform.
+			const int iIdeologyValue = (getCurrentEra() + 1) * 2 * iGain;
+			if (gPlayerLogLevel > 2) logBBAI("	%S Tech Ideology Value: %d", GC.getIdeologyInfo((IdeologyTypes)iJ).getDescription(), iIdeologyValue);
+			iValue += std::max(0, iIdeologyValue - iSingleCivicsValue);
 		}
 	}
 
@@ -19725,7 +19745,9 @@ void CvPlayerAI::AI_doCivics()
 		bAnyChange = bAnyChange || aeBestCivic[iI] != getCivics((CivicOptionTypes)iI);
 	}
 
-	if (!bAnyChange)
+	const IdeologyTypes eBestIdeology = AI_bestAdoptableIdeology();
+
+	if (!bAnyChange && eBestIdeology == getIdeology())
 	{
 		return;
 	}
@@ -19779,12 +19801,6 @@ void CvPlayerAI::AI_doCivics()
 		}
 	}
 
-	IdeologyTypes eBestIdeology = AI_bestIdeology(&aeBestCivic[0]);
-	if (!canAdoptIdeology(eBestIdeology))
-	{
-		eBestIdeology = getIdeology(); // Make the best of the ideology that we have.
-	}
-
 	if (gPlayerLogLevel > 0 && eBestIdeology != NO_IDEOLOGY)
 		logBBAI("best Ideology: %S", GC.getIdeologyInfo(eBestIdeology).getDescription());
 
@@ -19805,6 +19821,21 @@ void CvPlayerAI::AI_doCivics()
 	std::vector<CivicTypes> aeAffordableCivic = aeBestCivic;
 	const int iAffordableValue = AI_selectCivicChanges(aeAffordableCivic, aiGain, std::max(0, getGold() - iReserve));
 	const int iBestValue = AI_selectCivicChanges(aeBestCivic, aiGain, MAX_INT);
+
+	// A new ideology needs several civics that fit together. If we missed it by choosing one civic after the other, take the best set as a whole.
+	if (eBestIdeology != getIdeology() && computeIdeologyFromCivics(&aeAffordableCivic[0]) != eBestIdeology)
+	{
+		std::vector<int> aiSetValue;
+		std::vector<std::vector<CivicTypes> > aaeSet;
+		AI_bestCivicSets(aiSetValue, NO_TECH, &aaeSet);
+		if (aiSetValue[eBestIdeology] != MIN_INT && getCivicChangeGoldCost(&aaeSet[eBestIdeology][0]) <= std::max(0, getGold() - iReserve))
+		{
+			if (gPlayerLogLevel > 0) logBBAI("    %S changes to the best civics for %S", getCivilizationDescription(0), GC.getIdeologyInfo(eBestIdeology).getDescription());
+			revolution(&aaeSet[eBestIdeology][0], false, false);
+			AI_setCivicTimer(CIVIC_CHANGE_DELAY);
+			return;
+		}
+	}
 
 	if (iBestValue <= 0)
 	{
@@ -28099,48 +28130,148 @@ int CvPlayerAI::AI_getBonusRatioModfierValue(const int iModifier) const
 }
 
 
-// Civ4 Reimagined
-IdeologyTypes CvPlayerAI::AI_bestIdeology(CivicTypes* paeCivics) const
+// Civ4 Reimagined: The value of the best set of civics that leads to each ideology, in units of commerce. MIN_INT if there is none.
+// This finds sets that are only good together, while AI_bestCivic() looks at one civic at a time.
+// eAssumedTech is a technology that we might get. Its civics and its ideology count as well.
+// paaeSet receives the set for each ideology, with one civic for each civic option.
+void CvPlayerAI::AI_bestCivicSets(std::vector<int>& aiValue, TechTypes eAssumedTech, std::vector<std::vector<CivicTypes> >* paaeSet) const
 {
-	if (paeCivics == NULL)
+	const bool bStateReligion = isStateReligion();
+	int iBaseValue = 0; // Best civics of the options without any influence, usually religion and military
+	std::vector<int> aiOption; // The options with influence
+	std::vector<std::vector<CivicTypes> > aaeCivics;
+	std::vector<std::vector<int> > aaiValue;
+	std::vector<CivicTypes> aeSet(GC.getNumCivicOptionInfos());
+
+	aiValue.assign(NUM_IDEOLOGY_TYPES, MIN_INT);
+	if (paaeSet != NULL)
 	{
-		return NO_IDEOLOGY;
+		paaeSet->assign(NUM_IDEOLOGY_TYPES, std::vector<CivicTypes>());
 	}
 
-	TeamTypes eMasterTeam = GET_TEAM(getTeam()).getMasterTeam();
-	bool bIsVassal = eMasterTeam != getTeam();
-
-	if (bIsVassal)
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
 	{
-		return GET_PLAYER(GET_TEAM(eMasterTeam).getLeaderID()).getIdeology();
-	}
+		std::vector<CivicTypes> aeCivics;
+		std::vector<int> aiCivicValue;
+		bool bInfluence = false;
+		aeSet[iI] = getCivics((CivicOptionTypes)iI);
 
-	int iAuthoritarian = 0;
-	int iLiberal = 0;
-	int iCommunist = 0;
-
-	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); ++iI)
-	{
-		iAuthoritarian += GC.getCivicInfo(paeCivics[iI]).getAuthoritarian();
-		iLiberal += GC.getCivicInfo(paeCivics[iI]).getLiberal();
-		iCommunist += GC.getCivicInfo(paeCivics[iI]).getCommunist();
-	}
-
-	std::vector<std::pair<int, IdeologyTypes> > ideologyInfluence;
-	ideologyInfluence.push_back(std::make_pair(iAuthoritarian, IDEOLOGY_AUTHORITARIANISM));
-	ideologyInfluence.push_back(std::make_pair(iLiberal, IDEOLOGY_LIBERALISM));
-	ideologyInfluence.push_back(std::make_pair(iCommunist, IDEOLOGY_COMMUNISM));
-
-	std::sort(ideologyInfluence.begin(), ideologyInfluence.end(), std::greater<std::pair<int, IdeologyTypes> >());
-
-	std::vector<std::pair<int, IdeologyTypes> >::iterator best_it;
- 	for (best_it = ideologyInfluence.begin(); best_it != ideologyInfluence.end(); ++best_it)
- 	{
- 		if (GET_TEAM(getTeam()).isHasTech((TechTypes)(GC.getIdeologyInfo(best_it->second).getTechPrereq())) || GC.getIdeologyInfo(best_it->second).getTechPrereq() == NO_TECH)
+		for (int iJ = 0; iJ < GC.getNumCivicInfos(); iJ++)
 		{
-			return best_it->second;
+			const CvCivicInfo& kCivic = GC.getCivicInfo((CivicTypes)iJ);
+			if (kCivic.getCivicOptionType() == iI && (canDoCivics((CivicTypes)iJ) || (eAssumedTech != NO_TECH && kCivic.getTechPrereq() == eAssumedTech)))
+			{
+				aeCivics.push_back((CivicTypes)iJ);
+				aiCivicValue.push_back(AI_civicValue((CivicTypes)iJ, false, bStateReligion, 0));
+				bInfluence = bInfluence || kCivic.getAuthoritarian() != 0 || kCivic.getLiberal() != 0 || kCivic.getCommunist() != 0;
+			}
 		}
- 	}
 
-	return NO_IDEOLOGY;
+		if (bInfluence)
+		{
+			aiOption.push_back(iI);
+			aaeCivics.push_back(aeCivics);
+			aaiValue.push_back(aiCivicValue);
+		}
+		else if (!aiCivicValue.empty())
+		{
+			const size_t iBest = std::max_element(aiCivicValue.begin(), aiCivicValue.end()) - aiCivicValue.begin();
+			iBaseValue += aiCivicValue[iBest];
+			aeSet[iI] = aeCivics[iBest];
+		}
+	}
+
+	// Count through all combinations
+	std::vector<int> aiIndex(aaeCivics.size(), 0);
+	bool bDone = false;
+	while (!bDone)
+	{
+		int iSetValue = iBaseValue;
+		int aiInfluence[NUM_IDEOLOGY_TYPES] = {0};
+		for (size_t i = 0; i < aaeCivics.size(); i++)
+		{
+			const CvCivicInfo& kCivic = GC.getCivicInfo(aaeCivics[i][aiIndex[i]]);
+			iSetValue += aaiValue[i][aiIndex[i]];
+			aiInfluence[IDEOLOGY_AUTHORITARIANISM] += kCivic.getAuthoritarian();
+			aiInfluence[IDEOLOGY_LIBERALISM] += kCivic.getLiberal();
+			aiInfluence[IDEOLOGY_COMMUNISM] += kCivic.getCommunist();
+		}
+
+		// Same rule as in computeIdeologyFromCivics()
+		int iIdeology = NO_IDEOLOGY;
+		for (int iI = 0; iI < NUM_IDEOLOGY_TYPES; iI++)
+		{
+			const TechTypes eTechPrereq = (TechTypes)GC.getIdeologyInfo((IdeologyTypes)iI).getTechPrereq();
+			if ((GET_TEAM(getTeam()).isHasTech(eTechPrereq) || (eAssumedTech != NO_TECH && eTechPrereq == eAssumedTech))
+				&& (iIdeology == NO_IDEOLOGY || aiInfluence[iI] > aiInfluence[iIdeology]))
+			{
+				iIdeology = iI;
+			}
+		}
+
+		if (iIdeology != NO_IDEOLOGY)
+		{
+			iSetValue += 10 * aiInfluence[iIdeology]; // The same weight as in AI_civicValue()
+			if (iSetValue > aiValue[iIdeology])
+			{
+				aiValue[iIdeology] = iSetValue;
+				if (paaeSet != NULL)
+				{
+					for (size_t i = 0; i < aaeCivics.size(); i++)
+					{
+						aeSet[aiOption[i]] = aaeCivics[i][aiIndex[i]];
+					}
+					(*paaeSet)[iIdeology] = aeSet;
+				}
+			}
+		}
+
+		bDone = true;
+		for (size_t i = 0; bDone && i < aaeCivics.size(); i++)
+		{
+			aiIndex[i]++;
+			if (aiIndex[i] < (int)aaeCivics[i].size())
+			{
+				bDone = false;
+			}
+			else
+			{
+				aiIndex[i] = 0;
+			}
+		}
+	}
+}
+
+
+// Civ4 Reimagined: The best ideology that we may choose now. Without a reform, that is nearly always the one that we have.
+IdeologyTypes CvPlayerAI::AI_bestAdoptableIdeology() const
+{
+	const TeamTypes eMasterTeam = GET_TEAM(getTeam()).getMasterTeam();
+	if (eMasterTeam != getTeam())
+	{
+		const IdeologyTypes eMasterIdeology = GET_PLAYER(GET_TEAM(eMasterTeam).getLeaderID()).getIdeology();
+		return canAdoptIdeology(eMasterIdeology) ? eMasterIdeology : getIdeology();
+	}
+
+	std::vector<int> aiValue;
+	int iBestIdeology = getIdeology();
+	for (int iI = 0; iI < NUM_IDEOLOGY_TYPES; iI++)
+	{
+		if (iI == getIdeology() || !canAdoptIdeology((IdeologyTypes)iI))
+		{
+			continue;
+		}
+
+		if (aiValue.empty())
+		{
+			AI_bestCivicSets(aiValue);
+		}
+
+		if (iBestIdeology == NO_IDEOLOGY || aiValue[iI] > aiValue[iBestIdeology])
+		{
+			iBestIdeology = iI;
+		}
+	}
+
+	return (IdeologyTypes)iBestIdeology;
 }
