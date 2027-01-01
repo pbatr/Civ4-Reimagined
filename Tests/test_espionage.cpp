@@ -296,3 +296,39 @@ TEST(a_large_empire_does_not_overrate_the_mines_of_others)
 	CHECK_EQUAL(player(0).getNumCities(), cities + 3);
 	CHECK_EQUAL(player(0).AI_espionageVal((PlayerTypes)1, mission, field, -1), before);
 }
+
+// Who spends more on espionage than the other side pays less for missions, down to half. Who spends less pays up to twice as much.
+// Because of wrong brackets, almost everyone always paid the normal price.
+TEST(espionage_costs_depend_on_the_spending_of_both_sides)
+{
+	startGame("ERA_MEDIEVAL", 2);
+	playTurns(4);
+	team(0).meet((TeamTypes)1, false);
+	for (int i = 0; i < 2; i++)
+		player(i).getCapitalCity()->setPopulation(5);
+	const auto cost = [] { return player(0).getEspionageMissionCostModifier(NO_ESPIONAGEMISSION, (PlayerTypes)1); };
+	team(0).setEspionagePointsEver(0);
+	team(1).setEspionagePointsEver(0);
+	const int normal = cost(); // depends on religion and trade, too
+	const auto factor = [&](int ours, int theirs)
+	{
+		team(0).setEspionagePointsEver(ours);
+		team(1).setEspionagePointsEver(theirs);
+		const int modifier = getEspionageModifier((TeamTypes)0, (TeamTypes)1);
+		CHECK_EQUAL(normal * modifier / 100, cost());
+		return modifier;
+	};
+	CHECK_EQUAL(100, factor(0, 0));
+	const int equal = factor(10000, 10000);
+	CHECK(equal >= 95 && equal <= 105); // One side can have a few more inhabitants.
+	CHECK_EQUAL(50, factor(10000, 0));
+	CHECK_EQUAL(200, factor(0, 10000));
+	int before = 200;
+	for (int ours : {2000, 5000, 10000, 20000, 40000})
+	{
+		const int now = factor(ours, 10000);
+		CHECK(now < before);
+		CHECK(now >= 50);
+		before = now;
+	}
+}

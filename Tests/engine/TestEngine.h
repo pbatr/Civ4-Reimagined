@@ -23,7 +23,8 @@ namespace TestEngine
 	struct GameRules
 	{
 		const char* speed = "GAMESPEED_NORMAL";
-		const char* handicap = "HANDICAP_NOBLE";
+		const char* handicap = "HANDICAP_NOBLE"; // AI players always have AI_HANDICAP for their own costs and get their bonuses from the difficulty of the game.
+		bool onlyAI = false; // The first player is an AI player too.
 		const char* worldSize = "WORLDSIZE_STANDARD";
 		std::vector<GameOptionTypes> options;
 		int leader = 0; // the first or a later one of the civilization

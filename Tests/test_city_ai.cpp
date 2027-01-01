@@ -323,6 +323,57 @@ TEST(leaders_only_avoid_the_buildings_that_they_dislike)
 	CHECK_USUAL(disliked > 0);
 }
 
+// How often does the AI choose these orders in all cities of a player, in percent?
+static int shareOfOrders(CvPlayerAI& p, bool (*isWanted)(const CvCity*), bool coastalOnly = false)
+{
+	int wanted = 0, all = 0, loop;
+	for (int i = 0; i < 50; i++) // the choice is partly random
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		{
+			if (coastalOnly && !city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+				continue;
+			city->clearOrderQueue();
+			city->AI_chooseProduction();
+			wanted += isWanted(city);
+			all++;
+		}
+	CHECK(all > 0);
+	return 100 * wanted / std::max(1, all);
+}
+
+// Cities that see an enemy ship build warships, but only until there is one for each port. The AI didn't count ships in ports.
+TEST(the_ai_counts_warships_in_ports)
+{
+	startGame("ERA_RENAISSANCE", 3, ISLANDS);
+	playTurns(60);
+	CvPlayerAI& p = player(0);
+	GET_TEAM(p.getTeam()).meet((TeamTypes)1, false);
+	GET_TEAM(p.getTeam()).declareWar((TeamTypes)1, true, WARPLAN_LIMITED);
+	int loop;
+	for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		if (city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+		{
+			city->setCulture(p.getID(), 5000, true, true); // it doesn't have to grow its borders
+			city->clearOrderQueue();
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++) // nothing more urgent to build
+				if (city->canConstruct((BuildingTypes)i))
+					city->setNumRealBuilding((BuildingTypes)i, 1);
+			for (int i = 0; i < 3; i++)
+				p.initUnit(type<UnitTypes>("UNIT_FRIGATE"), city->getX(), city->getY(), UNITAI_ATTACK_SEA);
+			for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+			{
+				CvPlot* plot = plotDirection(city->getX(), city->getY(), (DirectionTypes)i);
+				if (plot && plot->isWater() && plot->area() == city->waterArea(true) && plot->getNumUnits() == 0)
+				{
+					player(1).initUnit(type<UnitTypes>("UNIT_FRIGATE"), plot->getX(), plot->getY(), UNITAI_ATTACK_SEA);
+					break;
+				}
+			}
+		}
+	const int ships = shareOfOrders(p, [](const CvCity* city) { return city->isProductionUnit() && city->getProductionUnitAI() == UNITAI_ATTACK_SEA; }, true);
+	CHECK(ships < 30); // was 100
+}
+
 // Broadway gives as many copies of its resource as the size of the map says (-1 in the XML). The AI has to count those, too.
 TEST(the_ai_counts_all_copies_of_a_free_resource)
 {

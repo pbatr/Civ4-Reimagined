@@ -609,8 +609,6 @@ TEST(events_about_a_city_have_a_city)
 		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo((EventTriggerTypes)i);
 		if (trigger.isPickCity() || isPlotEventTrigger((EventTriggerTypes)i) || !CvString(trigger.getPythonCanDo()).empty()) // Python can choose the city, too.
 			continue;
-		if (trigger.getType() == std::string("EVENTTRIGGER_GREAT_DEPRESSION"))
-			continue; // still impossible
 		for (int j = 0; j < trigger.getNumEvents(); j++)
 			if (GC.getEventInfo((EventTypes)trigger.getEvent(j)).isCityEffect())
 				failTest(__FILE__, __LINE__, std::string(trigger.getType()) + " doesn't choose a city for " + GC.getEventInfo((EventTypes)trigger.getEvent(j)).getType());
@@ -899,6 +897,38 @@ TEST(bonuses_from_events_survive_a_new_owner)
 		city->setNumRealBuilding(theirs, 0);
 		checkTotals("without the granary");
 	}
+}
+
+// It needs Free Market and two corporations, one of them with its headquarters in the empire. The event itself is in Python.
+TEST(the_great_depression_can_happen)
+{
+	startGame("ERA_MODERN", 6);
+	playTurns(2);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	const EventTriggerTypes trigger = type<EventTriggerTypes>("EVENTTRIGGER_GREAT_DEPRESSION");
+	const CivicTypes market = type<CivicTypes>("CIVIC_FREE_MARKET");
+	CvCity* city = player.getCapitalCity();
+	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(market).getCivicOptionType();
+	CorporationTypes second = (CorporationTypes)1; // Competitors can't share a city.
+	while (GC.getGame().isCompetingCorporation((CorporationTypes)0, second))
+		second = (CorporationTypes)(second + 1);
+	GC.getGame().setHeadquarters((CorporationTypes)0, city, false);
+	GC.getGame().setHeadquarters(second, city, false);
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+		if (GC.getCivicInfo((CivicTypes)i).getCivicOptionType() == option && i != market)
+			player.setCivics(option, (CivicTypes)i);
+	CHECK_EQUAL(0, player.getEventTriggerWeight(trigger));
+	player.setCivics(option, market);
+	CHECK(player.getEventTriggerWeight(trigger) > 0);
+	EventTriggeredData* data = player.initTriggeredData(trigger);
+	CHECK(data != NULL);
+	if (!data)
+		return;
+	CHECK(data->m_eCorporation != NO_CORPORATION);
+	const EventTypes event = type<EventTypes>("EVENT_GREAT_DEPRESSION_1");
+	CHECK(player.canDoEvent(event, *data));
+	player.applyEvent(event, data->getID());
+	checkTotals("after the great depression");
 }
 
 struct EventRating : CvPlayerAI

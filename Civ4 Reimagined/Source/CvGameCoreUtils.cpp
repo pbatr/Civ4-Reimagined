@@ -1072,7 +1072,7 @@ int getEspionageModifier(TeamTypes eOurTeam, TeamTypes eTargetTeam)
 	int iOurPoints = 10 * kOurTeam.getEspionagePointsEver() / std::max(1, iPopScale + kOurTeam.getTotalPopulation(false));
 
 	// Civ4 Reimagined - BugFix by Archid in the Forum
-	return GC.getDefineINT("ESPIONAGE_SPENDING_MULTIPLIER") * std::max(1, (2 * iTargetPoints + iOurPoints) / std::max(1, iTargetPoints + 2 * iOurPoints));
+	return GC.getDefineINT("ESPIONAGE_SPENDING_MULTIPLIER") * std::max(1, 2 * iTargetPoints + iOurPoints) / std::max(1, iTargetPoints + 2 * iOurPoints);
 	// K-Mod end
 }
 

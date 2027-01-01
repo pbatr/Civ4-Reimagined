@@ -244,7 +244,7 @@ TEST(contacts_with_ai_that_dislikes_the_human)
 
 TEST(contacts_with_neutral_ai)
 {
-	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 6, 0), "OFFER_DEAL") > 5);
+	CHECK_USUAL(count(contacts("ERA_INDUSTRIAL", 9, 0), "OFFER_DEAL") > 5);
 }
 
 TEST(contacts_with_ai_that_likes_the_human)

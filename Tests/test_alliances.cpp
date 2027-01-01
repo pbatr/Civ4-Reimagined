@@ -156,6 +156,7 @@ TEST(allies_share_their_research_even_for_expensive_technologies)
 	rules.handicap = "HANDICAP_EMPEROR";
 	rules.worldSize = "WORLDSIZE_HUGE";
 	startGame("ERA_ANCIENT", 8, ONE_CONTINENT, rules);
+	GC.getInitCore().setHandicap((PlayerTypes)1, type<HandicapTypes>(rules.handicap)); // Otherwise the technologies get cheaper for the new team.
 	playTurns(1);
 	CvTeamAI& first = GET_TEAM((TeamTypes)0);
 	CvTeamAI& second = GET_TEAM((TeamTypes)1);

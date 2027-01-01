@@ -1175,7 +1175,8 @@ void CvCityAI::AI_chooseProduction()
 		if( !(bLandWar && iWarSuccessRating < -30) && !bDanger )
 		{
 			// Civ4 Reimagined
-			const int iNumSeaUnits = kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA);
+			// Also counts ships in ports and ships that a city is still building
+			const int iNumSeaUnits = kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_ATTACK_SEA) + kPlayer.AI_totalWaterAreaUnitAIs(pWaterArea, UNITAI_RESERVE_SEA);
 			const bool bShipsNeeded = iNumSeaUnits < kPlayer.countNumCoastalCitiesByArea(pWaterArea);
 
 			if (bShipsNeeded && (bWaterDanger || (bPrimaryArea && kPlayer.AI_countNumAreaHostileUnits(pWaterArea, true, false, false, false) > 0)))
@@ -10898,7 +10899,7 @@ int CvCityAI::AI_jobChangeValue(std::pair<bool, int> new_job, std::pair<bool, in
 			if (new_job.second >= 0 && new_job.first)
 				iExperience += GC.getSpecialistInfo((SpecialistTypes)new_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)new_job.second);
 			if (old_job.second >= 0 && old_job.first)
-				iExperience += GC.getSpecialistInfo((SpecialistTypes)old_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)old_job.second);
+				iExperience -= GC.getSpecialistInfo((SpecialistTypes)old_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)old_job.second);
 
 			if (iExperience != 0)
 			{
@@ -12338,7 +12339,7 @@ int CvCityAI::AI_getPlotMagicValue(CvPlot* pPlot, bool bHealthy, bool bWorkerOpt
 	{
 		if ((bWorkerOptimization) && (pPlot->getWorkingCity() == this) && (AI_getBestBuild(getCityPlotIndex(pPlot)) != NO_BUILD))
 		{
-			aiYields[iI] = pPlot->getYieldWithBuild(AI_getBestBuild(getCityPlotIndex(pPlot)), (YieldTypes)iI, true);
+			aiYields[iI] = pPlot->getYieldWithBuild(AI_getBestBuild(getCityPlotIndex(pPlot)), (YieldTypes)iI, true) * 100; // Civ4 Reimagined: in hundredths like below
 		}
 		else
 		{
