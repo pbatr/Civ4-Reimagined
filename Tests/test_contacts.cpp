@@ -402,7 +402,7 @@ TEST(ai_gives_a_city_to_another_ai)
 }
 
 // Between AI players, a technology can pay for joining a war.
-TEST(ai_hires_allies_with_technologies)
+static void hireAllies(bool enemyKnowsThem)
 {
 	int hired = 0, paid = 0;
 	for (int seed = 1; seed <= 4; seed++)
@@ -421,10 +421,13 @@ TEST(ai_hires_allies_with_technologies)
 		if (team(theirTeam).isAtWar(enemyTeam) || team(theirTeam).isAtWar(ourTeam))
 			continue;
 		std::vector<TechTypes> missing;
-		for (int i = 0; i < GC.getNumTechInfos(); i++) // They only know what the enemy knows.
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
 			if (team(theirTeam).isHasTech((TechTypes)i) == false && player(1).canResearch((TechTypes)i) && !GC.getTechInfo((TechTypes)i).isRepeat() && missing.size() < 3)
 			{
 				team(ourTeam).setHasTech((TechTypes)i, true, us.getID(), false, false);
+				if (enemyKnowsThem && !team(enemyTeam).isHasTech((TechTypes)i))
+					team(enemyTeam).changeResearchProgress((TechTypes)i, team(enemyTeam).getResearchLeft((TechTypes)i), enemy.getID());
+				CHECK(!enemyKnowsThem || team(enemyTeam).isHasTech((TechTypes)i));
 				missing.push_back((TechTypes)i);
 			}
 		us.AI_setAttitudeExtra(ally.getID(), 30);
@@ -454,4 +457,71 @@ TEST(ai_hires_allies_with_technologies)
 	}
 	CHECK_USUAL(hired > 0);
 	CHECK_USUAL(paid > 0);
+}
+
+TEST(ai_hires_allies_with_technologies)
+{
+	hireAllies(false);
+}
+
+// What the enemy has researched doesn't matter. The ally still has to.
+TEST(ai_hires_allies_with_technologies_of_the_enemy)
+{
+	hireAllies(true);
+}
+
+// Gold is worth more to an ally in financial trouble, so less of it is enough.
+TEST(ai_hires_allies_with_gold)
+{
+	int hired[2] = {0, 0};
+	for (int seed = 1; seed <= 8; seed++)
+	{
+		const bool poor = seed % 2;
+		startGame("ERA_RENAISSANCE", seed);
+		playTurns(3);
+		connectEverybody();
+		GC.getGame().setOption(GAMEOPTION_NO_TECH_TRADING, true);
+		CvPlayerAI &us = player(0), &ally = player(1), &enemy = player(2);
+		const TeamTypes ourTeam = us.getTeam(), theirTeam = ally.getTeam(), enemyTeam = enemy.getTeam();
+		for (int i = 0; i < MAX_CIV_TEAMS; i++)
+			if (team(theirTeam).isAtWar((TeamTypes)i) && team(i).isAlive())
+				team(theirTeam).makePeace((TeamTypes)i);
+		if (!team(ourTeam).isAtWar(enemyTeam))
+			team(ourTeam).declareWar(enemyTeam, true, WARPLAN_TOTAL);
+		if (team(theirTeam).isAtWar(enemyTeam) || team(theirTeam).isAtWar(ourTeam))
+			continue;
+		us.AI_setAttitudeExtra(ally.getID(), 30);
+		ally.AI_setAttitudeExtra(us.getID(), 30);
+		ally.AI_setAttitudeExtra(enemy.getID(), -30);
+		us.AI_updateAttitudeCache();
+		ally.AI_updateAttitudeCache();
+		LeaderHeadTypes generous = us.getPersonalityType();
+		for (int i = 0; i < GC.getNumLeaderHeadInfos(); i++)
+			if (GC.getLeaderHeadInfo((LeaderHeadTypes)i).getMaxGoldTradePercent() > GC.getLeaderHeadInfo(generous).getMaxGoldTradePercent())
+				generous = (LeaderHeadTypes)i;
+		us.setPersonalityType(generous);
+		us.setCommercePercent(COMMERCE_GOLD, 100);
+		us.setGold(50000);
+		ally.setGold(0);
+		if (poor)
+			ally.changeGoldPerTurnByPlayer(enemy.getID(), -100);
+		CHECK(!us.AI_isFinancialTrouble());
+		if (ally.AI_isFinancialTrouble() != poor)
+			continue;
+		for (int i = 0; i < 400 && !team(theirTeam).isAtWar(enemyTeam); i++)
+		{
+			const int gold = ally.getGold(), ourGold = us.getGold();
+			const int worth = team(ourTeam).AI_declareWarTradeVal(enemyTeam, theirTeam) * 100 / (poor ? 600 : 400);
+			const int most = us.AI_maxGoldTrade(ally.getID());
+			Access::talk(us);
+			if (!team(theirTeam).isAtWar(enemyTeam))
+				continue;
+			CHECK(worth < most);
+			CHECK_EQUAL(worth, ally.getGold() - gold);
+			CHECK_EQUAL(worth, ourGold - us.getGold());
+			hired[poor]++;
+		}
+	}
+	CHECK_USUAL(hired[0] > 0);
+	CHECK_USUAL(hired[1] > 0);
 }

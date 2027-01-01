@@ -21290,7 +21290,7 @@ void CvPlayerAI::AI_doDiplo()
 													{
 														iValue = (1 + GC.getGameINLINE().getSorenRandNum(100, "AI Tech Trading #2"));
 														
-														iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
+														iValue *= GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getResearchLeft((TechTypes)iJ); // Civ4 Reimagined: The ally gets it. This was the progress of the enemy, so nothing was offered that the enemy knows.
 
 														if (iValue > iBestValue)
 														{
@@ -21325,7 +21325,7 @@ void CvPlayerAI::AI_doDiplo()
 															{
 																iValue = (1 + GC.getGameINLINE().getSorenRandNum(100, "AI Tech Trading #2"));
 																
-																iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
+																iValue *= GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getResearchLeft((TechTypes)iJ);
 
 																if (iValue > iBestValue2)
 																{
@@ -21362,7 +21362,9 @@ void CvPlayerAI::AI_doDiplo()
 												}
 												else if (iOurValue > iTheirValue)
 												{
-													iGold = std::min(((iOurValue - iTheirValue) * 100) / iGoldValuePercent, AI_maxGoldTrade((PlayerTypes)iI));
+													// Civ4 Reimagined: We pay, so it counts what gold is worth to them
+													const int iTheirGoldValuePercent = GET_PLAYER((PlayerTypes)iI).AI_goldTradeValuePercent();
+													iGold = std::min(((iOurValue - iTheirValue) * 100) / iTheirGoldValuePercent, AI_maxGoldTrade((PlayerTypes)iI));
 
 													if (iGold > 0)
 													{
@@ -21371,7 +21373,7 @@ void CvPlayerAI::AI_doDiplo()
 														if (canTradeItem(((PlayerTypes)iI), item, true))
 														{
 															iGiveGold = iGold;
-															iTheirValue += (iGold * iGoldValuePercent) / 100;
+															iTheirValue += (iGold * iTheirGoldValuePercent) / 100;
 														}
 													}
 												}
