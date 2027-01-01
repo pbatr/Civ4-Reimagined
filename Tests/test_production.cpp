@@ -214,3 +214,121 @@ TEST(obsolete_units_give_their_production_to_their_successor)
 	}
 	CHECK(tested > 5);
 }
+
+// Shift, Ctrl and Alt put orders at the end, at the beginning or between others. The counters of the player follow.
+TEST(the_queue_of_a_city_keeps_every_order_in_its_place)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	struct Order { OrderTypes kind; int what; int role; bool repeat; };
+	std::vector<Order> possible = {
+		{ORDER_TRAIN, type<UnitTypes>("UNIT_WARRIOR"), UNITAI_CITY_DEFENSE, false}, {ORDER_TRAIN, type<UnitTypes>("UNIT_WARRIOR"), UNITAI_ATTACK, true}, {ORDER_TRAIN, type<UnitTypes>("UNIT_SETTLER"), UNITAI_SETTLE, false},
+		{ORDER_TRAIN, type<UnitTypes>("UNIT_WORKER"), UNITAI_WORKER, true}, {ORDER_CONSTRUCT, type<BuildingTypes>("BUILDING_BARRACKS"), -1, false}, {ORDER_CONSTRUCT, type<BuildingTypes>("BUILDING_GRANARY"), -1, false},
+		{ORDER_CREATE, type<ProjectTypes>("PROJECT_APOLLO_PROGRAM"), -1, false}, {ORDER_MAINTAIN, type<ProcessTypes>("PROCESS_RESEARCH"), -1, false}};
+	city->clearOrderQueue();
+	std::vector<Order> expected;
+	CvRandom dice;
+	dice.init(5);
+	for (int step = 0; step < 600; step++)
+	{
+		const int length = expected.size();
+		if (dice.get(5) < 3 && length < 12)
+		{
+			const Order order = possible[dice.get(possible.size())];
+			const int position = dice.get(length + 3) - 1; // -1 and numbers that are too big mean the end
+			const bool replace = dice.get(6) == 0;
+			city->pushOrder(order.kind, order.what, order.role, order.repeat, replace, position, true);
+			if (replace && length)
+				expected.erase(expected.begin());
+			expected.insert(position < 0 || position >= (int)expected.size() ? expected.end() : expected.begin() + position, order);
+		}
+		else if (length)
+		{
+			const int position = dice.get(length + 1) - 1; // -1 means the last one
+			city->popOrder(position);
+			expected.erase(position < 0 ? expected.end() - 1 : expected.begin() + position);
+		}
+		CHECK_EQUAL((int)expected.size(), city->getOrderQueueLength());
+		if ((int)expected.size() != city->getOrderQueueLength())
+			return;
+		std::map<std::pair<int, int>, int> counts, roles;
+		for (size_t i = 0; i < expected.size(); i++)
+		{
+			const OrderData& order = *city->getOrderFromQueue(i);
+			CHECK(order.eOrderType == expected[i].kind && order.iData1 == expected[i].what && order.bSave == expected[i].repeat);
+			if (expected[i].kind == ORDER_TRAIN)
+				CHECK_EQUAL(expected[i].role, order.iData2);
+			counts[{expected[i].kind, expected[i].what}]++;
+			roles[{0, expected[i].role}]++;
+		}
+		for (const Order& order : possible)
+		{
+			const int count = counts[{order.kind, order.what}];
+			if (order.kind == ORDER_TRAIN)
+			{
+				CHECK_EQUAL(count, player.getUnitClassMaking((UnitClassTypes)GC.getUnitInfo((UnitTypes)order.what).getUnitClassType()));
+				CHECK_EQUAL(roles[std::make_pair(0, order.role)], player.AI_getNumTrainAIUnits((UnitAITypes)order.role));
+				CHECK_EQUAL(roles[std::make_pair(0, order.role)], city->area()->getNumTrainAIUnits(player.getID(), (UnitAITypes)order.role));
+				CHECK_EQUAL(roles[std::make_pair(0, order.role)], city->getNumTrainUnitAI((UnitAITypes)order.role));
+			}
+			else if (order.kind == ORDER_CONSTRUCT)
+				CHECK_EQUAL(count, player.getBuildingClassMaking((BuildingClassTypes)GC.getBuildingInfo((BuildingTypes)order.what).getBuildingClassType()));
+			else if (order.kind == ORDER_CREATE)
+				CHECK_EQUAL(count, GET_TEAM(player.getTeam()).getProjectMaking((ProjectTypes)order.what));
+		}
+		const bool first = !expected.empty();
+		CHECK_EQUAL(first && expected[0].kind == ORDER_TRAIN ? expected[0].what : -1, (int)city->getProductionUnit());
+		CHECK_EQUAL(first && expected[0].kind == ORDER_CONSTRUCT ? expected[0].what : -1, (int)city->getProductionBuilding());
+		CHECK_EQUAL(first && expected[0].kind == ORDER_MAINTAIN ? expected[0].what : -1, (int)city->getProductionProcess());
+		CHECK_EQUAL(first && expected[0].kind == ORDER_TRAIN && GC.getUnitInfo((UnitTypes)expected[0].what).isFoodProduction(), city->isFoodProduction());
+	}
+}
+
+// A city keeps up to the price of what it finished. Everything above that becomes gold, without the bonus for this kind of item.
+TEST(too_much_production_becomes_overflow_and_gold)
+{
+	startGame("ERA_MODERN", 29);
+	playTurns(2);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	CvCity* city = player.getCapitalCity();
+	const UnitTypes unit = type<UnitTypes>("UNIT_INFANTRY");
+	const BuildingTypes building = type<BuildingTypes>("BUILDING_OBSERVATORY");
+	const ProjectTypes project = type<ProjectTypes>("PROJECT_SS_CASING");
+	const int percents[] = {GC.getDefineINT("MAXED_UNIT_GOLD_PERCENT"), GC.getDefineINT("MAXED_BUILDING_GOLD_PERCENT"), GC.getDefineINT("MAXED_PROJECT_GOLD_PERCENT")};
+	for (bool withBonus : {false, true})
+		for (OrderTypes order : {ORDER_TRAIN, ORDER_CONSTRUCT, ORDER_CREATE})
+			for (int extra : {0, 40, 5000})
+			{
+				if (order == ORDER_TRAIN && extra == 5000)
+					continue; // builds more units of the same kind instead
+				while (city->getOrderQueueLength() > 0)
+					city->popOrder(0);
+				city->setNumRealBuilding(building, 0);
+				if (GET_TEAM(player.getTeam()).getProjectCount(project) > 0)
+					GET_TEAM(player.getTeam()).changeProjectCount(project, -1);
+				city->setOverflowProduction(0);
+				const int what = order == ORDER_TRAIN ? (int)unit : order == ORDER_CONSTRUCT ? (int)building : (int)project;
+				const int wanted = withBonus ? 50 : 0;
+				if (order == ORDER_TRAIN)
+					city->changeMilitaryProductionModifier(wanted);
+				else if (order == ORDER_CREATE)
+					city->changeSpaceProductionModifier(wanted);
+				const int bonus = order == ORDER_TRAIN ? city->getProductionModifier(unit) : order == ORDER_CONSTRUCT ? city->getProductionModifier(building) : city->getProductionModifier(project);
+				CHECK(order == ORDER_CONSTRUCT || bonus >= wanted);
+				city->pushOrder(order, what, order == ORDER_TRAIN ? UNITAI_ATTACK : -1, false, false, false, true);
+				const int needed = city->getProductionNeeded();
+				city->setProduction(needed + extra);
+				const int kept = std::min(extra, std::max(needed, city->getCurrentProductionDifference(false, false)));
+				const int gold = player.getGold();
+				city->popOrder(0, true);
+				CHECK_EQUAL(100 * kept / city->getBaseYieldRateModifier(YIELD_PRODUCTION, bonus), city->getOverflowProduction());
+				const int lost = (extra - kept) * city->getBaseYieldRateModifier(YIELD_PRODUCTION) / city->getBaseYieldRateModifier(YIELD_PRODUCTION, bonus);
+				CHECK_EQUAL(gold + lost * percents[order == ORDER_TRAIN ? 0 : order == ORDER_CONSTRUCT ? 1 : 2] / 100, player.getGold());
+				if (order == ORDER_TRAIN)
+					city->changeMilitaryProductionModifier(-wanted);
+				else if (order == ORDER_CREATE)
+					city->changeSpaceProductionModifier(-wanted);
+			}
+}

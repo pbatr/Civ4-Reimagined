@@ -5950,7 +5950,7 @@ int CvCity::culturePressureFactor() const
 				{
 					int iForeignCulture = pLoopPlot->getCulture((PlayerTypes)iP);
 					// scale it by how it compares to our culture
-					iForeignCulture = 100 * iForeignCulture / std::max(1, iForeignCulture + pLoopPlot->getCulture(getOwner()));
+					iForeignCulture = (int)((__int64)100 * iForeignCulture / std::max(1, iForeignCulture + pLoopPlot->getCulture(getOwner()))); // Civ4 Reimagined: __int64
 					// lower the value if the foreign culture is not allowed take control of the plot
 					// lower the value if the foreign culture is not allowed to flip the city
 					iForeignCulture *= 2;

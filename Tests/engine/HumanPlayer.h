@@ -24,6 +24,8 @@ public:
 
 	// buttonsPerTurn: clicks on buttons of the screen (see Buttons.h), in addition to orders for units and cities
 	void playTurns(int turns, int clicksPerTurn, int buttonsPerTurn = 0);
+	void giveOrders(int clicks, int buttons = 0);
+	void passTurn(); // until somebody else sits at the same computer
 
 	void clickForUnit(CvUnit* unit);
 	bool canClick(CvUnit* unit, int action); // Is there a button for the action?

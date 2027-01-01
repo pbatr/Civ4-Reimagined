@@ -240,3 +240,29 @@ TEST(the_ai_does_not_spend_the_gold_that_it_needs_for_its_costs)
 		CHECK_EQUAL(poor, getUnit(archer) != NULL);
 	}
 }
+
+// In long games, a rich AI can have so much gold that gold times budget exceeds the largest int.
+TEST(a_rich_ai_modernizes_its_army)
+{
+	for (long long product : {1500000000LL, 3000000000LL})
+	{
+		startGame("ERA_RENAISSANCE", 7, ONE_CONTINENT);
+		playTurns(3);
+		CvPlayerAI& ai = GET_PLAYER((PlayerTypes)1);
+		for (int i = 0; i < 4; i++)
+			if (GET_TEAM((TeamTypes)1).isAtWar((TeamTypes)i))
+				GET_TEAM((TeamTypes)1).makePeace((TeamTypes)i);
+		for (int i = 0; i < 4; i++)
+			GET_TEAM((TeamTypes)1).AI_setWarPlan((TeamTypes)i, NO_WARPLAN);
+		const CvCity* capital = ai.getCapitalCity();
+		const UnitTypes old = (UnitTypes)findType("UNIT_ARCHER");
+		for (int i = 0; i < 150; i++)
+			ai.initUnit(old, capital->getX(), capital->getY(), UNITAI_CITY_DEFENSE);
+		ai.AI_updateGoldToUpgradeAllUnits();
+		const int budget = ai.AI_goldTarget(true);
+		ai.setGold((int)(product / budget));
+		const int gold = ai.getGold();
+		ai.AI_doTurnUnitsPost();
+		CHECK(gold - ai.getGold() > budget / 2);
+	}
+}

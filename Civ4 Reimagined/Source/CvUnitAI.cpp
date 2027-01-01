@@ -5884,8 +5884,7 @@ bool CvUnitAI::AI_greatPersonMove()
 		// convert the modifier into some percentage of the remaining turns
 		iModifier = range(30 + iModifier/2, 20, 80);
 		// apply it
-		iSlowValue *= iModifier;
-		iSlowValue /= 10000; // (also removing excess factor of 100)
+		iSlowValue = (int)((__int64)iSlowValue * iModifier / 10000); // (also removing excess factor of 100) // Civ4 Reimagined: __int64, because slow games have many turns
 
 		// half the value if anyone we know is up to stage 4. (including us)
 		for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS; i=(PlayerTypes)(i+1))
@@ -16310,7 +16309,7 @@ bool CvUnitAI::AI_defendTeritory(int iThreshold, int iFlags, int iMaxPathTurns, 
 							FAssert(iBonus <= 100 - iOdds);
 
 							iValue += iBonus;*/
-							iValue += 100 * (iOdds+15) * (iOurAttack-iEnemyDefence)/((iThreshold+100) * iEnemyDefence);
+							iValue += (int)std::min((__int64)100000, (__int64)100 * (iOdds+15) * (iOurAttack-iEnemyDefence)/((iThreshold+100) * iEnemyDefence)); // Civ4 Reimagined: __int64, because this was negative for about 100 tanks
 						}
 					}
 

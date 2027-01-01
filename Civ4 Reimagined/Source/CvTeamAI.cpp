@@ -1595,7 +1595,8 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 	// Estimate of military production costs
 	{
 		// Base commitment for a war of this type.
-		int iCommitmentPerMil = bTotalWar ? 540 : 250;
+		// Civ4 Reimagined: __int64. A war against a much stronger enemy was too much for an int and then seemed to cost nothing.
+		__int64 iCommitmentPerMil = bTotalWar ? 540 : 250;
 		const int iBaseline = -25; // this value will be added to iCommitmentPerMil at the end of the calculation.
 
 		// scale based on our current strength relative to our enemies.
@@ -1682,7 +1683,7 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 			int iHighScale = 30 + 70 * std::max(iOurAttackUnit, iOurDefenceUnit) / iEnemyUnit;
 			int iLowScale = 10 + 90 * std::min(iOurAttackUnit, iOurDefenceUnit) / iEnemyUnit;
 
-			iCommitmentPerMil = std::min(iCommitmentPerMil, 300) * 100 / iHighScale + std::max(0, iCommitmentPerMil - 300) * 100 / iLowScale;
+			iCommitmentPerMil = std::min<__int64>(iCommitmentPerMil, 300) * 100 / iHighScale + std::max<__int64>(0, iCommitmentPerMil - 300) * 100 / iLowScale;
 
 			// Adjust for overseas wars
 			if (!AI_hasSharedPrimaryArea(eTarget))
@@ -1782,7 +1783,7 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 				}
 			}
 
-			iTotalCost += iCommitmentPerMil * iCommitmentPool / 1000;
+			iTotalCost += (int)std::min<__int64>(iCommitmentPerMil * iCommitmentPool / 1000, MAX_INT / 10);
 		}
 	}
 
@@ -1957,8 +1958,8 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 	int iTheirPower = std::max(1, kWarTeam.getPower(true));
 	
 	
-	iValue *= iTheirPower + 10;
-	iValue /= std::max(1, iOurPower + iTheirPower + 10);
+	// Civ4 Reimagined: __int64 here and below. A long war between large armies was too much for an int.
+	iValue = (int)((__int64)iValue * (iTheirPower + 10) / std::max(1, iOurPower + iTheirPower + 10));
 	
 	//Civ4 Reimagined
 	iValue *= ( kWarTeam.hasNukes() && !hasNukes() ) ? 2 : 1;
@@ -1994,8 +1995,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 		// if dagger, value peace at 90% * power ratio
 		if (bDagger)
 		{
-			iValue *= 9 * iTheirPower;
-			iValue /= 10 * iOurPower;
+			iValue = (int)((__int64)iValue * 9 * iTheirPower / (10 * iOurPower));
 		}
 		
 	    // for now, we will always do the land mass check for domination
@@ -2016,8 +2016,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 					// if we total warmonger, value peace at 70% * power ratio factor
 					if (bDagger || AI_maxWarRand() < 100)
 					{
-						iValue *= 7 * (5 * iTheirPower);
-						iValue /= 10 * (iOurPower + (4 * iTheirPower));
+						iValue = (int)((__int64)iValue * 7 * (5 * iTheirPower) / (10 * (iOurPower + (4 * iTheirPower))));
 					}
 					break;
 
@@ -2025,8 +2024,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 					// if we limited warmonger, value peace at 70% * power ratio factor
 					if (AI_limitedWarRand() < 100)
 					{
-						iValue *= 7 * (5 * iTheirPower);
-						iValue /= 10 * (iOurPower + (4 * iTheirPower));
+						iValue = (int)((__int64)iValue * 7 * (5 * iTheirPower) / (10 * (iOurPower + (4 * iTheirPower))));
 					}
 					break;
 
@@ -2034,8 +2032,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 					// if we dogpile warmonger, value peace at 70% * power ratio factor
 					if (AI_dogpileWarRand() < 100)
 					{
-						iValue *= 7 * (5 * iTheirPower);
-						iValue /= 10 * (iOurPower + (4 * iTheirPower));
+						iValue = (int)((__int64)iValue * 7 * (5 * iTheirPower) / (10 * (iOurPower + (4 * iTheirPower))));
 					}
 					break;
 

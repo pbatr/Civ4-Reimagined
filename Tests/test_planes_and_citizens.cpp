@@ -142,3 +142,54 @@ TEST(planes_can_stay_in_cities_without_enough_space)
 	CHECK_EQUAL(-3, city->plot()->airUnitSpaceAvailable(city->getTeam()));
 	CHECK(Pilot::rate(plane, city->plot()) < full);
 }
+
+struct Traveler : CvUnitAI
+{
+	static bool travel(CvUnit* unit) { return (((CvUnitAI*)unit)->*&Traveler::AI_travelToUpgradeCity)(); }
+};
+
+// An airplane of the AI that can be upgraded flies to a city that can build the better one. If no city has space, it must
+// do something else. Otherwise it tries the same flight again and again, and does nothing in its turn.
+TEST(airplanes_look_for_an_upgrade_where_they_can_land)
+{
+	for (int full = 0; full <= 2; full++)
+	{
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+		const UnitTypes fighter = type<UnitTypes>("UNIT_FIGHTER"), jet = type<UnitTypes>("UNIT_JET_FIGHTER"), carrier = type<UnitTypes>("UNIT_CARRIER");
+		for (int i = 0; i < GC.getNumTechInfos(); i++)
+			GET_TEAM((TeamTypes)1).setHasTech((TechTypes)i, true, (PlayerTypes)1, false, false);
+		player(1).found(5, 1);
+		player(1).found(12, 1);
+		CvUnit* ship = player(1).initUnit(carrier, 8, 0, UNITAI_CARRIER_SEA);
+		CvUnit* cargo[2];
+		for (CvUnit*& unit : cargo)
+		{
+			unit = player(1).initUnit(fighter, 8, 0, UNITAI_CARRIER_AIR);
+			unit->setTransportUnit(ship);
+		}
+		int loop, filled = 0;
+		for (CvCity* city = player(1).firstCity(&loop); city; city = player(1).nextCity(&loop))
+		{
+			for (const char* bonus : {"BONUS_ALUMINUM", "BONUS_OIL", "BONUS_IRON"})
+				city->changeFreeBonus(type<BonusTypes>(bonus), 1);
+			CHECK(city->canTrain(jet, false, false, true));
+			if (filled++ < full)
+				while (city->plot()->airUnitSpaceAvailable((TeamTypes)1) > 0)
+					player(1).initUnit(jet, city->getX(), city->getY(), UNITAI_DEFENSE_AIR);
+		}
+		CHECK_EQUAL(2, filled);
+		player(1).setTurnActive(true, false);
+		for (CvUnit* unit : cargo)
+			unit->setMoves(0);
+		const bool flies = Traveler::travel(cargo[0]);
+		CHECK_EQUAL(full < 2, flies);
+		CHECK_EQUAL(full < 2, cargo[0]->plot()->isCity());
+		CHECK_EQUAL(full == 2, cargo[0]->isCargo());
+		if (full == 2)
+			for (CvUnit* unit : cargo) // The DLL checks that nobody is stuck.
+			{
+				((CvSelectionGroupAI*)unit->getGroup())->AI_update();
+				CHECK(!unit->getGroup()->readyToMove() || unit->hasMoved());
+			}
+	}
+}

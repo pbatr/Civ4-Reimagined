@@ -147,3 +147,35 @@ static void mergeWithTreaties(int seed, bool firstHasThem, bool secondHasThem)
 TEST(an_alliance_keeps_the_treaties_of_the_first_partner) { mergeWithTreaties(5, true, false); }
 TEST(an_alliance_keeps_the_treaties_of_the_second_partner) { mergeWithTreaties(6, false, true); }
 TEST(an_alliance_keeps_the_treaties_of_both_partners) { mergeWithTreaties(7, true, true); }
+
+// Late technologies cost so much in long games that multiplying two of these numbers exceeds the largest int.
+TEST(allies_share_their_research_even_for_expensive_technologies)
+{
+	TestEngine::GameRules rules;
+	rules.speed = "GAMESPEED_MARATHON";
+	rules.handicap = "HANDICAP_EMPEROR";
+	rules.worldSize = "WORLDSIZE_HUGE";
+	startGame("ERA_ANCIENT", 8, ONE_CONTINENT, rules);
+	GC.getInitCore().setHandicap((PlayerTypes)1, type<HandicapTypes>(rules.handicap)); // Otherwise the technologies get cheaper for the new team.
+	playTurns(1);
+	CvTeamAI& first = GET_TEAM((TeamTypes)0);
+	CvTeamAI& second = GET_TEAM((TeamTypes)1);
+	int expensive = 0;
+	std::vector<int> percents(GC.getNumTechInfos(), 0);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+	{
+		const TechTypes tech = (TechTypes)i;
+		if (first.isHasTech(tech) || second.isHasTech(tech))
+			continue;
+		expensive += first.getResearchCost(tech) > 50000;
+		first.setResearchProgress(tech, first.getResearchCost(tech) * (i % 10) / 10, (PlayerTypes)0);
+		second.setResearchProgress(tech, second.getResearchCost(tech) * (i / 10 % 10) / 10, (PlayerTypes)1);
+		percents[i] = 10 * std::max(i % 10, i / 10 % 10);
+	}
+	CHECK(expensive > 5);
+	first.meet((TeamTypes)1, false);
+	first.addTeam((TeamTypes)1);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (!first.isHasTech((TechTypes)i) && percents[i] > 0)
+			CHECK(std::abs(100LL * first.getResearchProgress((TechTypes)i) / first.getResearchCost((TechTypes)i) - percents[i]) <= 1);
+}

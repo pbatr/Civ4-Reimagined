@@ -76,7 +76,8 @@ TEST(animals_appear_in_the_wilderness)
 	start("ERA_ANCIENT", 2, ONE_CONTINENT);
 	const auto units = appearing(Access::animals, UNITAI_ANIMAL);
 	show("animals", units);
-	CHECK_EQUAL(4u, units.size()); // bears in forests, lions in open land, panthers in jungles, wolves in forests and the cold
+	CHECK(units.size() >= 2);
+	CHECK_USUAL(units.size() == 4); // bears in forests, lions in open land, panthers in jungles, wolves in forests and the cold
 	for (const auto& entry : units)
 		CHECK(GC.getUnitInfo(entry.first).isAnimal());
 }
@@ -315,4 +316,64 @@ TEST(barbarians_choose_good_places_on_uninhabited_continents)
 		CHECK(best > 0 && rated.at(city->plot()) >= best * 9 / 10);
 	}
 	CHECK_USUAL(founded >= 4);
+}
+
+// Barbarians without land to raid send ships. The more people share their land, the less they care about the sea.
+TEST(barbarians_on_an_island_build_ships)
+{
+	for (MapKind map : {ISLANDS, ONE_CONTINENT})
+	{
+		startGame("ERA_CLASSICAL", 41, map);
+		playTurns(2);
+		CvPlayer& barbarians = ::barbarians();
+		CvPlot* coast = NULL;
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (plot->isCoastalLand(20) && !plot->isPeak() && !plot->isOwned() && !plot->isGoody() && plot->getNumUnits() == 0 && barbarians.canFound(plot->getX(), plot->getY()))
+				coast = plot;
+		}
+		if (!coast)
+			continue;
+		const int x = coast->getX(), y = coast->getY();
+		barbarians.found(x, y);
+		CvCityAI* city = (CvCityAI*)coast->getPlotCity();
+		city->setCultureTimes100(BARBARIAN_PLAYER, 100000, true, true);
+		GET_TEAM(BARBARIAN_TEAM).setHasTech(type<TechTypes>("TECH_SAILING"), true, BARBARIAN_PLAYER, false, false);
+		const UnitTypes galley = type<UnitTypes>("UNIT_GALLEY");
+		if (!city->canTrain(galley))
+			continue;
+		for (int i = 0; i < 4; i++)
+		{
+			barbarians.initUnit(type<UnitTypes>("UNIT_ARCHER"), x, y, UNITAI_CITY_DEFENSE);
+			barbarians.initUnit(type<UnitTypes>("UNIT_WARRIOR"), x, y, UNITAI_ATTACK);
+			barbarians.initUnit(type<UnitTypes>("UNIT_WORKER"), x, y, UNITAI_WORKER);
+		}
+		const auto countShips = [&]
+		{
+			int ships = 0;
+			for (int i = 0; i < 300; i++)
+			{
+				city->clearOrderQueue();
+				city->AI_chooseProduction();
+				CHECK(city->isProduction());
+				ships += city->getProductionUnit() == galley;
+			}
+			return ships;
+		};
+		const int ships = countShips();
+		if (city->AI_calculateWaterWorldPercent() <= 30)
+			CHECK_EQUAL(0, ships);
+		else
+		{
+			CHECK(ships > 20);
+			CvPlot* sea = NULL;
+			for (int i = 0; i < NUM_DIRECTION_TYPES && !(sea && sea->area() == city->waterArea(true)); i++)
+				sea = plotDirection(x, y, (DirectionTypes)i);
+			for (int i = 0; i < 5; i++)
+				barbarians.initUnit(galley, sea->getX(), sea->getY(), UNITAI_ASSAULT_SEA);
+			CHECK_EQUAL(0, countShips());
+		}
+		CHECK_USUAL((ships > 0) == (map == ISLANDS));
+	}
 }

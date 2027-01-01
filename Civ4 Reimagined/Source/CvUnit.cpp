@@ -8292,6 +8292,12 @@ CvCity* CvUnit::getUpgradeCity(UnitTypes eUnit, bool bSearch, int* iSearchValue)
 								// if we do not care about distance, then the first match will do
 								if (bIgnoreDistance)
 								{
+									// Civ4 Reimagined: but the city needs space for another airplane
+									if (!atPlot(cityPlot) && !canMoveInto(cityPlot))
+									{
+										continue;
+									}
+
 									// if we do not care about distance, then return 1 for value
 									if (iSearchValue != NULL)
 									{

@@ -246,6 +246,7 @@ TEST(the_ai_starts_with_more_points_on_higher_difficulties)
 		CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
 		CvPlayer& human = GET_PLAYER((PlayerTypes)2);
 		GC.getInitCore().setHandicap((PlayerTypes)1, noble);
+		GC.getInitCore().setHandicap((PlayerTypes)2, (HandicapTypes)i);
 		GC.getInitCore().setSlotStatus((PlayerTypes)2, SS_TAKEN);
 		CHECK(!ai.isHuman() && human.isHuman());
 		ai.initFreeUnits();

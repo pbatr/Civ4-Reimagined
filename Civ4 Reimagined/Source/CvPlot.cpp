@@ -7394,7 +7394,7 @@ int CvPlot::calculateCulturePercent(PlayerTypes eIndex) const
 
 	if (iTotalCulture > 0)
 	{
-		return ((getCulture(eIndex) * 100) / iTotalCulture);
+		return (int)((__int64)getCulture(eIndex) * 100 / iTotalCulture); // Civ4 Reimagined: __int64, because plots get a lot of culture in long games
 	}
 
 	return 0;
