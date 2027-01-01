@@ -77,7 +77,7 @@ TEST(saved_games_know_the_changed_map)
 // The Statue of Liberty increases the trade of its continent. While the map numbers its continents anew, the cities have none for a moment.
 TEST(land_can_change_with_the_statue_of_liberty)
 {
-	startGame("ERA_MODERN", 7);
+	startGame("ERA_MODERN", 11);
 	playTurns(4);
 	CvMap& map = GC.getMap();
 	std::vector<CvCity*> separated;

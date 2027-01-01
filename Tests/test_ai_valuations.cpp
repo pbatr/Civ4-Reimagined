@@ -351,8 +351,11 @@ TEST(the_ai_only_likes_bonuses_for_foreign_trade_where_there_is_some)
 				CHECK_USUAL(result.more > 0);
 		}
 	};
-	playSomeGames(look, ISLANDS, 20, true);
-	playSomeGames(look, ONE_CONTINENT, 20, true);
+	for (int seed : {30, 50}) // Few cities have foreign trade in such small games.
+	{
+		playSomeGames(look, ISLANDS, seed, true);
+		playSomeGames(look, ONE_CONTINENT, seed, true);
+	}
 	CHECK_USUAL(domestic > 0);
 	CHECK_USUAL(foreign > 0);
 	if (getenv("SHOW_TURNS"))

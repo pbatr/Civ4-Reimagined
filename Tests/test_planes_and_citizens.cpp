@@ -253,6 +253,55 @@ TEST(the_player_watches_air_strikes_to_the_end)
 	CHECK(hits > 0);
 }
 
+// Two bombers start from the same city, and fighters from another city intercept both of them at the same time.
+TEST(the_player_watches_two_dogfights_at_once)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_MODERN", 20, 1);
+	CvPlayer &human = GET_PLAYER((PlayerTypes)0), &enemy = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	human.found(5, 5);
+	enemy.found(9, 5);
+	CvPlot* targets[] = {GC.getMap().plot(8, 5), GC.getMap().plot(8, 6)};
+	for (CvPlot* target : targets)
+		target->changeVisibilityCount((TeamTypes)0, 1, NO_INVISIBLE, false);
+	int both = 0;
+	for (int i = 0; i < 40; i++)
+	{
+		std::vector<IDInfo> planes, others;
+		for (CvPlot* target : targets)
+		{
+			planes.push_back(human.initUnit(type<UnitTypes>("UNIT_BOMBER"), 5, 5)->getIDInfo());
+			others.push_back(enemy.initUnit(type<UnitTypes>("UNIT_INFANTRY"), target->getX(), target->getY())->getIDInfo());
+			CvUnit* fighter = enemy.initUnit(type<UnitTypes>("UNIT_FIGHTER"), 9, 5);
+			fighter->getGroup()->setActivityType(ACTIVITY_INTERCEPT);
+			others.push_back(fighter->getIDInfo());
+		}
+		for (int j = 0; j < 2; j++)
+			::getUnit(planes[j])->attack(targets[j], false);
+		const CvUnit *first = ::getUnit(planes[0]), *second = ::getUnit(planes[1]);
+		if (first->isFighting() && second->isFighting())
+		{
+			both++;
+			CHECK(first->getCombatUnit() != second->getCombatUnit());
+		}
+		for (int update = 0; update < 100; update++)
+			for (const IDInfo& plane : planes)
+				if (CvUnit* unit = ::getUnit(plane))
+					if (unit->isAttacking() || unit->isFighting())
+						unit->updateCombat();
+		planes.insert(planes.end(), others.begin(), others.end());
+		for (const IDInfo& id : planes)
+			if (CvUnit* unit = ::getUnit(id))
+			{
+				CHECK(!unit->isAttacking() && !unit->isFighting());
+				unit->kill(false);
+			}
+		CHECK(!GC.getMap().plot(5, 5)->isFighting() && !GC.getMap().plot(9, 5)->isFighting());
+	}
+	CHECK(both > 0);
+}
+
 struct FighterPilot : CvUnitAI
 {
 	static void defend(CvUnit* plane) { (static_cast<CvUnitAI*>(plane)->*&FighterPilot::AI_airDefensiveCity)(); }

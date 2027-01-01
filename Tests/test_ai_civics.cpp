@@ -32,6 +32,7 @@ static bool considerCivics(int i)
 	p.AI_setCivicTimer(0);
 	const int goldTarget = p.AI_getExtraGoldTarget();
 	SavedGame old, now;
+	GC.getGame().updateTradeRoutes(); // Trying out a civic updates them too.
 	calculateCityRanks(); // which are only calculated when somebody needs them
 	GC.getGame().updateIdeologyCount(); // like this number
 	saveGame(old);

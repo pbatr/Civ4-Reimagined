@@ -1423,6 +1423,7 @@ public:
 	void changeTechValue(int dChange); // Civ4 Reimagined
 	int getRealNumBonusNeededTimes100() const; // Civ4 Reimagined
 	int getBonusValueTimes100(int bonusCount) const; // Civ4 Reimagined
+	int calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount, int iBonusValueTimes100) const; // Civ4 Reimagined
 	int calculateBonusRatioModifier() const; // Civ4 Reimagined // Exposed to Python
 	int getBonusRatio() const; // Civ4 Reimagined // Exposed to Python
 	void updateBonusRatio(bool bAlwaysUpdate = false); // Civ4 Reimagined

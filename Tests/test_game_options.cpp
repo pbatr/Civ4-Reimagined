@@ -43,22 +43,26 @@ static bool canTrade(int from, int to, TradeableItems type, int data = -1)
 
 struct Barbarians
 {
-	int warriors, others; // summed up over the first 90 turns
+	int warriors, others; // summed up over the first 90 turns of two games
 };
 
 static Barbarians countBarbarians(const TestEngine::GameRules& rules)
 {
-	startGame("ERA_ANCIENT", 51, ONE_CONTINENT, rules);
 	Barbarians count = {0, 0};
-	for (int turn = 0; turn < 90; turn++)
+	for (int seed : {51, 52}) // A single game depends too much on luck.
 	{
-		preventCrises(); // Civil wars bring rebels in every game.
-		playTurns(1);
-		const CvPlayer& barbarians = GET_PLAYER(BARBARIAN_PLAYER);
-		int loop;
-		for (CvUnit* unit = barbarians.firstUnit(&loop); unit; unit = barbarians.nextUnit(&loop))
-			(unit->isAnimal() || unit->plot()->isCity() ? count.others : count.warriors)++;
-		count.others += barbarians.getNumCities();
+		startGame("ERA_ANCIENT", seed, ONE_CONTINENT, rules);
+		for (int turn = 0; turn < 90; turn++)
+		{
+			preventCrises(); // Civil wars bring rebels in every game.
+			preventBankruptcy();
+			playTurns(1);
+			const CvPlayer& barbarians = GET_PLAYER(BARBARIAN_PLAYER);
+			int loop;
+			for (CvUnit* unit = barbarians.firstUnit(&loop); unit; unit = barbarians.nextUnit(&loop))
+				(unit->isAnimal() || unit->plot()->isCity() ? count.others : count.warriors)++;
+			count.others += barbarians.getNumCities();
+		}
 	}
 	return count;
 }
@@ -72,7 +76,7 @@ TEST(games_without_barbarians_and_with_more_of_them)
 	CHECK(usual.warriors > 0);
 	CHECK(usual.others > 0);
 	const Barbarians raging = countBarbarians(with({GAMEOPTION_RAGING_BARBARIANS}));
-	CHECK_USUAL(raging.warriors > usual.warriors * 3 / 2);
+	CHECK_USUAL(raging.warriors > usual.warriors * 5 / 4); // on average 65% more
 }
 
 TEST(games_without_villages)

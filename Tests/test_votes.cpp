@@ -147,6 +147,13 @@ static std::vector<VoteSelectionSubData> allOptions(VoteSourceTypes source)
 }
 
 // A deal that a resolution can forbid
+static void letDealsAge() // New deals can't be cancelled yet.
+{
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+		deal->setInitialGameTurn(GC.getGame().getGameTurn() - 100);
+}
+
 static void openBordersByDeal(int first, int second)
 {
 	CvGame& game = GC.getGame();
@@ -156,9 +163,7 @@ static void openBordersByDeal(int first, int second)
 	ours.insertAtEnd(openBorders);
 	theirs.insertAtEnd(openBorders);
 	game.implementDeal((PlayerTypes)first, (PlayerTypes)second, &ours, &theirs);
-	int loop;
-	for (CvDeal* deal = game.firstDeal(&loop); deal; deal = game.nextDeal(&loop))
-		deal->setInitialGameTurn(game.getGameTurn() - 100); // new deals can't be cancelled yet
+	letDealsAge();
 }
 
 enum Relations { PEACE, WAR, REBEL, OUTSIDER };
@@ -534,6 +539,7 @@ TEST(those_who_dislike_a_player_vote_for_the_embargo)
 		for (int i = 0; i < GC.getNumVoteInfos(); i++)
 			if (GC.getVoteInfo((VoteTypes)i).isForceNoTrade() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
 				option.eVote = (VoteTypes)i;
+		letDealsAge(); // The players may have made some on their own.
 		const TeamTypes secretary = game.getSecretaryGeneral(source);
 		for (int target = 0; target < 4; target++)
 		{

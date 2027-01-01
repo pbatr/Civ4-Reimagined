@@ -157,12 +157,12 @@ TEST(the_ai_builds_weaker_units_when_a_resource_is_missing)
 // The AI rates buildings in general and for a certain purpose, for example when it needs money or in an advanced start.
 TEST(the_ai_rates_buildings_for_every_purpose)
 {
+	std::set<int> chosen;
 	for (const char* era : {"ERA_CLASSICAL", "ERA_RENAISSANCE", "ERA_FUTURE"})
 	{
 		startGame(era, 22);
 		playTurns(4);
 		connectEverybody();
-		std::set<int> chosen;
 		int rated = 0;
 		for (int i = 0; i < 4; i++)
 		{
@@ -186,9 +186,9 @@ TEST(the_ai_rates_buildings_for_every_purpose)
 				}
 			}
 		}
-		CHECK_USUAL(chosen.size() > 1);
 		CHECK_USUAL(rated > 200);
 	}
+	CHECK(chosen.size() > 1); // not only "no building"
 }
 
 // A bankrupt player loses units. New ones would make it worse, so the cities construct buildings.

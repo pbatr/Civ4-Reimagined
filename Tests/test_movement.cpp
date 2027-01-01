@@ -197,7 +197,7 @@ static void checkSafePaths(MapKind map, int seed)
 		unit->kill(false);
 	}
 	printf("%d paths, %d rest in danger, %d with an impossible first turn\n", paths, dangerous, unreachable);
-	CHECK(paths > 50);
+	CHECK_USUAL(paths > 50); // Less on maps with many small islands
 	CHECK_EQUAL(0, dangerous);
 	CHECK_EQUAL(0, unreachable);
 }

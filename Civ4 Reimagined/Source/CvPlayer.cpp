@@ -29241,6 +29241,14 @@ int CvPlayer::getBonusValueTimes100(int iBonusCount) const
 	return std::min(100, getBonusRatio() * iBonusCount);
 }
 
+// Civ4 Reimagined: yield or commerce of a corporation in a city, rounded up. iBonusValueTimes100 is the value of a single resource.
+int CvPlayer::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount, int iBonusValueTimes100) const
+{
+	const int iOutput = (iProducedPerBonusTimes100 * iBonusValueTimes100 * iBonusCount * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
+
+	return (iOutput + 99) / 100;
+}
+
 // Civ4 Reimagined: Quantifiable Resource System
 int CvPlayer::calculateBonusRatioModifier() const
 {

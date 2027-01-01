@@ -22,7 +22,7 @@ static int countLanded(int owner, int area)
 
 struct Invasion
 {
-	int ships, escorts, landed, conquered;
+	int ships, escorts, landed, conquered, ports;
 };
 
 static Invasion invade(const char* era, int seed, const char* soldier, const char* transport, int turns)
@@ -69,7 +69,7 @@ static Invasion invade(const char* era, int seed, const char* soldier, const cha
 			printf("OURS %S\n", city->getName().GetCString());
 		TestEngine::onLog([](const char* line) { printf("%s", line); });
 	}
-	Invasion result = {0, 0, 0, 0};
+	Invasion result = {0, 0, 0, 0, ports};
 	for (int turn = 0; turn < turns && player(1).isAlive() && player(0).isAlive(); turn++)
 	{
 		preventBankruptcy(1000);
@@ -88,16 +88,18 @@ static Invasion invade(const char* era, int seed, const char* soldier, const cha
 	return result;
 }
 
-// Only about half of all invasions get to the other island in time, so there are several attempts.
+// Only about 60% of all invasions get to the other island in time, so there are several attempts.
 static void crossTheSea(const char* era, int seed, const char* soldier, const char* ship, int turns)
 {
-	int ships = 0, landed = 0;
-	for (int attempt = 0; attempt < 6 && landed == 0; attempt++)
+	int ports = 0, ships = 0, landed = 0;
+	for (int attempt = 0; attempt < 12 && landed == 0; attempt++)
 	{
 		const Invasion result = invade(era, seed + attempt, soldier, ship, turns);
+		ports += result.ports;
 		ships += result.ships;
 		landed += result.landed;
 	}
+	CHECK_USUAL(ports > 0);
 	CHECK_USUAL(ships > 0);
 	CHECK_USUAL(landed > 0);
 }

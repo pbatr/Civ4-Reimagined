@@ -10511,7 +10511,7 @@ void CvCity::changeTechYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}
@@ -12020,10 +12020,7 @@ int CvCity::countCorporationBonuses(CorporationTypes eCorporation, bool bHeadqua
 // Civ4 Reimagined: yield or commerce of a corporation, rounded up. Every resource counts with the value of a single one.
 int CvCity::calculateCorporationOutput(int iProducedPerBonusTimes100, int iBonusCount) const
 {
-	const int iNormalizedCountTimes100 = getBonusValueTimes100(1) * iBonusCount;
-	const int iOutput = (iProducedPerBonusTimes100 * iNormalizedCountTimes100 * GC.getWorldInfo(GC.getMapINLINE().getWorldSize()).getCorporationMaintenancePercent()) / 10000;
-
-	return (iOutput + 99) / 100;
+	return GET_PLAYER(getOwnerINLINE()).calculateCorporationOutput(iProducedPerBonusTimes100, iBonusCount, getBonusValueTimes100(1));
 }
 
 int CvCity::getCorporationYieldByCorporation(YieldTypes eIndex, CorporationTypes eCorporation) const
