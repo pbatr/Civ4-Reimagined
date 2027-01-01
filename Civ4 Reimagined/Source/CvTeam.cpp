@@ -1071,9 +1071,10 @@ void CvTeam::shareCounters(TeamTypes eTeam)
 			//  transfered without adjustment, team 1 will immediately get the tech even though team 2 didn't finish it.)
 
 			//if (kShareTeam.getResearchProgress(eTech) > getResearchProgress(eTech))
-			if (kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) > getResearchProgress(eTech) * kShareTeam.getResearchCost(eTech))
+			// Civ4 Reimagined: __int64, because late technologies cost too much in long games
+			if ((__int64)kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) > (__int64)getResearchProgress(eTech) * kShareTeam.getResearchCost(eTech))
 			{
-				setResearchProgress(eTech, kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) / std::max(1, kShareTeam.getResearchCost(eTech)), getLeaderID());
+				setResearchProgress(eTech, (int)((__int64)kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) / std::max(1, kShareTeam.getResearchCost(eTech))), getLeaderID());
 			}
 			//
 			//else
