@@ -20,7 +20,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Dynasticism | Monarchy | High | No unhappiness in the capital, +2 happiness in all cities · Only the capital imports food from breadbaskets, up to twice as much | Political -15% |
 | City States | Code of Laws | High | +2 happiness in the largest cities (4-6, depending on map size) · +2 commerce per specialist in those cities if they work at most 6 tiles · +100% domestic trade · +100% maintenance from distance, number of cities and colonies | Political +25% |
 | Theocracy | Monotheism | High | +2 happiness from the state religion, -1 per other religion in a city · +1 gold from each state religion building · Double priest slots, +1 production per priest | Political -15% |
-| Republic | Democracy | Medium | Cottages grow 50% faster · 15% of culture is added as research · Unhappiness in civs that aren't a Republic | Political -25% |
+| Republic | Democracy | Medium | Cottages grow 50% faster · +1% commerce for every 3 turns without a crisis (Online speed), max. 20%; a crisis halves it, and leaving Republic loses it · Unhappiness in civs that aren't a Republic | Political -25% |
 | One-Party State | Assembly Line | Medium | +25% production in all cities · Angry citizens still work and give 1 production each · Double spy slots · -25% great people | Political -10% |
 
 ## Organization
@@ -41,7 +41,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Slavery | Start | Medium | Slaves from conquered cities and new colonies · Sacrifice population to finish buildings, from the start of the game · +1 commerce from plantations · Can spread the Royal African Company and the East India Company · -10% research | Political +25% |
 | Caste System | Priesthood | Low | Double artist and merchant slots · +1 happiness in all cities · Cottages grow 25% slower | Political -15% |
 | Manorialism | Crop Rotation | Low | +1 commerce from farms, +1 food from pastures · Double production speed for granaries · Cottages grow 25% slower | Health -20% |
-| Individualism | Liberalism | Medium | +1 commerce from towns · +50% great people | Economic +15% |
+| Individualism | Liberalism | Medium | +1 commerce from towns · +25% great people · When a civ you know falls into a crisis, up to 10% of its citizens move to the happiest cities of civs with this civic | Economic +15% |
 | Collectivism | Assembly Line | Medium | Breadbaskets can feed every city with up to 4 food, even without culture · +1 production for each food that a city gets from breadbaskets · +1 production from workshops · Double production speed for factories, coal plants and industrial parks | Economic -15% |
 | Egalitarianism | Medicine | High | 1 free specialist in every city · +50% culture · Double artist and scientist slots · Double production speed for hospitals | Health -25% |
 
@@ -63,7 +63,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Pantheon | Start | Medium | No state religion · -1 happiness per religion in a city | |
 | Organized Religion | Polytheism | High | State religion, -1 happiness per other religion in a city · +30% building production with the state religion · Missionaries don't need monasteries | Health -15% |
 | Scholasticism | Philosophy | Medium | State religion, -1 happiness per other religion in a city · +75% great people with the state religion · Double production speed for libraries and universities | |
-| Fanaticism | Divine Right | Medium | State religion, -1 happiness per other religion in a city · +25% unit production with the state religion · Other religions can't spread | Political +10% |
+| Fanaticism | Divine Right | Medium | State religion, -1 happiness per other religion in a city · +25% unit production with the state religion · Other religions can't spread · No war weariness against civs with another state religion, conquered cities adopt the state religion, and peace treaties with those civs last half as long | Political +10% |
 | Secularism | Liberalism | Low | No state religion · +10% research · No instability when religions spread | |
 | State Atheism | Utopia | Low | No state religion, religions can't spread, -1 happiness per religion in a city · +20% espionage · -50% war weariness · -10% unhappiness from overcrowding | |
 

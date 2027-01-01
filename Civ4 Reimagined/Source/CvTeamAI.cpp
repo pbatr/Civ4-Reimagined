@@ -1793,7 +1793,11 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 	{
 		const CvTeamAI& kLoopTeam = GET_TEAM(i);
 		if (kLoopTeam.isAlive() && (i == eTargetMaster || kLoopTeam.isVassal(eTargetMaster)  || (bPendingDoW && kLoopTeam.isDefensivePact(eTargetMaster))))
-			iTotalWw += getWarWeariness(i, true)/100;
+		{
+			// Civ4 Reimagined: nobody minds a holy war
+			if (!GET_PLAYER(getLeaderID()).isHolyWarAgainst(i))
+				iTotalWw += getWarWeariness(i, true)/100;
+		}
 	}
 	// note: getWarWeariness has units of anger per 100,000 population, and it is customary to divide it by 100 immediately
 	if (iTotalWw > 50)
@@ -3493,7 +3497,7 @@ bool CvTeamAI::AI_acceptSurrender( TeamTypes eSurrenderTeam ) const
 
 		if (kLoopPlayer.isAlive() && kLoopPlayer.getTeam() == getID())
 		{
-			if (kLoopPlayer.getWarWearinessPercentAnger() > iWearinessThreshold) // K-Mod note: it isn't really "percent". The API lies.
+			if (kLoopPlayer.getWarWearinessPercentAnger() > iWearinessThreshold && !kLoopPlayer.isHolyWarAgainst(eSurrenderTeam)) // Civ4 Reimagined: nobody minds a holy war // K-Mod note: it isn't really "percent". The API lies.
 			{
 				int iWwPerMil = kLoopPlayer.getModifiedWarWearinessPercentAnger(getWarWeariness(eSurrenderTeam, true) / 100);
 

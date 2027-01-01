@@ -5565,6 +5565,9 @@ m_iHealthInstabilityModifier(0), // Civ4 Reimagined
 m_bNoReligionInstability(false), // Civ4 Reimagined
 m_iResearchToProductionPercent(0), // Civ4 Reimagined
 m_iProductionPerAngryCitizen(0), // Civ4 Reimagined
+m_iMaxTrust(0), // Civ4 Reimagined
+m_iImmigrationPercent(0), // Civ4 Reimagined
+m_bHolyWar(false), // Civ4 Reimagined
 m_piYieldModifier(NULL),
 m_piUnitClassProductionModifiers(NULL), // Civ4 Reimagined
 m_piExtraYield(NULL), // Civ4 Reimagined
@@ -6199,6 +6202,24 @@ int CvCivicInfo::getProductionPerAngryCitizen() const
 	return m_iProductionPerAngryCitizen;
 }
 
+// Civ4 Reimagined
+int CvCivicInfo::getMaxTrust() const
+{
+	return m_iMaxTrust;
+}
+
+// Civ4 Reimagined
+int CvCivicInfo::getImmigrationPercent() const
+{
+	return m_iImmigrationPercent;
+}
+
+// Civ4 Reimagined
+bool CvCivicInfo::isHolyWar() const
+{
+	return m_bHolyWar;
+}
+
 int CvCivicInfo::getSharedCivicAttitude() const						
 {
 	return m_iSharedCivicAttitude;
@@ -6623,6 +6644,9 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_bNoReligionInstability); // Civ4 Reimagined
 	stream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
 	stream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	stream->Read(&m_iMaxTrust); // Civ4 Reimagined
+	stream->Read(&m_iImmigrationPercent); // Civ4 Reimagined
+	stream->Read(&m_bHolyWar); // Civ4 Reimagined
 
 
 	// Arrays
@@ -6920,6 +6944,9 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	stream->Write(m_bNoReligionInstability); // Civ4 Reimagined
 	stream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
 	stream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	stream->Write(m_iMaxTrust); // Civ4 Reimagined
+	stream->Write(m_iImmigrationPercent); // Civ4 Reimagined
+	stream->Write(m_bHolyWar); // Civ4 Reimagined
 
 	// Arrays
 
@@ -7088,6 +7115,9 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_bNoReligionInstability, "bNoReligionInstability"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iResearchToProductionPercent, "iResearchToProductionPercent"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iProductionPerAngryCitizen, "iProductionPerAngryCitizen"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iMaxTrust, "iMaxTrust"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iImmigrationPercent, "iImmigrationPercent"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_bHolyWar, "bHolyWar"); // Civ4 Reimagined
 
 
 	if (gDLL->getXMLIFace()->SetToChildByTagName(pXML->GetXML(),"YieldModifiers"))

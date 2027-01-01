@@ -291,6 +291,22 @@
 		<English>[ICON_BULLET]+%d1[ICON_PRODUCTION] from every [ICON_ANGRYPOP] citizen</English>
 	</TEXT>
 	<TEXT>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_TRUST</Tag>
+		<English>[ICON_BULLET]Trust in institutions: +1%% [ICON_COMMERCE] for every %d1 turns without a crisis (max. %d2%%). A crisis halves it.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_TRUST_NOW</Tag>
+		<English> Now: +%d1%%</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_IMMIGRATION</Tag>
+		<English>[ICON_BULLET]When a civilization you know falls into a crisis, up to %d1%% of its citizens move to the happiest cities of civilizations with this civic</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_HOLY_WAR</Tag>
+		<English>[ICON_BULLET]No war weariness from wars against civilizations with another State Religion[NEWLINE][ICON_BULLET]Conquered cities adopt the State Religion[NEWLINE][ICON_BULLET]Peace Treaties with civilizations that have another State Religion are %d1%% shorter</English>
 		<Tag>TXT_KEY_CIVIC_NO_CAPITAL</Tag>
 		<English>[ICON_BULLET]No Effects from Capital</English>
 		<French>[ICON_BULLET]Aucun effet de la capitale</French>

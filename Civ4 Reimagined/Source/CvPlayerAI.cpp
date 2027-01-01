@@ -16416,8 +16416,10 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 	}
 	
 	// Civ4 Reimagined: Happiness
-	if (kCivic.getCivicPercentAnger() != 0 || kCivic.getExtraHappiness() != 0 || kCivic.getHappyPerMilitaryUnit() != 0 || kCivic.getLargestCityHappiness() != 0 || kCivic.isNoForeignCultureUnhappiness() || kCivic.getProductionPerSurplusHappiness() != 0 || kCivic.isNoCapitalUnhappiness() != 0 || kCivic.getNonStateReligionHappiness() != 0 || kCivic.getStateReligionHappiness() != 0 || bAnyCapitalCommerceModifier || bAnyRadiusImprovementHappiness || (kCivic.getWarWearinessModifier() != 0 && !bNoWarWeariness) || kCivic.getPopulationUnhappinessModifier() != 0)
+	if (kCivic.getCivicPercentAnger() != 0 || kCivic.getExtraHappiness() != 0 || kCivic.getHappyPerMilitaryUnit() != 0 || kCivic.getLargestCityHappiness() != 0 || kCivic.isNoForeignCultureUnhappiness() || kCivic.getProductionPerSurplusHappiness() != 0 || kCivic.isNoCapitalUnhappiness() != 0 || kCivic.getNonStateReligionHappiness() != 0 || kCivic.getStateReligionHappiness() != 0 || bAnyCapitalCommerceModifier || bAnyRadiusImprovementHappiness || (kCivic.getWarWearinessModifier() != 0 && !bNoWarWeariness) || kCivic.getPopulationUnhappinessModifier() != 0 || kCivic.isHolyWar())
 	{
+		// Civ4 Reimagined
+		const int iHolyWarWeariness = kCivic.isHolyWar() && !bNoWarWeariness ? getHolyWarWearinessPercentAnger(eBestReligion) : 0;
 		int iLoop;
 		CvCity* pLoopCity;
 		int iCount = 0;
@@ -16501,6 +16503,17 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				}
 			}
 			
+			// Civ4 Reimagined: Wars against unbelievers cause no war weariness, and conquered cities convert
+			if (iHolyWarWeariness > 0)
+			{
+				const int iAnger = iHolyWarWeariness * std::max(0, pLoopCity->getWarWearinessModifier() + getWarWearinessModifier() + 100) / 100;
+				iCityHappiness += iAnger * pLoopCity->getPopulation() / GC.getPERCENT_ANGER_DIVISOR();
+			}
+			else if (kCivic.isHolyWar() && bWarPlan && eBestReligion != NO_RELIGION)
+			{
+				iTempValue += 2;
+			}
+
 			if (kCivic.isNoForeignCultureUnhappiness())
 			{
 				// Civ4 Reimagined: __int64 as in CvCity::getCulturePercentAnger
@@ -16919,7 +16932,14 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			iCapitalExtraYieldFromCityPercent += 40;
 		}
 
-		if (kCivic.getYieldModifier(iI) != 0 || kCivic.getExtraYield(iI) != 0 || iCapitalExtraYieldFromCityPercent != 0 || bSpecialistYieldChanges || kCivic.getCapitalYieldModifier(iI) != 0)
+		// Civ4 Reimagined: Trust in institutions. Counts what is there already and what will grow during the next 10 steps on average.
+		int iYieldModifier = kCivic.getYieldModifier(iI);
+		if (iI == YIELD_COMMERCE && kCivic.getMaxTrust() > 0)
+		{
+			iYieldModifier += std::min(kCivic.getMaxTrust(), (isCivic(eCivic) ? getTrustModifier() : 0) + 5);
+		}
+
+		if (iYieldModifier != 0 || kCivic.getExtraYield(iI) != 0 || iCapitalExtraYieldFromCityPercent != 0 || bSpecialistYieldChanges || kCivic.getCapitalYieldModifier(iI) != 0)
 		{
 			int iLoop;
 			int iCityValue;
@@ -16928,7 +16948,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity; pLoopCity = nextCity(&iLoop))
 			{
 				iCityValue = 0;
-				iCityValue += (kCivic.getYieldModifier(iI) * (pLoopCity->getBaseYieldRate((YieldTypes)iI) + kCivic.getExtraYield(iI))) / 100;
+				iCityValue += (iYieldModifier * (pLoopCity->getBaseYieldRate((YieldTypes)iI) + kCivic.getExtraYield(iI))) / 100;
 				// Civ4 Reimagined
 				iCityValue += kCivic.getExtraYield(iI);
 				
@@ -17033,6 +17053,39 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 		const int iTempValue = ((iFromResearch + iFromAngryCitizens) * AI_yieldWeight(YIELD_PRODUCTION) - iFromResearch * AI_commerceWeight(COMMERCE_RESEARCH)) / 100;
 		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of production from research and angry citizens: %d", iTempValue);
+		iValue += iTempValue;
+	}
+
+	// Civ4 Reimagined: Citizens of other civs come here when those fall into a crisis
+	if (kCivic.getImmigrationPercent() > 0)
+	{
+		int iPopulationAbroad = 0;
+		int iDestinations = 1;
+		for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+		{
+			const CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
+			if (iI != getID() && kLoopPlayer.isAlive() && !kLoopPlayer.isMinorCiv() && kTeam.isHasMet(kLoopPlayer.getTeam()) && !kTeam.isAtWar(kLoopPlayer.getTeam()))
+			{
+				iPopulationAbroad += kLoopPlayer.getTotalPopulation();
+				iDestinations += kLoopPlayer.getImmigrationPercent() > 0 ? 1 : 0;
+			}
+		}
+
+		// Unhappy cities get nobody
+		int iHappyCities = 0;
+		int iGrowthFood = 0;
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			iHappyCities += pLoopCity->happyLevel() > pLoopCity->unhappyLevel() ? 1 : 0;
+			iGrowthFood += pLoopCity->growthThreshold();
+		}
+
+		// Every civ has a crisis about every 100 turns (normal speed). A citizen is worth the food that the city needs to grow.
+		const int iTurns = std::max(1, GC.getGameSpeedInfo(kGame.getGameSpeedType()).getCrisisPercent());
+		const int iImmigrantsTimes100 = iPopulationAbroad * kCivic.getImmigrationPercent() / iDestinations / iTurns * iHappyCities / iCities;
+		const int iTempValue = iImmigrantsTimes100 * (iGrowthFood / iCities) / 100 * AI_yieldWeight(YIELD_FOOD) / 100;
+		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of immigrants: %d", iTempValue);
 		iValue += iTempValue;
 	}
 

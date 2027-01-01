@@ -743,6 +743,7 @@ public:
 
 	int getWarWearinessPercentAnger() const;	// Exposed to Python 
 	void updateWarWearinessPercentAnger();
+	int getHolyWarWearinessPercentAnger(ReligionTypes eReligion) const; // Civ4 Reimagined: the part that comes from wars against civs with another state religion
 	int getModifiedWarWearinessPercentAnger(int iWarWearinessPercentAnger) const;
 
 	int getWarWearinessModifier() const;	// Exposed to Python
@@ -1402,6 +1403,9 @@ public:
 	bool isNoForeignCultureUnhappiness() const; // Civ4 Reimagined
 	void changeNoForeignCultureUnhappinessCount(int iChange); // Civ4 Reimagined
 	bool isNoCityResistance() const; // Civ4 Reimagined
+	bool isHolyWar() const; // Civ4 Reimagined
+	bool isHolyWarAgainst(TeamTypes eTeam) const; // Civ4 Reimagined
+	bool isOtherStateReligion(TeamTypes eTeam, ReligionTypes eReligion) const; // Civ4 Reimagined
 	void changeNoCityResistanceCount(int iChange); // Civ4 Reimagined
 	int getProductionPerSurplusHappiness() const; // Civ4 Reimagined
 	void changeProductionPerSurplusHappiness(int iChange); // Civ4 Reimagined
@@ -1623,6 +1627,14 @@ public:
 
 	// Civ4 Reimagined Crisis
 	int getCrisisTurns() const;
+	int getTrustModifier() const; // Civ4 Reimagined: commerce from trust in institutions
+	int getMaxTrust() const; // Civ4 Reimagined
+	int getTurnsPerTrust() const; // Civ4 Reimagined
+	void doTrust(); // Civ4 Reimagined
+	void loseTrust(); // Civ4 Reimagined
+	void updateTrust(); // Civ4 Reimagined
+	int getImmigrationPercent() const; // Civ4 Reimagined
+	void doEmigration(); // Civ4 Reimagined: citizens leave at the start of a crisis
 	void changeCrisisTurns(int iChange);
 	void resetCrisisTurns();
 	void endCrisis(CrisisTypes eCrisis);
@@ -1882,6 +1894,8 @@ protected:
 	int m_iProductionPerSurplusHappiness; // Civ4 Reimagined
 	int m_iResearchToProductionPercent; // Civ4 Reimagined: this percentage of each city's research becomes production
 	int m_iProductionPerAngryCitizen; // Civ4 Reimagined: angry citizens still work
+	int m_iTrustTurns; // Civ4 Reimagined: turns without a crisis since a civic builds up trust
+	int m_iTrustModifier; // Civ4 Reimagined: is already part of the commerce modifier
 	int m_iForeignUnitSupply; // Civ4 Reimagined
 	int m_iPillageGainModifier; // Civ4 Reimagined
 	int m_iTechValue; // Civ4 Reimagined

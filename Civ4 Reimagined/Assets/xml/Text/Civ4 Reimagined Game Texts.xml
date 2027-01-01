@@ -933,6 +933,22 @@
 		<English>(incl. %D1[ICON_PRODUCTION] from [ICON_ANGRYPOP] citizens)</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_YIELD_TRUST</Tag>
+		<English>Trust in institutions: %D1%%%c2</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_LOST_TRUST</Tag>
+		<English>The crisis destroys trust in our institutions: +%d2%% [ICON_COMMERCE] instead of +%d1%%.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_CRISIS_IMMIGRANTS</Tag>
+		<English>Citizens flee from the crisis in %s2_CivName. %d1 of them find a new home in our cities.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_CRISIS_EMIGRANTS</Tag>
+		<English>%d1 of our citizens flee from the crisis to %s2_CivName.</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_MISC_HELP_PROD_FROM_RESEARCH</Tag>
 		<English>[ICON_BULLET]%D1[ICON_PRODUCTION] from [ICON_RESEARCH]</English>
 	</TEXT>

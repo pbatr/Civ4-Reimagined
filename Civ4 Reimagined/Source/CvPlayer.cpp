@@ -1089,6 +1089,8 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iProductionPerSurplusHappiness = 0; // Civ4 Reimagined
 	m_iResearchToProductionPercent = 0; // Civ4 Reimagined
 	m_iProductionPerAngryCitizen = 0; // Civ4 Reimagined
+	m_iTrustTurns = 0; // Civ4 Reimagined
+	m_iTrustModifier = 0; // Civ4 Reimagined
 	m_bUpdateBonusRatio = true; // Civ4 Reimagined
 	m_bCivicEffect = false; // Civ4 Reimagined
 	m_bFaithConquest = false; // Civ4 Reimagined
@@ -3176,15 +3178,16 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 		GC.getMapINLINE().verifyUnitValidPlot();
 	}
 
+	// Civ4 Reimagined: Conquered cities convert because of the unique power for Arabia or a holy war
+	if (bConquest && (isHasFaithConquest() || isHolyWar()) && !pNewCity->isHasReligion(getStateReligion()))
+	{
+		pNewCity->setHasReligion(getStateReligion(), true, true, false);
+	}
+
 	// Civ4 Reimagined: Unique power for Arabia
 	if (isHasFaithConquest() && bConquest)
 	{
-		// Spread religion
 		ReligionTypes eOwnStateReligion = getStateReligion();
-		if (!pNewCity->isHasReligion(eOwnStateReligion))
-		{
-			pNewCity->setHasReligion(eOwnStateReligion, true, true, false);
-		}
 
 		// Build temples and monasteries
 		for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
@@ -4277,6 +4280,7 @@ void CvPlayer::doTurn()
 	doEvents();
 
 	doInstability();
+	doTrust(); // Civ4 Reimagined
 
 	updateEconomyHistory(GC.getGameINLINE().getGameTurn(), calculateTotalCommerce());
 	updateIndustryHistory(GC.getGameINLINE().getGameTurn(), calculateTotalYield(YIELD_PRODUCTION));
@@ -12788,7 +12792,7 @@ void CvPlayer::updateWarWearinessPercentAnger()
 			CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
 			if (kTeam.isAlive() && !kTeam.isMinorCiv())
 			{
-				if (kTeam.isAtWar(getTeam()))
+				if (kTeam.isAtWar(getTeam()) && !isHolyWarAgainst((TeamTypes)iI)) // Civ4 Reimagined: holy war
 				{
 					//iNewWarWearinessPercentAnger += (GET_TEAM(getTeam()).getWarWeariness((TeamTypes)iI) * std::max(0, 100 + kTeam.getEnemyWarWearinessModifier())) / 10000;
 					iNewWarWearinessPercentAnger += GET_TEAM(getTeam()).getWarWeariness((TeamTypes)iI, true) / 100; // K-Mod
@@ -12805,6 +12809,72 @@ void CvPlayer::updateWarWearinessPercentAnger()
 
 		AI_makeAssignWorkDirty();
 	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getHolyWarWearinessPercentAnger(ReligionTypes eReligion) const
+{
+	int iWarWeariness = 0;
+
+	if (!isBarbarian() && !isMinorCiv())
+	{
+		for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		{
+			const CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
+			if (kTeam.isAlive() && !kTeam.isMinorCiv() && kTeam.isAtWar(getTeam()) && isOtherStateReligion((TeamTypes)iI, eReligion))
+			{
+				iWarWeariness += GET_TEAM(getTeam()).getWarWeariness((TeamTypes)iI, true) / 100;
+			}
+		}
+	}
+
+	return getModifiedWarWearinessPercentAnger(iWarWeariness);
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isOtherStateReligion(TeamTypes eTeam, ReligionTypes eReligion) const
+{
+	if (eReligion == NO_RELIGION || eTeam == NO_TEAM || eTeam == getTeam())
+	{
+		return false;
+	}
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (kPlayer.isAlive() && kPlayer.getTeam() == eTeam && kPlayer.getStateReligion() != NO_RELIGION && kPlayer.getStateReligion() != eReligion)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isHolyWar() const
+{
+	if (getStateReligion() == NO_RELIGION)
+	{
+		return false;
+	}
+
+	for (int iI = 0; iI < GC.getNumCivicOptionInfos(); iI++)
+	{
+		const CivicTypes eCivic = getCivics((CivicOptionTypes)iI);
+		if (eCivic != NO_CIVIC && GC.getCivicInfo(eCivic).isHolyWar())
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined
+bool CvPlayer::isHolyWarAgainst(TeamTypes eTeam) const
+{
+	return isHolyWar() && isOtherStateReligion(eTeam, getStateReligion());
 }
 
 int CvPlayer::getModifiedWarWearinessPercentAnger(int iWarWearinessPercentAnger) const			
@@ -17084,6 +17154,10 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 		if (getCivics(eIndex) != NO_CIVIC)
 		{
 			processCivics(getCivics(eIndex), 1);
+
+			// Civ4 Reimagined
+			updateTrust();
+			updateWarWearinessPercentAnger();
 
 			// Civ4 Reimagined: Carthage UP
 			if (isLegacyCivic() && getLegacyCivic() == NO_CIVIC && eIndex == (CivicOptionTypes)GC.getInfoTypeForString("CIVICOPTION_GOVERNMENT")
@@ -21946,6 +22020,8 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_iProductionPerSurplusHappiness); // Civ4 Reimagined
 	pStream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
 	pStream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	pStream->Read(&m_iTrustTurns); // Civ4 Reimagined
+	pStream->Read(&m_iTrustModifier); // Civ4 Reimagined
 	pStream->Read(&m_bUpdateBonusRatio); // Civ4 Reimagined
 	pStream->Read(&m_bCivicEffect); // Civ4 Reimagined
 	pStream->Read(&m_bFaithConquest); // Civ4 Reimagined
@@ -22659,6 +22735,8 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_iProductionPerSurplusHappiness); // Civ4 Reimagined
 	pStream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
 	pStream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	pStream->Write(m_iTrustTurns); // Civ4 Reimagined
+	pStream->Write(m_iTrustModifier); // Civ4 Reimagined
 	pStream->Write(m_bUpdateBonusRatio); // Civ4 Reimagined
 	pStream->Write(m_bCivicEffect); // Civ4 Reimagined
 	pStream->Write(m_bFaithConquest); // Civ4 Reimagined
@@ -25607,6 +25685,8 @@ void CvPlayer::checkInstabilityProgressThreshold()
 		changeCrisisCount(1); // Increment crisis count
 		resetInstabilityProgress(); // TODO: Consider adding overflow
 		resetCrisisTurns();
+		loseTrust();
+		doEmigration();
 	}
 }
 
@@ -28240,7 +28320,7 @@ bool CvPlayer::getItemTradeString(PlayerTypes eOtherPlayer, bool bOffer, bool bS
 		szString = gDLL->getText("TXT_KEY_TRADE_PERMANENT_ALLIANCE_STRING");
 		break;
 	case TRADE_PEACE_TREATY:
-		szString = gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY_STRING", GC.getGameINLINE().getPeaceDealLength()); // Civ4 Reimagined: Added gamespeed modifier
+		szString = gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY_STRING", GET_TEAM(getTeam()).getPeaceTreatyLength(GET_PLAYER(eOtherPlayer).getTeam())); // Civ4 Reimagined: Added gamespeed modifier and holy war
 		break;
 	case TRADE_TECHNOLOGIES:
 		szString = GC.getTechInfo((TechTypes)zTradeData.m_iData).getDescription();
@@ -31287,6 +31367,145 @@ int CvPlayer::getCrisisCount() const
 int CvPlayer::getCrisisTurns() const
 {
 	return m_iCrisisTurns;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getTrustModifier() const
+{
+	return m_iTrustModifier;
+}
+
+// Civ4 Reimagined
+int CvPlayer::getMaxTrust() const
+{
+	return getCivicSum(&CvCivicInfo::getMaxTrust);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getTurnsPerTrust() const
+{
+	return std::max(1, GC.getDefineINT("TURNS_PER_TRUST") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getCrisisPercent() / 100);
+}
+
+// Civ4 Reimagined: Trust in institutions grows slowly while there is no crisis.
+void CvPlayer::doTrust()
+{
+	const int iMaxTrust = getMaxTrust();
+
+	if (iMaxTrust > 0 && !isCrisis())
+	{
+		m_iTrustTurns = std::min(m_iTrustTurns + 1, iMaxTrust * getTurnsPerTrust());
+		updateTrust();
+	}
+}
+
+// Civ4 Reimagined: A crisis destroys half of the trust.
+void CvPlayer::loseTrust()
+{
+	const int iOldTrust = getTrustModifier();
+
+	m_iTrustTurns /= 2;
+	updateTrust();
+
+	if (getTrustModifier() < iOldTrust)
+	{
+		gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_LOST_TRUST", iOldTrust, getTrustModifier()), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_WARNING_TEXT"));
+	}
+}
+
+// Civ4 Reimagined
+void CvPlayer::updateTrust()
+{
+	const int iMaxTrust = getMaxTrust();
+
+	if (iMaxTrust <= 0)
+	{
+		m_iTrustTurns = 0;
+	}
+
+	const int iTrust = std::min(iMaxTrust, m_iTrustTurns / getTurnsPerTrust());
+	const int iChange = iTrust - m_iTrustModifier;
+	m_iTrustModifier = iTrust;
+	changeYieldRateModifier(YIELD_COMMERCE, iChange);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getImmigrationPercent() const
+{
+	return getCivicSum(&CvCivicInfo::getImmigrationPercent);
+}
+
+// Civ4 Reimagined: At the start of a crisis, some citizens leave for the happiest cities of other civs that welcome them.
+// Every city loses or gets one citizen at most. Nothing is random.
+void CvPlayer::doEmigration()
+{
+	if (isBarbarian() || isMinorCiv())
+	{
+		return;
+	}
+
+	int iLoop;
+	int iPercent = 0;
+	std::vector<std::pair<int, std::pair<int, int> > > destinations; // happiness, player, city
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (iI == getID() || !kPlayer.isAlive() || kPlayer.isMinorCiv() || kPlayer.isCrisis() || kPlayer.getImmigrationPercent() <= 0
+			|| !GET_TEAM(getTeam()).isHasMet(kPlayer.getTeam()) || atWar(getTeam(), kPlayer.getTeam()))
+		{
+			continue;
+		}
+
+		iPercent = std::max(iPercent, kPlayer.getImmigrationPercent());
+
+		for (const CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
+		{
+			const int iHappiness = pLoopCity->happyLevel() - pLoopCity->unhappyLevel();
+			if (iHappiness > 0 && !pLoopCity->isDisorder())
+			{
+				destinations.push_back(std::make_pair(-iHappiness, std::make_pair(iI, pLoopCity->getID())));
+			}
+		}
+	}
+
+	if (destinations.empty())
+	{
+		return;
+	}
+	std::sort(destinations.begin(), destinations.end());
+
+	// The unhappiest citizens leave first. Small cities keep their citizens.
+	std::vector<std::pair<int, int> > origins;
+	for (const CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity->getPopulation() >= GC.getDefineINT("MIN_POPULATION_FOR_EMIGRATION"))
+		{
+			origins.push_back(std::make_pair(pLoopCity->happyLevel() - pLoopCity->unhappyLevel(), pLoopCity->getID()));
+		}
+	}
+	std::sort(origins.begin(), origins.end());
+
+	const int iEmigrants = std::min(std::max(1, getTotalPopulation() * iPercent / 100), (int)std::min(origins.size(), destinations.size()));
+	std::vector<int> aiImmigrants(MAX_CIV_PLAYERS, 0);
+
+	for (int iI = 0; iI < iEmigrants; iI++)
+	{
+		const PlayerTypes eDestination = (PlayerTypes)destinations[iI].second.first;
+		getCity(origins[iI].second)->changePopulation(-1);
+		GET_PLAYER(eDestination).getCity(destinations[iI].second.second)->changePopulation(1);
+		aiImmigrants[eDestination]++;
+	}
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		if (aiImmigrants[iI] > 0)
+		{
+			logBBAI("    %d citizens of player %d leave for player %d because of a crisis", aiImmigrants[iI], getID(), iI);
+			gDLL->getInterfaceIFace()->addHumanMessage((PlayerTypes)iI, false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_CRISIS_IMMIGRANTS", aiImmigrants[iI], getCivilizationShortDescriptionKey()), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_POSITIVE_TEXT"));
+			gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_CRISIS_EMIGRANTS", aiImmigrants[iI], GET_PLAYER((PlayerTypes)iI).getCivilizationShortDescriptionKey()), NULL, MESSAGE_TYPE_MAJOR_EVENT, NULL, (ColorTypes)GC.getInfoTypeForString("COLOR_WARNING_TEXT"));
+		}
+	}
 }
 
 //Civ4 Reimagined

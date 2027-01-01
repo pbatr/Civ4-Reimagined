@@ -1447,6 +1447,9 @@ public:
 	bool isNoReligionInstability() const; // Civ4 Reimagined
 	int getResearchToProductionPercent() const; // Civ4 Reimagined: this percentage of each city's research becomes production
 	int getProductionPerAngryCitizen() const; // Civ4 Reimagined: angry citizens still work
+	int getMaxTrust() const; // Civ4 Reimagined: the commerce modifier grows up to this percentage while there is no crisis
+	int getImmigrationPercent() const; // Civ4 Reimagined: this percentage of the population of other civs comes here when they fall into a crisis
+	bool isHolyWar() const; // Civ4 Reimagined: wars against civs with another state religion
 
 	std::wstring pyGetWeLoveTheKing() { return getWeLoveTheKing(); }			// Exposed to Python
 	const wchar* getWeLoveTheKing();
@@ -1607,6 +1610,9 @@ protected:
 	bool m_bNoReligionInstability; // Civ4 Reimagined
 	int m_iResearchToProductionPercent; // Civ4 Reimagined
 	int m_iProductionPerAngryCitizen; // Civ4 Reimagined
+	int m_iMaxTrust; // Civ4 Reimagined
+	int m_iImmigrationPercent; // Civ4 Reimagined
+	bool m_bHolyWar; // Civ4 Reimagined
 
 	CvWString m_szWeLoveTheKingKey;
 

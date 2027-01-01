@@ -4348,6 +4348,24 @@ void CvTeam::setDefensivePact(TeamTypes eIndex, bool bNewValue)
 }
 
 
+// Civ4 Reimagined: Peace with unbelievers doesn't last long.
+int CvTeam::getPeaceTreatyLength(TeamTypes eTeam) const
+{
+	const int iLength = GC.getGameINLINE().getPeaceDealLength();
+
+	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		if (kPlayer.isAlive() && ((kPlayer.getTeam() == getID() && kPlayer.isHolyWarAgainst(eTeam)) || (kPlayer.getTeam() == eTeam && kPlayer.isHolyWarAgainst(getID()))))
+		{
+			return std::max(1, iLength * GC.getDefineINT("HOLY_WAR_PEACE_TREATY_PERCENT") / 100);
+		}
+	}
+
+	return iLength;
+}
+
+
 bool CvTeam::isForcePeace(TeamTypes eIndex) const
 {
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");

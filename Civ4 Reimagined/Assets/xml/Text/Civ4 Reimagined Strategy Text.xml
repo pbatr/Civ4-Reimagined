@@ -732,7 +732,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_REPUBLIC_STRATEGY</Tag>
-		<English>Cottages grow faster and culture supports research. Civilizations without a Republic get unhappy.</English>
+		<English>Cottages grow faster, and [ICON_COMMERCE] rises the longer there is no crisis. Civilizations without a Republic get unhappy.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_DIRECT_RULE_STRATEGY</Tag>
@@ -772,7 +772,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_INDIVIDUALISM_STRATEGY</Tag>
-		<English>Towns produce more [ICON_COMMERCE], and Great People appear more often.</English>
+		<English>Towns produce more [ICON_COMMERCE], Great People appear more often, and citizens flee from crises abroad to happy cities here.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_COLLECTIVISM_STRATEGY</Tag>
@@ -820,7 +820,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_FANATICISM_STRATEGY</Tag>
-		<English>Faster units with the state religion. Other religions cannot spread and cause [ICON_UNHAPPY].</English>
+		<English>Made for wars against other religions: faster units, no war weariness, and conquered cities convert. Peace with them is short. Other religions cannot spread and cause [ICON_UNHAPPY].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_SECULARISM_STRATEGY</Tag>

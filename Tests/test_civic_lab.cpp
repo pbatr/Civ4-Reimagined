@@ -240,7 +240,6 @@ TEST(civic_lab)
 				for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
 				{
 					count[civic + "cities"]++;
-					count[civic + "food"] += std::max(0, city->getSharedFood());
 					count[civic + "angry"] += city->angryPopulation();
 				}
 			}

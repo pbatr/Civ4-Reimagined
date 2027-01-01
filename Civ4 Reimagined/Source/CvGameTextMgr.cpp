@@ -8512,6 +8512,28 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_PRODUCTION_PER_ANGRY_CITIZEN", GC.getCivicInfo(eCivic).getProductionPerAngryCitizen()));
 	}
 
+	if (GC.getCivicInfo(eCivic).getMaxTrust() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_TRUST", std::max(1, GC.getDefineINT("TURNS_PER_TRUST") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getCrisisPercent() / 100), GC.getCivicInfo(eCivic).getMaxTrust()));
+		if (bPlayerContext && GC.getGameINLINE().getActivePlayer() != NO_PLAYER && GET_PLAYER(GC.getGameINLINE().getActivePlayer()).isCivic(eCivic))
+		{
+			szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_TRUST_NOW", GET_PLAYER(GC.getGameINLINE().getActivePlayer()).getTrustModifier()));
+		}
+	}
+
+	if (GC.getCivicInfo(eCivic).getImmigrationPercent() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_IMMIGRATION", GC.getCivicInfo(eCivic).getImmigrationPercent()));
+	}
+
+	if (GC.getCivicInfo(eCivic).isHolyWar())
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_HOLY_WAR", 100 - GC.getDefineINT("HOLY_WAR_PEACE_TREATY_PERCENT")));
+	}
+
 	// Production Per Surplus Happiness (Civ4 Reimagined)
 	if (GC.getCivicInfo(eCivic).getProductionPerSurplusHappiness() != 0)
 	{
@@ -16346,7 +16368,7 @@ void CvGameTextMgr::getTradeString(CvWStringBuffer& szBuffer, const TradeData& t
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_PERMANENT_ALLIANCE"));
 		break;
 	case TRADE_PEACE_TREATY:
-		szBuffer.append(gDLL->getText("TXT_KEY_MISC_PEACE_TREATY", GC.getGameINLINE().getPeaceDealLength())); // Civ4 Reimagined: Added gamespeed modifier
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_PEACE_TREATY", GET_TEAM(GET_PLAYER(ePlayer1).getTeam()).getPeaceTreatyLength(GET_PLAYER(ePlayer2).getTeam()))); // Civ4 Reimagined: Added gamespeed modifier and holy war
 		break;
 	case TRADE_TECHNOLOGIES:
 		szBuffer.assign(CvWString::format(L"%s", GC.getTechInfo((TechTypes)tradeData.m_iData).getDescription()));
@@ -18143,6 +18165,14 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_YIELD_CIVICS", iCivicMod, info.getChar()));
 		szBuffer.append(NEWLINE);
 		iBaseModifier += iCivicMod;
+	}
+
+	// Civ4 Reimagined
+	if (eYieldType == YIELD_COMMERCE && owner.getTrustModifier() != 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_YIELD_TRUST", owner.getTrustModifier(), info.getChar()));
+		szBuffer.append(NEWLINE);
+		iBaseModifier += owner.getTrustModifier();
 	}
 
 	// Civ4 Reimagined

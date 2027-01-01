@@ -375,7 +375,7 @@
 			<iStateReligionUnitProductionModifier>0</iStateReligionUnitProductionModifier>
 			<iStateReligionBuildingProductionModifier>0</iStateReligionBuildingProductionModifier>
 			<iStateReligionFreeExperience>0</iStateReligionFreeExperience>
-			<iResearchPerCulture>15</iResearchPerCulture>
+			<iResearchPerCulture>0</iResearchPerCulture>
 			<YieldModifiers/>
 			<ExtraYields/>
 			<CapitalYieldModifiers/>
@@ -396,6 +396,7 @@
 			<iLiberal>5</iLiberal>
 			<iCommunist>2</iCommunist>
 			<iPoliticalInstabilityModifier>-25</iPoliticalInstabilityModifier>
+			<iMaxTrust>20</iMaxTrust>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -1259,7 +1260,7 @@
 			<iAnarchyLength>1</iAnarchyLength>
 			<Upkeep>UPKEEP_MEDIUM</Upkeep>
 			<iAIWeight>0</iAIWeight>
-			<iGreatPeopleRateModifier>50</iGreatPeopleRateModifier>
+			<iGreatPeopleRateModifier>25</iGreatPeopleRateModifier>
 			<iGreatGeneralRateModifier>0</iGreatGeneralRateModifier>
 			<iDomesticGreatGeneralRateModifier>0</iDomesticGreatGeneralRateModifier>
 			<iStateReligionGreatPeopleRateModifier>0</iStateReligionGreatPeopleRateModifier>
@@ -1330,6 +1331,7 @@
 			<iLiberal>5</iLiberal>
 			<iCommunist>-10</iCommunist>
 			<iEconomicInstabilityModifier>15</iEconomicInstabilityModifier>
+			<iImmigrationPercent>10</iImmigrationPercent>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_LABOR</CivicOptionType>
@@ -2327,6 +2329,7 @@
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
 			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
+			<bHolyWar>1</bHolyWar>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_RELIGION</CivicOptionType>

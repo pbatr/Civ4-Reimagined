@@ -4726,7 +4726,7 @@ void CvDLLWidgetData::parseTradeItem(CvWidgetDataStruct &widgetDataStruct, CvWSt
 			szBuffer.append(gDLL->getText("TXT_KEY_TRADE_PERMANENT_ALLIANCE"));
 			break;
 		case TRADE_PEACE_TREATY:
-			szBuffer.append(gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY", GC.getGameINLINE().getPeaceDealLength())); // Civ4 Reimagined: Added gamespeed modifier
+			szBuffer.append(gDLL->getText("TXT_KEY_TRADE_PEACE_TREATY", GET_TEAM(GET_PLAYER(eWhoFrom).getTeam()).getPeaceTreatyLength(GET_PLAYER(eWhoTo).getTeam()))); // Civ4 Reimagined: Added gamespeed modifier and holy war
 			break;
 		}
 

@@ -1234,7 +1234,9 @@ bool CvDeal::isCancelable(PlayerTypes eByPlayer, CvWString* pszReason)
 
 int CvDeal::turnsToCancel(PlayerTypes eByPlayer)
 {
-	return (getInitialGameTurn() + GC.getGameINLINE().getPeaceDealLength() - GC.getGameINLINE().getGameTurn()); // Civ4 Reimagined: Added gamespeed modifier
+	// Civ4 Reimagined: Added gamespeed modifier and holy war
+	const int iLength = isPeaceDeal() ? GET_TEAM(GET_PLAYER(getFirstPlayer()).getTeam()).getPeaceTreatyLength(GET_PLAYER(getSecondPlayer()).getTeam()) : GC.getGameINLINE().getPeaceDealLength();
+	return (getInitialGameTurn() + iLength - GC.getGameINLINE().getGameTurn());
 }
 
 // static
