@@ -177,3 +177,27 @@ TEST(ai_players_offer_peace_to_a_human)
 	for (int i = 0; i < 4; i++)
 		CHECK_USUAL(ended[i] > 0);
 }
+
+// Armies grow large in long games on large maps. Only the proportions decide who is winning.
+TEST(the_size_of_the_armies_doesnt_change_who_is_winning)
+{
+	startGame("ERA_MODERN", 4);
+	playTurns(3);
+	for (int i = 1; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			if (team(i).isAtWar((TeamTypes)j))
+				team(i).makePeace((TeamTypes)j);
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	for (int i = 0; i < 2; i++)
+		for (int j = 0; j < 200; j++)
+			player(i).initUnit(type<UnitTypes>("UNIT_INFANTRY"), player(i).getCapitalCity()->getX(), player(i).getCapitalCity()->getY());
+	const auto setPower = [](int i, int power) { player(i).changePower(power - player(i).getPower()); };
+	for (int size = 1; size <= 1000; size *= 10)
+	{
+		setPower(0, 100 * size);
+		setPower(1, 300 * size);
+		const std::string when = "size " + std::to_string(size);
+		if (team(0).AI_getWarSuccessRating() >= -20 || team(1).AI_getWarSuccessRating() <= 10)
+			failTest(__FILE__, __LINE__, when + ": " + std::to_string(team(0).AI_getWarSuccessRating()) + " and " + std::to_string(team(1).AI_getWarSuccessRating()));
+	}
+}

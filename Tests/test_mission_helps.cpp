@@ -1,6 +1,7 @@
 #include "Testing.h"
 #include "CvDLLWidgetData.h"
 #include "CvGameTextMgr.h"
+#include <set>
 
 // The help of the buttons for missions of a unit
 
@@ -22,11 +23,11 @@ static CvUnit* create(const char* unit, int x, int y)
 	return result;
 }
 
-static std::wstring help(MissionTypes mission)
+static std::wstring help(MissionTypes mission, int missionData = -1)
 {
 	std::wstring result;
 	for (int i = 0; i < GC.getNumActionInfos(); i++)
-		if (GC.getActionInfo(i).getMissionType() == mission)
+		if (GC.getActionInfo(i).getMissionType() == mission && (missionData == -1 || GC.getActionInfo(i).getMissionData() == missionData))
 		{
 			CvWStringBuffer text;
 			CvWidgetDataStruct data = {i, 0, false, WIDGET_ACTION};
@@ -183,4 +184,45 @@ TEST(crowded_plots_show_the_average_strength)
 	CHECK(has(buffer.getCString(), expected));
 	CHECK(has(buffer.getCString(), L" (1) " + std::to_wstring(GC.getUnitInfo(archer).getCombat())));
 	CHECK(has(buffer.getCString(), player(1).getName()));
+}
+
+// Railroads are slower if the player has little coal. The help says so before the land is connected to the cities.
+TEST(railroads_are_as_fast_as_their_help_says)
+{
+	start();
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).getEra() <= type<EraTypes>("ERA_INDUSTRIAL"))
+			GET_TEAM((TeamTypes)0).setHasTech((TechTypes)i, true, (PlayerTypes)0, false, false);
+	TestEngine::addText("TXT_KEY_ACTION_MOVEMENT_COST", L"[%d1 moves]");
+	TestEngine::addText("TXT_KEY_ACTION_FLAT_MOVEMENT_COST", L"[%d1 moves]");
+	CvCity* city = player(0).getCapitalCity();
+	city->changeFreeBonus(type<BonusTypes>("BONUS_COAL"), 1);
+	const RouteTypes railroad = type<RouteTypes>("ROUTE_RAILROAD");
+	CvPlot* plots[] = {at(6, 6), at(6, 5)};
+	for (CvPlot* plot : plots)
+		plot->setFeatureType(NO_FEATURE);
+	std::set<int> speeds;
+	for (const int population : {1, 200, 250, 300})
+	{
+		city->setPopulation(population);
+		player(0).updateBonusRatio(true);
+		for (const char* route : {"", "ROUTE_ROAD"})
+		{
+			for (CvPlot* plot : plots)
+				plot->setRouteType(*route ? type<RouteTypes>(route) : NO_ROUTE, true);
+			CvUnit* worker = create("UNIT_WORKER", 6, 6);
+			const std::wstring promise = help(MISSION_BUILD, type<BuildTypes>("BUILD_RAILROAD"));
+			worker->kill(false);
+			for (CvPlot* plot : plots)
+				plot->setRouteType(railroad, true);
+			CvUnit* soldier = player(0).initUnit(type<UnitTypes>("UNIT_INFANTRY"), 6, 6);
+			CHECK_EQUAL(1, soldier->baseMoves());
+			const int cost = plots[1]->movementCost(soldier, plots[0]), moves = (GC.getMOVE_DENOMINATOR() + cost - 1) / cost;
+			soldier->kill(false);
+			speeds.insert(moves);
+			if (!has(promise, L"[" + std::to_wstring(moves) + L" moves]"))
+				failTest(__FILE__, __LINE__, "with a population of " + std::to_string(population) + " and the route '" + route + "', the help doesn't promise " + std::to_string(moves) + " moves");
+		}
+	}
+	CHECK(speeds.size() > 2);
 }

@@ -31,6 +31,7 @@ namespace TestEngine
 		bool wrapsX = false, wrapsY = false; // Units that leave the map on one side come back on the other one, like on most maps.
 		int playersPerTeam = 1;
 		int teamDistance = 1; // 3: the first teams have the numbers 0, 3 and 6. Usually, players and their teams have the same number.
+		int playerDistance = 1; // 3: the first players have the numbers 0, 3 and 6, with closed slots in between.
 
 		static GameRules random(int seed);
 		std::string describe() const;

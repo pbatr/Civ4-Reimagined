@@ -591,6 +591,7 @@ TEST(cathedrals_give_france_the_announced_points)
 	startGame("ERA_RENAISSANCE", 6);
 	playTurns(3);
 	CvPlayerAI& france = player(0);
+	france.changeAnarchyTurns(-france.getAnarchyTurns()); // The announced points are those after the anarchy.
 	CvCity& city = *france.getCapitalCity();
 	france.changeGreatEngineerPointsFromCathedrals(6 - france.getGreatEngineerPointsFromCathedrals());
 	if (!france.isStateReligion())

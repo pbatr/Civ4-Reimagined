@@ -18443,7 +18443,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		}
 
 		//int iCultureTimes100 = getCultureTimes100(ePlayer);
-		int iCultureTimes100 = iBaseCulture + getCultureTimes100(ePlayer);// K-Mod
+		__int64 iCultureTimes100 = iBaseCulture + getCultureTimes100(ePlayer);// K-Mod // Civ4 Reimagined: too large for an int in long games
 
 		if (bConquest)
 		{
@@ -18469,7 +18469,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		// K-Mod end
 
 		//int iValue = std::max(100, iCultureTimes100) / std::max(1, iCapitalDistance);
-		int iValue = iCultureTimes100 / std::max(1, iCapitalDistance); // K-Mod (minimum culture moved higher up)
+		const int iValue = (int)std::min((__int64)MAX_INT, iCultureTimes100 / std::max(1, iCapitalDistance)); // K-Mod (minimum culture moved higher up)
 
 		if (iValue > iBestValue)
 		{

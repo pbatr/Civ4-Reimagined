@@ -4,6 +4,7 @@
 static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const CvPlot* plot, int data, const std::string& what)
 {
 	const int before = player.getAdvancedStartPoints();
+	const FeatureTypes feature = plot->getFeatureType();
 	player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, true);
 	const int price = before - player.getAdvancedStartPoints();
 	if (price == 0)
@@ -11,7 +12,8 @@ static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const
 	CHECK(price > 0);
 	checkTotals(what);
 	player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, false);
-	if (player.getAdvancedStartPoints() != before)
+	const int cut = action == ADVANCEDSTARTACTION_IMPROVEMENT && feature != NO_FEATURE && plot->getFeatureType() == NO_FEATURE ? GC.getFeatureInfo(feature).getAdvancedStartRemoveCost() : 0; // The forest doesn't come back.
+	if (player.getAdvancedStartPoints() != before - cut)
 		failTest(__FILE__, __LINE__, what + " costs " + std::to_string(price) + ", but returns " + std::to_string(price - before + player.getAdvancedStartPoints()));
 	checkTotals(what + ", returned");
 	return 1;

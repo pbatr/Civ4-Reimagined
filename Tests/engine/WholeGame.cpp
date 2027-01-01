@@ -116,7 +116,7 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 	TestEngine::newGame(civilizations, startEra, 14 * columns, seed, rules);
 	createMap(mapKind);
 	for (int i = 0; i < players; i++)
-		GET_PLAYER((PlayerTypes)i).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
+		GET_PLAYER((PlayerTypes)(i * rules.playerDistance)).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
 	GC.getGame().setAIAutoPlay(10000);
 	GC.getGame().setInitialItems();
 	GC.getGame().initScoreCalculation();
@@ -216,6 +216,8 @@ template <class T> static void load(T& object, MemoryStream& stream)
 
 void loadGame(SavedGame& saved)
 {
+	TestEngine::userInterface().unit = NULL; // Nothing is selected after loading.
+	TestEngine::userInterface().city = NULL;
 	load(GC.getInitCore(), saved.setup);
 	saved.statistics.Rewind();
 	CvEventReporter::getInstance().readStatistics(&saved.statistics);

@@ -3076,7 +3076,7 @@ int CvTeamAI::AI_getWarSuccessRating() const
 	int iSuccessScale = iMilitaryUnits * GC.getDefineINT("WAR_SUCCESS_ATTACKING") / 5;
 
 	int iThisTeamPower = getPower(true);
-	int iScore = 0;
+	__int64 iScore = 0; // Civ4 Reimagined: Large armies are too much for an int. A side that lost hopelessly believed that it was winning.
 
 	for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
 	{
@@ -3088,8 +3088,8 @@ int CvTeamAI::AI_getWarSuccessRating() const
 
 			int iOtherTeamPower = kLoopTeam.getPower(true);
 
-			iScore += (iThisTeamSuccess+iSuccessScale) * iThisTeamPower;
-			iScore -= (iOtherTeamSuccess+iSuccessScale) * iOtherTeamPower;
+			iScore += (__int64)(iThisTeamSuccess+iSuccessScale) * iThisTeamPower;
+			iScore -= (__int64)(iOtherTeamSuccess+iSuccessScale) * iOtherTeamPower;
 			
 			// Civ4 Reimagined
 			if ( kLoopTeam.hasNukes() && !hasNukes() )
@@ -3102,8 +3102,8 @@ int CvTeamAI::AI_getWarSuccessRating() const
 					
 		}
 	}
-	iScore = range((100*iScore)/std::max(1, iThisTeamPower*iSuccessScale*5), -99, 99);
-	return iScore;
+	iScore = 100*iScore / std::max((__int64)1, (__int64)iThisTeamPower*iSuccessScale*5);
+	return (int)std::max((__int64)-99, std::min((__int64)99, iScore));
 }
 // K-Mod end
 

@@ -429,7 +429,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	for (size_t i = 0; i < civilizations.size(); i++)
 	{
-		const PlayerTypes player = (PlayerTypes)i;
+		const PlayerTypes player = (PlayerTypes)(i * rules.playerDistance);
 		const CivilizationTypes civilization = type<CivilizationTypes>(civilizations[i]);
 		initCore.setCiv(player, civilization);
 		std::vector<LeaderHeadTypes> leaders;

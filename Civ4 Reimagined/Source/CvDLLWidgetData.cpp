@@ -2973,10 +2973,10 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 					{
 						// Civ4 Reimagined: Quantifiable Resource System
 						// Increase flat route cost when low on resources required to build the improvement
-						// Checks only if the starting plot is connected to the required resources, not the end plot
+						// The plot itself may not be connected before the route exists.
 						if (GC.getRouteInfo(eRoute).getPrereqBonus() != NO_BONUS)
 						{
-							int iBonusCount = pMissionPlot->getPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqBonus())));
+							int iBonusCount = pMissionPlot->getAdjacentPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqBonus())));
 
 							if (iBonusCount != 0)
 							{
@@ -2993,7 +2993,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 							if (NO_BONUS != GC.getRouteInfo(eRoute).getPrereqOrBonus(i))
 							{
 								bHasPrereqOrBonusRequirement = true;
-								iMaxBonusCount = std::max(iMaxBonusCount, pMissionPlot->getPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqOrBonus(i)))));
+								iMaxBonusCount = std::max(iMaxBonusCount, pMissionPlot->getAdjacentPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqOrBonus(i)))));
 							}
 						}
 						if (bHasPrereqOrBonusRequirement && iMaxBonusCount != 0)

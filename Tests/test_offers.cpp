@@ -309,3 +309,21 @@ TEST(every_item_has_a_text_on_the_diplomacy_screen)
 	}
 	CHECK(!player(0).getItemTradeString((PlayerTypes)1, true, false, listOf(TRADE_ITEM_NONE, 0).head()->m_data, text, icon));
 }
+
+// The culture of a city can get very high in a long game.
+TEST(famous_cities_belong_to_the_player_who_made_them_famous)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(4, 5);
+	player(1).found(15, 5);
+	player(0).found(10, 14);
+	player(0).found(10, 9);
+	CvCity* city = GC.getMap().plot(10, 9)->getPlotCity();
+	CHECK_EQUAL(0, (int)city->getLiberationPlayer(false) + 1);
+	for (int culture = 1000; culture <= 1000000; culture += culture / 5)
+	{
+		city->setCulture((PlayerTypes)1, culture, false, false);
+		if (city->getLiberationPlayer(false) != 1)
+			failTest(__FILE__, __LINE__, "a city with a culture of " + std::to_string(culture) + " belongs to player " + std::to_string(city->getLiberationPlayer(false)));
+	}
+}

@@ -831,9 +831,8 @@ TEST(happiness_and_health_from_events_disappear_with_the_building)
 	playTurns(2);
 	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
 	CvCity* city = p.getCapitalCity();
-	const BuildingTypes granary = type<BuildingTypes>("BUILDING_GRANARY");
-	const BuildingClassTypes granaries = (BuildingClassTypes)GC.getBuildingInfo(granary).getBuildingClassType();
-	CHECK_EQUAL((int)granary, (int)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(granaries));
+	const BuildingClassTypes granaries = type<BuildingClassTypes>("BUILDINGCLASS_GRANARY");
+	const BuildingTypes granary = (BuildingTypes)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(granaries);
 	city->setNumRealBuilding(granary, 0);
 	for (const int change : {2, -2})
 	{
