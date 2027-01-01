@@ -242,9 +242,9 @@ static void clickForUnits(const char* era, int turns, int seed, MapKind map, siz
 	size_t kinds = 0;
 	for (const auto& entry : units)
 	{
-		// Not all orders for a place can be followed, and the player can decide not to disband the unit.
+		// Not all orders for a place can be followed, and the player can answer "no" when asked whether to disband or to give away the unit.
 		const bool choosesPlace = GC.getActionInfo(entry.first).getInterfaceModeType() != NO_INTERFACEMODE;
-		if (choosesPlace || GC.getActionInfo(entry.first).getCommandType() == COMMAND_DELETE || entry.second.empty())
+		if (choosesPlace || GC.getActionInfo(entry.first).isConfirmCommand() || entry.second.empty())
 			continue;
 		kinds++;
 		for (const int id : entry.second)
