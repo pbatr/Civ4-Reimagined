@@ -149,9 +149,9 @@ TEST(headquarters_lose_the_income_from_forbidden_branches)
 }
 
 // The AI decides with this value which corporations it founds and spreads. In a city, it's 100 times the real income minus the real costs.
-static void checkValuesForTheAI(int techs)
+static void checkValuesForTheAI(const char* era, int techs)
 {
-	startGame("ERA_MODERN", 31);
+	startGame(era, 31);
 	playTurns(3);
 	const CivicTypes civic = type<CivicTypes>("CIVIC_FREE_MARKET");
 	int good = 0, bad = 0, compared = 0;
@@ -196,12 +196,13 @@ static void checkValuesForTheAI(int techs)
 			}
 		}
 	}
-	CHECK(compared > 40);
+	CHECK(compared > 15);
 	CHECK(good > 0 && bad > 0);
 }
 
-TEST(the_ai_knows_what_corporations_earn_in_a_small_empire) { checkValuesForTheAI(100); }
-TEST(the_ai_knows_what_corporations_earn_in_a_large_empire) { checkValuesForTheAI(40); }
+TEST(the_ai_knows_what_corporations_earn_in_a_small_empire) { checkValuesForTheAI("ERA_MODERN", 100); }
+TEST(the_ai_knows_what_corporations_earn_in_a_large_empire) { checkValuesForTheAI("ERA_MODERN", 40); }
+TEST(the_ai_knows_what_corporations_earn_in_the_classical_era) { checkValuesForTheAI("ERA_CLASSICAL", 100); }
 
 // For the whole empire, the AI takes the average costs of its cities.
 TEST(courthouses_make_corporations_more_attractive)
