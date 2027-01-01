@@ -191,8 +191,8 @@ TEST(units_keep_no_plans_after_their_automation)
 		CHECK(worker->getTransportUnit() == ship);
 }
 
-// An automated unit doesn't know about enemies that the player can't see. If it plans to rest where one of them is, it goes there and
-// finds out on the way, like a unit that the player moves.
+// The path of an automated unit doesn't depend on enemies that the player can't see. If it plans to rest where one of them is, it goes
+// there and finds out on the way, like a unit that the player moves.
 TEST(automated_units_are_not_stopped_by_enemies_they_cannot_see)
 {
 	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_ANCIENT");
