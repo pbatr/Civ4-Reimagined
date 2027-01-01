@@ -15382,7 +15382,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		{
 			iTempValue += kCivic.getWorkerSpeedModifier() * iNeededWorkers / 30;  
 		}
-		iTempValue += kCivic.getFreeWorkers() * (iNeededWorkers + 1) * 2;
+		iTempValue += kCivic.getFreeWorkers() * std::max(0, iNeededWorkers + 1) * 2; // Civ4 Reimagined: free workers aren't a disadvantage if we have enough
 		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of free workers / workerspeedmodifier: %d", iTempValue);
 		iValue += iTempValue;
 	}
