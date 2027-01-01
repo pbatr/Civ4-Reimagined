@@ -8907,6 +8907,12 @@ int CvPlayerAI::AI_getFavoriteCivicAttitude(PlayerTypes ePlayer) const
 			int iCivicCount = -2; // Start at -2 to offset that both the AI in question and the player being exermined already have the favourite civic (most notable case would be for 2 Player maps where the reduction would otherwise always apply)
 			for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS; i = (PlayerTypes)(i+1))
 			{
+				// The dead and the unused player slots don't count
+				if (!GET_PLAYER(i).isAlive())
+				{
+					continue;
+				}
+				
 				if (GET_PLAYER(i).isCivic((CivicTypes)(GC.getLeaderHeadInfo(getPersonalityType()).getFavoriteCivic())))
 				{
 					iCivicCount++;

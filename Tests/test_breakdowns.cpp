@@ -620,3 +620,44 @@ TEST(cathedrals_give_france_the_announced_points)
 	}
 	CHECK(gains > 0 && gains < 12);
 }
+
+// Anger from different reasons is added up before it is rounded to angry citizens, and some cities don't know unhappiness at all.
+TEST(the_happiness_from_a_jail_is_predicted_correctly)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(4, 4);
+	player(0).found(4, 12);
+	player(1).found(15, 12);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	GET_TEAM((TeamTypes)0).setWarWeariness((TeamTypes)1, 60000);
+	player(0).updateWarWearinessPercentAnger();
+	CvCity &capital = *GC.getMap().plot(4, 4)->getPlotCity(), &other = *GC.getMap().plot(4, 12)->getPlotCity();
+	CHECK(capital.isCapital() && !other.isCapital());
+	const BuildingTypes jail = type<BuildingTypes>("BUILDING_JAIL");
+	const CivicTypes dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM"), usual = player(0).getCivics((CivicOptionTypes)GC.getCivicInfo(dynasticism).getCivicOptionType());
+	CHECK(usual != dynasticism);
+	int calmed = 0;
+	for (const CivicTypes civic : {usual, dynasticism})
+	{
+		player(0).setCivics((CivicOptionTypes)GC.getCivicInfo(dynasticism).getCivicOptionType(), civic);
+		for (CvCity* city : {&capital, &other})
+			for (int warming = 0; warming <= 9; warming += 3)
+				for (int population = 1; population <= 20; population++)
+				{
+					player(0).setGwPercentAnger(warming);
+					city->setPopulation(population);
+					int good = 0, bad = 0;
+					city->getAdditionalHappinessByBuilding(jail, good, bad);
+					const int before = city->unhappyLevel();
+					city->setNumRealBuilding(jail, 1);
+					const int change = city->unhappyLevel() - before;
+					city->setNumRealBuilding(jail, 0);
+					if (bad != change)
+						failTest(__FILE__, __LINE__, std::string(GC.getCivicInfo(civic).getType()) + (city->isCapital() ? ", capital" : ", other city") + ", population " + std::to_string(population)
+							+ ", global warming " + std::to_string(warming) + ": promised " + std::to_string(bad) + ", got " + std::to_string(change));
+					calmed -= change;
+				}
+	}
+	CHECK(calmed > 100);
+}
