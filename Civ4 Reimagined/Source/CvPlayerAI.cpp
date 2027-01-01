@@ -526,7 +526,7 @@ void CvPlayerAI::AI_doTurnUnitsPost()
 	else
 	{
 		int iMaxBudget = AI_goldTarget(true);
-		iUpgradeBudget = std::min(iMaxBudget, getGold() * iMaxBudget / std::max(1, AI_goldTarget(false)));
+		iUpgradeBudget = (int)std::min((__int64)iMaxBudget, (__int64)getGold() * iMaxBudget / std::max(1, AI_goldTarget(false))); // Civ4 Reimagined: __int64, because a rich AI would get a negative budget
 	}
 	// K-Mod end
 
