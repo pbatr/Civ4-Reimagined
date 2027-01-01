@@ -15906,7 +15906,7 @@ bool CvCity::doCheckProduction()
 				FAssertMsg(eUpgradeUnit != iI, "eUpgradeUnit is expected to be different from iI");
 				iUpgradeProduction = getUnitProduction((UnitTypes)iI);
 				setUnitProduction(((UnitTypes)iI), 0);
-				setUnitProduction(eUpgradeUnit, iUpgradeProduction);
+				changeUnitProduction(eUpgradeUnit, iUpgradeProduction); // Civ4 Reimagined: was set, which lost what the city already had for the better unit
 
 				pOrderNode = headOrderQueueNode();
 

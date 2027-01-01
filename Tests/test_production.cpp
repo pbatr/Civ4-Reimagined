@@ -1,5 +1,10 @@
 #include "engine/WholeGame.h"
 
+struct Access : CvCity
+{
+	static bool checkProduction(CvCity& city) { return (city.*&Access::doCheckProduction)(); }
+};
+
 // The turns shown for something in the list have to be the turns that it takes once it is selected.
 
 static int turnsNow(const CvCity& city, OrderTypes order, int what)
@@ -172,4 +177,40 @@ TEST(finished_units_leave_the_queue)
 				failTest(__FILE__, __LINE__, name + "wrong number of " + GC.getUnitInfo((UnitTypes)unit).getType() + " in production");
 		}
 	}
+}
+
+// A city that builds a unit when a better one replaces it goes on with the better one, and no production is lost.
+TEST(obsolete_units_give_their_production_to_their_successor)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).getEra() <= type<EraTypes>("ERA_MODERN"))
+			GET_TEAM((TeamTypes)0).setHasTech((TechTypes)i, true, (PlayerTypes)0, false, false);
+	int tested = 0;
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+	{
+		const UnitTypes unit = (UnitTypes)i;
+		if (GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationUnits(GC.getUnitInfo(unit).getUnitClassType()) != unit)
+			continue;
+		const UnitTypes better = city->allUpgradesAvailable(unit);
+		if (better == NO_UNIT)
+			continue;
+		tested++;
+		city->clearOrderQueue();
+		city->pushOrder(ORDER_TRAIN, better, -1, false, false, -1);
+		city->pushOrder(ORDER_TRAIN, unit, -1, false, false, -1, true);
+		city->setUnitProduction(better, 20);
+		city->setUnitProduction(unit, 10);
+		Access::checkProduction(*city);
+		CHECK_EQUAL(2, city->getOrderQueueLength());
+		CHECK_EQUAL((int)better, city->getOrderData(1).iData1);
+		CHECK_EQUAL(0, city->getUnitProduction(unit));
+		if (city->getUnitProduction(better) != 30)
+			failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(unit).getType()) + " becomes " + GC.getUnitInfo(better).getType() + ", production: " + std::to_string(city->getUnitProduction(better)) + " instead of 30");
+		city->setUnitProduction(better, 0);
+	}
+	CHECK(tested > 5);
 }
