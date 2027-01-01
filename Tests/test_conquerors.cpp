@@ -93,3 +93,34 @@ TEST(vassals_only_fear_domination_if_it_is_possible)
 		CHECK_EQUAL(domination ? (int)DENIAL_POWER_YOU : (int)NO_DENIAL, (int)denial);
 	}
 }
+
+// A weak player who loses a war capitulates, above all if strong neighbours attack as well. Their power was multiplied until the number was too big.
+TEST(weak_players_capitulate_to_strong_ones)
+{
+	for (const int strength : {1000, 30000, 200000})
+	{
+		TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND", "CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_RENAISSANCE", 24);
+		GC.getInitCore().setVictory(type<VictoryTypes>("VICTORY_DOMINATION"), false);
+		const int places[][2] = {{12, 12}, {16, 12}, {12, 17}, {16, 17}};
+		for (int i = 1; i < 5; i++)
+			player(i).found(places[i - 1][0], places[i - 1][1]);
+		for (int i = 1; i < 5; i++)
+		{
+			for (int j = 1; j < i; j++)
+				GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+			player(i).changePower((i == 2 ? strength / 20 : strength) - player(i).getPower());
+		}
+		for (int i = 0; i < GC.getMap().numPlots(); i++) // so that they have common borders
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (!plot->isWater() && !plot->isOwned())
+				plot->setOwner((PlayerTypes)(i % 5 == 0 ? 1 : i % 5), false, false); // The second player has less than the first.
+		}
+		player(1).getCapitalCity()->setPopulation(20);
+		for (int i = 1; i < 5; i++)
+			if (i != 2)
+				GET_TEAM((TeamTypes)i).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+		GET_TEAM((TeamTypes)1).AI_changeWarSuccess((TeamTypes)2, 200);
+		CHECK_EQUAL((int)NO_DENIAL, (int)GET_TEAM((TeamTypes)2).AI_surrenderTrade((TeamTypes)1, 100));
+	}
+}
