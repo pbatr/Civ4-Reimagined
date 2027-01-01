@@ -201,3 +201,24 @@ TEST(others_research_defensive_pacts_after_an_alliance)
 	GET_PLAYER((PlayerTypes)2).changeAnarchyTurns(-GET_PLAYER((PlayerTypes)2).getAnarchyTurns());
 	CHECK_EQUAL((int)pacts, (int)GET_PLAYER((PlayerTypes)2).AI_bestTech());
 }
+
+// Partners share all technologies, also Future Tech, which everybody can research several times.
+TEST(allies_share_future_tech)
+{
+	TechTypes future = NO_TECH;
+	startGame("ERA_FUTURE", 5);
+	playTurns(1);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).isRepeat())
+			future = (TechTypes)i;
+	CHECK(future != NO_TECH);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	for (const int i : {0, 1, 1, 1, 1})
+		GET_TEAM((TeamTypes)i).setHasTech(future, true, (PlayerTypes)i, false, false);
+	const int health[] = {GET_PLAYER((PlayerTypes)0).getExtraHealth(), GET_PLAYER((PlayerTypes)1).getExtraHealth()};
+	GET_TEAM((TeamTypes)0).addTeam((TeamTypes)1);
+	CHECK_EQUAL(4, GET_TEAM((TeamTypes)0).getTechCount(future));
+	CHECK_EQUAL(health[0] + 3 * GC.getTechInfo(future).getHealth(), GET_PLAYER((PlayerTypes)0).getExtraHealth());
+	CHECK_EQUAL(health[1], GET_PLAYER((PlayerTypes)1).getExtraHealth());
+	checkTotals("after the alliance");
+}

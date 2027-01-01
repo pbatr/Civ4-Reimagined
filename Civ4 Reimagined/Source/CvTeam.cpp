@@ -845,6 +845,12 @@ void CvTeam::shareItems(TeamTypes eTeam)
 		{
 			setHasTech(((TechTypes)iI), true, NO_PLAYER, true, false);
 		}
+
+		// Civ4 Reimagined: technologies like Future Tech can be known several times and never count as known
+		while (getTechCount((TechTypes)iI) < GET_TEAM(eTeam).getTechCount((TechTypes)iI))
+		{
+			setHasTech(((TechTypes)iI), true, NO_PLAYER, true, false);
+		}
 	}
 
 	for (iI = 0; iI < GC.getNumBonusInfos(); ++iI)
