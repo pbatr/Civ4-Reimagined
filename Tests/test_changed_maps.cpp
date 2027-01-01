@@ -141,3 +141,30 @@ TEST(land_can_change_with_the_great_dam)
 		owner->setNumRealBuilding(type<BuildingTypes>("BUILDING_GREAT_DAM"), 0);
 	}
 }
+
+// Wonders also help the other members of the team. They don't lose that when the map numbers its continents anew.
+TEST(partners_keep_the_wonders_when_land_changes)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	startGame("ERA_CLASSICAL", 8, ONE_CONTINENT, rules);
+	playTurns(4);
+	const BuildingTypes wall = type<BuildingTypes>("BUILDING_GREAT_WALL");
+	CvCity* city = GET_PLAYER((PlayerTypes)0).getCapitalCity();
+	CvPlayer* partner = NULL;
+	for (int i = 1; i < MAX_CIV_PLAYERS; i++)
+		if (GET_PLAYER((PlayerTypes)i).isAlive() && GET_PLAYER((PlayerTypes)i).getTeam() == city->getTeam())
+			partner = &GET_PLAYER((PlayerTypes)i);
+	CHECK(partner != NULL);
+	city->setNumRealBuilding(wall, 1);
+	checkTotals("with the wall");
+	const int modifier = city->area()->getDistanceMaintenanceModifier(partner->getID());
+	CHECK(modifier < 0);
+	GC.getMap().recalculateAreas();
+	CHECK_EQUAL(modifier, city->area()->getDistanceMaintenanceModifier(partner->getID()));
+	checkTotals("after the continents were numbered anew");
+	city->setNumRealBuilding(wall, 0);
+	checkTotals("without the wall");
+	CHECK(!city->area()->isBorderObstacle(city->getTeam()));
+	CHECK_EQUAL(0, city->area()->getDistanceMaintenanceModifier(partner->getID()));
+}

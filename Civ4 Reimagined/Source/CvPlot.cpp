@@ -9723,39 +9723,46 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 			{
 				pArea->changePower(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getPowerValue() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
 
-				if (GC.getBuildingInfo((BuildingTypes) iI).getAreaHealth() > 0)
+				// Civ4 Reimagined: wonders also help the other members of the team, see CvCity::processBuilding
+				for (int iK = 0; iK < MAX_PLAYERS; iK++)
 				{
-					pArea->changeBuildingGoodHealth(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				}
-				else
-				{
-					pArea->changeBuildingBadHealth(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				}
-				pArea->changeBuildingHappiness(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaHappiness() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				pArea->changeFreeSpecialist(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaFreeSpecialist() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-
-				pArea->changeCleanPowerCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaCleanPower()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
-
-				pArea->changeBorderObstacleCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaBorderObstacle()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
-
-				for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
-				{
-					pArea->changeYieldRateModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-					// Civ4 Reimagined
-					pArea->changeTradeYieldModifier(pCity->getOwnerINLINE(), ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)), false); // see CvMap::recalculateAreas
-				}
-
-				// Civ4 Reimagined
-				pArea->changeDistanceMaintenanceModifier(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaDistanceMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				pArea->changeCorporationMaintenanceModifier(pCity->getOwnerINLINE(), (GC.getBuildingInfo((BuildingTypes)iI).getAreaCorporationMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
-				if (GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
-				{
-					BuildingTypes eFreeBuilding = (BuildingTypes)GC.getCivilizationInfo(GET_PLAYER(getOwnerINLINE()).getCivilizationType()).getCivilizationBuildings(GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass());
-
-					if (eFreeBuilding != NO_BUILDING)
+					if (iK == pCity->getOwnerINLINE() || (GET_PLAYER((PlayerTypes)iK).getTeam() == pCity->getTeam() && GC.getBuildingInfo((BuildingTypes)iI).isTeamShare()))
 					{
-						// Only count here: other plots may not have an area at the moment, see CvMap::recalculateAreas.
-						pArea->changeFreeBuildingCount(pCity->getOwnerINLINE(), eFreeBuilding, iChange * pCity->getNumActiveBuilding((BuildingTypes)iI), false);
+						if (GC.getBuildingInfo((BuildingTypes) iI).getAreaHealth() > 0)
+						{
+							pArea->changeBuildingGoodHealth((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						}
+						else
+						{
+							pArea->changeBuildingBadHealth((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaHealth() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						}
+						pArea->changeBuildingHappiness((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaHappiness() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						pArea->changeFreeSpecialist((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaFreeSpecialist() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+
+						pArea->changeCleanPowerCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaCleanPower()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
+
+						pArea->changeBorderObstacleCount(pCity->getTeam(), ((GC.getBuildingInfo((BuildingTypes)iI).isAreaBorderObstacle()) ? iChange * pCity->getNumActiveBuilding((BuildingTypes)iI) : 0));
+
+						for (iJ = 0; iJ < NUM_YIELD_TYPES; iJ++)
+						{
+							pArea->changeYieldRateModifier((PlayerTypes)iK, ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+							// Civ4 Reimagined
+							pArea->changeTradeYieldModifier((PlayerTypes)iK, ((YieldTypes)iJ), (GC.getBuildingInfo((BuildingTypes)iI).getAreaTradeYieldModifier(iJ) * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)), false); // see CvMap::recalculateAreas
+						}
+
+						// Civ4 Reimagined
+						pArea->changeDistanceMaintenanceModifier((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaDistanceMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						pArea->changeCorporationMaintenanceModifier((PlayerTypes)iK, (GC.getBuildingInfo((BuildingTypes)iI).getAreaCorporationMaintenanceModifier() * iChange * pCity->getNumActiveBuilding((BuildingTypes)iI)));
+						if (GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass() != NO_BUILDINGCLASS)
+						{
+							BuildingTypes eFreeBuilding = (BuildingTypes)GC.getCivilizationInfo(GET_PLAYER((PlayerTypes)iK).getCivilizationType()).getCivilizationBuildings(GC.getBuildingInfo((BuildingTypes) iI).getAreaFreeBuildingClass());
+
+							if (eFreeBuilding != NO_BUILDING)
+							{
+								// Only count here: other plots may not have an area at the moment, see CvMap::recalculateAreas.
+								pArea->changeFreeBuildingCount((PlayerTypes)iK, eFreeBuilding, iChange * pCity->getNumActiveBuilding((BuildingTypes)iI), false);
+							}
+						}
 					}
 				}
 			}
