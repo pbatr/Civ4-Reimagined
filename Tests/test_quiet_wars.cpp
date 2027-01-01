@@ -149,3 +149,64 @@ TEST(limited_wars_that_are_not_worth_it_are_called_off)
 	CHECK_USUAL(on > 0);
 	CHECK_USUAL(off > 0);
 }
+
+// How often does the AI choose which kind of war? Counts plans against anybody but the victim separately.
+struct WarPlans
+{
+	int against[WARPLAN_DOGPILE + 1], others;
+};
+
+static WarPlans planWars(int attacker, int victim, int rounds)
+{
+	WarPlans plans = {};
+	for (int round = 0; round < rounds; round++)
+	{
+		Access::thinkAboutWar(team(attacker));
+		for (int i = 0; i < 4; i++)
+		{
+			const WarPlanTypes plan = i == attacker ? NO_WARPLAN : team(attacker).AI_getWarPlan((TeamTypes)i);
+			if (plan == NO_WARPLAN)
+				continue;
+			(i == victim ? plans.against[plan] : plans.others)++;
+			team(attacker).AI_setWarPlan((TeamTypes)i, NO_WARPLAN);
+		}
+	}
+	return plans;
+}
+
+// The AI also joins the wars of others if it's strong enough together with them, but it doesn't attack its friends.
+TEST(the_ai_joins_wars_against_weak_enemies)
+{
+	int joined = 0, prepared = 0;
+	for (int seed = 1; seed <= 6; seed++)
+		for (int situation = 0; situation < 3; situation++) // the victim: in peace, attacked by somebody, and the same with a friend
+		{
+			start(seed);
+			connectEverybody();
+			for (int i = 0; i < 100; i++)
+				GC.getGame().incrementElapsedGameTurns(); // The AI doesn't start wars very early.
+			for (int i = 0; i < 4 + seed; i++)
+				player(1).initUnit(type<UnitTypes>("UNIT_KNIGHT"), player(1).getCapitalCity()->getX(), player(1).getCapitalCity()->getY());
+			player(1).changeGold(5000);
+			if (situation > 0)
+				team(3).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+			for (int i = 0; i < 4; i++)
+				if (i != 1)
+				{
+					player(1).AI_changeMemoryCount((PlayerTypes)i, i == 2 && situation < 2 ? MEMORY_DECLARED_WAR : MEMORY_GIVE_HELP, 15);
+					player(1).AI_updateAttitudeCache((PlayerTypes)i);
+				}
+			team(1).AI_updateAreaStragies(false);
+			const WarPlans plans = planWars(1, 2, 3000);
+			const int alone = plans.against[WARPLAN_PREPARING_LIMITED] + plans.against[WARPLAN_PREPARING_TOTAL] + plans.against[WARPLAN_LIMITED];
+			CHECK_EQUAL(0, plans.others);
+			if (situation == 2 || team(1).AI_startWarVal((TeamTypes)2, WARPLAN_LIMITED) <= 0)
+				CHECK_EQUAL(0, alone);
+			if (situation != 1 || team(1).AI_startWarVal((TeamTypes)2, WARPLAN_DOGPILE) <= 0)
+				CHECK_EQUAL(0, plans.against[WARPLAN_DOGPILE]);
+			joined += plans.against[WARPLAN_DOGPILE];
+			prepared += alone;
+		}
+	CHECK_USUAL(joined > 0);
+	CHECK_USUAL(prepared > 0);
+}

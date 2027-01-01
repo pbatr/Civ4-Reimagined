@@ -16522,14 +16522,14 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			iHealthDifference = ROUND_DIVIDE(-kCivic.getPollutionModifier() * pLoopCity->badHealth(), 100);
-			iTempValue += (9 * AI_getHealthWeight(isCivic(eCivic) ? -iHealthDifference : iHealthDifference, 1));
+			iTempValue += 9 * iS * AI_getHealthWeight(iS * iHealthDifference, 1);
 		}
 		iValue += iTempValue / 100;
 	}
 	
 
 	if (kCivic.getExtraHealth() != 0)
-		iValue += (iCities * 9 * AI_getHealthWeight(iS*kCivic.getExtraHealth(), 1)) / 100;
+		iValue += (iCities * 9 * iS * AI_getHealthWeight(iS*kCivic.getExtraHealth(), 1)) / 100;
 	
 	//iValue += (kCivic.getNonStateReligionHappiness() * (iTotalReligonCount - iHighestReligionCount) * 5);
 	// K-Mod

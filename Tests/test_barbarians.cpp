@@ -377,3 +377,94 @@ TEST(barbarians_on_an_island_build_ships)
 		CHECK_USUAL((ships > 0) == (map == ISLANDS));
 	}
 }
+
+// A ship of the barbarians next to a weaker ship attacks it, and plunders the fishing boats of a city otherwise.
+TEST(barbarian_ships_attack_and_plunder)
+{
+	for (bool enemyShip : {true, false})
+	{
+		startGame("ERA_CLASSICAL", 43, ISLANDS);
+		playTurns(2);
+		CvPlayer &owner = GET_PLAYER((PlayerTypes)1), &barbarians = ::barbarians();
+		CvPlot *start = NULL, *target = NULL;
+		for (int i = 0; i < GC.getMap().numPlots() && !target; i++)
+		{
+			CvPlot* coast = GC.getMap().plotByIndex(i);
+			if (!coast->isCoastalLand(20) || coast->getNumUnits() > 0 || !owner.canFound(coast->getX(), coast->getY()))
+				continue;
+			for (int j = 0; j < NUM_CARDINALDIRECTION_TYPES && !target; j++)
+			{
+				CvPlot* boats = plotCardinalDirection(coast->getX(), coast->getY(), (CardinalDirectionTypes)j);
+				CvPlot* next = boats ? plotCardinalDirection(boats->getX(), boats->getY(), (CardinalDirectionTypes)j) : NULL;
+				if (next && boats->isWater() && !boats->isLake() && !boats->isImpassable() && boats->getNumUnits() == 0 && next->isWater() && !next->isImpassable() && next->isAdjacentToLand() && next->getNumUnits() == 0)
+				{
+					start = next;
+					target = boats;
+					owner.found(coast->getX(), coast->getY());
+				}
+			}
+		}
+		CHECK(target);
+		CHECK_EQUAL(owner.getID(), target->getOwner());
+		CHECK(target->getWorkingCity());
+		const ImprovementTypes boats = type<ImprovementTypes>("IMPROVEMENT_FISHING_BOATS");
+		target->setImprovementType(boats);
+		owner.changeWinsVsBarbs(10); // The first victories against barbarians are almost certain.
+		IDInfo ship;
+		if (enemyShip)
+		{
+			CvUnit* galley = owner.initUnit(type<UnitTypes>("UNIT_GALLEY"), target->getX(), target->getY());
+			galley->setDamage(80);
+			galley->setImmobileTimer(5);
+			ship = galley->getIDInfo();
+		}
+		barbarians.initUnit(type<UnitTypes>("UNIT_TRIREME"), start->getX(), start->getY(), UNITAI_ATTACK_SEA);
+		for (int turn = 0; turn < (enemyShip ? 2 : 6) && target->getImprovementType() == boats; turn++)
+			playTurns(1);
+		if (enemyShip)
+			CHECK_USUAL(!::getUnit(ship));
+		else
+			CHECK_USUAL(target->getImprovementType() != boats);
+	}
+}
+
+// Depending on the difficulty, the first victories against barbarians are almost certain, even for a much weaker unit.
+TEST(the_first_victories_against_barbarians_are_easy)
+{
+	TestEngine::GameRules rules;
+	rules.handicap = "HANDICAP_SETTLER";
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_ANCIENT", 20, 1, rules);
+	CvPlayer &player = GET_PLAYER((PlayerTypes)0), &barbarians = ::barbarians();
+	const int easy = GC.getHandicapInfo(player.getHandicapType()).getFreeWinsVsBarbs();
+	CHECK_EQUAL(5, easy);
+	for (bool attack : {true, false})
+	{
+		int victories[2] = {0, 0};
+		for (int i = 0; i < 60; i++)
+		{
+			const bool free = i % 2 == 0;
+			player.changeWinsVsBarbs((free ? 0 : easy) - player.getWinsVsBarbs());
+			CvUnit* own = player.initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 5);
+			CvUnit* barbarian = barbarians.initUnit(type<UnitTypes>("UNIT_AXEMAN"), 6, 5);
+			const IDInfo ownId = own->getIDInfo(), barbarianId = barbarian->getIDInfo();
+			own->setMoves(0);
+			barbarian->setMoves(0);
+			if (attack)
+				own->attack(barbarian->plot(), true);
+			else
+				barbarian->attack(own->plot(), true);
+			own = ::getUnit(ownId);
+			barbarian = ::getUnit(barbarianId);
+			const bool won = own && !own->isDead();
+			CHECK(won != (barbarian && !barbarian->isDead()));
+			victories[free] += won;
+			CHECK_EQUAL((free ? 0 : easy) + won, player.getWinsVsBarbs());
+			if (own)
+				own->kill(false);
+			if (barbarian)
+				barbarian->kill(false);
+		}
+		CHECK_EQUAL(30, victories[true]);
+		CHECK(victories[false] < 10);
+	}
+}
