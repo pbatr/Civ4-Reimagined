@@ -103,3 +103,47 @@ static void merge(const char* era, int turns, int seed)
 TEST(alliances_in_a_classical_game) { merge("ERA_CLASSICAL", 25, 5); }
 TEST(alliances_in_a_renaissance_game) { merge("ERA_RENAISSANCE", 15, 6); }
 TEST(alliances_in_a_modern_game) { merge("ERA_MODERN", 10, 7); }
+
+static void makeDeal(int a, int b, TradeableItems type)
+{
+	TradeData item;
+	setTradeItem(&item, type);
+	CLinkList<TradeData> first, second;
+	first.insertAtEnd(item);
+	second.insertAtEnd(item);
+	GC.getGame().implementDeal((PlayerTypes)a, (PlayerTypes)b, &first, &second);
+}
+
+// The treaties that one or both partners have with somebody else are treaties of the new team.
+static void mergeWithTreaties(int seed, bool firstHasThem, bool secondHasThem)
+{
+	const std::string when = "seed " + std::to_string(seed) + (firstHasThem ? ", first" : "") + (secondHasThem ? ", second" : "");
+	start("ERA_RENAISSANCE", 3, seed);
+	for (int partner = 0; partner < 2; partner++)
+		if (partner == 0 ? firstHasThem : secondHasThem)
+			for (TradeableItems type : {TRADE_OPEN_BORDERS, TRADE_DEFENSIVE_PACT, TRADE_PEACE_TREATY})
+				makeDeal(partner, 2, type);
+	team(secondHasThem ? 1 : 0).assignVassal((TeamTypes)3, false);
+	CHECK(team(3).isVassal((TeamTypes)(secondHasThem ? 1 : 0)));
+	makeDeal(0, 1, TRADE_PERMANENT_ALLIANCE);
+	const TeamTypes both = player(0).getTeam(), other = (TeamTypes)2;
+	CHECK_EQUAL(both, player(1).getTeam());
+	const CvTeam& ally = GET_TEAM(both);
+	CHECK(ally.isOpenBorders(other) && team(2).isOpenBorders(both));
+	CHECK(ally.isDefensivePact(other) && team(2).isDefensivePact(both));
+	CHECK(ally.isForcePeace(other) && team(2).isForcePeace(both));
+	CHECK(team(3).isVassal(both));
+	checkTotals(("after an alliance with treaties, " + when).c_str());
+	int loop;
+	for (CvDeal* deal = GC.getGame().firstDeal(&loop); deal; deal = GC.getGame().nextDeal(&loop))
+		deal->kill();
+	CHECK_EQUAL(0, GC.getGame().getNumDeals());
+	CHECK(!ally.isOpenBorders(other) && !team(2).isOpenBorders(both));
+	CHECK(!ally.isDefensivePact(other) && !team(2).isDefensivePact(both));
+	CHECK(!ally.isForcePeace(other) && !team(2).isForcePeace(both));
+	CHECK(!team(3).isAVassal());
+	checkTotals(("without the treaties, " + when).c_str());
+}
+TEST(an_alliance_keeps_the_treaties_of_the_first_partner) { mergeWithTreaties(5, true, false); }
+TEST(an_alliance_keeps_the_treaties_of_the_second_partner) { mergeWithTreaties(6, false, true); }
+TEST(an_alliance_keeps_the_treaties_of_both_partners) { mergeWithTreaties(7, true, true); }
