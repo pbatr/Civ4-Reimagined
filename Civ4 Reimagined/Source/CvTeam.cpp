@@ -5770,6 +5770,12 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 			}
 		}
 
+		// Civ4 Reimagined: also without a discovery, for example in an advanced start or a scenario
+		if (GC.getTechInfo(eIndex).isEnableIdeologies())
+		{
+			GC.getGameINLINE().enableIdeologies(GC.getGameINLINE().countKnownTechNumTeams(eIndex) > 0);
+		}
+
 		if (isHasTech(eIndex))
 		{
 /************************************************************************************************/
@@ -6014,9 +6020,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 					
 					// Civ4 Reimagined
 					if (GC.getTechInfo(eIndex).isEnableIdeologies())
-					{						
-						GC.getGameINLINE().enableIdeologies(true);
-
+					{
 						bAnnounceTech = true;
 					}
 

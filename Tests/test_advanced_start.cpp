@@ -260,3 +260,57 @@ TEST(the_ai_starts_with_more_points_on_higher_difficulties)
 	}
 	CHECK(before > GC.getGame().getNumAdvancedStartPoints());
 }
+
+// Nobody discovers a technology that was bought before the game begins. Ideologies still have to appear with Liberalism.
+TEST(liberalism_from_an_advanced_start_enables_ideologies)
+{
+	TestEngine::GameRules rules;
+	rules.options.push_back(GAMEOPTION_ADVANCED_START);
+	startGame("ERA_RENAISSANCE", 5, ONE_CONTINENT, rules);
+	const CvGame& game = GC.getGame();
+	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	CvPlayer& other = GET_PLAYER((PlayerTypes)1);
+	const CvPlot* start = player.getStartingPlot();
+	const auto trade = [&](TechTypes tech, bool buy) { player.doAdvancedStartAction(ADVANCEDSTARTACTION_TECH, start->getX(), start->getY(), tech, buy); };
+	CHECK(!game.areIdeologiesEnabled());
+	player.doAdvancedStartAction(ADVANCEDSTARTACTION_CITY, start->getX(), start->getY(), -1, true);
+	CHECK_EQUAL(1, player.getNumCities());
+
+	player.setAdvancedStartPoints(20000); // The normal points aren't enough, but everybody can choose more in a custom game.
+	player.pushResearch(liberalism, true);
+	while (player.getCurrentResearch() != NO_TECH)
+	{
+		const TechTypes next = player.getCurrentResearch();
+		CHECK(!game.areIdeologiesEnabled());
+		trade(next, true);
+		if (!GET_TEAM(player.getTeam()).isHasTech(next))
+			break;
+	}
+	CHECK(GET_TEAM(player.getTeam()).isHasTech(liberalism));
+	CHECK(game.areIdeologiesEnabled());
+
+	trade(liberalism, false); // returned
+	CHECK(!game.areIdeologiesEnabled());
+	trade(liberalism, true);
+	CHECK(game.areIdeologiesEnabled());
+
+	// It stays like that when somebody else discovers it later.
+	GET_TEAM(other.getTeam()).setHasTech(liberalism, true, other.getID(), true, true);
+	CHECK(game.areIdeologiesEnabled());
+}
+
+// Scenarios and maps from the World Builder give technologies to the teams in the same way, in any era.
+TEST(liberalism_from_a_scenario_enables_ideologies)
+{
+	startGame("ERA_ANCIENT", 5);
+	const TechTypes liberalism = type<TechTypes>("TECH_LIBERALISM");
+	CHECK(!GC.getGame().areIdeologiesEnabled());
+	for (int i = 2; i >= 1; i--)
+	{
+		GET_TEAM((TeamTypes)i).setHasTech(liberalism, true, NO_PLAYER, false, false);
+		CHECK(GC.getGame().areIdeologiesEnabled());
+	}
+	GET_TEAM((TeamTypes)2).setHasTech(liberalism, false, NO_PLAYER, false, false);
+	CHECK(GC.getGame().areIdeologiesEnabled()); // One team still knows it.
+}
