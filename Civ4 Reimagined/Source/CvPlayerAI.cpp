@@ -16398,8 +16398,9 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			
 			if (kCivic.isNoForeignCultureUnhappiness())
 			{
-				int iAngryCulture = 0;
-				int iCulture = 0;
+				// Civ4 Reimagined: __int64 as in CvCity::getCulturePercentAnger
+				__int64 iAngryCulture = 0;
+				__int64 iCulture = 0;
 				int iTotalCulture = pLoopCity->plot()->countTotalCulture();
 
 				for (int iI = 0; iI < MAX_PLAYERS; iI++)
@@ -16425,7 +16426,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				}
 				if (iAngryCulture > 0)
 				{
-					iCityHappiness += (((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
+					iCityHappiness += ((int)((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
 				}
 				iTempValue += iCities * (bWarPlan ? 2 : 1);
 			}

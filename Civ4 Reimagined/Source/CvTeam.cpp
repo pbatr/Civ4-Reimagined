@@ -3940,7 +3940,7 @@ void CvTeam::changeWarWeariness(TeamTypes eOtherTeam, const CvPlot& kPlot, int i
 	int iRatio = 100;
 	if (0 != iOurCulture + iTheirCulture)
 	{
-		iRatio = (100 * iTheirCulture) / (iOurCulture + iTheirCulture);
+		iRatio = (int)((__int64)100 * iTheirCulture / (iOurCulture + iTheirCulture)); // Civ4 Reimagined: __int64
 	}
 
 	changeWarWeariness(eOtherTeam, iRatio * iFactor);
