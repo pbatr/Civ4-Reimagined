@@ -108,6 +108,7 @@ TEST(the_price_for_an_embargo_only_contains_deals_with_the_rival)
 		for (int j = 0; j < i; j++)
 			if (GET_TEAM((TeamTypes)i).isAtWar((TeamTypes)j))
 				GET_TEAM((TeamTypes)i).makePeace((TeamTypes)j);
+	player(1).AI_setAttitudeExtra((PlayerTypes)2, -100); // The price also depends on the mood, which the payments improve.
 	const auto price = [] { return player(0).AI_stopTradingTradeVal((TeamTypes)2, (PlayerTypes)1); };
 	const auto give = [](int from, int to)
 	{
