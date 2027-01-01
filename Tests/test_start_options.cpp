@@ -119,3 +119,39 @@ TEST(shuffled_teams_only_swap_humans)
 	}
 	CHECK(moved >= 4); // two of three orders make new teams
 }
+
+// A colony that becomes independent also gets a random personality.
+TEST(colonies_get_random_personalities)
+{
+	std::set<LeaderHeadTypes> personalities;
+	int changed = 0;
+	for (int seed = 1; seed <= 4; seed++)
+	{
+		TestEngine::GameRules rules;
+		rules.options.push_back(GAMEOPTION_RANDOM_PERSONALITIES);
+		startCrowdedGame("ERA_RENAISSANCE", seed, 4, ISLANDS, rules);
+		playTurns(2);
+		const CvArea* home = player(0).getCapitalCity()->area();
+		const CvArea* colony = NULL;
+		for (int i = 0; i < GC.getMap().numPlots() && (colony == NULL || colony->getCitiesPerPlayer((PlayerTypes)0) < 2); i++)
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (plot->area() == home || (colony != NULL && plot->area() != colony) || plot->area()->getNumTiles() < 20 || !player(0).canFound(plot->getX(), plot->getY()))
+				continue;
+			player(0).found(plot->getX(), plot->getY());
+			colony = plot->area();
+		}
+		CHECK_USUAL(colony != NULL && player(0).canSplitArea(colony->getID()));
+		if (colony == NULL || !player(0).canSplitArea(colony->getID()))
+			continue;
+		CHECK(player(0).splitEmpire(colony->getID()));
+		const LeaderHeadTypes personality = player(4).getPersonalityType();
+		CHECK(player(4).isAlive());
+		CHECK(personality != NO_LEADER && personality != GC.getDefineINT("BARBARIAN_LEADER"));
+		changed += personality != player(4).getLeaderType();
+		personalities.insert(personality);
+		playTurns(2);
+	}
+	CHECK_USUAL(changed >= 3);
+	CHECK_USUAL(personalities.size() >= 3);
+}

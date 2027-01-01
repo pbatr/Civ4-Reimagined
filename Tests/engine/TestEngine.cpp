@@ -416,6 +416,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	initCore.setGameSpeed(type<GameSpeedTypes>(rules.speed));
 	for (GameOptionTypes option : rules.options)
 		initCore.setOption(option, true);
+	initCore.resetAdvancedStartPoints(); // The original does this in the menu.
 	initCore.setCalendar((CalendarTypes)GC.getDefineINT("STANDARD_CALENDAR"));
 	initCore.setSyncRandSeed(seed);
 	initCore.setMapRandSeed(seed);
