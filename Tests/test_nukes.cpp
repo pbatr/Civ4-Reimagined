@@ -46,6 +46,8 @@ TEST(rockets_destroy_and_everybody_remembers)
 	for (int seed = 1; seed <= 4; seed++)
 	{
 		start(seed);
+		for (int i : {2, 3}) // A rocket doesn't start if it would hit units of others that we aren't at war with.
+			player(i).killUnits();
 		CvCity* target = player(1).getCapitalCity();
 		target->setPopulation(12);
 		CHECK(!player(0).initUnit(type<UnitTypes>("UNIT_ICBM"), target->getX() + 3, target->getY(), UNITAI_ICBM)->canNuke(target->plot())); // needs a silo
