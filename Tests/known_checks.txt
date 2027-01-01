@@ -43,3 +43,5 @@ CvTeamAI.cpp: FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_
 
 # Harmless: a unit that explores on its own found weapons in a village. The new unit takes its place and the old one is removed right afterwards.
 CvSelectionGroupAI.cpp: FAssert(!pHeadUnit->isDelayedDeath())
+# Harmless: enemies block every way to the target city, so the AI attacks them first. The authors of K-Mod wanted to know how often that happens.
+CvUnitAI.cpp: FAssertMsg(false, "AI_attackCityMove is resorting to AI_solveBlockageProblem")
