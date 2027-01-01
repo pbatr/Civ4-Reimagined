@@ -1295,6 +1295,8 @@ void CvMap::recalculateAreas()
 		{
 			pLoopCity->updateFreeBuildings();
 		}
+		GET_PLAYER((PlayerTypes)iI).updateTradeRoutes();
+		GET_PLAYER((PlayerTypes)iI).updatePowerHealth();
 	}
 }
 

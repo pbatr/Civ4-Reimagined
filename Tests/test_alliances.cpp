@@ -179,3 +179,47 @@ TEST(allies_share_their_research_even_for_expensive_technologies)
 		if (!first.isHasTech((TechTypes)i) && percents[i] > 0)
 			CHECK(std::abs(100LL * first.getResearchProgress((TechTypes)i) / first.getResearchCost((TechTypes)i) - percents[i]) <= 1);
 }
+
+// After a permanent alliance, one of the two teams is empty. Other players used to ask for its leader, and the game could crash.
+TEST(others_research_defensive_pacts_after_an_alliance)
+{
+	startGame("ERA_RENAISSANCE", 3);
+	playTurns(1);
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+	GET_TEAM((TeamTypes)0).addTeam((TeamTypes)1);
+	CHECK(!GET_TEAM((TeamTypes)1).isAlive());
+	CHECK_EQUAL((int)NO_PLAYER, (int)GET_TEAM((TeamTypes)1).getLeaderID());
+	TechTypes pacts = NO_TECH;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).isDefensivePactTrading())
+			pacts = (TechTypes)i;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (i != pacts && !GC.getTechInfo((TechTypes)i).isRepeat())
+			GET_TEAM((TeamTypes)2).setHasTech((TechTypes)i, true, (PlayerTypes)2, false, false);
+	CHECK(!GET_TEAM((TeamTypes)2).isHasTech(pacts));
+	GET_PLAYER((PlayerTypes)2).changeAnarchyTurns(-GET_PLAYER((PlayerTypes)2).getAnarchyTurns());
+	CHECK_EQUAL((int)pacts, (int)GET_PLAYER((PlayerTypes)2).AI_bestTech());
+}
+
+// Partners share all technologies, also Future Tech, which everybody can research several times.
+TEST(allies_share_future_tech)
+{
+	TechTypes future = NO_TECH;
+	startGame("ERA_FUTURE", 5);
+	playTurns(1);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).isRepeat())
+			future = (TechTypes)i;
+	CHECK(future != NO_TECH);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	for (const int i : {0, 1, 1, 1, 1})
+		GET_TEAM((TeamTypes)i).setHasTech(future, true, (PlayerTypes)i, false, false);
+	const int health[] = {GET_PLAYER((PlayerTypes)0).getExtraHealth(), GET_PLAYER((PlayerTypes)1).getExtraHealth()};
+	GET_TEAM((TeamTypes)0).addTeam((TeamTypes)1);
+	CHECK_EQUAL(4, GET_TEAM((TeamTypes)0).getTechCount(future));
+	CHECK_EQUAL(health[0] + 3 * GC.getTechInfo(future).getHealth(), GET_PLAYER((PlayerTypes)0).getExtraHealth());
+	CHECK_EQUAL(health[1], GET_PLAYER((PlayerTypes)1).getExtraHealth());
+	checkTotals("after the alliance");
+}

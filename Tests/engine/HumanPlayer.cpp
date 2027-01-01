@@ -196,8 +196,25 @@ void HumanPlayer::clickButton(CvWidgetDataStruct button, bool rightClick)
 	executeOrders();
 }
 
+// Selects some of the units on the plot together. They become a group as soon as they get an order.
+void HumanPlayer::selectStack(CvUnit* head)
+{
+	CvMessageControl& control = CvMessageControl::getInstance();
+	control.sendJoinGroup(head->getID(), FFreeList::INVALID_INDEX);
+	for (CLLNode<IDInfo>* node = head->plot()->headUnitNode(); node; node = head->plot()->nextUnitNode(node))
+	{
+		const CvUnit* unit = ::getUnit(node->m_data);
+		if (unit != head && unit->getOwner() == head->getOwner() && random(4) != 0)
+			control.sendJoinGroup(unit->getID(), head->getID());
+	}
+	executeOrders();
+	done["stack of " + std::to_string(head->getGroup()->getNumUnits())]++;
+}
+
 void HumanPlayer::clickForUnit(CvUnit* unit)
 {
+	if (unit->plot()->getNumUnits() > 1 && random(3) == 0)
+		selectStack(unit);
 	user().shift = random(8) == 0; // adds the order to the unit's queue
 	std::vector<int> actions;
 	for (int i = 0; i < GC.getNumActionInfos(); i++)

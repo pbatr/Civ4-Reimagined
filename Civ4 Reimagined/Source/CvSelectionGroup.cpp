@@ -327,7 +327,6 @@ bool CvSelectionGroup::showMoves() const
 
 void CvSelectionGroup::updateTimers()
 {
-	CLLNode<IDInfo>* pUnitNode;
 	CvUnit* pLoopUnit;
 	bool bCombat;
 
@@ -337,14 +336,18 @@ void CvSelectionGroup::updateTimers()
 	{
 		bCombat = false;
 
-		pUnitNode = headUnitNode();
-
-		while (pUnitNode != NULL)
+		// Civ4 Reimagined: Copy the list of units. At the end of a battle, units can die, or leave the group because they can't advance.
+		std::vector<IDInfo> originalGroup;
+		for (CLLNode<IDInfo>* pUnitNode = headUnitNode(); pUnitNode != NULL; pUnitNode = nextUnitNode(pUnitNode))
 		{
-			pLoopUnit = ::getUnit(pUnitNode->m_data);
-			pUnitNode = nextUnitNode(pUnitNode);
+			originalGroup.push_back(pUnitNode->m_data);
+		}
 
-			if (pLoopUnit->isCombat())
+		for (std::vector<IDInfo>::iterator it = originalGroup.begin(); it != originalGroup.end(); ++it)
+		{
+			pLoopUnit = ::getUnit(*it);
+
+			if (pLoopUnit != NULL && pLoopUnit->getGroupID() == getID() && pLoopUnit->isCombat())
 			{
 				if (pLoopUnit->isAirCombat())
 				{

@@ -216,3 +216,40 @@ TEST(automated_units_are_not_stopped_by_enemies_they_cannot_see)
 	CHECK(hidden->isVisible((TeamTypes)0, false));
 	CHECK(!scout->getGroup()->generatePath(scout->plot(), hidden, MOVE_NO_ENEMY_TERRITORY));
 }
+
+// A missionary and its escort are selected together and told to work automatically. The missionary does, although the soldier leads the group.
+TEST(units_work_automatically_even_if_others_lead_their_group)
+{
+	const char* pairs[][2] = {{"UNIT_JEWISH_MISSIONARY", "UNIT_SWORDSMAN"}, {"UNIT_WORKER", "UNIT_SETTLER"}};
+	for (const auto& pair : pairs)
+	{
+		TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+		CvPlayerAI& human = GET_PLAYER((PlayerTypes)0);
+		human.found(5, 8);
+		CvUnit* worker = human.initUnit(type<UnitTypes>(pair[0]), 5, 8);
+		CvUnit* leader = human.initUnit(type<UnitTypes>(pair[1]), 5, 8);
+		leader->joinGroup(worker->getGroup());
+		CHECK(worker->getGroup()->getHeadUnit() == leader);
+		const AutomateTypes work = worker->canAutomate(AUTOMATE_RELIGION) ? AUTOMATE_RELIGION : AUTOMATE_BUILD;
+		CHECK(worker->getGroup()->canDoCommand(COMMAND_AUTOMATE, work, -1)); // the button
+		human.setTurnActive(true, false);
+		const IDInfo units[] = {leader->getIDInfo(), worker->getIDInfo()};
+		for (const IDInfo& unit : units)
+			::getUnit(unit)->doCommand(COMMAND_AUTOMATE, work, -1);
+		CHECK_EQUAL((int)work, (int)worker->getGroup()->getAutomateType());
+		CHECK_EQUAL(1, worker->getGroup()->getNumUnits());
+		CHECK(!leader->isAutomated()); // It waits for orders.
+		worker->getGroup()->AI_update(); // A check of the DLL fails if it never finds anything to do.
+		CHECK(leader->canMove());
+
+		// Such a group can come from an old saved game. It waits for orders too.
+		worker = human.initUnit(type<UnitTypes>(pair[0]), 5, 8);
+		leader->joinGroup(worker->getGroup());
+		CHECK_EQUAL(2, leader->getGroup()->getNumUnits());
+		leader->getGroup()->setAutomateType(work);
+		CHECK(leader->getGroup()->readyToMove());
+		leader->getGroup()->AI_update();
+		CHECK(!leader->isAutomated());
+		CHECK(leader->canMove());
+	}
+}

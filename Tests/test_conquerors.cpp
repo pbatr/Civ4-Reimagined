@@ -141,3 +141,82 @@ TEST(the_advantage_over_an_empty_city_is_not_too_big)
 	CHECK(advantage >= 1000);
 	CHECK(advantage <= MAX_INT / 1000);
 }
+
+// How often an AI razes a small and distant city that it has just conquered, in percent
+static int razed(void (*prepare)(CvCity&))
+{
+	const int games = 100;
+	int count = 0;
+	for (int i = 0; i < games; i++)
+	{
+		TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_RENAISSANCE", 24);
+		player(1).found(4, 4);
+		player(2).found(14, 5);
+		player(2).found(17, 12);
+		GET_TEAM((TeamTypes)1).meet((TeamTypes)2, false);
+		GET_TEAM((TeamTypes)2).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+		for (int j = 0; j < 5; j++)
+			player(2).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), 14, 5);
+		player(2).setGold(1000);
+		at(4, 4)->getPlotCity()->setPopulation(3); // The smallest cities are always destroyed.
+		prepare(*at(4, 4)->getPlotCity());
+		GC.getGame().getSorenRand().reseed(i * 1000);
+		player(2).acquireCity(at(4, 4)->getPlotCity(), true, false, true);
+		count += at(4, 4)->getPlotCity() == NULL;
+	}
+	return count * 100 / games;
+}
+
+TEST(valuable_cities_are_rarely_razed)
+{
+	static const ReligionTypes religion = type<ReligionTypes>("RELIGION_ISLAM");
+	static const auto follow = []
+	{
+		player(2).changeStateReligionCount(1);
+		player(2).setLastStateReligion(religion);
+		CHECK_EQUAL((int)religion, (int)player(2).getStateReligion());
+	};
+	const int usual = razed([](CvCity&) {});
+	const int believers = razed([](CvCity& city) { city.setHasReligion(religion, true, false, false); follow(); });
+	const int shrine = razed([](CvCity& city)
+	{
+		city.setHasReligion(religion, true, false, false);
+		follow();
+		CvCity* capital = player(2).getCapitalCity();
+		GC.getGame().setHolyCity(religion, capital, false);
+		capital->setNumRealBuilding(type<BuildingTypes>("BUILDING_ISLAMIC_SHRINE"), 1);
+		CHECK(GET_TEAM((TeamTypes)2).hasShrine(religion));
+	});
+	const int holy = razed([](CvCity& city) { city.setHasReligion(religion, true, false, false); follow(); GC.getGame().setHolyCity(religion, &city, false); });
+	const int wonder = razed([](CvCity& city) { city.setNumRealBuilding(type<BuildingTypes>("BUILDING_STONEHENGE"), 1); });
+	const int weak = razed([](CvCity&) { for (int i = 0; i < 40; i++) player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), 8, 8); });
+	CHECK(usual > 60 && usual < 95);
+	CHECK(believers < usual);
+	CHECK(shrine < believers - 20);
+	CHECK_EQUAL(0, holy);
+	CHECK(wonder < usual - 5);
+	CHECK(weak > usual); // They would lose it again.
+}
+
+// How close a team is to a city depends on the members who are still alive.
+TEST(the_dead_are_not_close_to_anybody)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND", "CIVILIZATION_ROME"}, "ERA_RENAISSANCE", 24, 1, rules);
+	const TeamTypes team = player(2).getTeam();
+	int fallen = -1;
+	for (int i = 0; i < 4; i++)
+		if (i != 2 && player(i).getTeam() == team)
+			fallen = i;
+	CHECK(fallen != -1);
+	const int other = fallen == 1 ? 3 : 1;
+	player(2).found(14, 8);
+	player(other).found(9, 8);
+	GET_TEAM(team).meet(player(other).getTeam(), false);
+	CvCityAI* city = static_cast<CvCityAI*>(at(9, 8)->getPlotCity());
+	const int closeness = city->AI_highestTeamCloseness(team);
+	CHECK(closeness > 0);
+	player(fallen).setAlive(false);
+	CHECK_EQUAL(closeness, city->AI_highestTeamCloseness(team)); // A check of the DLL fails if this asks about somebody who is dead.
+}

@@ -252,3 +252,116 @@ TEST(the_player_watches_air_strikes_to_the_end)
 	CHECK(intercepted > 0);
 	CHECK(hits > 0);
 }
+
+struct FighterPilot : CvUnitAI
+{
+	static void defend(CvUnit* plane) { (static_cast<CvUnitAI*>(plane)->*&FighterPilot::AI_airDefensiveCity)(); }
+};
+
+// Planes stay away from a city that will fall. Only the ratio of both armies matters, even if they consist of hundreds of modern units.
+TEST(planes_avoid_cities_that_will_fall)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE", "CIVILIZATION_ROME"}, "ERA_MODERN", 20, 1);
+	CvPlayerAI& ai = player(1);
+	ai.setCurrentEra(type<EraTypes>("ERA_MODERN")); // Nobody has technologies here, but later eras need more defenders.
+	ai.found(5, 5);
+	ai.found(5, 14);
+	player(2).found(14, 14);
+	for (int y : {5, 14}) // Large cities need more fighters.
+		GC.getMap().plot(5, y)->getPlotCity()->setPopulation(y == 14 ? 40 : 5);
+	CvPlot *safe = GC.getMap().plot(5, 5), *besieged = GC.getMap().plot(5, 14), *camp = GC.getMap().plot(6, 14);
+	GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+	std::vector<CvUnit*> soldiers;
+	for (int i = 0; i < 10; i++)
+	{
+		ai.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 5, 5);
+		soldiers.push_back(ai.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 5, 14));
+	}
+	for (int i = 0; i < 6; i++)
+		ai.initUnit(type<UnitTypes>("UNIT_FIGHTER"), 5, 5, UNITAI_DEFENSE_AIR);
+	besieged->getPlotCity()->changeAirUnitCapacity(20);
+	camp->changeVisibilityCount((TeamTypes)1, 1, NO_INVISIBLE, false);
+	ai.setTurnActive(true, false);
+	CvUnit* bomber = ai.initUnit(type<UnitTypes>("UNIT_BOMBER"), 5, 5);
+	int peaceful = 0;
+	for (bool attacked : {false, true})
+	{
+		if (attacked)
+			for (int i = 0; i < 12; i++)
+				soldiers.push_back(player(2).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), 6, 14));
+		for (CvPlot* plot : {safe, besieged})
+			((CvCityAI*)plot->getPlotCity())->AI_updateNeededFloatingDefenders(); // normally once per turn
+		for (int strength = 1; strength <= 256; strength *= 2)
+		{
+			for (CvUnit* unit : soldiers)
+				unit->changeExtraCombatPercent(100 * (strength - 1) - unit->getExtraCombatPercent());
+			const int rating = Pilot::rate(bomber, besieged);
+			CvUnit* fighter = ai.initUnit(type<UnitTypes>("UNIT_FIGHTER"), 5, 5, UNITAI_DEFENSE_AIR);
+			fighter->setMoves(0);
+			FighterPilot::defend(fighter);
+			CHECK_EQUAL(!attacked, fighter->plot() == besieged);
+			if (attacked)
+				CHECK(rating > 0 && rating < peaceful / 3);
+			else
+				peaceful = rating;
+			fighter->kill(false);
+		}
+	}
+}
+
+// When a city is founded in a late era, many citizens start to work at once. Food must not seem bad because there is so little of it at first.
+TEST(food_is_good_for_starving_cities)
+{
+	TestEngine::GameRules rules;
+	rules.speed = "GAMESPEED_ONLINE";
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE"}, "ERA_FUTURE", 24, 1, rules);
+	GET_PLAYER((PlayerTypes)1).found(8, 8);
+	CvCity* city = GC.getMap().plot(8, 8)->getPlotCity();
+	city->setPopulation(40);
+	city->changeExtraHealth(60);
+	for (int i = 1; i < NUM_CITY_PLOTS; i++)
+	{
+		city->setWorkingPlot(i, false);
+		city->getCityIndexPlot(i)->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_TOWN"));
+	}
+	for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+		city->setSpecialistCount((SpecialistTypes)i, 0);
+	city->changeExtraHappiness(city->unhappyLevel() - city->happyLevel()); // just enough, so that it doesn't want to grow
+	CHECK(2 * city->growthThreshold() < city->foodConsumption() - city->getYieldRate(YIELD_FOOD));
+	city->AI_assignWorkingPlots(); // A check of the DLL fails if food is worth less than nothing.
+}
+
+// The player watches a battle. When it is over, the winner advances, and tired units of the same group stay behind in a group of their own.
+TEST(tired_units_stay_behind_after_a_battle)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_MODERN", 20, 1);
+	CvPlayer &human = GET_PLAYER((PlayerTypes)0), &enemy = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	human.found(5, 5);
+	enemy.found(12, 5);
+	CvPlot *start = GC.getMap().plot(7, 5), *target = GC.getMap().plot(8, 5);
+	CvUnit* tank = human.initUnit(type<UnitTypes>("UNIT_TANK"), 7, 5);
+	CvUnit* tired[2];
+	for (CvUnit*& unit : tired)
+	{
+		unit = human.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 7, 5);
+		unit->joinGroup(tank->getGroup());
+		unit->finishMoves();
+	}
+	enemy.initUnit(type<UnitTypes>("UNIT_WARRIOR"), 8, 5);
+	CvSelectionGroup* group = tank->getGroup();
+	CHECK_EQUAL(3, group->getNumUnits());
+	CHECK(group->getHeadUnit() == tank);
+	tank->attack(target, false);
+	CHECK(tank->isCombat());
+	for (int update = 0; update < 100 && tank->isCombat(); update++)
+		group->updateTimers();
+	CHECK(!tank->isCombat());
+	CHECK(tank->plot() == target);
+	CHECK_EQUAL(1, tank->getGroup()->getNumUnits());
+	for (CvUnit* unit : tired)
+		CHECK(unit->plot() == start);
+	CHECK(tired[0]->getGroup() == tired[1]->getGroup());
+	CHECK_EQUAL(2, tired[0]->getGroup()->getNumUnits());
+}

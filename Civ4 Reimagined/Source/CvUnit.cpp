@@ -2626,7 +2626,7 @@ TeamTypes CvUnit::getDeclareWarMove(const CvPlot* pPlot) const
 		{
 			if (!canEnterArea(eRevealedTeam, pPlot->area()) || (getDomainType() == DOMAIN_SEA && !canCargoEnterArea(eRevealedTeam, pPlot->area(), false) && getGroup()->isAmphibPlot(pPlot)))
 			{
-				if (GET_TEAM(getTeam()).canDeclareWar(pPlot->getTeam()))
+				if (GET_TEAM(getTeam()).canDeclareWar(eRevealedTeam)) // Civ4 Reimagined: the plot can belong to nobody by now
 				{
 					return eRevealedTeam;
 				}
@@ -3417,6 +3417,12 @@ void CvUnit::automate(AutomateTypes eAutomate)
 	if (!canAutomate(eAutomate))
 	{
 		return;
+	}
+
+	// Civ4 Reimagined: The first unit of a group decides what an automated group does. If it can't do this work, for example because it is the escort of a missionary, we work alone.
+	if (!getGroup()->getHeadUnit()->canAutomate(eAutomate))
+	{
+		joinGroup(NULL);
 	}
 
 	getGroup()->setAutomateType(eAutomate);

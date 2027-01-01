@@ -133,3 +133,60 @@ static void improveEverything(const char* era, int seed, MapKind map, int turns)
 
 TEST(the_ai_likes_better_buildings_and_civics_in_the_medieval_era) { improveEverything("ERA_MEDIEVAL", 3, ONE_CONTINENT, 20); }
 TEST(the_ai_likes_better_buildings_and_civics_in_the_industrial_era) { improveEverything("ERA_INDUSTRIAL", 2, ISLANDS, 15); }
+
+// The effects of events are private. Only an explicit instantiation of a template may name them.
+template <class Tag, typename Tag::type effect> struct Opener { friend typename Tag::type open(Tag) { return effect; } };
+#define EVENT_EFFECTS(X) \
+	X(m_iGold, 50) X(m_iCulture, 50) X(m_iEspionagePoints, 50) X(m_iHappy, 1) X(m_iHealth, 1) X(m_iHurryAnger, -1) X(m_iHappyTurns, 5) X(m_iFood, 10) X(m_iFoodPercent, 20) \
+	X(m_iUnitExperience, 4) X(m_iUnitImmobileTurns, -2) X(m_iConvertOwnCities, 1) X(m_iPopulationChange, 1) X(m_iRevoltTurns, -1) X(m_iFreeUnitSupport, 2) X(m_iInflationModifier, -10) \
+	X(m_iSpaceProductionModifier, 10) X(m_iTechPercent, 10) X(m_iNumUnits, 1) X(m_iBuildingChange, 1) X(m_iBonusChange, 1) X(m_iRouteChange, 1) X(m_iImprovementChange, 1)
+#define OPEN(name, better) struct Tag_##name { typedef int CvEventInfo::*type; friend type open(Tag_##name); }; template struct Opener<Tag_##name, &CvEventInfo::name>;
+EVENT_EFFECTS(OPEN)
+
+struct EventValue : CvPlayerAI
+{
+	static int rate(const CvPlayerAI& ai, EventTypes event, const EventTriggeredData& data)
+	{
+		GC.getGame().getSorenRand().reseed(1); // The rating is partly random.
+		return (ai.*&EventValue::AI_eventValue)(event, data);
+	}
+};
+
+TEST(the_ai_likes_better_events)
+{
+#define EFFECT(name, better) {#name, open(Tag_##name()), NULL, better},
+	const std::vector<Effect<CvEventInfo>> effects = {EVENT_EFFECTS(EFFECT)};
+	startGame("ERA_INDUSTRIAL", 2);
+	playTurns(5);
+	CvPlayerAI& ai = GET_PLAYER((PlayerTypes)1);
+	const CvCity* const city = ai.getCapitalCity();
+	int loop, answers = 0;
+	for (int i = 0; i < GC.getNumEventTriggerInfos(); i++)
+	{
+		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo((EventTriggerTypes)i);
+		EventTriggeredData data;
+		data.m_iId = 0;
+		data.m_eTrigger = (EventTriggerTypes)i;
+		data.m_iTurn = GC.getGame().getGameTurn();
+		data.m_ePlayer = ai.getID();
+		data.m_iCityId = city->getID();
+		data.m_iPlotX = city->getX() + 1;
+		data.m_iPlotY = city->getY();
+		data.m_iUnitId = ai.firstUnit(&loop)->getID();
+		data.m_eOtherPlayer = NO_PLAYER;
+		data.m_iOtherPlayerCityId = -1;
+		data.m_eReligion = (ReligionTypes)0;
+		data.m_eCorporation = NO_CORPORATION;
+		data.m_eBuilding = NO_BUILDING;
+		for (int j = 0; j < trigger.getNumEvents(); j++)
+		{
+			const EventTypes event = (EventTypes)trigger.getEvent(j);
+			CvEventInfo& info = GC.getEventInfo(event);
+			if (info.getClearEventChance(event) > 0)
+				continue; // The AI subtracts the value of events that end others. This doesn't work for those that end themselves.
+			CHECK(improveEach(effects, info, info.getType(), [&]() { return EventValue::rate(ai, event, data); }) > (info.isOtherPlayerCityEffect() ? 5 : 10)); // Most effects are for the city.
+			answers++;
+		}
+	}
+	CHECK(answers > 200);
+}

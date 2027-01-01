@@ -10471,7 +10471,7 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 						if (!bEmphasizeFood)
 						{
 							if (bFillingBar)
-								iDevalueRate = 25 + 15 * (iFoodLevel + iAdjustedFoodPerTurn) / iFoodToGrow;
+								iDevalueRate = std::max(0, 25 + 15 * (iFoodLevel + iAdjustedFoodPerTurn) / iFoodToGrow); // Civ4 Reimagined: food isn't bad for a starving city
 							else
 								iDevalueRate = 20 - std::min(5, iPopToGrow)*3;
 
@@ -12964,7 +12964,7 @@ int CvCityAI::AI_highestTeamCloseness(TeamTypes eTeam)
 	int iCloseness = -1;
 	for (PlayerTypes i = (PlayerTypes)0; i < MAX_PLAYERS; i=(PlayerTypes)(i+1))
 	{
-		if (GET_PLAYER(i).getTeam() == eTeam)
+		if (GET_PLAYER(i).isAlive() && GET_PLAYER(i).getTeam() == eTeam)
 		{
 			iCloseness = std::max(iCloseness, AI_playerCloseness(i, DEFAULT_PLAYER_CLOSENESS));
 		}

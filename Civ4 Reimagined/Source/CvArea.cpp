@@ -944,7 +944,7 @@ int CvArea::getTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2) const
 
 
 // Civ4 Reimagined
-void CvArea::changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, int iChange)
+void CvArea::changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, int iChange, bool bUpdateCities)
 {
 	FAssertMsg(eIndex1 >= 0, "eIndex1 is expected to be >= 0");
 	FAssertMsg(eIndex1 < MAX_PLAYERS, "eIndex1 is expected to be < MAX_PLAYERS");
@@ -955,7 +955,10 @@ void CvArea::changeTradeYieldModifier(PlayerTypes eIndex1, YieldTypes eIndex2, i
 	{
 		m_aaiTradeYieldModifier[eIndex1][eIndex2] = (m_aaiTradeYieldModifier[eIndex1][eIndex2] + iChange);
 
-		GET_PLAYER(eIndex1).updateTradeRoutes();
+		if (bUpdateCities)
+		{
+			GET_PLAYER(eIndex1).updateTradeRoutes();
+		}
 	}
 }
 
