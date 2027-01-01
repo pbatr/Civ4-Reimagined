@@ -24,6 +24,7 @@ static std::vector<long long> cultureResults(const char* era, int seed, int scal
 		results.push_back(plot->calculateCulturePercent((PlayerTypes)i));
 	results.push_back(city->getCulturePercentAnger());
 	results.push_back(city->unhappyLevel());
+	results.push_back(city->culturePressureFactor());
 	for (int i = 1; i < 3; i++) // the spies of the others in our capital
 		results.push_back(GET_PLAYER((PlayerTypes)i).getEspionageMissionCostModifier(NO_ESPIONAGEMISSION, (PlayerTypes)0, plot));
 	const int weariness = ourTeam.getWarWeariness((TeamTypes)1);
@@ -35,9 +36,13 @@ static std::vector<long long> cultureResults(const char* era, int seed, int scal
 	std::vector<NiColorA> colors;
 	std::vector<CvPlotIndicatorData> symbols;
 	us.getGlobeLayerColors(GLOBE_LAYER_CULTURE, 0, colors, symbols);
-	const NiColorA& color = colors[GC.getMap().plotNum(plot->getX(), plot->getY())];
-	for (float part : {color.r, color.g, color.b})
-		results.push_back((int)(part * 1000));
+	const int perPlot = (int)colors.size() / GC.getMap().numPlots();
+	for (int i = 0; i < perPlot; i++) // one colour for everybody who has a share
+	{
+		const NiColorA& color = colors[GC.getMap().plotNum(plot->getX(), plot->getY()) * perPlot + i];
+		for (float part : {color.r, color.g, color.b})
+			results.push_back((int)(part * 1000));
+	}
 	return results;
 }
 
