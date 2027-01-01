@@ -1285,7 +1285,7 @@ int CvUnitAI::AI_sacrificeValue(const CvPlot* pPlot) const
 	}
 
 	//return iValue;
-	return std::min((long)MAX_INT, iValue); // K-Mod
+	return std::max((long)1, std::min((long)MAX_INT, iValue)); // K-Mod. Civ4 Reimagined: The strength of a dying unit is rounded to 0.
 }
 
 // Protected Functions...

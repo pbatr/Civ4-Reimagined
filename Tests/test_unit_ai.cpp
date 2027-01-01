@@ -137,3 +137,17 @@ TEST(armies_go_to_enemies_that_block_their_way)
 		}
 	}
 }
+
+// Every unit that can attack has a value as a sacrifice, even if it is almost dead. A healthy one is worth more.
+TEST(dying_units_can_be_sacrificed)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_ANCIENT");
+	CvUnitAI* warrior = (CvUnitAI*)GET_PLAYER((PlayerTypes)1).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 8, UNITAI_ATTACK);
+	const CvPlot* target = GC.getMap().plot(6, 8);
+	const int healthy = warrior->AI_sacrificeValue(target);
+	warrior->setDamage(warrior->maxHitPoints() - 1);
+	warrior->setHasPromotion(type<PromotionTypes>("PROMOTION_DISORGANIZED"), true);
+	CHECK_EQUAL(0, warrior->currEffectiveStr(target, warrior)); // rounded
+	CHECK(warrior->AI_sacrificeValue(target) > 0);
+	CHECK(warrior->AI_sacrificeValue(target) < healthy);
+}
