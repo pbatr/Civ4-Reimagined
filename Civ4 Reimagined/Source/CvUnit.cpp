@@ -1440,7 +1440,7 @@ void CvUnit::updateCombat(bool bQuick)
 
 	if (getCombatTimer() > 0)
 	{
-		FAssert(getCombatUnit() && getCombatUnit()->getAttackPlot() == NULL); // K-Mod
+		FAssert(getDomainType() == DOMAIN_AIR || (getCombatUnit() && getCombatUnit()->getAttackPlot() == NULL)); // K-Mod. Civ4 Reimagined: Air strikes have no single opponent.
 		changeCombatTimer(-1);
 
 		if (getCombatTimer() > 0)

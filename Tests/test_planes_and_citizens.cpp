@@ -193,3 +193,62 @@ TEST(airplanes_look_for_an_upgrade_where_they_can_land)
 			}
 	}
 }
+
+// The player watches a plane's flight for a while. Meanwhile, the battle isn't over. Fighters can intercept the plane on its way.
+TEST(the_player_watches_air_strikes_to_the_end)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_MODERN", 20, 1);
+	CvPlayer &human = GET_PLAYER((PlayerTypes)0), &enemy = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	human.found(5, 5);
+	enemy.found(9, 5);
+	CvPlot *base = GC.getMap().plot(5, 5), *target = GC.getMap().plot(8, 5), *airport = GC.getMap().plot(9, 5);
+	target->changeVisibilityCount((TeamTypes)0, 1, NO_INVISIBLE, false);
+	CHECK(!human.isOption(PLAYEROPTION_QUICK_ATTACK));
+	const int duration = GC.getMissionInfo(MISSION_AIRSTRIKE).getTime();
+	CHECK(duration > 1);
+	int intercepted = 0, hits = 0;
+	for (int i = 0; i < 40; i++)
+	{
+		CvUnit* plane = human.initUnit(type<UnitTypes>("UNIT_BOMBER"), 5, 5);
+		CvUnit* soldier = enemy.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 8, 5);
+		CvUnit* fighter = enemy.initUnit(type<UnitTypes>("UNIT_FIGHTER"), 9, 5);
+		if (i % 2)
+			fighter->getGroup()->setActivityType(ACTIVITY_INTERCEPT);
+		const IDInfo ids[] = {plane->getIDInfo(), soldier->getIDInfo(), fighter->getIDInfo()};
+		CHECK(plane->canMoveInto(target, true));
+		plane->attack(target, false);
+		CHECK_EQUAL(duration, plane->getCombatTimer());
+		CHECK(plane->isAttacking() || plane->isDelayedDeath());
+		const bool met = plane->isFighting();
+		if (met)
+			CHECK(i % 2 && plane->getCombatUnit() == fighter);
+		CHECK_EQUAL(met, soldier->getDamage() == 0);
+		intercepted += met;
+		hits += !met;
+		for (int update = 1; update < duration; update++)
+		{
+			plane->updateCombat();
+			CHECK_EQUAL(duration - update, plane->getCombatTimer());
+			CHECK(plane->isAttacking() || plane->isDelayedDeath());
+			CHECK_EQUAL(met, plane->isFighting());
+		}
+		plane->updateCombat();
+		plane = ::getUnit(ids[0]);
+		if (plane && !plane->isDead())
+		{
+			CHECK(!plane->isAttacking() && !plane->isFighting());
+			CHECK(plane->isMadeAttack());
+		}
+		for (const IDInfo& id : ids)
+			if (CvUnit* unit = ::getUnit(id))
+			{
+				CHECK(!unit->getCombatUnit());
+				unit->kill(false);
+			}
+		CHECK(!base->isFighting() && !target->isFighting() && !airport->isFighting());
+	}
+	CHECK(intercepted > 0);
+	CHECK(hits > 0);
+}
