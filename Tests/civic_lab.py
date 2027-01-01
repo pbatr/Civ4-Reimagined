@@ -89,12 +89,20 @@ def main():
     for known, text in [("100", "nothing else known"), ("110", "Liberalism known"), ("101", "Utopia known"), ("111", "both known")]:
         print(f"{text:22}" + "".join(f"{total[f'reform {known} {i}']:9}" for i in range(3)))
     print("\nEconomy for each civ")
-    for name, text in [("cities", "cities"), ("commerce", "commerce")]:
+    for name, text in [("cities", "cities"), ("production", "production"), ("commerce", "commerce")]:
         print(f"{text:22}" + "".join(f"{total[f'{name} {e}'] / turns[e]:9.1f}" for e in used))
     for name, text in [("broke", "turns without gold"), ("at_war", "turns at war")]:
         print(f"{text:22}" + "".join(f"{100 * total[f'{name} {e}'] / turns[e]:8.0f}%" for e in used))
     print(f"at the end: {total['end_alive'] / max(1, o.games - failed):.1f} civs alive with {total['end_techs'] / max(1, total['end_alive']):.0f} technologies each, "
           f"{total['end_cities'] / max(1, o.games - failed):.0f} cities and {total['end_commerce'] / max(1, o.games - failed):.0f} commerce in the world")
+    for civic, text in [("collective", "Collectivism"), ("party", "One-Party State without Collectivism")]:
+        if n := total[f"{civic} cities"]:
+            print(f"{text}: {total[f'{civic} food'] / n:.2f} imported food and {total[f'{civic} angry'] / n:.2f} angry citizens for each city")
+    if total["planning turns 0"]:
+        print("\nCentral Planning: turns since its start, technologies ahead of the average civ, production for each city")
+        for step in range(30):
+            if n := total[f"planning turns {step}"]:
+                print(f"{10 * step:4}-{10 * step + 9:<4}{n:6} turns{total[f'planning techs {step}'] / n / 100:+8.1f}{total[f'planning production {step}'] / n / 100:8.1f}")
     print("\nCrises for each civ in 100 turns")
     for kind in ["political", "economic", "health"]:
         print(f"{kind:22}" + "".join(f"{100 * total[f'crisis {kind} {e}'] / turns[e]:9.2f}" for e in used))
