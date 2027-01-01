@@ -189,6 +189,7 @@ TEST(trade_bonuses_apply_immediately)
 		for (int j = 0; j < i; j++)
 			team(i).setOpenBorders((TeamTypes)j, true), team(j).setOpenBorders((TeamTypes)i, true);
 	connectEverybody();
+	allowForeignTrade();
 	int more = 0;
 	for (int i = 0; i < 4; i++)
 	{

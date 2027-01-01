@@ -180,7 +180,10 @@ struct BuildCounter : CvGame
 void saveWithoutCounters(SavedGame& saved)
 {
 	for (int i = 0; i < 4; i++) // The rest is updated every turn.
+	{
 		GET_PLAYER((PlayerTypes)i).updateBonusRatio(true);
+		GET_PLAYER((PlayerTypes)i).resetInstabilityProgress(); // New religions and angry citizens cause instability that stays.
+	}
 	GC.getGame().updateTradeRoutes();
 	for (int round = 0; round < 2; round++)
 		for (int i = 0; i < MAX_PLAYERS; i++)
@@ -257,6 +260,7 @@ void checkOverlappingChanges(const char* era, int seed)
 		for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
 		{
 			city->setCitizensAutomated(false); // What they do depends on what they did before.
+			city->changeHurryAngerTimer(-city->getHurryAngerTimer()); // Its length is rounded when a building changes it.
 			for (int j = 0; j < GC.getNumSpecialistInfos(); j++)
 				city->setSpecialistCount((SpecialistTypes)j, 0); // Without their building, they would have to leave.
 		}

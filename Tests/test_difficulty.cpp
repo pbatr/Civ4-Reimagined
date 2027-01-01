@@ -11,7 +11,7 @@ static std::vector<Costs> costs(const char* handicap)
 {
 	TestEngine::GameRules rules;
 	rules.handicap = handicap;
-	rules.aiHandicap = "HANDICAP_NOBLE";
+	rules.onlyAI = true;
 	startGame("ERA_ANCIENT", 3, ONE_CONTINENT, rules);
 	CHECK_EQUAL(type<HandicapTypes>(handicap), GC.getGame().getHandicapType());
 	std::vector<Costs> all;

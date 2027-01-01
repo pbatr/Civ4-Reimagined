@@ -171,8 +171,8 @@ TEST(conquistadors_capture_slaves_only_from_barbarians)
 			for (const int owner : {(int)BARBARIAN_PLAYER, 1})
 			{
 				start("CIVILIZATION_SPAIN");
-				if (slavery)
-					player(0).changeEnableSlavesCount(1);
+				const CivicTypes civic = type<CivicTypes>(slavery ? "CIVIC_SLAVERY" : "CIVIC_CASTE_SYSTEM");
+				player(0).setCivics((CivicOptionTypes)GC.getCivicInfo(civic).getCivicOptionType(), civic);
 				CHECK_EQUAL(slavery, player(0).hasSlavery());
 				CvUnit* enemy = create(owner, "WARRIOR", 10, 9);
 				const int id = enemy->getID();

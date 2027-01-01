@@ -105,6 +105,7 @@ TEST(undo_buildings)
 				continue;
 		}
 		CvCity* city = player(owner).getCapitalCity();
+		city->changeHurryAngerTimer(-city->getHurryAngerTimer()); // Some buildings shorten it, which rounds.
 		const int old = city->getNumRealBuilding(type);
 		const bool gift = GC.getBuildingInfo(type).isGoldenAge() || type == findType("BUILDING_TERRACOTTA_ARMY"); // golden age, units
 		city->changeHurryAngerTimer(-city->getHurryAngerTimer()); // Some buildings shorten it, and that is rounded.

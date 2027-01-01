@@ -47,6 +47,8 @@ static void checkNobodyFights()
 static void airMissions(int seed)
 {
 	startModernWar(seed);
+	for (int i = 0; i < 4; i++)
+		player(i).changeGold(10000); // for the upkeep of so many units
 	int missions = 0, intercepted = 0;
 	const std::vector<UnitTypes> aircraft = unitsOf(DOMAIN_AIR), soldiers = unitsOf(DOMAIN_LAND);
 	CHECK(!aircraft.empty());

@@ -52,6 +52,7 @@ static Barbarians countBarbarians(const TestEngine::GameRules& rules)
 	Barbarians count = {0, 0};
 	for (int turn = 0; turn < 90; turn++)
 	{
+		preventCrises(); // Civil wars bring rebels in every game.
 		playTurns(1);
 		const CvPlayer& barbarians = GET_PLAYER(BARBARIAN_PLAYER);
 		int loop;
@@ -256,6 +257,8 @@ TEST(conquered_cities_can_return_to_their_previous_owner)
 		startFlatGame("ERA_CLASSICAL", returns ? with({GAMEOPTION_FLIPPING_AFTER_CONQUEST}) : TestEngine::GameRules());
 		player(1).found(10, 8);
 		CvCity* city = player(1).getCapitalCity();
+		const CivicTypes dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM"); // No city leaves an Autocracy.
+		player(1).setCivics((CivicOptionTypes)GC.getCivicInfo(dynasticism).getCivicOptionType(), dynasticism);
 		for (int i = 0; i < 20; i++)
 			city->changeNumRevolts((PlayerTypes)2, 1);
 		CHECK(city->canCultureFlip((PlayerTypes)2));

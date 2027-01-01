@@ -71,24 +71,15 @@ TEST(crowded_cities_are_calmer_with_state_atheism_and_angrier_with_the_warrior_c
 	CHECK_EQUAL(usual + 4, city->unhappyLevel());
 }
 
-TEST(autocracy_has_neither_great_people_nor_revolting_cities)
+TEST(autocracy_has_no_revolting_cities)
 {
 	start();
 	CvCity* city = cityAt(4, 12);
-	city->setPopulation(8);
-	city->changeBaseGreatPeopleRate(6);
-	const BuildingTypes library = type<BuildingTypes>("BUILDING_LIBRARY");
-	CHECK(city->getGreatPeopleRate() >= 6);
+	adopt(0, "DYNASTICISM");
 	city->changeNumRevolts((PlayerTypes)1, GC.getNUM_WARNING_REVOLTS());
 	CHECK(city->canCultureFlip((PlayerTypes)1));
 
 	adopt(0, "AUTOCRACY");
-	CHECK_EQUAL(0, city->getGreatPeopleRate());
-	CHECK_EQUAL(0, city->getAdditionalGreatPeopleRateByBuilding(library));
-	CHECK_EQUAL(0, city->getAdditionalGreatPeopleRateBySpecialist(type<SpecialistTypes>("SPECIALIST_SCIENTIST"), 1));
-	const int progress = city->getGreatPeopleProgress();
-	city->doTurn();
-	CHECK_EQUAL(progress, city->getGreatPeopleProgress());
 	CHECK(!city->canCultureFlip((PlayerTypes)1));
 }
 

@@ -777,7 +777,9 @@ static int unitsLost(CvPlayer& p, bool strike)
 	p.setGold(0);
 	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? -1000 : 1000);
 	GC.getGame().setGameTurn(GC.getGame().getGameTurn() + 1);
+	p.setIsInflationCrisis(true); // Otherwise the AI should never run out of gold.
 	(p.*&PlayerAccess::doGold)();
+	p.setIsInflationCrisis(false);
 	p.changeGoldPerTurnByPlayer((PlayerTypes)1, strike ? 1000 : -1000);
 	CHECK(p.isStrike() == strike);
 	return units - p.getNumUnits();

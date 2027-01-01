@@ -309,6 +309,7 @@ TEST(exports_of_all_players_are_the_imports_of_the_others)
 			GET_TEAM(player(i).getTeam()).setOpenBorders(player(j).getTeam(), true);
 			GET_TEAM(player(j).getTeam()).setOpenBorders(player(i).getTeam(), true);
 		}
+	connectEverybody();
 	allowForeignTrade();
 	playTurns(15);
 	int exports = 0, imports = 0, players = 0;

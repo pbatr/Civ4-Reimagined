@@ -135,9 +135,10 @@ TEST(nobody_is_angry_about_conscription_with_the_olympiastadion)
 		city->setPopulation(12);
 		player(0).setCivics(type<CivicOptionTypes>("CIVICOPTION_MILITARY"), type<CivicTypes>("CIVIC_CONSCRIPTION"));
 		city->setCulture((PlayerTypes)0, 5000, true, true);
-		player(0).changeIdeologyInfluence(IDEOLOGY_FASCISM, 1000);
+		player(0).setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_TOTALITARIANISM")).getCivicOptionType(), type<CivicTypes>("CIVIC_TOTALITARIANISM"));
+		player(0).changeIdeologyInfluence(IDEOLOGY_AUTHORITARIANISM, 1000);
 		player(0).updateIdeology();
-		CHECK_EQUAL(IDEOLOGY_FASCISM, player(0).getIdeology());
+		CHECK_EQUAL(IDEOLOGY_AUTHORITARIANISM, player(0).getIdeology());
 		if (stadium)
 			cityAt(4, 4)->setNumRealBuilding(building("OLYMPIASTADION"), 1);
 		CHECK(city->canConscript());

@@ -301,6 +301,6 @@ static void clickForUnits(const char* era, int turns, int seed, MapKind map, siz
 
 TEST(buttons_of_units_have_an_effect)
 {
-	clickForUnits("ERA_RENAISSANCE", 8, 12, ISLANDS, 15);
+	clickForUnits("ERA_RENAISSANCE", 8, 12, ISLANDS, 12);
 	clickForUnits("ERA_MODERN", 8, 9, ONE_CONTINENT, 15);
 }

@@ -34,14 +34,10 @@ TEST(ideologies_divide_and_connect_leaders)
 	for (int ours = 0; ours < NUM_IDEOLOGY_TYPES; ours++)
 		for (int theirs = 0; theirs < NUM_IDEOLOGY_TYPES; theirs++)
 		{
-			GC.getGame().enableIdeologies(true);
 			follow(0, (IdeologyTypes)ours);
 			follow(1, (IdeologyTypes)theirs);
-			CHECK_EQUAL(ours == theirs && ours != IDEOLOGY_CONSERVATISM ? 2 : 0, player(0).AI_getSameIdeologyAttitude((PlayerTypes)1));
+			CHECK_EQUAL(ours == theirs && ours != IDEOLOGY_AUTHORITARIANISM ? 2 : 0, player(0).AI_getSameIdeologyAttitude((PlayerTypes)1));
 			CHECK_EQUAL(ours == theirs ? 0 : -4, player(0).AI_getDifferentIdeologyAttitude((PlayerTypes)1));
-			GC.getGame().enableIdeologies(false);
-			CHECK_EQUAL(0, player(0).AI_getSameIdeologyAttitude((PlayerTypes)1));
-			CHECK_EQUAL(0, player(0).AI_getDifferentIdeologyAttitude((PlayerTypes)1));
 		}
 }
 

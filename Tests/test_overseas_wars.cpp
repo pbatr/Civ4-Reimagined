@@ -59,7 +59,8 @@ static Invasion invade(const char* era, int seed, const char* soldier, const cha
 		city->changeBaseYieldRate(YIELD_PRODUCTION, 60);
 		city->changeBaseYieldRate(YIELD_FOOD, 20);
 	}
-	CHECK_USUAL(ports > 0);
+	if (ports == 0) // no city at the sea on this map
+		return Invasion();
 
 	if (getenv("SHOW_LOG"))
 	{

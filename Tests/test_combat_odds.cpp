@@ -457,22 +457,23 @@ TEST(small_fights_also_get_the_bonuses_for_experience)
 	CHECK_EQUAL(200 + domain, average(1, false, true)); // Imperialistic
 }
 
-// The Olympiastadion: half of the points that other Fascists get for Great Generals
-TEST(fascists_share_the_experience_of_small_fights)
+// The Olympiastadion: a quarter of the points that other authoritarian civs get for Great Generals
+TEST(authoritarian_civs_share_the_experience_of_small_fights)
 {
 	startGame("ERA_MODERN", 6);
 	playTurns(2);
 	for (int i = 0; i < 3; i++)
 	{
 		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
-		GET_TEAM(player.getTeam()).setHasTech((TechTypes)GC.getIdeologyInfo(IDEOLOGY_FASCISM).getTechPrereq(), true, (PlayerTypes)i, false, false);
-		player.changeIdeologyInfluence(i < 2 ? IDEOLOGY_FASCISM : IDEOLOGY_CONSERVATISM, 1000);
+		GET_TEAM(player.getTeam()).setHasTech((TechTypes)GC.getIdeologyInfo(IDEOLOGY_AUTHORITARIANISM).getTechPrereq(), true, (PlayerTypes)i, false, false);
+		player.changeIdeologyInfluence(i < 2 ? IDEOLOGY_AUTHORITARIANISM : IDEOLOGY_LIBERALISM, 1000);
 		player.updateIdeology();
-		CHECK_EQUAL(i < 2, player.getIdeology() == IDEOLOGY_FASCISM);
+		CHECK_EQUAL(i < 2, player.getIdeology() == IDEOLOGY_AUTHORITARIANISM);
 	}
 	CvPlayer& owner = GET_PLAYER((PlayerTypes)0);
+	owner.setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>("CIVIC_TOTALITARIANISM")).getCivicOptionType(), type<CivicTypes>("CIVIC_TOTALITARIANISM"));
 	owner.getCapitalCity()->setNumRealBuilding(type<BuildingTypes>("BUILDING_OLYMPIASTADION"), 1);
-	CHECK_EQUAL(0, GC.getGame().getIdeologyCombatExperienceOwner(IDEOLOGY_FASCISM));
+	CHECK_EQUAL(0, GC.getGame().getIdeologyCombatExperienceOwner(IDEOLOGY_AUTHORITARIANISM));
 	const int fights = 2000;
 	for (int i = 1; i < 3; i++)
 	{
@@ -493,7 +494,7 @@ TEST(fascists_share_the_experience_of_small_fights)
 		}
 		CHECK_EQUAL(fights, own);
 		if (i == 1)
-			CHECK(std::abs(100 * shared / own - 50) <= 6);
+			CHECK(std::abs(100 * shared / own - 25) <= 6);
 		else
 			CHECK_EQUAL(0, shared); // another ideology
 	}

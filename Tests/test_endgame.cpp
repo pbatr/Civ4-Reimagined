@@ -92,10 +92,12 @@ TEST(the_ai_hurries_its_space_ship)
 		if (!GC.getTechInfo((TechTypes)i).isRepeat())
 			team(1).setHasTech((TechTypes)i, true, (PlayerTypes)1, false, false);
 	team(1).changeProjectCount(type<ProjectTypes>("PROJECT_APOLLO_PROGRAM"), 1);
+	preventCrises();
 	playTurns(1);
 	int loop, engineers = 0;
 	for (int i = 0; i < 6 && !engineers; i++)
 	{
+		preventCrises();
 		for (CvCity* city = player(1).firstCity(&loop); city && !engineers; city = player(1).nextCity(&loop))
 		{
 			const ProjectTypes part = city->getProductionProject();
