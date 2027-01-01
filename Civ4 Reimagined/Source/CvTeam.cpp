@@ -693,6 +693,30 @@ void CvTeam::addTeam(TeamTypes eTeam)
 		}
 	}
 
+	// Civ4 Reimagined: The new team takes over the office of the secretary general. Otherwise it would stay with a team that doesn't exist anymore.
+	for (int iSource = 0; iSource < GC.getNumVoteSourceInfos(); iSource++)
+	{
+		const VoteSourceTypes eVoteSource = (VoteSourceTypes)iSource;
+
+		if (GC.getGameINLINE().getSecretaryGeneral(eVoteSource) == eTeam)
+		{
+			for (int iVote = 0; iVote < GC.getNumVoteInfos(); iVote++)
+			{
+				if (GC.getVoteInfo((VoteTypes)iVote).isSecretaryGeneral() && GC.getVoteInfo((VoteTypes)iVote).isVoteSourceType(eVoteSource))
+				{
+					VoteTriggeredData kData;
+					kData.iId = FFreeList::INVALID_INDEX;
+					kData.eVoteSource = eVoteSource;
+					kData.kVoteOption.eVote = (VoteTypes)iVote;
+					kData.kVoteOption.iCityId = -1;
+					kData.kVoteOption.ePlayer = NO_PLAYER;
+					GC.getGameINLINE().setVoteOutcome(kData, (PlayerVoteTypes)getID());
+				}
+			}
+		}
+	}
+	GC.getGameINLINE().updateSecretaryGeneral();
+
 	// K-Mod. Adjust the progress of unfinished research so that it is proportionally the same as it was before the merge.
 	{
 		// cf. CvTeam::getResearchCost

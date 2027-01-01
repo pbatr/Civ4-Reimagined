@@ -80,3 +80,42 @@ TEST(peace_after_an_advanced_start)
 		CHECK(!team(0).isAtWar((TeamTypes)1));
 	}
 }
+
+// Shuffled teams keep their size, and only humans change places with each other.
+TEST(shuffled_teams_only_swap_humans)
+{
+	int moved = 0;
+	for (int seed = 1; seed <= 12; seed++)
+	{
+		TestEngine::GameRules rules;
+		rules.playersPerTeam = 2;
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME", "CIVILIZATION_FRANCE", "CIVILIZATION_GREECE", "CIVILIZATION_ENGLAND", "CIVILIZATION_GERMANY"},
+			"ERA_ANCIENT", 20, seed, rules);
+		CvInitCore& setup = GC.getInitCore();
+		for (int i = 1; i < 4; i++)
+			setup.setSlotStatus((PlayerTypes)i, SS_TAKEN);
+		setup.setType(GAME_MP_NEW);
+		std::vector<int> before, after;
+		for (int i = 0; i < 6; i++)
+			before.push_back(setup.getTeam((PlayerTypes)i));
+		for (const bool shuffle : {false, true})
+		{
+			setup.setMPOption(MPOPTION_SHUFFLE_TEAMS, shuffle);
+			GC.getGame().init(setup.getHandicap((PlayerTypes)0));
+			after.clear();
+			for (int i = 0; i < 6; i++)
+				after.push_back(setup.getTeam((PlayerTypes)i));
+			if (!shuffle)
+				CHECK(before == after);
+		}
+		moved += before != after;
+		CHECK_EQUAL(before[4], after[4]);
+		CHECK_EQUAL(before[5], after[5]);
+		std::sort(before.begin(), before.end());
+		std::sort(after.begin(), after.end());
+		CHECK(before == after);
+		setup.setMPOption(MPOPTION_SHUFFLE_TEAMS, false);
+		setup.setType(GAME_SP_NEW);
+	}
+	CHECK(moved >= 4); // two of three orders make new teams
+}

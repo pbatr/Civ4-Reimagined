@@ -595,3 +595,37 @@ TEST(all_members_of_a_team_give_the_same_answer)
 		team(master).freeVassal((TeamTypes)vassal);
 	}
 }
+
+// When the team of the secretary general joins another one, the new team takes over the office, if it is a full member.
+TEST(an_alliance_keeps_the_office_of_the_secretary_general)
+{
+	int kept = 0, vacant = 0;
+	for (const char* building : {"BUILDING_UNITED_NATIONS", "BUILDING_APOSTOLIC_PALACE"})
+		for (const int partner : {0, 3}) // the owner of the palace and one with another religion
+		{
+			start(building, 2);
+			CvGame& game = GC.getGame();
+			const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>(building)).getVoteSourceType();
+			VoteTriggeredData result;
+			result.iId = 0;
+			result.eVoteSource = source;
+			result.kVoteOption.iCityId = -1;
+			result.kVoteOption.ePlayer = NO_PLAYER;
+			for (int i = 0; i < GC.getNumVoteInfos(); i++)
+				if (GC.getVoteInfo((VoteTypes)i).isSecretaryGeneral() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
+					result.kVoteOption.eVote = (VoteTypes)i;
+			game.setVoteOutcome(result, (PlayerVoteTypes)1);
+			CHECK_EQUAL((TeamTypes)1, game.getSecretaryGeneral(source));
+
+			if (team(partner).isAtWar((TeamTypes)1))
+				team(partner).makePeace((TeamTypes)1);
+			team(partner).addTeam((TeamTypes)1);
+			CHECK(!team(1).isAlive());
+			const bool member = team(partner).isFullMember(source);
+			CHECK_EQUAL(member ? partner : (int)NO_TEAM, (int)game.getSecretaryGeneral(source));
+			(member ? kept : vacant)++;
+			playTurns(2);
+		}
+	CHECK_EQUAL(3, kept);
+	CHECK_EQUAL(1, vacant);
+}
