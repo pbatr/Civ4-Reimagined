@@ -197,7 +197,7 @@
 			<iWarWearinessModifier>0</iWarWearinessModifier>
 			<iFreeSpecialist>0</iFreeSpecialist>
 			<iTradeRoutes>0</iTradeRoutes>
-			<iDomesticTradeModifier>100</iDomesticTradeModifier>
+			<iDomesticTradeModifier>0</iDomesticTradeModifier>
 			<bNoForeignTrade>0</bNoForeignTrade>
 			<bNoCorporations>0</bNoCorporations>
 			<bNoForeignCorporations>0</bNoForeignCorporations>
@@ -235,6 +235,7 @@
 			<iLiberal>-5</iLiberal>
 			<iCommunist>-3</iCommunist>
 			<iPoliticalInstabilityModifier>25</iPoliticalInstabilityModifier>
+			<iRivalryProductionModifier>25</iRivalryProductionModifier>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_GOVERNMENT</CivicOptionType>
@@ -2444,7 +2445,7 @@
 			<iExpInBorderModifier>0</iExpInBorderModifier>
 			<bBuildingOnlyHealthy>0</bBuildingOnlyHealthy>
 			<iLargestCityHappiness>0</iLargestCityHappiness>
-			<iWarWearinessModifier>-50</iWarWearinessModifier>
+			<iWarWearinessModifier>0</iWarWearinessModifier>
 			<iFreeSpecialist>0</iFreeSpecialist>
 			<iTradeRoutes>0</iTradeRoutes>
 			<bNoForeignTrade>0</bNoForeignTrade>
@@ -2481,6 +2482,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>0</iLiberal>
 			<iCommunist>0</iCommunist>
+			<iSecularizationProduction>15</iSecularizationProduction>
 		</CivicInfo>
 		<CivicInfo>
 			<CivicOptionType>CIVICOPTION_MILITARY</CivicOptionType>

@@ -2244,6 +2244,7 @@ class CvMainInterface:
 		# Conscript Button Show
 		screen.hide( "Conscript" )
 		#screen.hide( "Liberate" )
+		screen.hide( "Secularize" ) # Civ4 Reimagined
 		screen.hide( "AutomateProduction" )
 		screen.hide( "AutomateCitizens" )
 
@@ -2263,6 +2264,12 @@ class CvMainInterface:
 				#screen.setButtonGFC( "Liberate", szText, "", iBtnX, iBtnY, iBtnW, iBtnH, WidgetTypes.WIDGET_LIBERATE_CITY, -1, -1, ButtonStyles.BUTTON_STYLE_STANDARD )
 				#screen.setStyle( "Liberate", "Button_CityT1_Style" )
 				#screen.hide( "Liberate" )
+
+				# Civ4 Reimagined: dissolve the religious buildings
+				szText = "<font=1>" + localText.getText("TXT_KEY_MISC_SECULARIZE", ()) + "</font>"
+				screen.setButtonGFC( "Secularize", szText, "", iBtnX, iBtnY, iBtnW, iBtnH, WidgetTypes.WIDGET_SECULARIZE, -1, -1, ButtonStyles.BUTTON_STYLE_STANDARD )
+				screen.setStyle( "Secularize", "Button_CityT1_Style" )
+				screen.hide( "Secularize" )
 
 				iBtnSX = xResolution - 284
 				
@@ -2409,6 +2416,11 @@ class CvMainInterface:
 					screen.enable( "Conscript", True )
 				else:
 					screen.enable( "Conscript", False )
+
+				# Civ4 Reimagined
+				if (pHeadSelectedCity.canSecularize()):
+					screen.show( "Secularize" )
+					screen.enable( "Secularize", True )
 
 				# Liberate Button Show
 				#screen.show( "Liberate" )

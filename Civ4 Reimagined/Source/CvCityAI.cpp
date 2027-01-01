@@ -227,9 +227,39 @@ void CvCityAI::AI_doTurn()
 
 	AI_doDraft();
 
+	// Civ4 Reimagined
+	if (canSecularize() && AI_isWorthSecularizing())
+	{
+		secularize();
+	}
+
 	AI_doHurry();
 
 	AI_doEmphasize();
+}
+
+
+// Civ4 Reimagined: The production is worth it, unless the city needs the happiness or we want to win with culture.
+bool CvCityAI::AI_isWorthSecularizing() const
+{
+	if (isSecularized() || GET_PLAYER(getOwnerINLINE()).AI_isDoVictoryStrategy(AI_VICTORY_CULTURE3))
+	{
+		return false;
+	}
+
+	int iLostHappiness = 0;
+	bool bAny = false;
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (isDissolvable((BuildingTypes)iI))
+		{
+			bAny = true;
+			iLostHappiness += std::max(0, getBuildingHappiness((BuildingTypes)iI));
+		}
+	}
+
+	return bAny && happyLevel() - iLostHappiness >= unhappyLevel();
 }
 
 
@@ -6049,6 +6079,7 @@ int CvCityAI::AI_buildingValue(BuildingTypes eBuilding, int iFocusFlags, int iTh
 			//iPriorityFactor += 20; // this could be adjusted based on iWonderConstructRand, or on rival's tech, or whatever...
 			// Civ4 Reimagined
 			iPriorityFactor += 20 + GC.getLeaderHeadInfo(getPersonalityType()).getWonderConstructRand();
+			iPriorityFactor += kOwner.getRivalryProductionModifier() * (kOwner.getNumCities() - 1) / std::max(1, kOwner.getNumCities()); // Civ4 Reimagined: the other cities will work harder
 			// Civ4 Reimagined
 			if (kOwner.AI_isDoStrategy(AI_STRATEGY_SPECIALIST_ECONOMY))
 			{

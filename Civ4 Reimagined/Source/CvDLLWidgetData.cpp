@@ -97,6 +97,10 @@ void CvDLLWidgetData::parseHelp(CvWStringBuffer &szBuffer, CvWidgetDataStruct &w
 		szBuffer.append(gDLL->getText("TXT_KEY_MAIN_MENU"));
 		break;
 
+	case WIDGET_SECULARIZE: // Civ4 Reimagined
+		parseSecularizeHelp(szBuffer);
+		break;
+
 	case WIDGET_CONSCRIPT:
 		parseConscriptHelp(widgetDataStruct, szBuffer);
 		break;
@@ -695,6 +699,10 @@ bool CvDLLWidgetData::executeAction( CvWidgetDataStruct &widgetDataStruct )
 
 	case WIDGET_MENU_ICON:
 		doMenu();
+		break;
+
+	case WIDGET_SECULARIZE: // Civ4 Reimagined
+		GC.getGameINLINE().selectedCitiesGameNetMessage(GAMEMESSAGE_DO_TASK, TASK_SECULARIZE);
 		break;
 
 	case WIDGET_CONSCRIPT:
@@ -1960,6 +1968,35 @@ void CvDLLWidgetData::parseHurryHelp(CvWidgetDataStruct &widgetDataStruct, CvWSt
 	}
 }
 
+
+// Civ4 Reimagined
+void CvDLLWidgetData::parseSecularizeHelp(CvWStringBuffer &szBuffer)
+{
+	CvCity* pCity = gDLL->getInterfaceIFace()->getHeadSelectedCity();
+
+	if (pCity == NULL)
+	{
+		return;
+	}
+
+	szBuffer.append(gDLL->getText("TXT_KEY_MISC_SECULARIZE_HELP", pCity->getSecularizationProduction()));
+
+	if (pCity->isSecularized())
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_SECULARIZE_DONE"));
+		return;
+	}
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (pCity->isDissolvable((BuildingTypes)iI))
+		{
+			szBuffer.append(NEWLINE);
+			szBuffer.append(gDLL->getText("TXT_KEY_MISC_SECULARIZE_BUILDING", GC.getBuildingInfo((BuildingTypes)iI).getTextKeyWide()));
+		}
+	}
+}
 
 void CvDLLWidgetData::parseConscriptHelp(CvWidgetDataStruct &widgetDataStruct, CvWStringBuffer &szBuffer)
 {

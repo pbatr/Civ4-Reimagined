@@ -18,7 +18,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 |---|---|---|---|---|
 | Autocracy | Start | Low | +25% military production, +10% per later era (Industrial 65%, Modern 75%) · +1 happiness per military unit in a city, max. 2, +1 per later era (Industrial 6) · No culture flips · Cottages grow 50% slower | Political +10% |
 | Dynasticism | Monarchy | High | No unhappiness in the capital, +2 happiness in all cities · +0.4 food in the capital for every other city | Political -15% |
-| City States | Code of Laws | High | +2 happiness in the largest cities (4-6, depending on map size) · +2 commerce per specialist in those cities if they work at most 6 tiles · +100% domestic trade · +100% maintenance from distance, number of cities and colonies | Political +25% |
+| City States | Code of Laws | High | +2 happiness in the largest cities (4-6, depending on map size) · +2 commerce per specialist in those cities if they work at most 6 tiles · A world wonder in one city gives all other cities +25% production for 10 turns (Online speed) · +100% maintenance from distance, number of cities and colonies | Political +25% |
 | Theocracy | Monotheism | High | +2 happiness from the state religion, -1 per other religion in a city · +1 gold from each state religion building · Double priest slots, +1 production per priest | Political -15% |
 | Republic | Democracy | Medium | Cottages grow 50% faster · +1% commerce for every 3 turns without a crisis (Online speed), max. 20%; a crisis halves it, and leaving Republic loses it · Unhappiness in civs that aren't a Republic | Political -25% |
 | One-Party State | Assembly Line | Medium | +25% production in all cities · Angry citizens still work and give 1 production each · Double spy slots · -25% great people | Political -10% |
@@ -65,7 +65,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Scholasticism | Philosophy | Medium | State religion, -1 happiness per other religion in a city · +75% great people with the state religion · Double production speed for libraries and universities | |
 | Fanaticism | Divine Right | Medium | State religion, -1 happiness per other religion in a city · +25% unit production with the state religion · Other religions can't spread · No war weariness against civs with another state religion, conquered cities adopt the state religion, and peace treaties with those civs last half as long | Political +10% |
 | Secularism | Liberalism | Low | No state religion · +10% research · No instability when religions spread | |
-| State Atheism | Utopia | Low | No state religion, religions can't spread, -1 happiness per religion in a city · +20% espionage · -50% war weariness · -10% unhappiness from overcrowding | |
+| State Atheism | Utopia | Low | No state religion, religions can't spread, -1 happiness per religion in a city · Every city can dissolve its religious buildings once for 15 production per citizen (scales with game speed) · +20% espionage · -10% unhappiness from overcrowding | |
 
 ## Military
 

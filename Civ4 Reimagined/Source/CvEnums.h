@@ -560,6 +560,7 @@ enum WidgetTypes					// Exposed to Python
 	WIDGET_HELP_BONUS_SUM, // Civ4 Reimagined
 	WIDGET_HELP_SLAVERY_BAR,
 	WIDGET_INSTABILITY_PROGRESS_BAR, // Civ4 Reimagined
+	WIDGET_SECULARIZE, // Civ4 Reimagined
 
 #ifdef _USRDLL
 	NUM_WIDGET_TYPES
@@ -1135,6 +1136,7 @@ enum TaskTypes				// Exposed to Python
 	TASK_RALLY_PLOT,
 	TASK_CLEAR_RALLY_PLOT,
 	TASK_LIBERATE,
+	TASK_SECULARIZE, // Civ4 Reimagined
 
 #ifdef _USRDLL
 	NUM_TASK_TYPES

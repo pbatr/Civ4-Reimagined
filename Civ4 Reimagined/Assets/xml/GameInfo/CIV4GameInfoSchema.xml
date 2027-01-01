@@ -983,6 +983,8 @@
 	<ElementType name="iResearchToProductionPercent" content="textOnly" dt:type="int"/>
 	<ElementType name="iProductionPerAngryCitizen" content="textOnly" dt:type="int"/>
 	<ElementType name="iSurplusFoodToProductionPercent" content="textOnly" dt:type="int"/>
+	<ElementType name="iRivalryProductionModifier" content="textOnly" dt:type="int"/>
+	<ElementType name="iSecularizationProduction" content="textOnly" dt:type="int"/>
 	<ElementType name="iMaxTrust" content="textOnly" dt:type="int"/>
 	<ElementType name="iImmigrationPercent" content="textOnly" dt:type="int"/>
 	<ElementType name="bHolyWar" content="textOnly" dt:type="boolean"/>
@@ -1114,6 +1116,8 @@
 		<element type="iResearchToProductionPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iProductionPerAngryCitizen" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iSurplusFoodToProductionPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iRivalryProductionModifier" minOccurs="0"/> <!-- Civ4 Reimagined -->
+		<element type="iSecularizationProduction" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iMaxTrust" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="iImmigrationPercent" minOccurs="0"/> <!-- Civ4 Reimagined -->
 		<element type="bHolyWar" minOccurs="0"/> <!-- Civ4 Reimagined -->

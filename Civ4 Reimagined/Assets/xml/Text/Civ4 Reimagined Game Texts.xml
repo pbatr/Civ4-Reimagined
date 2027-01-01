@@ -941,6 +941,30 @@
 		<English>Trust in institutions: %D1%%%c2</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_MISC_HELP_YIELD_RIVALRY</Tag>
+		<English>Rivalry with the city of the wonder: %D1%%%c2 (%d3 turns left)</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_RIVALRY</Tag>
+		<English>%s1 has completed %s2. Our other cities want to keep up: +%d3%% [ICON_PRODUCTION] for %d4 turns.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE</Tag>
+		<English>Dissolve</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE_HELP</Tag>
+		<English>Dissolve all religious buildings of this city for %d1 [ICON_PRODUCTION]. Every city can do this only once. Wonders and shrines remain.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE_DONE</Tag>
+		<English>This city has already dissolved its religious buildings.</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_MISC_SECULARIZE_BUILDING</Tag>
+		<English>[ICON_BULLET]%s1</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_MISC_LOST_TRUST</Tag>
 		<English>The crisis destroys trust in our institutions: +%d2%% [ICON_COMMERCE] instead of +%d1%%.</English>
 	</TEXT>

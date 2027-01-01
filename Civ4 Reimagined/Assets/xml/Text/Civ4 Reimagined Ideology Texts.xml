@@ -36,7 +36,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_SHARED_CIVIC_ATTITUDE</Tag>
-		<English>[ICON_BULLET]%D1 Relations between [LINK=CONCEPT_IDEOLOGIES]%s2[\LINK] Civilizations that both have this Civic</English>
+		<English>[ICON_BULLET]%D1 Relations with [LINK=CONCEPT_IDEOLOGIES]%s2[\LINK] Civs that have this Civic</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_FOREIGN_TRADE_ROUTE_IDEOLOGY_MOD</Tag>

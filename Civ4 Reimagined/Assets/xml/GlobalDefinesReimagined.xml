@@ -496,6 +496,10 @@
 		<iDefineIntVal>12</iDefineIntVal> <!-- Civ4 Reimagined: Base crisis length in turns (scales with game speed) -->
 	</Define>
 	<Define>
+		<DefineName>RIVALRY_TURNS</DefineName>
+		<iDefineIntVal>20</iDefineIntVal> <!-- Civ4 Reimagined: City States: turns with more production after a wonder (scales with game speed) -->
+	</Define>
+	<Define>
 		<DefineName>TURNS_PER_TRUST</DefineName>
 		<iDefineIntVal>6</iDefineIntVal> <!-- Civ4 Reimagined: Turns without a crisis for +1% commerce (scales with game speed) -->
 	</Define>

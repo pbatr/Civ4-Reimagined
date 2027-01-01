@@ -7490,6 +7490,11 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		szHelpText.append(NEWLINE);
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_MAINT_MOD", iNumCitiesMaintenanceMod));
 	}
+	else if (iNumCitiesMaintenanceMod == iDistanceMaintenanceMod && iNumCitiesMaintenanceMod == iColonyMaintenainceMod && iCorporationMaintenanceMod == 0 && iNumCitiesMaintenanceMod > -100 && iNumCitiesMaintenanceMod != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_EMPIRE_MAINT_MOD", iNumCitiesMaintenanceMod));
+	}
 	else
 	{
 		//	Distance Maintenance Modifer...
@@ -8516,6 +8521,18 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 	{
 		szHelpText.append(NEWLINE);
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_SURPLUS_FOOD_TO_PRODUCTION", GC.getCivicInfo(eCivic).getSurplusFoodToProductionPercent()));
+	}
+
+	if (GC.getCivicInfo(eCivic).getRivalryProductionModifier() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_RIVALRY", GC.getCivicInfo(eCivic).getRivalryProductionModifier(), std::max(1, GC.getDefineINT("RIVALRY_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getCrisisPercent() / 100)));
+	}
+
+	if (GC.getCivicInfo(eCivic).getSecularizationProduction() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_SECULARIZE", GC.getCivicInfo(eCivic).getSecularizationProduction() * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getConstructPercent() / 100));
 	}
 
 	if (GC.getCivicInfo(eCivic).getMaxTrust() != 0)
@@ -18185,6 +18202,14 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_YIELD_TRUST", owner.getTrustModifier(), info.getChar()));
 		szBuffer.append(NEWLINE);
 		iBaseModifier += owner.getTrustModifier();
+	}
+
+	// Civ4 Reimagined
+	if (eYieldType == YIELD_PRODUCTION && city.getRivalryModifier() != 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_YIELD_RIVALRY", city.getRivalryModifier(), info.getChar(), city.getRivalryTurns()));
+		szBuffer.append(NEWLINE);
+		iBaseModifier += city.getRivalryModifier();
 	}
 
 	// Civ4 Reimagined

@@ -515,6 +515,9 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iFoodKept = 0;
 	m_iProductionFromResearch = 0; // Civ4 Reimagined
 	m_iProductionFromFood = 0; // Civ4 Reimagined
+	m_iRivalryTurns = 0; // Civ4 Reimagined
+	m_iRivalryModifier = 0; // Civ4 Reimagined
+	m_bSecularized = false; // Civ4 Reimagined
 	m_iAngryWorkers = 0; // Civ4 Reimagined
 	m_iMaxFoodKeptPercent = 0;
 	m_iOverflowProduction = 0;
@@ -1095,6 +1098,12 @@ void CvCity::doTurn()
 		}
 	}
 
+	// Civ4 Reimagined
+	if (getRivalryTurns() > 0)
+	{
+		setRivalryTurns(getRivalryTurns() - 1);
+	}
+
 	if (getCultureUpdateTimer() > 0)
 	{
 		changeCultureUpdateTimer(-1);
@@ -1423,6 +1432,10 @@ void CvCity::doTask(TaskTypes eTask, int iData1, int iData2, bool bOption, bool 
 
 	case TASK_CLEAR_RALLY_PLOT:
 		setRallyPlot(NULL);
+		break;
+
+	case TASK_SECULARIZE: // Civ4 Reimagined
+		secularize();
 		break;
 
 	default:
@@ -10335,6 +10348,12 @@ int CvCity::getBaseYieldRateModifier(YieldTypes eIndex, int iExtra) const
 		iModifier += GET_PLAYER(getOwnerINLINE()).getCapitalYieldRateModifier(eIndex);
 	}
 
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION)
+	{
+		iModifier += getRivalryModifier();
+	}
+
 	iModifier += iExtra;
 
 	// note: player->invalidateYieldRankCache() must be called for anything that is checked here
@@ -11296,6 +11315,126 @@ void CvCity::updateProductionFromFood()
 	}
 }
 
+
+// Civ4 Reimagined
+int CvCity::getRivalryTurns() const
+{
+	return m_iRivalryTurns;
+}
+
+// Civ4 Reimagined
+int CvCity::getRivalryModifier() const
+{
+	return m_iRivalryModifier;
+}
+
+// Civ4 Reimagined
+void CvCity::setRivalryTurns(int iNewValue)
+{
+	m_iRivalryTurns = std::max(0, iNewValue);
+	updateRivalry();
+}
+
+// Civ4 Reimagined
+void CvCity::updateRivalry()
+{
+	const int iCivicModifier = GET_PLAYER(getOwnerINLINE()).getRivalryProductionModifier();
+
+	if (iCivicModifier == 0)
+	{
+		m_iRivalryTurns = 0;
+	}
+
+	const int iModifier = m_iRivalryTurns > 0 ? iCivicModifier : 0;
+
+	if (iModifier != m_iRivalryModifier)
+	{
+		m_iRivalryModifier = iModifier;
+		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(YIELD_PRODUCTION);
+		updateCommerce();
+		AI_setAssignWorkDirty(true);
+
+		if (getTeam() == GC.getGameINLINE().getActiveTeam())
+		{
+			setInfoDirty(true);
+		}
+	}
+}
+
+// Civ4 Reimagined: temples, monasteries and cathedrals, but no wonders and no shrines
+bool CvCity::isDissolvable(BuildingTypes eBuilding) const
+{
+	const CvBuildingInfo& kBuilding = GC.getBuildingInfo(eBuilding);
+
+	return getNumRealBuilding(eBuilding) > 0 &&
+		(kBuilding.getReligionType() != NO_RELIGION || kBuilding.getPrereqReligion() != NO_RELIGION) &&
+		kBuilding.getHolyCity() == NO_RELIGION &&
+		!isLimitedWonderClass((BuildingClassTypes)kBuilding.getBuildingClassType());
+}
+
+// Civ4 Reimagined
+bool CvCity::isSecularized() const
+{
+	return m_bSecularized;
+}
+
+// Civ4 Reimagined
+bool CvCity::canSecularize() const
+{
+	if (isSecularized() || isDisorder() || GET_PLAYER(getOwnerINLINE()).getSecularizationProduction() <= 0)
+	{
+		return false;
+	}
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (isDissolvable((BuildingTypes)iI))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Civ4 Reimagined: The size of the city counts, not the number of buildings. Otherwise, many religions would be an advantage.
+int CvCity::getSecularizationProduction() const
+{
+	return getPopulation() * GET_PLAYER(getOwnerINLINE()).getSecularizationProduction() * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getConstructPercent() / 100;
+}
+
+// Civ4 Reimagined
+void CvCity::secularize()
+{
+	if (!canSecularize())
+	{
+		return;
+	}
+
+	const int iProduction = getSecularizationProduction();
+	m_bSecularized = true;
+
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		if (isDissolvable((BuildingTypes)iI))
+		{
+			setNumRealBuilding((BuildingTypes)iI, 0);
+		}
+	}
+
+	changeOverflowProduction(iProduction, 0);
+
+	if (getTeam() == GC.getGameINLINE().getActiveTeam())
+	{
+		setInfoDirty(true);
+
+		if (isCitySelected())
+		{
+			gDLL->getInterfaceIFace()->setDirty(CityScreen_DIRTY_BIT, true);
+			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		}
+	}
+}
 
 // Civ4 Reimagined: What more food would add to it
 int CvCity::getAdditionalProductionFromFood(int iExtraFood) const
@@ -15530,6 +15669,12 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 
 			setNumRealBuilding(eConstructBuilding, getNumRealBuilding(eConstructBuilding) + 1);
 
+			// Civ4 Reimagined
+			if (isWorldWonderClass((BuildingClassTypes)GC.getBuildingInfo(eConstructBuilding).getBuildingClassType()))
+			{
+				GET_PLAYER(getOwnerINLINE()).startRivalry(this, eConstructBuilding);
+			}
+
 			const int iProductionNeeded = getProductionNeeded(eConstructBuilding);
 			// max overflow is the value of the item produced (to eliminate prebuild exploits)
 			int iOverflow = getBuildingProduction(eConstructBuilding) - iProductionNeeded;
@@ -17118,13 +17263,19 @@ void CvCity::read(FDataStreamBase* pStream)
 		pStream->Read(&m_iProductionFromFood);
 		pStream->Read(&m_iAngryWorkers);
 	}
+	if (uiFlag >= 3)
+	{
+		pStream->Read(&m_iRivalryTurns);
+		pStream->Read(&m_iRivalryModifier);
+		pStream->Read(&m_bSecularized);
+	}
 }
 
 void CvCity::write(FDataStreamBase* pStream)
 {
 	int iI;
 
-	uint uiFlag=2; // Civ4 Reimagined: 2 for the production of the communist civics
+	uint uiFlag=3; // Civ4 Reimagined: 2 for the production of the communist civics, 3 for City States and State Atheism
 	pStream->Write(uiFlag);		// flag for expansion
 
 	pStream->Write(m_iID);
@@ -17372,6 +17523,10 @@ void CvCity::write(FDataStreamBase* pStream)
 	pStream->Write(m_iProductionFromResearch);
 	pStream->Write(m_iProductionFromFood);
 	pStream->Write(m_iAngryWorkers);
+	// Civ4 Reimagined, uiFlag >= 3
+	pStream->Write(m_iRivalryTurns);
+	pStream->Write(m_iRivalryModifier);
+	pStream->Write(m_bSecularized);
 }
 
 

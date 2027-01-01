@@ -93,6 +93,7 @@ void CyCityPythonInterface1(python::class_<CyCity>& x)
 		.def("getConscriptPopulation", &CyCity::getConscriptPopulation, "int ()")
 		.def("conscriptMinCityPopulation", &CyCity::conscriptMinCityPopulation, "int ()")
 		.def("flatConscriptAngerLength", &CyCity::flatConscriptAngerLength, "int ()")
+		.def("canSecularize", &CyCity::canSecularize, "bool () - can the city dissolve its religious buildings?") // Civ4 Reimagined
 		.def("canConscript", &CyCity::canConscript, "bool () - can the city conscript units?")
 		.def("conscript", &CyCity::conscript, "void () - conscripts a unit")
 		.def("getBonusHealth", &CyCity::getBonusHealth, "int (BonusID) - total health bonus from BonusID")

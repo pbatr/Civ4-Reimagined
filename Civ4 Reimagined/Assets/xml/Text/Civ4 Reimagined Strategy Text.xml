@@ -656,7 +656,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_STATE_ATHEISM_STRATEGY</Tag>
-		<English>Espionage Bonus and less war weariness; Less unhappiness from overcrowding; No state religion; No religion spread; Unhappiness for religions.</English>
+		<English>Dissolve temples and monasteries to pay for factories. Good for big cities without religions: less unhappiness from overcrowding, but religions make people unhappy. More espionage.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_SEWER_STRATEGY</Tag>
@@ -724,7 +724,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_CITY_STATES_STRATEGY</Tag>
-		<English>A few small cities with many specialists and good domestic trade. Expensive in a large empire.</English>
+		<English>A few small cities with many specialists that compete for wonders. Expensive in a large empire.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_THEOCRACY_STRATEGY</Tag>

@@ -109,12 +109,12 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_LIMITED_UNIT_HAPPINESS</Tag>
-		<English>[ICON_BULLET]%D1_PerUnit%F2_HappyOrSad per Military Unit Stationed in a City up to a Maximum of %D3</English>
+		<English>[ICON_BULLET]%D1_PerUnit%F2_HappyOrSad per Military Unit in a City (max. %D3)</English>
 		<French>[ICON_BULLET]%D1_PerUnit%F2_HappyOrSad par unit&#233; militaire en garnison dans une ville, avec un maximum de %D3</French>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_PER_SPECIALIST_THRESHOLD</Tag>
-		<English>[SPACE]per Specialist in %d1_NumCities Largest Cities if They Work at Most %d2 Tiles</English>
+		<English>[SPACE]per Specialist in the %d1_NumCities Largest Cities (max. %d2 worked Tiles)</English>
 		<French>[SPACE]par sp&#233;cialiste dans les %d1_NumCities plus grandes villes, si elles exploitent %d2 cases maximum</French>
 	</TEXT>
 	<TEXT>
@@ -295,6 +295,14 @@
 		<English>[ICON_BULLET]%d1%% of the surplus [ICON_FOOD] in every city becomes [ICON_PRODUCTION]</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_RIVALRY</Tag>
+		<English>[ICON_BULLET]A World Wonder gives all other cities +%d1%% [ICON_PRODUCTION] for %d2 turns</English>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_CIVIC_SECULARIZE</Tag>
+		<English>[ICON_BULLET]Cities can dissolve their religious buildings once for %d1 [ICON_PRODUCTION] per citizen</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_TRUST</Tag>
 		<English>[ICON_BULLET]Trust in institutions: +1%% [ICON_COMMERCE] for every %d1 turns without a crisis (max. %d2%%). A crisis halves it.</English>
 	</TEXT>
@@ -308,7 +316,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_HOLY_WAR</Tag>
-		<English>[ICON_BULLET]No war weariness from wars against civilizations with another State Religion[NEWLINE][ICON_BULLET]Conquered cities adopt the State Religion[NEWLINE][ICON_BULLET]Peace Treaties with civilizations that have another State Religion are %d1%% shorter</English>
+		<English>[ICON_BULLET]Against other State Religions: no War Weariness, conquered Cities convert, and %d1%% shorter Peace Treaties</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_NO_CAPITAL</Tag>
@@ -341,6 +349,10 @@
 		<French>[ICON_BULLET]Aucun entretien colonial</French>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_EMPIRE_MAINT_MOD</Tag>
+		<English>[ICON_BULLET]%D1%% Maintenance from Distance, Cities and Colonies</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_NO_MAINT_COLONY_MOD</Tag>
 		<English>[ICON_BULLET]%D1_Mod%% Colonial Expenses</English>
 		<French>[ICON_BULLET]%D1_Mod%% entretien colonial</French>
@@ -362,7 +374,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_ENABLES_SLAVES</Tag>
-		<English>[ICON_BULLET]Receive [LINK=literal]Slave[\LINK] Units (Conquer Cities or Found Colonies)</English>
+		<English>[ICON_BULLET][LINK=literal]Slave[\LINK] Units from conquered Cities and new Colonies</English>
 		<French>[ICON_BULLET]Recevez un [LINK=literal]Slave[\LINK] pour chaque nouvelle colonie fond&#233;e</French>
 	</TEXT>
 	<TEXT>
@@ -445,7 +457,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_MILITARY_PER_ERA</Tag>
-		<English>[ICON_BULLET]Each later Era adds %D1%% Military Unit Production and %D2 to the Maximum [ICON_HAPPY] from Units</English>
+		<English>[ICON_BULLET]Each later Era: %D1%% Military Production and %D2 to this Maximum</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_POLITICAL_INSTABILITY</Tag>

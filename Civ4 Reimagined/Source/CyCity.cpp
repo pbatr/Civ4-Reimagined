@@ -374,6 +374,12 @@ int CyCity::flatConscriptAngerLength()
 	return m_pCity ? m_pCity->flatConscriptAngerLength() : -1;
 }
 
+// Civ4 Reimagined
+bool CyCity::canSecularize()
+{
+	return m_pCity ? m_pCity->canSecularize() : false;
+}
+
 bool CyCity::canConscript()
 {
 	return m_pCity ? m_pCity->canConscript() : false;

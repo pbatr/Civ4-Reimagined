@@ -1448,6 +1448,8 @@ public:
 	int getResearchToProductionPercent() const; // Civ4 Reimagined: this percentage of each city's research becomes production
 	int getProductionPerAngryCitizen() const; // Civ4 Reimagined: angry citizens still work
 	int getSurplusFoodToProductionPercent() const; // Civ4 Reimagined: this percentage of each city's surplus food becomes production
+	int getRivalryProductionModifier() const; // Civ4 Reimagined: production of the other cities after one of them finishes a world wonder
+	int getSecularizationProduction() const; // Civ4 Reimagined: production per citizen when a city dissolves its religious buildings
 	int getMaxTrust() const; // Civ4 Reimagined: the commerce modifier grows up to this percentage while there is no crisis
 	int getImmigrationPercent() const; // Civ4 Reimagined: this percentage of the population of other civs comes here when they fall into a crisis
 	bool isHolyWar() const; // Civ4 Reimagined: wars against civs with another state religion
@@ -1612,6 +1614,8 @@ protected:
 	int m_iResearchToProductionPercent; // Civ4 Reimagined
 	int m_iProductionPerAngryCitizen; // Civ4 Reimagined
 	int m_iSurplusFoodToProductionPercent; // Civ4 Reimagined
+	int m_iRivalryProductionModifier; // Civ4 Reimagined
+	int m_iSecularizationProduction; // Civ4 Reimagined
 	int m_iMaxTrust; // Civ4 Reimagined
 	int m_iImmigrationPercent; // Civ4 Reimagined
 	bool m_bHolyWar; // Civ4 Reimagined

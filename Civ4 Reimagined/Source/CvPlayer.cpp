@@ -17174,6 +17174,12 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 
 			// Civ4 Reimagined
 			updateTrust();
+
+			int iCityLoop;
+			for (CvCity* pLoopCity = firstCity(&iCityLoop); pLoopCity != NULL; pLoopCity = nextCity(&iCityLoop))
+			{
+				pLoopCity->updateRivalry();
+			}
 			updateWarWearinessPercentAnger();
 
 			// Civ4 Reimagined: Carthage UP
@@ -31477,6 +31483,47 @@ void CvPlayer::updateTrust()
 	const int iChange = iTrust - m_iTrustModifier;
 	m_iTrustModifier = iTrust;
 	changeYieldRateModifier(YIELD_COMMERCE, iChange);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getRivalryProductionModifier() const
+{
+	return getCivicSum(&CvCivicInfo::getRivalryProductionModifier);
+}
+
+// Civ4 Reimagined
+int CvPlayer::getRivalryLength() const
+{
+	return std::max(1, GC.getDefineINT("RIVALRY_TURNS") * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getCrisisPercent() / 100);
+}
+
+// Civ4 Reimagined: With City States, the other cities want to keep up when one of them finishes a wonder.
+void CvPlayer::startRivalry(const CvCity* pWonderCity, BuildingTypes eWonder)
+{
+	if (getRivalryProductionModifier() == 0)
+	{
+		return;
+	}
+
+	int iLoop;
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		if (pLoopCity != pWonderCity)
+		{
+			pLoopCity->setRivalryTurns(getRivalryLength());
+		}
+	}
+
+	if (getNumCities() > 1)
+	{
+		gDLL->getInterfaceIFace()->addHumanMessage(getID(), false, GC.getEVENT_MESSAGE_TIME(), gDLL->getText("TXT_KEY_MISC_RIVALRY", pWonderCity->getNameKey(), GC.getBuildingInfo(eWonder).getTextKeyWide(), getRivalryProductionModifier(), getRivalryLength()), NULL, MESSAGE_TYPE_MINOR_EVENT, GC.getBuildingInfo(eWonder).getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), pWonderCity->getX_INLINE(), pWonderCity->getY_INLINE(), true, true);
+	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getSecularizationProduction() const
+{
+	return getCivicSum(&CvCivicInfo::getSecularizationProduction);
 }
 
 // Civ4 Reimagined

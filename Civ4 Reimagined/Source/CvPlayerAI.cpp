@@ -16941,6 +16941,19 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			iYieldModifier += std::min(kCivic.getMaxTrust(), (isCivic(eCivic) ? getTrustModifier() : 0) + 5);
 		}
 
+		// Civ4 Reimagined: Rivalry between cities. The more wonders we have built so far, the more often it will be active.
+		if (iI == YIELD_PRODUCTION && kCivic.getRivalryProductionModifier() > 0 && getNumCities() > 1)
+		{
+			int iWonders = 0;
+			int iLoop;
+			for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+			{
+				iWonders += pLoopCity->getNumWorldWonders();
+			}
+			const int iActivePercent = std::min(100, 100 * iWonders * getRivalryLength() / std::max(1, GC.getGameINLINE().getElapsedGameTurns()));
+			iYieldModifier += kCivic.getRivalryProductionModifier() * iActivePercent / 100 * (getNumCities() - 1) / getNumCities();
+		}
+
 		if (iYieldModifier != 0 || kCivic.getExtraYield(iI) != 0 || iCapitalExtraYieldFromCityPercent != 0 || bSpecialistYieldChanges || kCivic.getCapitalYieldModifier(iI) != 0)
 		{
 			int iLoop;
@@ -17076,6 +17089,26 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 
 		const int iTempValue = (iProduction * AI_yieldWeight(YIELD_PRODUCTION) - iLostFood * AI_yieldWeight(YIELD_FOOD)) / 100;
 		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of production from surplus food: %d", iTempValue);
+		iValue += iTempValue;
+	}
+
+	// Civ4 Reimagined: Every city can dissolve its religious buildings once. It happens soon after the change, but counts for 20 turns (normal speed).
+	if (kCivic.getSecularizationProduction() > 0)
+	{
+		int iPopulation = 0;
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			if (static_cast<CvCityAI*>(pLoopCity)->AI_isWorthSecularizing())
+			{
+				iPopulation += pLoopCity->getPopulation();
+			}
+		}
+
+		const CvGameSpeedInfo& kSpeed = GC.getGameSpeedInfo(kGame.getGameSpeedType());
+		const int iProduction = iPopulation * kCivic.getSecularizationProduction() * kSpeed.getConstructPercent() / 100;
+		const int iTempValue = iProduction / std::max(1, 20 * kSpeed.getCrisisPercent() / 100) * AI_yieldWeight(YIELD_PRODUCTION) / 100;
+		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of dissolving religious buildings: %d", iTempValue);
 		iValue += iTempValue;
 	}
 

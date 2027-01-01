@@ -794,6 +794,17 @@ public:
 	int getProductionFromFood() const;
 	int getAdditionalProductionFromFood(int iExtraFood) const;
 	void updateProductionFromFood();
+	// Civ4 Reimagined: City States compete. A wonder in one city spurs the others on for some turns.
+	int getRivalryTurns() const;
+	int getRivalryModifier() const;
+	void setRivalryTurns(int iNewValue);
+	void updateRivalry();
+	// Civ4 Reimagined: With State Atheism, a city can dissolve its religious buildings once.
+	bool isDissolvable(BuildingTypes eBuilding) const;
+	bool isSecularized() const;
+	bool canSecularize() const;
+	int getSecularizationProduction() const;
+	void secularize();
 	int getAngryWorkers() const;
 	void updateAngryWorkers();
 	int getProductionFromAngryCitizens() const;
@@ -1272,6 +1283,9 @@ protected:
 	int m_iFoodKept;
 	int m_iProductionFromResearch; // Civ4 Reimagined
 	int m_iProductionFromFood; // Civ4 Reimagined: the part of the surplus food that becomes production
+	int m_iRivalryTurns; // Civ4 Reimagined
+	int m_iRivalryModifier; // Civ4 Reimagined
+	bool m_bSecularized; // Civ4 Reimagined
 	int m_iAngryWorkers; // Civ4 Reimagined: the angry citizens, if they have to work
 	int m_iMaxFoodKeptPercent;
 	int m_iOverflowProduction;

@@ -1632,6 +1632,10 @@ public:
 	int getCrisisTurns() const;
 	int getTrustModifier() const; // Civ4 Reimagined: commerce from trust in institutions
 	int getMaxTrust() const; // Civ4 Reimagined
+	int getRivalryProductionModifier() const; // Civ4 Reimagined
+	int getRivalryLength() const; // Civ4 Reimagined
+	void startRivalry(const CvCity* pWonderCity, BuildingTypes eWonder); // Civ4 Reimagined
+	int getSecularizationProduction() const; // Civ4 Reimagined
 	int getTurnsPerTrust() const; // Civ4 Reimagined
 	void doTrust(); // Civ4 Reimagined
 	void loseTrust(); // Civ4 Reimagined
