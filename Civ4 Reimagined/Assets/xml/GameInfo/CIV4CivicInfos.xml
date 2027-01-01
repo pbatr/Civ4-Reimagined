@@ -2029,7 +2029,7 @@
 			<iAuthoritarian>-2</iAuthoritarian>
 			<iLiberal>-7</iLiberal>
 			<iCommunist>10</iCommunist>
-			<iResearchToProductionPercent>20</iResearchToProductionPercent>
+			<iResearchToProductionPercent>10</iResearchToProductionPercent>
 			<iEconomicInstabilityModifier>-25</iEconomicInstabilityModifier>
 			<iHealthInstabilityModifier>30</iHealthInstabilityModifier>
 		</CivicInfo>

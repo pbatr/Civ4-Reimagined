@@ -54,7 +54,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Guilds | Guilds | Low | +1 gold per specialist · Double production speed for markets, grocers and harbors | Economic -15% |
 | Mercantilism | Banking | Low | +3 gold in the capital per happiness resource · +200% trade through the capital, +100% domestic sea trade · +100% production of ships · No foreign trade | Political +10% |
 | Free Market | Economics | Low | +1 trade route per city, +50% trade income · Buy buildings with gold · Double merchant slots, +1 gold per merchant · -34% corporation maintenance | Economic +25% |
-| Central Planning | Utopia | Medium | 20% of the research in every city becomes production · +2 commerce from workshops, +1 food from watermills, -1 commerce from towns · -25% resource ratios · No foreign corporations | Economic -25%, health +30% |
+| Central Planning | Utopia | Medium | 10% of the research in every city becomes production · +2 commerce from workshops, +1 food from watermills, -1 commerce from towns · -25% resource ratios · No foreign corporations | Economic -25%, health +30% |
 
 ## Religion
 

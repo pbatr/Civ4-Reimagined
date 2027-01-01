@@ -32,12 +32,12 @@ static CvCity* startGame()
 TEST(central_planning_turns_research_into_production)
 {
 	CvCity* city = startGame();
-	player().changeFreeCityCommerce(COMMERCE_RESEARCH, 43);
+	player().changeFreeCityCommerce(COMMERCE_RESEARCH, 86);
 	const int research = city->getCommerceRateTimes100(COMMERCE_RESEARCH);
 	const int production = city->getYieldRate(YIELD_PRODUCTION), perTurn = city->getCurrentProductionDifference(false, false);
-	CHECK(research >= 4300);
+	CHECK(research >= 8500);
 	adopt("CIVIC_CENTRAL_PLANNING");
-	const int moved = research * 20 / 10000;
+	const int moved = research * 10 / 10000;
 	CHECK(moved >= 8);
 	CHECK_EQUAL(moved, city->getProductionFromResearch());
 	CHECK_EQUAL(research - 100 * moved, city->getCommerceRateTimes100(COMMERCE_RESEARCH)); // nothing is lost in between
