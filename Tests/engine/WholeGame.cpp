@@ -930,9 +930,32 @@ static void checkTradeNetworks(const std::string& when)
 	}
 }
 
+// The civics decide about the ideology, as soon as its technology is known. Bonuses depend on how many players share one.
+static void checkIdeologies(const std::string& when)
+{
+	int players[NUM_IDEOLOGY_TYPES] = {};
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		const CvPlayer& p = GET_PLAYER((PlayerTypes)i);
+		if (!p.isAlive())
+			continue;
+		players[p.getIdeology()]++;
+		int best = IDEOLOGY_AUTHORITARIANISM;
+		for (int j = 0; j < NUM_IDEOLOGY_TYPES && !p.isBarbarian(); j++)
+			if (GET_TEAM(p.getTeam()).isHasTech((TechTypes)GC.getIdeologyInfo((IdeologyTypes)j).getTechPrereq()) && p.getIdeologyInfluence((IdeologyTypes)j) > p.getIdeologyInfluence((IdeologyTypes)best))
+				best = j;
+		if (best != p.getIdeology())
+			failTest(__FILE__, __LINE__, when + ", player " + std::to_string(i) + ": " + GC.getIdeologyInfo(p.getIdeology()).getType() + " instead of " + GC.getIdeologyInfo((IdeologyTypes)best).getType());
+	}
+	for (int j = 0; j < NUM_IDEOLOGY_TYPES; j++)
+		if (players[j] != GC.getGame().getIdeologyCount((IdeologyTypes)j))
+			failTest(__FILE__, __LINE__, when + ", players with " + GC.getIdeologyInfo((IdeologyTypes)j).getType() + ": " + std::to_string(GC.getGame().getIdeologyCount((IdeologyTypes)j)) + " instead of " + std::to_string(players[j]));
+}
+
 void checkTotals(const std::string& when)
 {
 	checkTradeNetworks(when);
+	checkIdeologies(when);
 	CvMap& map = GC.getMap();
 	checkPlots(when);
 	checkAreas(when);

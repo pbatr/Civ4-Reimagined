@@ -163,10 +163,27 @@ TEST(undo_golden_ages_and_state_religions)
 
 TEST(undo_vassals)
 {
-	startGame("ERA_MODERN", 8); // In some other games, this splits and rejoins trade networks, which gives them new numbers.
+	startGame("ERA_MODERN", 8);
 	playTurns(3);
 	CvTeam& team = GET_TEAM((TeamTypes)1);
-	checkUndone("vassal", [&] { team.setVassal((TeamTypes)0, true, false); }, [&] { team.setVassal((TeamTypes)0, false, false); });
+	const auto start = [&] { team.setVassal((TeamTypes)0, true, false); };
+	const auto end = [&] { team.setVassal((TeamTypes)0, false, false); };
+	if (!getenv("WORLD") && !getenv("SEED"))
+	{
+		checkUndone("vassal", start, end);
+		return;
+	}
+	// In some other games, this splits and rejoins trade networks, which gives them new numbers. Everything else has to be the same.
+	start();
+	end();
+	SavedGame before, after;
+	saveWithoutCounters(before);
+	start();
+	end();
+	saveWithoutCounters(after);
+	for (const std::string& difference : findDifferences(before, after))
+		if (difference.find("CvPlotGroup") == std::string::npos && difference.find("map: CvPlot::write") != 0)
+			failTest(__FILE__, __LINE__, "vassal, " + difference);
 }
 
 TEST(undo_resolutions)

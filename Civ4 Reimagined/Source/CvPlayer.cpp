@@ -13478,6 +13478,12 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			}
 		}
 
+		// Civ4 Reimagined: Russia's resources and workshops give more on the continent of the capital
+		if (pOldCapitalCity == NULL || pNewCapitalCity == NULL || pOldCapitalCity->getArea() != pNewCapitalCity->getArea())
+		{
+			updateYield();
+		}
+
 		// Civ4 Reimagined: before updateMaintenance, because colonies pay more
 		updateColonialCities();
 		updateMaintenance();
@@ -13922,6 +13928,9 @@ void CvPlayer::setAlive(bool bNewValue)
 				GET_PLAYER(getID()).AI_updateAttitudeCache(i);
 			}
 			// K-Mod end
+
+			// Civ4 Reimagined
+			GC.getGameINLINE().updateIdeologyCount();
 		}
 		else
 		{
