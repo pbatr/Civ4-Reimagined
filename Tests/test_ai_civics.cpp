@@ -31,6 +31,7 @@ static bool considerCivics(int i)
 	p.changeRevolutionTimer(-p.getRevolutionTimer());
 	p.AI_setCivicTimer(0);
 	SavedGame old, now;
+	GC.getGame().updateTradeRoutes(); // Trying out a civic updates them too.
 	calculateCityRanks(); // which are only calculated when somebody needs them
 	saveGame(old);
 	Access::considerCivics(p);

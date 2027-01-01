@@ -11799,6 +11799,7 @@ bool CvUnitAI::AI_guardCity(bool bLeave, bool bSearch, int iMaxPath, int iFlags)
 	if (pEndTurnPlot != NULL && pBestGuardPlot != NULL)
 	{
 		CvSelectionGroup* pOldGroup = getGroup();
+		const AutomateTypes eAutomate = pOldGroup->getNumUnits() > 1 ? pOldGroup->getAutomateType() : NO_AUTOMATE; // Civ4 Reimagined
 		CvUnit* pEjectedUnit = getGroup()->AI_ejectBestDefender(pPlot);
 
 		if (!pEjectedUnit)
@@ -11810,6 +11811,12 @@ bool CvUnitAI::AI_guardCity(bool bLeave, bool bSearch, int iMaxPath, int iFlags)
 		}
 
 		FAssert(pEjectedUnit);
+
+		// Civ4 Reimagined: Nobody can leave the group of a human player without ending its automation, but the others still have their order.
+		if (isHuman() && eAutomate != NO_AUTOMATE && !pOldGroup->isAutomated())
+		{
+			pOldGroup->setAutomateType(eAutomate);
+		}
 
 		// If the unit is not suited for defense, do not use MISSIONAI_GUARD_CITY.
 		MissionAITypes eMissionAI = pEjectedUnit->noDefensiveBonus() ? NO_MISSIONAI : MISSIONAI_GUARD_CITY;
