@@ -21994,9 +21994,8 @@ int CvUnitAI::AI_airOffenseBaseValue( CvPlot* pPlot )
 			int iSpace = pPlot->airUnitSpaceAvailable(getTeam()) + (atPlot(pPlot) ? 1 : 0);
 			iValue = pCity->getPopulation() + 20;
 			iValue *= std::min(iDefNeeded+1, iDefHere+iSpace);
-			if (iDefNeeded > iSpace+iDefHere)
+			if (iDefNeeded > 0 && iDefNeeded > iSpace+iDefHere) // Civ4 Reimagined: iSpace is negative if a city lost its airport. Without a need for air defenders, this divided by 0, which is a crash.
 			{
-				FAssert(iDefNeeded > 0);
 				// drop value to zero if we can't even fit half of the air defenders we need here.
 				iValue *= 2*(iSpace+iDefHere) - iDefNeeded;
 				iValue /= iDefNeeded;

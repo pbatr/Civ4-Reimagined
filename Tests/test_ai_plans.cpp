@@ -129,3 +129,71 @@ TEST(any_plans_in_an_ancient_game) { playWithRandomPlans("ERA_ANCIENT", 3, ONE_C
 TEST(any_plans_in_a_renaissance_game) { playWithRandomPlans("ERA_RENAISSANCE", 4, ISLANDS, 20); }
 TEST(any_plans_in_a_modern_game) { playWithRandomPlans("ERA_MODERN", 5, ONE_CONTINENT, 15); }
 TEST(any_plans_in_a_future_game) { playWithRandomPlans("ERA_FUTURE", 6, ISLANDS, 12); }
+
+struct Weights : CvPlayerAI
+{
+	static std::map<UnitClassTypes, int>& of(CvPlayerAI& ai) { return ai.*&Weights::m_GreatPersonWeights; }
+};
+
+// The AI weighs great people by how much they can do. While it compares them, all of them count the same. Before, those that were already
+// rated counted up to a hundred times too much for the others.
+TEST(great_people_are_weighed_independently)
+{
+	startGame("ERA_RENAISSANCE", 5, ONE_CONTINENT);
+	playTurns(40);
+	int compared = 0;
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		CvPlayerAI& ai = GET_PLAYER((PlayerTypes)i);
+		if (!ai.isAlive() || ai.getNumCities() == 0 || ai.isGainGreatWorkGoldWithHitBonuses() || ai.getGreatGeneralGoldenAgeLength() > 0)
+			continue;
+		Weights::of(ai).clear();
+		ai.AI_ClearConstructionValueCache();
+		std::map<UnitClassTypes, int> values;
+		for (int j = 0; j < GC.getNumSpecialistInfos(); j++)
+		{
+			const UnitClassTypes unitClass = (UnitClassTypes)GC.getSpecialistInfo((SpecialistTypes)j).getGreatPeopleUnitClass();
+			if (unitClass == NO_UNITCLASS)
+				continue;
+			const CvCivilizationInfo& civilization = GC.getCivilizationInfo(ai.getCivilizationType());
+			const CvUnitInfo& person = GC.getUnitInfo((UnitTypes)civilization.getCivilizationUnits(unitClass));
+			if (person.getUnitCombatType() != NO_UNITCOMBAT)
+				continue;
+			int value = 0, loop;
+			for (CvCity* city = ai.firstCity(&loop); city; city = ai.nextCity(&loop))
+			{
+				for (int k = 0; k < GC.getNumSpecialistInfos(); k++)
+					if (person.getGreatPeoples(k))
+						value = std::max(value, static_cast<CvCityAI*>(city)->AI_permanentSpecialistValue((SpecialistTypes)k) / 4);
+				for (int k = 0; k < GC.getNumBuildingClassInfos(); k++)
+				{
+					const BuildingTypes building = (BuildingTypes)civilization.getCivilizationBuildings(k);
+					if (building == NO_BUILDING || city->getNumRealBuilding(building) > 0)
+						continue;
+					if (!person.getForceBuildings(building) && !(person.getBuildings(building) && ai.canConstruct(building, false, false, true) && city->canConstruct(building, false, false, true)))
+						continue;
+					int worth = static_cast<CvCityAI*>(city)->AI_buildingValue(building) * 25;
+					if (isWorldWonderClass((BuildingClassTypes)k))
+						worth = 3 * worth / 2;
+					value = std::max(value, worth / (1 + ai.AI_totalUnitAIs((UnitAITypes)person.getDefaultUnitAIType())));
+				}
+			}
+			values[unitClass] = value;
+		}
+		int mean = 0;
+		for (const auto& value : values)
+			mean += value.second;
+		mean /= std::max<int>(1, values.size());
+		const int science = ai.AI_getFlavorValue((FlavorTypes)FLAVOR_SCIENCE);
+		const int lowest = science == 0 ? 50 : 35 - science;
+		ai.AI_ClearConstructionValueCache();
+		ai.AI_updateGreatPersonWeights();
+		for (const auto& value : values)
+		{
+			const int percent = 100 * value.second / std::max(1, mean);
+			CHECK_EQUAL((800 * lowest + (900 - 8 * lowest) * percent) / (800 + percent), ai.AI_getGreatPersonWeight(value.first));
+			compared++;
+		}
+	}
+	CHECK(compared > 20);
+}

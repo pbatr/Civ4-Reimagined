@@ -12115,7 +12115,7 @@ int CvCity::calculateCulturePercent(PlayerTypes eIndex) const
 
 	if (iTotalCulture > 0)
 	{
-		return ((getCultureTimes100(eIndex) * 100) / iTotalCulture);
+		return (int)((__int64)getCultureTimes100(eIndex) * 100 / iTotalCulture); // Civ4 Reimagined: too large for an int in long games
 	}
 
 	return 0;
@@ -15080,7 +15080,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 			// K-Mod. use excess production to build more of the same unit
 			int iToBuild = 1 + iLostProduction / iProductionNeeded;
 			int iBuilt = 0;
-			for (iBuilt = 0; iBuilt < iToBuild; iBuilt++)
+			while (iBuilt < iToBuild)
 			{
 				// original build code
 				CvUnit* pUnit = GET_PLAYER(getOwnerINLINE()).initUnit(eTrainUnit, getX_INLINE(), getY_INLINE(), eTrainAIUnit);
@@ -15136,6 +15136,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 					}
 				}
 				// end original build code
+				iBuilt++; // Civ4 Reimagined: also count the last unit that is allowed. Otherwise, its cost came back as gold
 				if (!canTrain(eTrainUnit))
 					break; //  can't build any more.
 			}
@@ -15905,7 +15906,7 @@ bool CvCity::doCheckProduction()
 				FAssertMsg(eUpgradeUnit != iI, "eUpgradeUnit is expected to be different from iI");
 				iUpgradeProduction = getUnitProduction((UnitTypes)iI);
 				setUnitProduction(((UnitTypes)iI), 0);
-				setUnitProduction(eUpgradeUnit, iUpgradeProduction);
+				changeUnitProduction(eUpgradeUnit, iUpgradeProduction); // Civ4 Reimagined: was set, which lost what the city already had for the better unit
 
 				pOrderNode = headOrderQueueNode();
 

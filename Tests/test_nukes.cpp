@@ -95,12 +95,15 @@ TEST(interception_stops_rockets)
 	team(1).changeNukeInterception(50 - team(1).getNukeInterception());
 	const int evasion = rocket(0)->getUnitInfo().getEvasionProbability(), exploded = GC.getGame().getNukesExploded();
 	CHECK(evasion < 100);
-	for (int i = 0; i < 40; i++)
+	for (int i : {2, 3}) // A rocket doesn't start if it would hit units of others that we aren't at war with.
+		player(i).killUnits();
+	const int rockets = 160;
+	for (int i = 0; i < rockets; i++)
 		fly(rocket(0), player(1).getCapitalCity());
-	const int stopped = 40 - (GC.getGame().getNukesExploded() - exploded);
-	CHECK(abs(stopped - 40 * 50 * (100 - evasion) / 10000) <= 12);
+	const int stopped = rockets - (GC.getGame().getNukesExploded() - exploded);
+	CHECK(abs(stopped - rockets * 50 * (100 - evasion) / 10000) <= 32);
 	if (getenv("SHOW_TURNS"))
-		printf("evasion %d%%, stopped %d of 40\n", evasion, stopped);
+		printf("evasion %d%%, stopped %d of %d\n", evasion, stopped, rockets);
 	checkTotals("after a nuclear war");
 }
 

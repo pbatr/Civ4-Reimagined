@@ -192,3 +192,27 @@ TEST(units_keep_no_plans_after_their_automation)
 	for (CvUnit* worker : workers)
 		CHECK(worker->getTransportUnit() == ship);
 }
+
+// The path of an automated unit doesn't depend on enemies that the player can't see. If it plans to rest where one of them is, it goes
+// there and finds out on the way, like a unit that the player moves.
+TEST(automated_units_are_not_stopped_by_enemies_they_cannot_see)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_ANCIENT");
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	CvUnit* scout = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_SCOUT"), 5, 8);
+	GET_PLAYER((PlayerTypes)1).initUnit(type<UnitTypes>("UNIT_ARCHER"), 9, 8);
+	GC.getMap().setRevealedPlots((TeamTypes)0, true, false);
+	CvPlot* hidden = GC.getMap().plot(9, 8);
+	CHECK(!hidden->isVisible((TeamTypes)0, false));
+	CvSelectionGroup* group = scout->getGroup();
+	group->setAutomateType(AUTOMATE_EXPLORE);
+	CHECK(group->AI_isControlled());
+	CHECK(group->generatePath(group->plot(), GC.getMap().plot(10, 8), MOVE_NO_ENEMY_TERRITORY));
+	CHECK(group->generatePath(group->plot(), hidden, MOVE_NO_ENEMY_TERRITORY));
+
+	// Once the scout sees the archer, it can't go there anymore.
+	scout->setXY(8, 8);
+	scout->getGroup()->setAutomateType(AUTOMATE_EXPLORE);
+	CHECK(hidden->isVisible((TeamTypes)0, false));
+	CHECK(!scout->getGroup()->generatePath(scout->plot(), hidden, MOVE_NO_ENEMY_TERRITORY));
+}

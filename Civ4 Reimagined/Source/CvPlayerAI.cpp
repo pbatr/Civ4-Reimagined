@@ -10681,6 +10681,9 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 	}
 	else if (iValueForUs > iValueForThem)
 	{
+		// Civ4 Reimagined: We pay, so it counts what gold is worth to them
+		iGoldValuePercent = GET_PLAYER(ePlayer).AI_goldTradeValuePercent();
+
 		if (atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 		{
 			/* original bts code
@@ -10899,7 +10902,7 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 			if (pGoldNode)
 			{
 				iGoldData = iGoldWeight * 100;
-				iGoldData /= AI_goldTradeValuePercent();
+				iGoldData /= iGoldValuePercent;
 
 				iGoldData = std::min(iGoldData, AI_maxGoldTrade(ePlayer));
 
@@ -24482,6 +24485,7 @@ void CvPlayerAI::AI_updateGreatPersonWeights()
 	int iLoop;
 
 	m_GreatPersonWeights.clear();
+	std::map<UnitClassTypes, int> aiValues; // Civ4 Reimagined: The values below use the weights. So they can't be stored there before all of them are known.
 
 	if (isHuman())
 		return; // Humans can use their own reasoning for choosing specialists
@@ -24495,7 +24499,7 @@ void CvPlayerAI::AI_updateGreatPersonWeights()
 
 		FAssert(GC.getSpecialistInfo((SpecialistTypes)i).getGreatPeopleRateChange() > 0);
 
-		if (m_GreatPersonWeights.find(eGreatPersonClass) != m_GreatPersonWeights.end())
+		if (aiValues.find(eGreatPersonClass) != aiValues.end())
 			continue; // already evaluated
 
 		UnitTypes eGreatPerson = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(eGreatPersonClass);
@@ -24607,33 +24611,32 @@ void CvPlayerAI::AI_updateGreatPersonWeights()
 
 		// don't bother trying to evaluate bulbing etc. That kind of value is too volatile anyway.
 
-		// store the value in the weights map - but remember, this isn't yet the actual weight.
 		FAssert(iValue >= 0);
-		m_GreatPersonWeights[eGreatPersonClass] = iValue;
+		aiValues[eGreatPersonClass] = iValue;
 	}
 
 	// find the mean value.
 	int iSum = 0;
 
 	std::map<UnitClassTypes, int>::iterator it;
-	for (it = m_GreatPersonWeights.begin(); it != m_GreatPersonWeights.end(); ++it)
+	for (it = aiValues.begin(); it != aiValues.end(); ++it)
 	{
 		iSum += it->second;
 	}
-	int iMean = iSum / std::max(1, (int)m_GreatPersonWeights.size());
+	int iMean = iSum / std::max(1, (int)aiValues.size());
 
 	// scale the values so that they are between 50 and 500 (depending on flavour), with the mean value translating to 100.
 	// (note: I don't expect it to get anywhere near the maximum. The maximum only occurs when the value is infinite!)
 	const int iMin = AI_getFlavorValue(FLAVOR_SCIENCE) == 0 ? 50 : 35 - AI_getFlavorValue(FLAVOR_SCIENCE);
 	FAssert(iMin > 10 && iMin < 95);
 	// (smaller iMin means more focus on high-value specialists)
-	for (it = m_GreatPersonWeights.begin(); it != m_GreatPersonWeights.end(); ++it)
+	for (it = aiValues.begin(); it != aiValues.end(); ++it)
 	{
 		int iValue = it->second;
 		iValue = 100 * iValue / std::max(1, iMean);
 		//iValue = (40000 + 500 * iValue) / (800 + iValue);
 		iValue = (800*iMin + (9*100-8*iMin) * iValue) / (800 + iValue);
-		it->second = iValue;
+		m_GreatPersonWeights[it->first] = iValue;
 	}
 }
 

@@ -57,6 +57,7 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 	player.getCapitalCity()->setPopulation(std::max(8, home->getPlotCity()->getPopulation())); // Cities can't be made smaller than at the start.
 	bought[ADVANCEDSTARTACTION_POP] += buyAndReturn(player, ADVANCEDSTARTACTION_POP, home, -1, "population");
 	bought[ADVANCEDSTARTACTION_CULTURE] += buyAndReturn(player, ADVANCEDSTARTACTION_CULTURE, home, -1, "culture");
+	player.killUnits(); // Technologies that a unit needs can't be returned.
 	for (int j = 0; j < GC.getNumTechInfos(); j++)
 		bought[ADVANCEDSTARTACTION_TECH] += buyAndReturn(player, ADVANCEDSTARTACTION_TECH, home, j, GC.getTechInfo((TechTypes)j).getType());
 	for (int j = 0; j < GC.getMap().numPlots(); j++)

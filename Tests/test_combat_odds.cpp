@@ -32,9 +32,51 @@ static CvUnit* randomUnit(int player, CvPlot* plot, DomainTypes domain, bool att
 	}
 }
 
+// What the player sees when one of their units could attack
+static std::wstring combatHelp(CvUnit* attacker, CvPlot* to)
+{
+	TestEngine::userInterface().unit = attacker;
+	CvWStringBuffer buffer;
+	GAMETEXT.setCombatPlotHelp(buffer, to);
+	TestEngine::userInterface().unit = NULL;
+	to->setCenterUnit(NULL); // without graphics, the plot would remember its defender after the fight
+	return buffer.getCString();
+}
+
+// The numbers with a decimal point that follow a text, without the codes for colors
+static std::vector<double> numbersAfter(const std::wstring& text, const char* key, size_t count)
+{
+	std::vector<double> numbers;
+	size_t i = text.find(gDLL->getText(key).GetCString());
+	while (i != std::wstring::npos && numbers.size() < count && (i = text.find(L'.', i + 1)) != std::wstring::npos)
+		if (std::iswdigit(text[i - 1]) && i + 1 < text.size() && std::iswdigit(text[i + 1]))
+		{
+			size_t begin = i;
+			while (std::iswdigit(text[begin - 1]))
+				begin--;
+			numbers.push_back(std::stod(text.substr(begin)));
+		}
+	return numbers;
+}
+
+struct Average
+{
+	double sum = 0, squares = 0;
+	int count = 0;
+	void add(double value) { sum += value; squares += value * value; count++; }
+	bool fits(double expected) const
+	{
+		const double mean = sum / count, rare = std::min(100.0, std::max(1.0, expected * (100 - expected))); // for what may never happen in these fights
+		const double variance = std::max(rare, squares / count - mean * mean);
+		return std::fabs(mean - expected) < 5 * std::sqrt(variance / count) + 0.1;
+	}
+};
+
 static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 {
 	startGame("ERA_RENAISSANCE", seed);
+	HumanPlayer human(seed);
+	TestEngine::userInterface().bugOptions = 3;
 	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
 	CvPlot *from = NULL, *to = NULL;
 	for (int i = 0; i < GC.getMap().numPlots() && !to; i++)
@@ -47,6 +89,7 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 	CvRandom random;
 	random.init(seed);
 	double surprise = 0;
+	int shown = 0;
 	for (int pair = 0; pair < pairs; pair++)
 	{
 		CvUnit* attacker = randomUnit(0, from, domain, true, random);
@@ -55,6 +98,8 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 			defender->setDamage(0, NO_PLAYER); // otherwise, the attack isn't allowed
 		const int attackerDamage = attacker->getDamage(), defenderDamage = defender->getDamage();
 		const int odds = getCombatOdds(attacker, defender);
+		const std::wstring help = combatHelp(attacker, to);
+		Average health[2], unharmed[2], withdrawal, retreat;
 		int wins = 0, withdrawals = 0;
 		for (int i = 0; i < fights; i++)
 		{
@@ -65,6 +110,13 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 				wins++;
 			else if (!attacker->isDead())
 				withdrawals++;
+			const bool limit = !attacker->isDead() && !defender->isDead() && attacker->combatLimit() < 100 && defender->getDamage() >= attacker->combatLimit();
+			withdrawal.add(limit ? 100 : 0);
+			retreat.add(!limit && !attacker->isDead() && !defender->isDead() ? 100 : 0);
+			health[0].add(attacker->isDead() ? 0 : attacker->currHitPoints());
+			health[1].add(defender->isDead() ? 0 : defender->currHitPoints());
+			unharmed[0].add(attacker->getDamage() == attackerDamage ? 100 : 0);
+			unharmed[1].add(defender->getDamage() == defenderDamage ? 100 : 0);
 			attacker->setCombatUnit(NULL);
 			defender->setCombatUnit(NULL);
 			attacker->setDamage(attackerDamage, NO_PLAYER);
@@ -73,6 +125,25 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 		const double expected = odds / 1000.0, actual = (double)wins / fights;
 		const double deviation = (actual - expected) / std::sqrt(std::max(0.01, expected * (1 - expected)) / fights);
 		surprise = std::max(surprise, std::fabs(deviation));
+		const auto compare = [&](const char* key, const Average* actual, size_t count)
+		{
+			const std::vector<double> numbers = numbersAfter(help, key, count);
+			CHECK_EQUAL(count, numbers.size());
+			for (size_t i = 0; i < numbers.size(); i++)
+				if (!actual[i].fits(numbers[i]))
+					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " (damage " + std::to_string(attackerDamage) + ") attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + " (damage " + std::to_string(defenderDamage) + "): "
+						+ key + " " + std::to_string(i) + " is " + std::to_string(actual[i].sum / actual[i].count) + " instead of " + std::to_string(numbers[i]));
+		};
+		if (!help.empty())
+		{
+			shown++;
+			compare("TXT_ACO_AverageHP", health, 2);
+			compare("TXT_ACO_Unharmed", unharmed, 2);
+			if (attacker->combatLimit() < 100)
+				compare("TXT_ACO_Withdraw", &withdrawal, 1);
+			if (attacker->withdrawalProbability() > 0)
+				compare("TXT_ACO_Retreat", &retreat, 1);
+		}
 		if (std::fabs(deviation) > 5)
 			failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " (damage " + std::to_string(attackerDamage) + ", limit " + std::to_string(attacker->combatLimit()) + ", first strikes " + std::to_string(attacker->firstStrikes()) + "+" + std::to_string(attacker->chanceFirstStrikes())
 				+ ", withdrawal " + std::to_string(attacker->withdrawalProbability()) + ") attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + " (damage " + std::to_string(defenderDamage) + ", first strikes " + std::to_string(defender->firstStrikes()) + "+" + std::to_string(defender->chanceFirstStrikes())
@@ -81,7 +152,8 @@ static void compareOdds(DomainTypes domain, int pairs, int fights, int seed)
 		defender->kill(false);
 	}
 	if (getenv("SHOW_TURNS"))
-		printf("largest deviation: %.1f\n", surprise);
+		printf("largest deviation: %.1f, shown: %d\n", surprise, shown);
+	CHECK(shown > pairs / 2);
 }
 
 TEST(combat_odds_on_land) { compareOdds(DOMAIN_LAND, 60, 1000, 4); }
@@ -199,6 +271,15 @@ static void compareModifiers(DomainTypes domain, int seed, bool advanced)
 				defender->maxCombatStr(to, attacker, &details);
 				if (addLogged(details) != details.iModifierTotal && seen.size() < 12 && seen.insert("log").second)
 					failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the combat log adds up to " + std::to_string(addLogged(details)) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
+				if (advanced)
+				{
+					size_t number = text.find(L'%', end);
+					while (std::iswdigit(text[number - 1]) || text[number - 1] == L'-')
+						number--;
+					const int shownTotal = std::stoi(text.substr(number));
+					if (shownTotal != details.iModifierTotal && seen.size() < 12 && seen.insert("total").second)
+						failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(attacker->getUnitType()).getType()) + " attacks " + GC.getUnitInfo(defender->getUnitType()).getType() + ": the total says " + std::to_string(shownTotal) + "%, but it's " + std::to_string(details.iModifierTotal) + "%");
+				}
 				compared++;
 				inCities += to->isCity();
 				if (shown != details.iModifierTotal && seen.size() < 12)

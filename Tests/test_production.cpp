@@ -1,5 +1,10 @@
 #include "engine/WholeGame.h"
 
+struct Access : CvCity
+{
+	static bool checkProduction(CvCity& city) { return (city.*&Access::doCheckProduction)(); }
+};
+
 // The turns shown for something in the list have to be the turns that it takes once it is selected.
 
 static int turnsNow(const CvCity& city, OrderTypes order, int what)
@@ -93,4 +98,119 @@ TEST(chopped_forests_help_ships_twice)
 	CHECK(twice >= 2 * once - 1 && twice <= 2 * once + 1);
 	CHECK_EQUAL(without + once, difference(ship, without)); // done without any wood: only the normal wood is left over
 	CHECK_EQUAL(without, city->getProductionDifference(without, 0, 0, false, false, 100, ship));
+}
+
+// Production beyond the cost of a unit pays for more units of the same kind. Only what is left when no more are allowed becomes gold.
+TEST(the_last_unit_that_is_allowed_costs_its_full_price)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER");
+	const int limit = GC.getUnitClassInfo((UnitClassTypes)GC.getUnitInfo(worker).getUnitClassType()).getMaxPlayerInstances();
+	CHECK(limit > 2);
+	const auto workers = [&]() { return player.getUnitClassCount((UnitClassTypes)GC.getUnitInfo(worker).getUnitClassType()); };
+	for (int paid = 1; paid <= 6; paid++) // for how many workers the production is enough
+		for (int before = 0; before < limit; before++)
+		{
+			player.killUnits();
+			for (int i = 0; i < before; i++)
+				player.initUnit(worker, 8, 8);
+			city->clearOrderQueue();
+			city->setOverflowProduction(0);
+			CHECK(city->canTrain(worker));
+			city->pushOrder(ORDER_TRAIN, worker, -1, false, false, -1);
+			city->setUnitProduction(worker, paid * city->getProductionNeeded(worker));
+			const int gold = player.getGold();
+			city->popOrder(0, true);
+			// One more than the cost of a worker stays in the city for whatever comes next.
+			const int expected = std::min(limit, before + std::max(1, paid - 1));
+			CHECK_EQUAL(expected, workers());
+			const int lost = std::max(0, paid - 2) - (expected - before - 1);
+			if (lost == 0 ? player.getGold() != gold : player.getGold() <= gold)
+				failTest(__FILE__, __LINE__, "production for " + std::to_string(paid) + " workers with " + std::to_string(before) + " before: " + std::to_string(player.getGold() - gold) + " gold");
+		}
+}
+
+// Units that are finished in the same turn also leave the queue together. Units that repeat come back at the end.
+TEST(finished_units_leave_the_queue)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	GET_TEAM((TeamTypes)0).setHasTech(type<TechTypes>("TECH_HUNTING"), true, (PlayerTypes)0, false, false);
+	const int archer = type<UnitTypes>("UNIT_ARCHER"), worker = type<UnitTypes>("UNIT_WORKER");
+	CHECK(city->canTrain((UnitTypes)archer) && city->canTrain((UnitTypes)worker));
+	typedef std::vector<std::pair<int, bool> > Queue; // units, and if they repeat
+	const struct { int finished; Queue before, after; } cases[] = {
+		{1, {{archer, false}, {archer, false}, {worker, false}}, {{archer, false}, {worker, false}}},
+		{2, {{archer, false}, {archer, false}, {worker, false}}, {{worker, false}}},
+		{3, {{archer, false}, {worker, false}, {archer, false}, {worker, false}}, {{worker, false}, {worker, false}}},
+		{2, {{archer, false}, {worker, false}, {archer, false}, {archer, false}}, {{worker, false}, {archer, false}}},
+		{1, {{archer, true}, {worker, false}}, {{worker, false}, {archer, true}}},
+		{2, {{archer, false}, {archer, true}, {worker, false}}, {{worker, false}, {archer, true}}},
+	};
+	for (const auto& c : cases)
+	{
+		const std::string name = "case " + std::to_string(&c - cases + 1) + ": ";
+		player.killUnits();
+		city->clearOrderQueue();
+		city->setOverflowProduction(0);
+		for (const auto& entry : c.before)
+			city->pushOrder(ORDER_TRAIN, entry.first, -1, entry.second, false, -1, true);
+		city->setUnitProduction((UnitTypes)archer, (c.finished + 1) * city->getProductionNeeded((UnitTypes)archer)); // one more remains as overflow
+		city->popOrder(0, true);
+		CHECK_EQUAL(c.finished, player.getNumUnits());
+		Queue after;
+		for (int i = 0; i < city->getOrderQueueLength(); i++)
+			after.push_back({city->getOrderData(i).iData1, city->getOrderData(i).bSave});
+		if (after != c.after)
+			failTest(__FILE__, __LINE__, name + "wrong queue with " + std::to_string(after.size()) + " units");
+		for (const int unit : {archer, worker})
+		{
+			int making = 0;
+			for (const auto& entry : after)
+				making += entry.first == unit;
+			if (making != player.getUnitClassMaking((UnitClassTypes)GC.getUnitInfo((UnitTypes)unit).getUnitClassType()))
+				failTest(__FILE__, __LINE__, name + "wrong number of " + GC.getUnitInfo((UnitTypes)unit).getType() + " in production");
+		}
+	}
+}
+
+// A city that builds a unit when a better one replaces it goes on with the better one, and no production is lost.
+TEST(obsolete_units_give_their_production_to_their_successor)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).getEra() <= type<EraTypes>("ERA_MODERN"))
+			GET_TEAM((TeamTypes)0).setHasTech((TechTypes)i, true, (PlayerTypes)0, false, false);
+	int tested = 0;
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+	{
+		const UnitTypes unit = (UnitTypes)i;
+		if (GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationUnits(GC.getUnitInfo(unit).getUnitClassType()) != unit)
+			continue;
+		const UnitTypes better = city->allUpgradesAvailable(unit);
+		if (better == NO_UNIT)
+			continue;
+		tested++;
+		city->clearOrderQueue();
+		city->pushOrder(ORDER_TRAIN, better, -1, false, false, -1);
+		city->pushOrder(ORDER_TRAIN, unit, -1, false, false, -1, true);
+		city->setUnitProduction(better, 20);
+		city->setUnitProduction(unit, 10);
+		Access::checkProduction(*city);
+		CHECK_EQUAL(2, city->getOrderQueueLength());
+		CHECK_EQUAL((int)better, city->getOrderData(1).iData1);
+		CHECK_EQUAL(0, city->getUnitProduction(unit));
+		if (city->getUnitProduction(better) != 30)
+			failTest(__FILE__, __LINE__, std::string(GC.getUnitInfo(unit).getType()) + " becomes " + GC.getUnitInfo(better).getType() + ", production: " + std::to_string(city->getUnitProduction(better)) + " instead of 30");
+		city->setUnitProduction(better, 0);
+	}
+	CHECK(tested > 5);
 }
