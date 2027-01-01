@@ -1322,8 +1322,10 @@ void CvUnit::resolveCombat(CvUnit* pDefender, CvPlot* pPlot, bool bVisible)
 				if (std::min(GC.getMAX_HIT_POINTS(), pDefender->getDamage() + iDefenderDamage) > combatLimit())
 				{
 					changeExperience(GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL"), pDefender->maxXPValue(getOwnerINLINE()), true, pPlot->getOwnerINLINE() == getOwnerINLINE(), !pDefender->isBarbarian());
-					combat_log.push_back(combatLimit() - pDefender->getDamage()); // K-Mod
-					pDefender->setDamage(combatLimit(), getOwnerINLINE());
+					// Civ4 Reimagined: The defender can already be above the limit, if others hurt it while this unit waited or if another unit made the attack possible. This must not heal it.
+					const int iNewDamage = std::max(pDefender->getDamage(), combatLimit());
+					combat_log.push_back(iNewDamage - pDefender->getDamage()); // K-Mod
+					pDefender->setDamage(iNewDamage, getOwnerINLINE());
 					break;
 				}
 
