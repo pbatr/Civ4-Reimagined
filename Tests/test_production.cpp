@@ -127,3 +127,49 @@ TEST(the_last_unit_that_is_allowed_costs_its_full_price)
 				failTest(__FILE__, __LINE__, "production for " + std::to_string(paid) + " workers with " + std::to_string(before) + " before: " + std::to_string(player.getGold() - gold) + " gold");
 		}
 }
+
+// Units that are finished in the same turn also leave the queue together. Units that repeat come back at the end.
+TEST(finished_units_leave_the_queue)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	GET_TEAM((TeamTypes)0).setHasTech(type<TechTypes>("TECH_HUNTING"), true, (PlayerTypes)0, false, false);
+	const int archer = type<UnitTypes>("UNIT_ARCHER"), worker = type<UnitTypes>("UNIT_WORKER");
+	CHECK(city->canTrain((UnitTypes)archer) && city->canTrain((UnitTypes)worker));
+	typedef std::vector<std::pair<int, bool> > Queue; // units, and if they repeat
+	const struct { int finished; Queue before, after; } cases[] = {
+		{1, {{archer, false}, {archer, false}, {worker, false}}, {{archer, false}, {worker, false}}},
+		{2, {{archer, false}, {archer, false}, {worker, false}}, {{worker, false}}},
+		{3, {{archer, false}, {worker, false}, {archer, false}, {worker, false}}, {{worker, false}, {worker, false}}},
+		{2, {{archer, false}, {worker, false}, {archer, false}, {archer, false}}, {{worker, false}, {archer, false}}},
+		{1, {{archer, true}, {worker, false}}, {{worker, false}, {archer, true}}},
+		{2, {{archer, false}, {archer, true}, {worker, false}}, {{worker, false}, {archer, true}}},
+	};
+	for (const auto& c : cases)
+	{
+		const std::string name = "case " + std::to_string(&c - cases + 1) + ": ";
+		player.killUnits();
+		city->clearOrderQueue();
+		city->setOverflowProduction(0);
+		for (const auto& entry : c.before)
+			city->pushOrder(ORDER_TRAIN, entry.first, -1, entry.second, false, -1, true);
+		city->setUnitProduction((UnitTypes)archer, (c.finished + 1) * city->getProductionNeeded((UnitTypes)archer)); // one more remains as overflow
+		city->popOrder(0, true);
+		CHECK_EQUAL(c.finished, player.getNumUnits());
+		Queue after;
+		for (int i = 0; i < city->getOrderQueueLength(); i++)
+			after.push_back({city->getOrderData(i).iData1, city->getOrderData(i).bSave});
+		if (after != c.after)
+			failTest(__FILE__, __LINE__, name + "wrong queue with " + std::to_string(after.size()) + " units");
+		for (const int unit : {archer, worker})
+		{
+			int making = 0;
+			for (const auto& entry : after)
+				making += entry.first == unit;
+			if (making != player.getUnitClassMaking((UnitClassTypes)GC.getUnitInfo((UnitTypes)unit).getUnitClassType()))
+				failTest(__FILE__, __LINE__, name + "wrong number of " + GC.getUnitInfo((UnitTypes)unit).getType() + " in production");
+		}
+	}
+}
