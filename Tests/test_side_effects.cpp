@@ -237,3 +237,186 @@ TEST(fighters_learn_from_their_victories)
 	}
 	CHECK(won > 90 && won < 210);
 }
+
+static void happen(CvPlayer& player, const char* triggerName, const char* eventName)
+{
+	const EventTypes event = type<EventTypes>(eventName);
+	EventTriggeredData* data = player.addEventTriggered();
+	data->m_eTrigger = type<EventTriggerTypes>(triggerName);
+	data->m_ePlayer = player.getID();
+	data->m_iTurn = GC.getGame().getGameTurn();
+	// New data contains whatever was in the memory before.
+	data->m_eOtherPlayer = NO_PLAYER;
+	data->m_iCityId = data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+	data->m_iPlotX = data->m_iPlotY = INVALID_PLOT_COORD;
+	data->m_eReligion = NO_RELIGION;
+	data->m_eCorporation = NO_CORPORATION;
+	data->m_eBuilding = NO_BUILDING;
+	player.changeGold(-player.getEventCost(event, NO_PLAYER, false));
+	CHECK(player.canDoEvent(event, *data));
+	player.applyEvent(event, data->getID());
+}
+
+// A better forge helps the units that are there already and all later ones, but only those of the right kind.
+TEST(events_promote_existing_and_later_units)
+{
+	start("ERA_CLASSICAL", 39);
+	CvPlayer& owner = player(1);
+	CvCity* city = owner.getCapitalCity();
+	const PromotionTypes shock = type<PromotionTypes>("PROMOTION_SHOCK");
+	const auto create = [&](int who, const char* unit) { return player(who).initUnit(type<UnitTypes>(unit), city->getX(), city->getY()); };
+	CvUnit* axeman = create(1, "UNIT_AXEMAN");
+	CvUnit* spearman = create(1, "UNIT_SPEARMAN");
+	CHECK(!axeman->isHasPromotion(shock));
+	happen(owner, "EVENTTRIGGER_AXE_HAFT", "EVENT_AXE_HAFT_1");
+	CHECK(axeman->isHasPromotion(shock));
+	CHECK(!spearman->isHasPromotion(shock));
+	CHECK(create(1, "UNIT_AXEMAN")->isHasPromotion(shock));
+	CHECK(!create(1, "UNIT_SPEARMAN")->isHasPromotion(shock));
+	CHECK(!create(2, "UNIT_AXEMAN")->isHasPromotion(shock));
+}
+
+// Better coal makes dry docks healthier, in all cities of the player and nowhere else.
+TEST(events_make_buildings_healthier)
+{
+	start("ERA_INDUSTRIAL", 40);
+	const BuildingTypes dock = type<BuildingTypes>("BUILDING_DRYDOCK");
+	CvPlayer& owner = player(1);
+	int with[2], without[2];
+	team(1).setHasTech(type<TechTypes>("TECH_STEEL"), true, (PlayerTypes)1, false, false); // The event needs it.
+	const auto measure = [&](int i)
+	{
+		for (int present = 0; present < 2; present++)
+		{
+			for (int who : {1, 2})
+				player(who).getCapitalCity()->setNumRealBuilding(dock, present);
+			(present ? with : without)[i] = owner.getCapitalCity()->goodHealth() - owner.getCapitalCity()->badHealth();
+		}
+	};
+	measure(0);
+	const int other = player(2).getCapitalCity()->goodHealth() - player(2).getCapitalCity()->badHealth();
+	happen(owner, "EVENTTRIGGER_BETTER_COAL", "EVENT_BETTER_COAL_2");
+	CHECK_EQUAL(other, player(2).getCapitalCity()->goodHealth() - player(2).getCapitalCity()->badHealth());
+	CHECK_EQUAL(with[0] + 1, owner.getCapitalCity()->goodHealth() - owner.getCapitalCity()->badHealth()); // at once
+	measure(1);
+	CHECK_EQUAL(without[0], without[1]);
+	CHECK_EQUAL(with[0] + 1, with[1]);
+}
+
+TEST(a_marathon_starts_a_golden_age)
+{
+	start("ERA_CLASSICAL", 41);
+	CvPlayer& owner = player(1);
+	const int before = owner.getGoldenAgeTurns();
+	happen(owner, "EVENTTRIGGER_MARATHON", "EVENT_MARATHON_1");
+	CHECK_EQUAL(before + owner.getGoldenAgeLength(), owner.getGoldenAgeTurns());
+	CHECK(owner.isGoldenAge());
+}
+
+// The AI remembers how the player has answered, and about whom it was.
+TEST(leaders_remember_every_answer)
+{
+	struct Case { DiploEventTypes event; MemoryTypes memory; int times; } cases[] = {
+		{DIPLOEVENT_GIVE_HELP, MEMORY_GIVE_HELP, 1}, {DIPLOEVENT_REFUSED_HELP, MEMORY_REFUSED_HELP, 1},
+		{DIPLOEVENT_ACCEPT_DEMAND, MEMORY_ACCEPT_DEMAND, 1}, {DIPLOEVENT_REJECTED_DEMAND, MEMORY_REJECTED_DEMAND, 1},
+		{DIPLOEVENT_CONVERT, MEMORY_ACCEPTED_RELIGION, 1}, {DIPLOEVENT_NO_CONVERT, MEMORY_DENIED_RELIGION, 1},
+		{DIPLOEVENT_REVOLUTION, MEMORY_ACCEPTED_CIVIC, 1}, {DIPLOEVENT_NO_REVOLUTION, MEMORY_DENIED_CIVIC, 1},
+		{DIPLOEVENT_JOIN_WAR, MEMORY_ACCEPTED_JOIN_WAR, 1}, {DIPLOEVENT_STOP_TRADING, MEMORY_ACCEPTED_STOP_TRADING, 1},
+		{DIPLOEVENT_NO_STOP_TRADING, MEMORY_DENIED_STOP_TRADING, 2}, {DIPLOEVENT_ASK_HELP, MEMORY_MADE_DEMAND_RECENT, 1},
+		{DIPLOEVENT_MADE_DEMAND, MEMORY_MADE_DEMAND, 1}};
+	start("ERA_RENAISSANCE", 42);
+	const auto memories = [](int who, int about)
+	{
+		std::vector<int> result;
+		for (int i = 0; i < NUM_MEMORY_TYPES; i++)
+			result.push_back(player(who).AI_getMemoryCount((PlayerTypes)about, (MemoryTypes)i));
+		return result;
+	};
+	for (const Case& entry : cases)
+	{
+		const bool rival = entry.event == DIPLOEVENT_JOIN_WAR || entry.event == DIPLOEVENT_STOP_TRADING;
+		std::vector<int> ours = memories(1, 0), theirs = memories(2, 1);
+		player(1).handleDiploEvent(entry.event, (PlayerTypes)0, rival ? 2 : -1, -1);
+		ours[entry.memory] += entry.times;
+		if (entry.event == DIPLOEVENT_MADE_DEMAND)
+			ours[MEMORY_MADE_DEMAND_RECENT]++;
+		if (rival)
+			theirs[entry.event == DIPLOEVENT_JOIN_WAR ? MEMORY_HIRED_WAR_ALLY : MEMORY_HIRED_TRADE_EMBARGO]++;
+		std::vector<int> oursNow = memories(1, 0), theirsNow = memories(2, 1);
+		oursNow[MEMORY_DECLARED_WAR_ON_FRIEND] = ours[MEMORY_DECLARED_WAR_ON_FRIEND]; // if the AI likes the rival
+		for (int i = 0; i < NUM_MEMORY_TYPES; i++)
+			if (ours[i] != oursNow[i] || theirs[i] != theirsNow[i])
+				failTest(__FILE__, __LINE__, "Answer " + std::to_string(entry.event) + ", memory " + std::to_string(i) + ": " + std::to_string(oursNow[i]) + " instead of " + std::to_string(ours[i])
+					+ ", rival " + std::to_string(theirsNow[i]) + " instead of " + std::to_string(theirs[i]));
+	}
+	CHECK(team(0).isAtWar((TeamTypes)2)); // joined the war
+}
+
+// Wood from foreign forests is worth less.
+TEST(foreign_forests_give_less)
+{
+	start("ERA_MEDIEVAL", 43);
+	CvCity* city = player(1).getCapitalCity();
+	const BuildTypes chop = type<BuildTypes>("BUILD_REMOVE_FOREST");
+	int checked = 0;
+	for (int i = 1; i < NUM_CITY_PLOTS; i++)
+	{
+		CvPlot* plot = plotCity(city->getX(), city->getY(), i);
+		if (!plot || plot->isWater() || plot->isCity())
+			continue;
+		plot->setFeatureType(type<FeatureTypes>("FEATURE_FOREST"));
+		plot->setOwner((PlayerTypes)1, false, false);
+		CvCity* receiver = city;
+		const int own = plot->getFeatureProduction(chop, (TeamTypes)1, &receiver);
+		plot->setOwner((PlayerTypes)2, false, false);
+		receiver = city;
+		const int foreign = plot->getFeatureProduction(chop, (TeamTypes)1, &receiver);
+		CHECK(own > 0);
+		CHECK_EQUAL(own * GC.getDefineINT("DIFFERENT_TEAM_FEATURE_PRODUCTION_PERCENT") / 100, foreign);
+		checked++;
+	}
+	CHECK(checked > 0);
+}
+
+// Somebody else finishes the project first: the work turns into gold, once.
+TEST(lost_projects_turn_into_gold_once)
+{
+	start("ERA_MODERN", 44);
+	ProjectTypes project = NO_PROJECT;
+	for (int i = 0; i < GC.getNumProjectInfos() && project == NO_PROJECT; i++)
+		if (GC.getProjectInfo((ProjectTypes)i).getMaxGlobalInstances() == 1 && GC.getGame().getProjectCreatedCount((ProjectTypes)i) == 0)
+			project = (ProjectTypes)i;
+	CHECK(project != NO_PROJECT);
+	struct Access : CvCity { static void check(CvCity& city) { (city.*&Access::doCheckProduction)(); } };
+	CvCity* city = player(1).getCapitalCity();
+	city->setProjectProduction(project, 300);
+	const int gold = player(1).getGold();
+	Access::check(*city);
+	CHECK_EQUAL(300, city->getProjectProduction(project)); // still possible
+	CHECK_EQUAL(gold, player(1).getGold());
+	team(2).changeProjectCount(project, 1);
+	for (int i = 0; i < 2; i++)
+	{
+		Access::check(*city);
+		CHECK_EQUAL(0, city->getProjectProduction(project));
+		CHECK_EQUAL(gold + 300 * GC.getDefineINT("MAXED_PROJECT_GOLD_PERCENT") / 100, player(1).getGold());
+	}
+}
+
+// Two masters form a permanent alliance: their vassals serve both, and a vassal that had capitulated still has.
+TEST(vassals_follow_their_master_into_an_alliance)
+{
+	for (const int first : {0, 1})
+	{
+		start("ERA_RENAISSANCE", 45);
+		team(2).setVassal((TeamTypes)0, true, true);
+		team(3).setVassal((TeamTypes)1, true, false);
+		team(first).addTeam((TeamTypes)(1 - first));
+		CHECK_EQUAL(player(0).getTeam(), player(1).getTeam());
+		CHECK(team(2).isVassal(player(0).getTeam()));
+		CHECK(team(3).isVassal(player(0).getTeam()));
+		CHECK(team(2).isCapitulated());
+		CHECK(!team(3).isCapitulated());
+		checkTotals("after the alliance");
+	}
+}

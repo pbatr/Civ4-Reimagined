@@ -195,3 +195,43 @@ TEST(the_treaty_only_bans_research_centers)
 	CHECK(unitHelp() == before); // The treaty isn't the reason.
 	GC.getGame().changeNoNukesCount(-1);
 }
+
+// Both sides get tired of a war with nuclear weapons, and about NUKE_BUILDING_DESTRUCTION_PROB percent of the buildings are destroyed.
+TEST(nuclear_strikes_destroy_buildings_and_make_people_weary)
+{
+	int buildings = 0, destroyed = 0;
+	for (int seed = 11; seed <= 14; seed++)
+	{
+		start(seed);
+		CvCity* target = player(1).getCapitalCity();
+		for (int i = 0; i < 4; i++)
+			player(i).killUnits(); // Their loss would make people weary, too.
+		const auto count = [&](bool immune)
+		{
+			int result = 0;
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+				if (GC.getBuildingInfo((BuildingTypes)i).isNukeImmune() == immune)
+					result += target->getNumRealBuilding((BuildingTypes)i);
+			return result;
+		};
+		for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+			if (!isLimitedWonderClass((BuildingClassTypes)GC.getBuildingInfo((BuildingTypes)i).getBuildingClassType()) && target->canConstruct((BuildingTypes)i, false, true, true))
+				target->setNumRealBuilding((BuildingTypes)i, 1);
+		for (const char* immune : {"BUILDING_MISSILE_SILO", "BUILDING_BRANDENBURG_GATE", "BUILDING_STONEHENGE", "BUILDING_COLOSSUS", "BUILDING_ORACLE", "BUILDING_PARTHENON"})
+			target->setNumRealBuilding(type<BuildingTypes>(immune), 1);
+		CvUnit* unit = rocket(0);
+		team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+		const int before = count(false), immune = count(true), ours = team(0).getWarWeariness((TeamTypes)1), theirs = team(1).getWarWeariness((TeamTypes)0);
+		CHECK(unit->nuke(target->getX(), target->getY()));
+		CHECK_EQUAL(ours + 100 * GC.getDefineINT("WW_ATTACKED_WITH_NUKE"), team(0).getWarWeariness((TeamTypes)1));
+		CHECK_EQUAL(theirs + 100 * GC.getDefineINT("WW_HIT_BY_NUKE"), team(1).getWarWeariness((TeamTypes)0));
+		CHECK(unit->doDelayedDeath());
+		CHECK_EQUAL(immune, count(true));
+		buildings += before;
+		destroyed += before - count(false);
+	}
+	CHECK(buildings > 40);
+	const int share = 100 * destroyed / buildings, expected = GC.getDefineINT("NUKE_BUILDING_DESTRUCTION_PROB");
+	if (abs(share - expected) > 20)
+		failTest(__FILE__, __LINE__, std::to_string(share) + "% of " + std::to_string(buildings) + " buildings were destroyed");
+}
