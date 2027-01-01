@@ -19,7 +19,7 @@ TEST(civic_lab)
 	else
 		startCrowdedGame(era, seed, players);
 	std::map<std::string, int> count;
-	struct Watched { bool alive, crisis; int kind, start, cities, population; } last[MAX_CIV_PLAYERS] = {};
+	struct Watched { bool alive, crisis; int kind, start, cities, population, reform; } last[MAX_CIV_PLAYERS] = {};
 	const char* kinds[] = {"political", "economic", "health"};
 	for (int turn = 1; turn <= turns && GC.getGame().getGameState() == GAMESTATE_ON; turn++)
 	{
@@ -51,6 +51,8 @@ TEST(civic_lab)
 				count[std::string("cities_after ") + kinds[w.kind]] += p.getNumCities();
 				count[std::string("population_before ") + kinds[w.kind]] += w.population;
 				count[std::string("population_after ") + kinds[w.kind]] += p.getTotalPopulation();
+				if (w.kind == 0)
+					w.reform = turn;
 			}
 			if (!crisis)
 			{
@@ -58,6 +60,15 @@ TEST(civic_lab)
 				w.population = p.getTotalPopulation();
 			}
 			w.crisis = crisis;
+			// The ideology some turns after a political crisis, when the AI has used its reform. "1" means that the ideology's technology is known.
+			std::string known;
+			for (int j = 0; j < GC.getNumIdeologyInfos(); j++)
+			{
+				known += GET_TEAM(p.getTeam()).isHasTech((TechTypes)GC.getIdeologyInfo((IdeologyTypes)j).getTechPrereq()) ? "1" : "0";
+				count["knows " + std::to_string(j) + in] += known[j] == '1';
+			}
+			if (w.reform > 0 && turn == w.reform + 5)
+				count["reform " + known + " " + std::to_string((int)p.getIdeology())]++;
 			count["turns" + in]++;
 			count["in_crisis" + in] += crisis;
 			count["cities" + in] += p.getNumCities();
@@ -106,6 +117,10 @@ TEST(civic_lab)
 	{
 		const CvPlayerAI& p = GET_PLAYER((PlayerTypes)i);
 		count["end_alive"] += p.isAlive();
+		count["end_cities"] += p.isAlive() ? p.getNumCities() : 0;
+		count["end_commerce"] += p.isAlive() ? p.calculateTotalYield(YIELD_COMMERCE) : 0;
+		if (p.isAlive())
+			count["end_ideology " + std::to_string((int)p.getIdeology())]++;
 		for (int j = 0; p.isAlive() && j < GC.getNumTechInfos(); j++)
 			count["end_techs"] += GET_TEAM(p.getTeam()).isHasTech((TechTypes)j);
 	}
