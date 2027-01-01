@@ -236,3 +236,45 @@ TEST(ships_do_not_join_others_next_to_a_visible_submarine)
 		CHECK(!ai.hasReadyUnit(true));
 	}
 }
+
+// A ship blockades an enemy while the AI prepares the next war. It can't enter the closed borders of the next victim yet.
+// It tried it 100 times per turn and did nothing else.
+TEST(ships_wait_for_the_war_before_they_blockade)
+{
+	struct Access : CvGame { static void update(CvGame& game) { (game.*&Access::updateMoves)(); } };
+	for (const bool open : {true, false})
+	{
+		TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND", "CIVILIZATION_ROME"}, "ERA_INDUSTRIAL", 32);
+		CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
+		CvPlayer& enemy = GET_PLAYER((PlayerTypes)2);
+		CvPlayer& current = GET_PLAYER((PlayerTypes)3);
+		ai.found(5, 1);
+		enemy.found(20, 1);
+		current.found(13, 5);
+		enemy.getCapitalCity()->setPopulation(8);
+		enemy.getCapitalCity()->setCulture((PlayerTypes)2, 5000, true, true);
+		CvTeamAI& team = GET_TEAM((TeamTypes)1);
+		team.meet((TeamTypes)2, false);
+		team.meet((TeamTypes)3, false);
+		team.declareWar((TeamTypes)3, false, WARPLAN_LIMITED);
+		team.setOpenBorders((TeamTypes)2, open);
+		GET_TEAM((TeamTypes)2).setOpenBorders((TeamTypes)1, open);
+		team.AI_setWarPlan((TeamTypes)2, WARPLAN_LIMITED); // Ships only begin limited wars.
+		CHECK(team.AI_isSneakAttackReady((TeamTypes)2));
+		ai.killUnits();
+		ai.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 5, 1, UNITAI_CITY_DEFENSE);
+		current.killUnits();
+		for (int x = 11; x < 15; x++)
+			GC.getMap().plot(x, 0)->setOwner((PlayerTypes)3, false, false);
+		CvUnit* ship = ai.initUnit(type<UnitTypes>("UNIT_CRUISER"), 13, 0, UNITAI_ATTACK_SEA);
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+			GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)1, true, false, NO_TEAM, true);
+		ai.setTurnActive(true, false);
+		for (int i = 0; i < 30 && ai.hasReadyUnit(true); i++)
+			Access::update(GC.getGame()); // The DLL checks itself that no unit tries something too often.
+		CHECK(!ai.hasReadyUnit(true));
+		if (getenv("SHOW_TURNS"))
+			printf("open borders %d: ship at %d, moves %d, mission %d, war %d\n", open, ship->getX(), ship->getMoves(), (int)ship->getGroup()->AI_getMissionAIType(), team.isAtWar((TeamTypes)2));
+		CHECK(open || !team.isAtWar((TeamTypes)2));
+	}
+}

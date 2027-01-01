@@ -16432,7 +16432,8 @@ bool CvUnitAI::AI_blockade()
 	CvPlot* pBestPlot = NULL;
 	CvPlot* pBestBlockadePlot = NULL;
 
-	int iFlags = MOVE_DECLARE_WAR; // K-Mod
+	// Civ4 Reimagined: was MOVE_DECLARE_WAR. But we only declare war at the target, so the order to go through closed borders failed again and again.
+	int iFlags = 0;
 
 	for (int iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 	{
@@ -16511,7 +16512,7 @@ bool CvUnitAI::AI_blockade()
 		if (atPlot(pBestBlockadePlot) && !isEnemy(pBestBlockadePlot->getTeam(), pBestBlockadePlot))
 		{
 			//getGroup()->groupDeclareWar(pBestBlockadePlot, true);
-			AI_considerPathDOW(pBestBlockadePlot, iFlags); // K-Mod
+			AI_considerPathDOW(pBestBlockadePlot, iFlags | MOVE_DECLARE_WAR); // K-Mod
 		}
 
 		if (atPlot(pBestBlockadePlot))
