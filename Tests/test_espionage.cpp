@@ -50,7 +50,16 @@ static CvPlot* improvedPlot(int owner)
 		if (plot->getOwner() == owner && plot->getImprovementType() != NO_IMPROVEMENT && !plot->isCity())
 			return plot;
 	}
-	return NULL;
+	CvPlot* plot = NULL; // In some worlds, nobody has built anything yet.
+	for (int i = 1; !plot && i < NUM_CITY_PLOTS; i++)
+	{
+		plot = GET_PLAYER((PlayerTypes)owner).getCapitalCity()->getCityIndexPlot(i);
+		if (plot && (plot->getOwner() != owner || plot->isWater() || plot->isImpassable() || plot->isCity()))
+			plot = NULL;
+	}
+	CHECK(plot != NULL);
+	plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_WORKSHOP"));
+	return plot;
 }
 
 // The DLL checks itself that the explanation adds up to the real cost.
