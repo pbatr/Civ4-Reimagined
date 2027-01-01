@@ -98,34 +98,34 @@ With #33, only the Reform after a crisis allows a change to another ideology. A 
 
 **Olympiastadion:** needs Totalitarianism instead of the fascist ideology, and counts 25% of the combat experience of other authoritarian civs (50% of fascist civs today).
 
-**Influence of the civics.** Religion and military civics have none.
+**Influence of the civics.** Religion and military civics have none. An authoritarian civ should become communist more easily than liberal: with fewer changed civics, or with at least as many ways to do it.
 
 | Civic | Authoritarianism | Liberalism | Communism |
 |---|---|---|---|
 | Autocracy | 3 | -9 | 0 |
-| Dynasticism | 7 | -5 | -8 |
-| City States | 2 | -5 | -5 |
-| Theocracy | 7 | -5 | -8 |
+| Dynasticism | 7 | -5 | -2 |
+| City States | 2 | -5 | -3 |
+| Theocracy | 7 | -5 | -4 |
 | Republic | -3 | 5 | 2 |
 | One-Party State | 5 | -10 | 5 |
 | Direct Rule | 5 | -3 | 0 |
 | Bureaucracy | 3 | 0 | 0 |
-| Vassalage | 3 | -10 | -10 |
-| Absolutism | 5 | -4 | -3 |
+| Vassalage | 3 | -10 | -5 |
+| Absolutism | 5 | -4 | 0 |
 | Representation | 2 | 2 | 0 |
 | Totalitarianism | 7 | -15 | 0 |
-| Slavery | 3 | -8 | -2 |
-| Caste System | 3 | -5 | -5 |
-| Manorialism | 3 | -5 | -5 |
+| Slavery | 3 | -8 | -1 |
+| Caste System | 3 | -5 | -1 |
+| Manorialism | 3 | -5 | -1 |
 | Individualism | -2 | 5 | -10 |
-| Collectivism | -2 | -5 | 4 |
+| Collectivism | 0 | -5 | 5 |
 | Egalitarianism | -5 | 3 | 3 |
 | Reciprocity | 0 | 0 | -2 |
 | Redistribution | 0 | -2 | -2 |
 | Guilds | 1 | 0 | -2 |
 | Mercantilism | 3 | -3 | 0 |
-| Free Market | 1 | 5 | -7 |
-| Central Planning | -5 | -7 | 10 |
+| Free Market | 1 | 5 | -5 |
+| Central Planning | -2 | -7 | 10 |
 
 ## Historic combinations
 

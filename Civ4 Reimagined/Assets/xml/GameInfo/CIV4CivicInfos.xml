@@ -154,7 +154,7 @@
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_MONARCH</WeLoveTheKing>
 			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
-			<iCommunist>-8</iCommunist>
+			<iCommunist>-2</iCommunist>
 			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -233,7 +233,7 @@
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_CONSUL</WeLoveTheKing>
 			<iAuthoritarian>2</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
-			<iCommunist>-5</iCommunist>
+			<iCommunist>-3</iCommunist>
 			<iPoliticalInstabilityModifier>25</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -322,7 +322,7 @@
 			<WeLoveTheKing>TXT_KEY_CIVIC_WE_LOVE_MONARCH</WeLoveTheKing>
 			<iAuthoritarian>7</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
-			<iCommunist>-8</iCommunist>
+			<iCommunist>-4</iCommunist>
 			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -727,7 +727,7 @@
 			<WeLoveTheKing/>
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-10</iLiberal>
-			<iCommunist>-10</iCommunist>
+			<iCommunist>-5</iCommunist>
 			<iPoliticalInstabilityModifier>20</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -810,7 +810,7 @@
 			<WeLoveTheKing/>
 			<iAuthoritarian>5</iAuthoritarian>
 			<iLiberal>-4</iLiberal>
-			<iCommunist>-3</iCommunist>
+			<iCommunist>0</iCommunist>
 			<iPoliticalInstabilityModifier>10</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -1070,7 +1070,7 @@
 			<WeLoveTheKing/>
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-8</iLiberal>
-			<iCommunist>-2</iCommunist>
+			<iCommunist>-1</iCommunist>
 			<iPoliticalInstabilityModifier>25</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -1151,7 +1151,7 @@
 			<WeLoveTheKing/>
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
-			<iCommunist>-5</iCommunist>
+			<iCommunist>-1</iCommunist>
 			<iPoliticalInstabilityModifier>-15</iPoliticalInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -1244,7 +1244,7 @@
 			<WeLoveTheKing/>
 			<iAuthoritarian>3</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
-			<iCommunist>-5</iCommunist>
+			<iCommunist>-1</iCommunist>
 			<iHealthInstabilityModifier>-20</iHealthInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -1423,9 +1423,9 @@
 				</ImprovementYieldChange>
 			</ImprovementYieldChanges>
 			<WeLoveTheKing/>
-			<iAuthoritarian>-2</iAuthoritarian>
+			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
-			<iCommunist>4</iCommunist>
+			<iCommunist>5</iCommunist>
 			<iEconomicInstabilityModifier>-15</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -1931,7 +1931,7 @@
 			<WeLoveTheKing/>
 			<iAuthoritarian>1</iAuthoritarian>
 			<iLiberal>5</iLiberal>
-			<iCommunist>-7</iCommunist>
+			<iCommunist>-5</iCommunist>
 			<iEconomicInstabilityModifier>25</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>
@@ -2043,7 +2043,7 @@
 			</ImprovementYieldChanges>
 			<DomainProductionModifiers/>
 			<WeLoveTheKing/>
-			<iAuthoritarian>-5</iAuthoritarian>
+			<iAuthoritarian>-2</iAuthoritarian>
 			<iLiberal>-7</iLiberal>
 			<iCommunist>10</iCommunist>
 			<iEconomicInstabilityModifier>-25</iEconomicInstabilityModifier>

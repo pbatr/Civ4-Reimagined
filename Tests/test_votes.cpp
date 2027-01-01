@@ -71,7 +71,20 @@ static std::set<std::string> holdVotes(const char* building, int seed, int turns
 								CHECK(player(i).canDefyResolution(eSource, option));
 						}
 				}
-				const int choice = held++ % (int)selection->aVoteOptions.size();
+				// The game should go on, so nobody may win by vote if there is something else to choose. test_victories.cpp covers that.
+				std::vector<int> choices, others;
+				std::set<int> kinds;
+				for (int i = 0; i < (int)selection->aVoteOptions.size(); i++)
+				{
+					choices.push_back(i);
+					if (GC.getVoteInfo(selection->aVoteOptions[i].eVote).isVictory())
+						continue;
+					others.push_back(i);
+					kinds.insert(selection->aVoteOptions[i].eVote);
+				}
+				if (kinds.size() > 1)
+					choices = others;
+				const int choice = choices[held++ % choices.size()];
 				resolutions.insert(GC.getVoteInfo(selection->aVoteOptions[choice].eVote).getType());
 				game.setVoteChosen(choice, id);
 			}
