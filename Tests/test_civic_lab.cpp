@@ -60,6 +60,36 @@ struct Adoption
 	}
 };
 
+// A turn that never ends would also stop the real game. Shows who is still moving.
+static void showWhoBlocksTheTurn()
+{
+	printf("PROBLEM: turn %d never ends\n", GC.getGame().getGameTurn());
+	for (int i = 0; i < MAX_PLAYERS; i++)
+	{
+		CvPlayerAI& p = GET_PLAYER((PlayerTypes)i);
+		if (!p.isAlive() || !p.isTurnActive())
+			continue;
+		printf("player %d, %s: human %d, auto moves %d, busy %d, ready %d, crisis %d, %d cities\n", i, GC.getCivilizationInfo(p.getCivilizationType()).getType(), p.isHuman(), p.isAutoMoves(),
+			p.hasBusyUnit(), p.hasReadyUnit(true), p.isCrisis(), p.getNumCities());
+		int loop;
+		for (CvSelectionGroup* group = p.firstSelectionGroup(&loop); group; group = p.nextSelectionGroup(&loop))
+		{
+			CvUnit* unit = group->getHeadUnit();
+			if (!unit || (!group->isBusy() && !group->readyToMove(true)))
+				continue;
+			printf("  group %d of %d units at %d %d, busy %d, ready %d, activity %d, %d missions (first %d), head %s for %s, moves %d of %d, fighting %d, damage %d, cargo %d, transport %d\n", group->getID(), group->getNumUnits(),
+				group->getX(), group->getY(), group->isBusy(), group->readyToMove(true), group->getActivityType(), group->getLengthMissionQueue(),
+				group->getLengthMissionQueue() > 0 ? group->getMissionType(0) : -1, GC.getUnitInfo(unit->getUnitType()).getType(), GC.getUnitAIInfo(unit->AI_getUnitAIType()).getType(),
+				unit->getMoves(), unit->maxMoves(), unit->isFighting(), unit->getDamage(), unit->getCargo(), unit->getTransportUnit() != NULL);
+		}
+	}
+	TestEngine::onLog([](const char* line) { printf("LOG %s%s", line, strchr(line, '\n') ? "" : "\n"); });
+	for (int i = 0; i < 3; i++)
+		GC.getGame().update();
+	TestEngine::onLog(NULL);
+	fflush(stdout);
+}
+
 TEST(civic_lab)
 {
 	std::vector<Adoption> branches = Adoption::all();
@@ -77,7 +107,10 @@ TEST(civic_lab)
 	const char* kinds[] = {"political", "economic", "health"};
 	for (int turn = 1; turn <= turns && GC.getGame().getGameState() == GAMESTATE_ON; turn++)
 	{
+		const int before = GC.getGame().getGameTurn();
 		playTurns(1);
+		if (GC.getGame().getGameTurn() == before && GC.getGame().getGameState() == GAMESTATE_ON)
+			return showWhoBlocksTheTurn();
 		for (int i = 0; i < players && !branches.empty(); i++)
 			if (branches[0].knows(GET_PLAYER((PlayerTypes)i), 0, 1))
 			{
