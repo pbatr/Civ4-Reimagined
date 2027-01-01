@@ -1014,3 +1014,45 @@ TEST(news_are_only_for_those_who_know_both_sides)
 		CHECK_EQUAL(known == 3, !news.empty());
 	}
 }
+
+struct Events : CvPlayer
+{
+	static void happen(CvPlayer& player) { void (CvPlayer::*turn)() = &Events::doEvents; (player.*turn)(); }
+};
+
+// Events can have consequences many turns later, although none of the mod does at the moment.
+TEST(delayed_events_happen_on_time)
+{
+	startGame("ERA_RENAISSANCE", 8);
+	playTurns(3);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	const CvCity* capital = player.getCapitalCity();
+	for (const char* name : {"EVENT_CITY_RUINS_3", "EVENT_HORTICULTURE_3"})
+	{
+		const EventTypes event = type<EventTypes>(name);
+		EventTriggeredData* data = player.addEventTriggered();
+		data->m_eTrigger = (EventTriggerTypes)0;
+		data->m_ePlayer = (PlayerTypes)0;
+		data->m_eOtherPlayer = (PlayerTypes)1;
+		data->m_iTurn = GC.getGame().getGameTurn() + 1;
+		data->m_iCityId = capital->getID();
+		data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+		data->m_iPlotX = capital->getX();
+		data->m_iPlotY = capital->getY();
+		data->m_eReligion = NO_RELIGION;
+		data->m_eCorporation = NO_CORPORATION;
+		data->m_eBuilding = NO_BUILDING;
+		const int id = data->getID();
+		player.setEventCountdown(event, *data);
+		Events::happen(player);
+		CHECK(player.getEventCountdown(event) != NULL); // too early
+		CHECK(player.getEventTriggered(id) != NULL);
+
+		EventTriggeredData now = *player.getEventTriggered(id);
+		now.m_iTurn--;
+		player.setEventCountdown(event, now);
+		Events::happen(player);
+		CHECK(player.getEventCountdown(event) == NULL);
+		CHECK(player.getEventTriggered(id) == NULL); // The game doesn't need its data any more.
+	}
+}

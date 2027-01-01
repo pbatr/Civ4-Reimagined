@@ -737,3 +737,40 @@ static void checkList(const char* era, int turns, int seed)
 TEST(the_list_of_buildings_is_right_in_an_ancient_game) { checkList("ERA_ANCIENT", 40, 3); }
 TEST(the_list_of_buildings_is_right_in_a_renaissance_game) { checkList("ERA_RENAISSANCE", 5, 6); }
 TEST(the_list_of_buildings_is_right_in_a_modern_game) { checkList("ERA_MODERN", 3, 12); }
+
+// All kinds of anger are added up before they are rounded to whole citizens.
+static void checkJail(bool dynasticism)
+{
+	startGame("ERA_MODERN", 5);
+	playTurns(3);
+	CvPlayer& owner = player(0);
+	CvCity& capital = *owner.getCapitalCity();
+	capital.setPopulation(15);
+	const BuildingTypes jail = type<BuildingTypes>("BUILDING_JAIL");
+	capital.setNumRealBuilding(jail, 0);
+	owner.changeNoCapitalUnhappinessCount((dynasticism ? 1 : 0) - owner.getNoCapitalUnhappinessCount());
+	for (int i = 1; i < 4; i++)
+	{
+		if (!GET_TEAM((TeamTypes)0).isAtWar((TeamTypes)i))
+			GET_TEAM((TeamTypes)0).declareWar((TeamTypes)i, false, NO_WARPLAN);
+		GET_TEAM((TeamTypes)0).setWarWeariness((TeamTypes)i, 20000);
+	}
+	owner.updateWarWearinessPercentAnger();
+	CHECK(owner.getWarWearinessPercentAnger() > 0);
+	std::set<int> changes;
+	for (int warming = 0; warming <= 20; warming++)
+	{
+		owner.setGwPercentAnger(warming);
+		int good = 0, bad = 0;
+		capital.getAdditionalHappinessByBuilding(jail, good, bad);
+		const int before = capital.unhappyLevel();
+		capital.setNumRealBuilding(jail, 1);
+		CHECK_EQUAL(capital.unhappyLevel() - before, bad);
+		changes.insert(capital.unhappyLevel() - before);
+		capital.setNumRealBuilding(jail, 0);
+	}
+	CHECK_EQUAL(dynasticism ? 1 : 2, (int)changes.size()); // depends on the rounding
+	CHECK_EQUAL(dynasticism, changes.count(0) == 1 && changes.size() == 1);
+}
+TEST(the_forecast_of_a_jail_knows_the_anger_about_global_warming) { checkJail(false); }
+TEST(a_jail_changes_nothing_where_nobody_can_be_unhappy) { checkJail(true); }

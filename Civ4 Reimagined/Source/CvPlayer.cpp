@@ -12701,6 +12701,7 @@ void CvPlayer::changeNoCorporationsCount(int iChange)
 		FAssert(getNoCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -12725,6 +12726,7 @@ void CvPlayer::changeNoForeignCorporationsCount(int iChange)
 		FAssert(getNoForeignCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -24930,9 +24932,10 @@ void CvPlayer::doEvents()
 		{
 			if (GC.getGameINLINE().getGameTurn() >= pTriggeredData->m_iTurn)
 			{
-				applyEvent((EventTypes)i, pTriggeredData->m_iId);
+				const int iTriggeredId = pTriggeredData->m_iId; // Civ4 Reimagined: The reset deletes pTriggeredData.
+				applyEvent((EventTypes)i, iTriggeredId);
 				resetEventCountdown((EventTypes)i);
-				aCleanup.push_back(pTriggeredData->m_iId);
+				aCleanup.push_back(iTriggeredId);
 			}
 		}
 	}

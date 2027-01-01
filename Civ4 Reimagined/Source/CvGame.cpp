@@ -86,6 +86,43 @@ CvGame::~CvGame()
 	SAFE_DELETE_ARRAY(m_aiTeamScore);
 }
 
+// Civ4 Reimagined: Players can choose the team number of a closed slot. New colonies take closed slots, and they need a team of their own.
+void CvGame::separateTeamsOfClosedSlots()
+{
+	CvInitCore& kInitCore = GC.getInitCore();
+	bool abUsed[MAX_TEAMS] = {};
+	int iI;
+
+	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		const SlotStatus eStatus = kInitCore.getSlotStatus((PlayerTypes)iI);
+		const TeamTypes eTeam = kInitCore.getTeam((PlayerTypes)iI);
+		if ((eStatus == SS_TAKEN || eStatus == SS_COMPUTER) && eTeam != NO_TEAM)
+		{
+			abUsed[eTeam] = true;
+		}
+	}
+
+	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const SlotStatus eStatus = kInitCore.getSlotStatus((PlayerTypes)iI);
+		if (eStatus != SS_TAKEN && eStatus != SS_COMPUTER)
+		{
+			TeamTypes eTeam = kInitCore.getTeam((PlayerTypes)iI);
+			if (eTeam == NO_TEAM || abUsed[eTeam])
+			{
+				eTeam = (TeamTypes)0;
+				while (eTeam < MAX_CIV_TEAMS - 1 && abUsed[eTeam])
+				{
+					eTeam = (TeamTypes)(eTeam + 1);
+				}
+				kInitCore.setTeam((PlayerTypes)iI, eTeam);
+			}
+			abUsed[eTeam] = true;
+		}
+	}
+}
+
 void CvGame::init(HandicapTypes eHandicap)
 {
 	bool bValid;
@@ -169,6 +206,8 @@ void CvGame::init(HandicapTypes eHandicap)
 			}
 		}
 	}
+
+	separateTeamsOfClosedSlots(); // Civ4 Reimagined
 
 	if (isOption(GAMEOPTION_LOCK_MODS))
 	{

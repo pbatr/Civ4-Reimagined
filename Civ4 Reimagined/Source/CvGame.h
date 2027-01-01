@@ -707,6 +707,7 @@ protected:
 	int		m_iNumCultureVictoryCities;
 	int		m_eCultureVictoryCultureLevel;
 
+	void separateTeamsOfClosedSlots(); // Civ4 Reimagined
 	void doTurn();
 	void doDeals();
 	void doGlobalWarming();

@@ -30,6 +30,7 @@ namespace TestEngine
 		int leader = 0; // the first or a later one of the civilization
 		bool wrapsX = false, wrapsY = false; // Units that leave the map on one side come back on the other one, like on most maps.
 		int playersPerTeam = 1;
+		int teamDistance = 1; // 3: the first teams have the numbers 0, 3 and 6. Usually, players and their teams have the same number.
 
 		static GameRules random(int seed);
 		std::string describe() const;
@@ -74,6 +75,7 @@ namespace TestEngine
 
 	// Calls the function with every line that the AI writes to its log. NULL to stop.
 	void onLog(std::function<void(const char*)> listener);
+	void onText(std::function<void(const std::wstring&)> listener); // for every text that the DLL looks up. NULL: nobody listens
 
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();
