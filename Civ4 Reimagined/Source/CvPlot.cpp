@@ -809,7 +809,7 @@ void CvPlot::verifyUnitValidPlot()
 
 	std::vector<std::pair<PlayerTypes, int> > bumped_groups; // K-Mod
 	
-	std::vector<CvUnit*> aUnits;
+	std::vector<IDInfo> aUnits; // Civ4 Reimagined: not pointers, because a ship without a valid plot is deleted together with its cargo
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -817,14 +817,14 @@ void CvPlot::verifyUnitValidPlot()
 		pUnitNode = nextUnitNode(pUnitNode);
 		if (NULL != pLoopUnit)
 		{
-			aUnits.push_back(pLoopUnit);
+			aUnits.push_back(pLoopUnit->getIDInfo());
 		}
 	}
 
-	std::vector<CvUnit*>::iterator it = aUnits.begin();
+	std::vector<IDInfo>::iterator it = aUnits.begin();
 	while (it != aUnits.end())
 	{
-		CvUnit* pLoopUnit = *it;
+		CvUnit* pLoopUnit = ::getUnit(*it);
 		bool bErased = false;
 
 		if (pLoopUnit != NULL)
@@ -866,7 +866,7 @@ void CvPlot::verifyUnitValidPlot()
 		it = aUnits.begin();
 		while (it != aUnits.end())
 		{
-			CvUnit* pLoopUnit = *it;
+			CvUnit* pLoopUnit = ::getUnit(*it);
 			bool bErased = false;
 
 			if (pLoopUnit != NULL)
@@ -936,7 +936,7 @@ void CvPlot::forceBumpEnemyNavalUnits(TeamTypes eTeam)
 
 	std::vector<std::pair<PlayerTypes, int> > bumped_groups; // K-Mod
 	
-	std::vector<CvUnit*> aUnits;
+	std::vector<IDInfo> aUnits; // Civ4 Reimagined: not pointers, because a ship without a valid plot is deleted together with its cargo
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -944,14 +944,14 @@ void CvPlot::forceBumpEnemyNavalUnits(TeamTypes eTeam)
 		pUnitNode = nextUnitNode(pUnitNode);
 		if (NULL != pLoopUnit && pLoopUnit->getDomainType() == DOMAIN_SEA)
 		{
-			aUnits.push_back(pLoopUnit);
+			aUnits.push_back(pLoopUnit->getIDInfo());
 		}
 	}
 
-	std::vector<CvUnit*>::iterator it = aUnits.begin();
+	std::vector<IDInfo>::iterator it = aUnits.begin();
 	while (it != aUnits.end())
 	{
-		CvUnit* pLoopUnit = *it;
+		CvUnit* pLoopUnit = ::getUnit(*it);
 		bool bErased = false;
 
 		if (pLoopUnit != NULL)
@@ -1012,7 +1012,7 @@ void CvPlot::forceBumpUnits()
 {
 	// Note: this function is almost certainly not optimal.
 	// I just took the code from another function and I don't want to mess it up.
-	std::vector<CvUnit*> aUnits;
+	std::vector<IDInfo> aUnits; // Civ4 Reimagined: not pointers, because a ship without a valid plot is deleted together with its cargo
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -1020,14 +1020,14 @@ void CvPlot::forceBumpUnits()
 		pUnitNode = nextUnitNode(pUnitNode);
 		if (NULL != pLoopUnit)
 		{
-			aUnits.push_back(pLoopUnit);
+			aUnits.push_back(pLoopUnit->getIDInfo());
 		}
 	}
 
-	std::vector<CvUnit*>::iterator it = aUnits.begin();
+	std::vector<IDInfo>::iterator it = aUnits.begin();
 	while (it != aUnits.end())
 	{
-		CvUnit* pLoopUnit = *it;
+		CvUnit* pLoopUnit = ::getUnit(*it);
 		bool bErased = false;
 
 		if (pLoopUnit != NULL)
