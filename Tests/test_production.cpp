@@ -94,3 +94,36 @@ TEST(chopped_forests_help_ships_twice)
 	CHECK_EQUAL(without + once, difference(ship, without)); // done without any wood: only the normal wood is left over
 	CHECK_EQUAL(without, city->getProductionDifference(without, 0, 0, false, false, 100, ship));
 }
+
+// Production beyond the cost of a unit pays for more units of the same kind. Only what is left when no more are allowed becomes gold.
+TEST(the_last_unit_that_is_allowed_costs_its_full_price)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MEDIEVAL");
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	player.found(8, 8);
+	CvCity* city = player.getCapitalCity();
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER");
+	const int limit = GC.getUnitClassInfo((UnitClassTypes)GC.getUnitInfo(worker).getUnitClassType()).getMaxPlayerInstances();
+	CHECK(limit > 2);
+	const auto workers = [&]() { return player.getUnitClassCount((UnitClassTypes)GC.getUnitInfo(worker).getUnitClassType()); };
+	for (int paid = 1; paid <= 6; paid++) // for how many workers the production is enough
+		for (int before = 0; before < limit; before++)
+		{
+			player.killUnits();
+			for (int i = 0; i < before; i++)
+				player.initUnit(worker, 8, 8);
+			city->clearOrderQueue();
+			city->setOverflowProduction(0);
+			CHECK(city->canTrain(worker));
+			city->pushOrder(ORDER_TRAIN, worker, -1, false, false, -1);
+			city->setUnitProduction(worker, paid * city->getProductionNeeded(worker));
+			const int gold = player.getGold();
+			city->popOrder(0, true);
+			// One more than the cost of a worker stays in the city for whatever comes next.
+			const int expected = std::min(limit, before + std::max(1, paid - 1));
+			CHECK_EQUAL(expected, workers());
+			const int lost = std::max(0, paid - 2) - (expected - before - 1);
+			if (lost == 0 ? player.getGold() != gold : player.getGold() <= gold)
+				failTest(__FILE__, __LINE__, "production for " + std::to_string(paid) + " workers with " + std::to_string(before) + " before: " + std::to_string(player.getGold() - gold) + " gold");
+		}
+}
