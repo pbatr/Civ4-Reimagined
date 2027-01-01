@@ -8014,6 +8014,7 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 		iBaseAngerPercent += getConscriptPercentAnger();
 		iBaseAngerPercent += getDefyResolutionPercentAnger();
 		iBaseAngerPercent += getColonyPercentAnger(); //Civ4 Reimagined
+		iBaseAngerPercent += std::max(0, GET_PLAYER(getOwnerINLINE()).getGwPercentAnger()*10); // Civ4 Reimagined: like in unhappyLevel()
 		
 		for (iI = 0; iI < GC.getNumCivicInfos(); iI++)
 		{
@@ -8038,7 +8039,8 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	}
 	
 	// K-Mod. If the city is immune to unhappiness, then clear the "bad" from this building.
-	if (isNoUnhappiness())
+	// Civ4 Reimagined: also in a capital without unhappiness, for example because of Dynasticism
+	if (isNoUnhappiness() || (isCapital() && GET_PLAYER(getOwnerINLINE()).isNoCapitalUnhappiness()))
 	{
 		iBad = iStartingBad;
 	}
@@ -9527,7 +9529,7 @@ void CvCity::setWeLoveTheKingDay(bool bNewValue)
 			}
 		}
 
-		if (eCivic != NO_CIVIC)
+		if (eCivic != NO_CIVIC && bNewValue) // Civ4 Reimagined: not when the celebration ends
 		{
 			szBuffer = gDLL->getText("TXT_KEY_CITY_CELEBRATE", getNameKey(), GC.getCivicInfo(eCivic).getWeLoveTheKing());
 			gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_WELOVEKING", MESSAGE_TYPE_MINOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("INTERFACE_HAPPY_PERSON")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), getX_INLINE(), getY_INLINE(), true, true);

@@ -428,7 +428,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 				leaders.push_back((LeaderHeadTypes)leader);
 		initCore.setLeader(player, leaders[rules.leader % leaders.size()]);
 		initCore.setTeam(player, (TeamTypes)(i / rules.playersPerTeam));
-		initCore.setHandicap(player, type<HandicapTypes>(rules.handicap));
+		initCore.setHandicap(player, i == 0 && !rules.onlyAI ? type<HandicapTypes>(rules.handicap) : (HandicapTypes)GC.getDefineINT("AI_HANDICAP"));
 		initCore.setColor(player, (PlayerColorTypes)GC.getCivilizationInfo(civilization).getDefaultPlayerColor());
 		initCore.setSlotStatus(player, i == 0 ? SS_TAKEN : SS_COMPUTER);
 	}

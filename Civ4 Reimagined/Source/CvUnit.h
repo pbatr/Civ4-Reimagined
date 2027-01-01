@@ -387,6 +387,8 @@ public:
 	int defenseXPValue() const;																												// Exposed to Python	
 	int maxXPValue(PlayerTypes eWinner = NO_PLAYER) const;	// Changed by Civ4 Reimagined 	// Exposed to Python	
 	int getCombatXPModifier() const; // Civ4 Reimagined
+	int getCombatExperienceTimes100(int iExperienceTimes100, bool bInBorders) const; // Civ4 Reimagined
+	void gainCombatExperienceTimes100(int iExperienceTimes100, int iMax, bool bInBorders, bool bUpdateGlobal); // Civ4 Reimagined
 	int getBlockadeGoldModifier() const; // Civ4 Reimagined
 	int getFeatureProductionModifier() const; // Civ4 Reimagined
 	bool isGreatGeneralGoldenAge() const; // Civ4 Reimagined
