@@ -15501,7 +15501,7 @@ CvCity* CvUnitAI::AI_pickTargetCity(int iFlags, int iMaxPathTurns, bool bHuntBar
 									if (100 * iEnemyDefence > iBase * iTotalOffence) // an uneven comparison, just in case we can get some air support or other help somehow.
 									{
 										iValue *= bCherryPick
-											? std::max(20, (3 * iBase * iTotalOffence - iBase * iEnemyDefence) / (2*iEnemyDefence)) // Civ4 Reimagined: iBase was missing
+											? std::max(20, (int)(iBase * (3 * (__int64)iTotalOffence - iEnemyDefence) / (2*(__int64)iEnemyDefence))) // Civ4 Reimagined: iBase was missing
 											: std::max(33, iBase * iTotalOffence / iEnemyDefence);
 										iValue /= 100;
 									}
@@ -16224,7 +16224,7 @@ bool CvUnitAI::AI_defensiveCollateral(int iThreshold, int iSearchRange)
 						int iOurAttack = kOwner.AI_localAttackStrength(pLoopPlot, getTeam(), getDomainType(), iSearchRange, true, true, true);
 						int iEnemyDefence = kOwner.AI_localDefenceStrength(pLoopPlot, NO_TEAM, getDomainType(), 0);
 
-						iValue += std::max(0, (bDanger ? 75 : 45) * (3 * iOurAttack - iEnemyDefence) / std::max(1, 3*iEnemyDefence));
+						iValue += std::max(0, (int)((bDanger ? 75 : 45) * (3 * (__int64)iOurAttack - iEnemyDefence) / std::max<__int64>(1, 3*(__int64)iEnemyDefence))); // Civ4 Reimagined: __int64
 						// note: the scale is choosen to be around +50% when attack == defence, while in danger.
 						if (bDanger && std::max(std::abs(iDX), std::abs(iDY)) <= 1)
 						{
@@ -21967,8 +21967,7 @@ int CvUnitAI::AI_airOffenseBaseValue( CvPlot* pPlot )
 
 		if( 3*iEnemyOffense > iOurDefense || iOurDefense == 0 )
 		{
-			iValue *= iOurDefense;
-			iValue /= std::max(1,3*iEnemyOffense);
+			iValue = (int)((__int64)iValue * iOurDefense / std::max<__int64>(1, 3*(__int64)iEnemyOffense)); // Civ4 Reimagined: __int64
 		}
 
 		// Value forts less, they are generally riskier bases
@@ -22164,8 +22163,8 @@ bool CvUnitAI::AI_airDefensiveCity()
 				else if (iEnemyOffense*4 > iOurDefense*3)
 				{
 					// note: this will drop to zero when iEnemyOffense = 1.5 * iOurDefence.
-					iValue *= 6*iOurDefense - 4*iEnemyOffense;
-					iValue /= 3*iOurDefense;
+					// Civ4 Reimagined: __int64, because large armies were too much for an int. Then hopeless cities seemed to be the best.
+					iValue = (int)((__int64)iValue * (6*(__int64)iOurDefense - 4*(__int64)iEnemyOffense) / (3*(__int64)iOurDefense));
 				}
 			}
 

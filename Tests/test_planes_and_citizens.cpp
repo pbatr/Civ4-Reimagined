@@ -252,3 +252,59 @@ TEST(the_player_watches_air_strikes_to_the_end)
 	CHECK(intercepted > 0);
 	CHECK(hits > 0);
 }
+
+struct FighterPilot : CvUnitAI
+{
+	static void defend(CvUnit* plane) { (static_cast<CvUnitAI*>(plane)->*&FighterPilot::AI_airDefensiveCity)(); }
+};
+
+// Planes stay away from a city that will fall. Only the ratio of both armies matters, even if they consist of hundreds of modern units.
+TEST(planes_avoid_cities_that_will_fall)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE", "CIVILIZATION_ROME"}, "ERA_MODERN", 20, 1);
+	CvPlayerAI& ai = player(1);
+	ai.setCurrentEra(type<EraTypes>("ERA_MODERN")); // Nobody has technologies here, but later eras need more defenders.
+	ai.found(5, 5);
+	ai.found(5, 14);
+	player(2).found(14, 14);
+	for (int y : {5, 14}) // Large cities need more fighters.
+		GC.getMap().plot(5, y)->getPlotCity()->setPopulation(y == 14 ? 40 : 5);
+	CvPlot *safe = GC.getMap().plot(5, 5), *besieged = GC.getMap().plot(5, 14), *camp = GC.getMap().plot(6, 14);
+	GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+	std::vector<CvUnit*> soldiers;
+	for (int i = 0; i < 10; i++)
+	{
+		ai.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 5, 5);
+		soldiers.push_back(ai.initUnit(type<UnitTypes>("UNIT_INFANTRY"), 5, 14));
+	}
+	for (int i = 0; i < 6; i++)
+		ai.initUnit(type<UnitTypes>("UNIT_FIGHTER"), 5, 5, UNITAI_DEFENSE_AIR);
+	besieged->getPlotCity()->changeAirUnitCapacity(20);
+	camp->changeVisibilityCount((TeamTypes)1, 1, NO_INVISIBLE, false);
+	ai.setTurnActive(true, false);
+	CvUnit* bomber = ai.initUnit(type<UnitTypes>("UNIT_BOMBER"), 5, 5);
+	int peaceful = 0;
+	for (bool attacked : {false, true})
+	{
+		if (attacked)
+			for (int i = 0; i < 12; i++)
+				soldiers.push_back(player(2).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), 6, 14));
+		for (CvPlot* plot : {safe, besieged})
+			((CvCityAI*)plot->getPlotCity())->AI_updateNeededFloatingDefenders(); // normally once per turn
+		for (int strength = 1; strength <= 256; strength *= 2)
+		{
+			for (CvUnit* unit : soldiers)
+				unit->changeExtraCombatPercent(100 * (strength - 1) - unit->getExtraCombatPercent());
+			const int rating = Pilot::rate(bomber, besieged);
+			CvUnit* fighter = ai.initUnit(type<UnitTypes>("UNIT_FIGHTER"), 5, 5, UNITAI_DEFENSE_AIR);
+			fighter->setMoves(0);
+			FighterPilot::defend(fighter);
+			CHECK_EQUAL(!attacked, fighter->plot() == besieged);
+			if (attacked)
+				CHECK(rating > 0 && rating < peaceful / 3);
+			else
+				peaceful = rating;
+			fighter->kill(false);
+		}
+	}
+}
