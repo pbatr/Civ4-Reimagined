@@ -149,6 +149,7 @@ TEST(an_alliance_keeps_the_treaties_of_the_second_partner) { mergeWithTreaties(6
 TEST(an_alliance_keeps_the_treaties_of_both_partners) { mergeWithTreaties(7, true, true); }
 
 // Late technologies cost so much in long games that multiplying two of these numbers exceeds the largest int.
+// The AI has its own difficulty, so the technologies also get cheaper for the new team.
 TEST(allies_share_their_research_even_for_expensive_technologies)
 {
 	TestEngine::GameRules rules;
@@ -156,7 +157,6 @@ TEST(allies_share_their_research_even_for_expensive_technologies)
 	rules.handicap = "HANDICAP_EMPEROR";
 	rules.worldSize = "WORLDSIZE_HUGE";
 	startGame("ERA_ANCIENT", 8, ONE_CONTINENT, rules);
-	GC.getInitCore().setHandicap((PlayerTypes)1, type<HandicapTypes>(rules.handicap)); // Otherwise the technologies get cheaper for the new team.
 	playTurns(1);
 	CvTeamAI& first = GET_TEAM((TeamTypes)0);
 	CvTeamAI& second = GET_TEAM((TeamTypes)1);
@@ -174,7 +174,9 @@ TEST(allies_share_their_research_even_for_expensive_technologies)
 	}
 	CHECK(expensive > 5);
 	first.meet((TeamTypes)1, false);
+	const int before = first.getResearchCost((TechTypes)(GC.getNumTechInfos() - 1), true, false);
 	first.addTeam((TeamTypes)1);
+	CHECK(first.getResearchCost((TechTypes)(GC.getNumTechInfos() - 1), true, false) < before);
 	for (int i = 0; i < GC.getNumTechInfos(); i++)
 		if (!first.isHasTech((TechTypes)i) && percents[i] > 0)
 			CHECK(std::abs(100LL * first.getResearchProgress((TechTypes)i) / first.getResearchCost((TechTypes)i) - percents[i]) <= 1);
