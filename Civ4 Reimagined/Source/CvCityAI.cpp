@@ -6947,6 +6947,12 @@ bool CvCityAI::AI_isAssignWorkDirty() const
 void CvCityAI::AI_setAssignWorkDirty(bool bNewValue)
 {
 	m_bAssignWorkDirty = bNewValue;
+
+	// Civ4 Reimagined: Everything that changes food or health comes here
+	if (bNewValue && getOwnerINLINE() != NO_PLAYER)
+	{
+		updateProductionFromFood();
+	}
 }
 
 
@@ -10561,6 +10567,13 @@ int CvCityAI::AI_yieldValue(short* piYields, short* piCommerceYields, bool bRemo
 
 	if (iSlaveryValue > iFoodGrowthValue)
 		iFoodValue = (iSlaveryValue + iFoodGrowthValue)/2; // Use the average - to account for the fact that we won't always be making use of slavery.
+
+	// Civ4 Reimagined: A part of the surplus food becomes production, even in cities that can't grow.
+	const int iFoodToProduction = kOwner.getSurplusFoodToProductionPercent();
+	if (iFoodToProduction > 0 && !bIgnoreFood && !bFoodIsProduction && getYieldRate(YIELD_FOOD) >= foodConsumption())
+	{
+		iFoodValue = (iFoodValue * (100 - iFoodToProduction) + iFoodYieldTimes100 * iBaseProductionValue * iBaseProductionModifier / 100 * iFoodToProduction / 100) / 100;
+	}
 
 	// Civ4 Reimagined
 	iFoodValue *= 125;

@@ -3632,9 +3632,10 @@ class CvMainInterface:
 				if (not pHeadSelectedCity.isDisorder() and not pHeadSelectedCity.isFoodProduction()):
 				
 # BUG - Food Assist - start
+					# Civ4 Reimagined: with some civics, a part of the surplus becomes production and doesn't help the city to grow
+					iFoodYield = pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD)
+					iFoodEaten = iFoodYield - pHeadSelectedCity.foodDifference(False, True)
 					if (CityScreenOpt.isShowFoodAssist()):
-						iFoodYield = pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD)
-						iFoodEaten = pHeadSelectedCity.foodConsumption(False, 0)
 						if iFoodYield == iFoodEaten:
 							szBuffer = localText.getText("INTERFACE_CITY_FOOD_STAGNATE", (iFoodYield, iFoodEaten))
 						elif iFoodYield > iFoodEaten:
@@ -3642,7 +3643,7 @@ class CvMainInterface:
 						else:
 							szBuffer = localText.getText("INTERFACE_CITY_FOOD_SHRINK", (iFoodYield, iFoodEaten, iFoodYield - iFoodEaten))
 					else:
-						szBuffer = u"%d%c - %d%c" %(pHeadSelectedCity.getYieldRate(YieldTypes.YIELD_FOOD), gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar(), pHeadSelectedCity.foodConsumption(False, 0), CyGame().getSymbolID(FontSymbols.EATEN_FOOD_CHAR))
+						szBuffer = u"%d%c - %d%c" %(iFoodYield, gc.getYieldInfo(YieldTypes.YIELD_FOOD).getChar(), iFoodEaten, CyGame().getSymbolID(FontSymbols.EATEN_FOOD_CHAR))
 # BUG - Food Assist - end
 # BUG - Food Rate Hover - start
 					# draw label below

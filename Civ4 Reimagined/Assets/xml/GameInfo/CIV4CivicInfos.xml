@@ -1424,6 +1424,7 @@
 			<iAuthoritarian>0</iAuthoritarian>
 			<iLiberal>-5</iLiberal>
 			<iCommunist>5</iCommunist>
+			<iSurplusFoodToProductionPercent>50</iSurplusFoodToProductionPercent>
 			<iEconomicInstabilityModifier>-15</iEconomicInstabilityModifier>
 		</CivicInfo>
 		<CivicInfo>

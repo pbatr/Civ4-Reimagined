@@ -17056,6 +17056,27 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		iValue += iTempValue;
 	}
 
+	// Civ4 Reimagined: Production from surplus food. Cities that can't grow lose nothing.
+	if (kCivic.getSurplusFoodToProductionPercent() != 0)
+	{
+		int iProduction = 0;
+		int iLostFood = 0;
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			if (!pLoopCity->isDisorder())
+			{
+				const int iFood = std::max(0, pLoopCity->getYieldRate(YIELD_FOOD) - pLoopCity->foodConsumption()) * kCivic.getSurplusFoodToProductionPercent() / 100;
+				iProduction += iFood * pLoopCity->AI_yieldMultiplier(YIELD_PRODUCTION) / 100;
+				iLostFood += pLoopCity->angryPopulation(1) > 0 ? 0 : iFood;
+			}
+		}
+
+		const int iTempValue = (iProduction * AI_yieldWeight(YIELD_PRODUCTION) - iLostFood * AI_yieldWeight(YIELD_FOOD)) / 100;
+		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of production from surplus food: %d", iTempValue);
+		iValue += iTempValue;
+	}
+
 	// Civ4 Reimagined: Citizens of other civs come here when those fall into a crisis
 	if (kCivic.getImmigrationPercent() > 0)
 	{

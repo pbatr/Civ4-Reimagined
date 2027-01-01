@@ -291,6 +291,8 @@
 		<English>[ICON_BULLET]+%d1[ICON_PRODUCTION] from every [ICON_ANGRYPOP] citizen</English>
 	</TEXT>
 	<TEXT>
+		<Tag>TXT_KEY_CIVIC_SURPLUS_FOOD_TO_PRODUCTION</Tag>
+		<English>[ICON_BULLET]%d1%% of the surplus [ICON_FOOD] in every city becomes [ICON_PRODUCTION]</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_TRUST</Tag>
@@ -307,6 +309,8 @@
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_HOLY_WAR</Tag>
 		<English>[ICON_BULLET]No war weariness from wars against civilizations with another State Religion[NEWLINE][ICON_BULLET]Conquered cities adopt the State Religion[NEWLINE][ICON_BULLET]Peace Treaties with civilizations that have another State Religion are %d1%% shorter</English>
+	</TEXT>
+	<TEXT>
 		<Tag>TXT_KEY_CIVIC_NO_CAPITAL</Tag>
 		<English>[ICON_BULLET]No Effects from Capital</English>
 		<French>[ICON_BULLET]Aucun effet de la capitale</French>

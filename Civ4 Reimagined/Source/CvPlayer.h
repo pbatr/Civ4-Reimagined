@@ -1411,6 +1411,8 @@ public:
 	void changeProductionPerSurplusHappiness(int iChange); // Civ4 Reimagined
 	int getResearchToProductionPercent() const; // Civ4 Reimagined
 	void changeResearchToProductionPercent(int iChange); // Civ4 Reimagined
+	int getSurplusFoodToProductionPercent() const; // Civ4 Reimagined
+	void changeSurplusFoodToProductionPercent(int iChange); // Civ4 Reimagined
 	int getProductionPerAngryCitizen() const; // Civ4 Reimagined
 	void changeProductionPerAngryCitizen(int iChange); // Civ4 Reimagined
 	int getForeignUnitSupply() const; // Civ4 Reimagined
@@ -1893,6 +1895,7 @@ protected:
 	int m_iUnitUpgradeCostModifier; // Civ4 Reimagined
 	int m_iProductionPerSurplusHappiness; // Civ4 Reimagined
 	int m_iResearchToProductionPercent; // Civ4 Reimagined: this percentage of each city's research becomes production
+	int m_iSurplusFoodToProductionPercent; // Civ4 Reimagined: this percentage of each city's surplus food becomes production
 	int m_iProductionPerAngryCitizen; // Civ4 Reimagined: angry citizens still work
 	int m_iTrustTurns; // Civ4 Reimagined: turns without a crisis since a civic builds up trust
 	int m_iTrustModifier; // Civ4 Reimagined: is already part of the commerce modifier

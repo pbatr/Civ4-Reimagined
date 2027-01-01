@@ -8512,6 +8512,12 @@ void CvGameTextMgr::parseCivicInfo(CvWStringBuffer &szHelpText, CivicTypes eCivi
 		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_PRODUCTION_PER_ANGRY_CITIZEN", GC.getCivicInfo(eCivic).getProductionPerAngryCitizen()));
 	}
 
+	if (GC.getCivicInfo(eCivic).getSurplusFoodToProductionPercent() != 0)
+	{
+		szHelpText.append(NEWLINE);
+		szHelpText.append(gDLL->getText("TXT_KEY_CIVIC_SURPLUS_FOOD_TO_PRODUCTION", GC.getCivicInfo(eCivic).getSurplusFoodToProductionPercent()));
+	}
+
 	if (GC.getCivicInfo(eCivic).getMaxTrust() != 0)
 	{
 		szHelpText.append(NEWLINE);
@@ -17277,7 +17283,7 @@ void CvGameTextMgr::setProductionHelp(CvWStringBuffer &szBuffer, CvCity& city)
 	}
 
 	// Civ4 Reimagined
-	const int iSurplusFood = (city.isFoodProduction() ? std::max(0, (city.getYieldRate(YIELD_FOOD) - city.foodConsumption())) : 0); // like CvCity::getProductionDifference
+	const int iSurplusFood = (city.isFoodProduction() ? std::max(0, (city.getYieldRate(YIELD_FOOD) - city.foodConsumption() - city.getProductionFromFood())) : 0); // like CvCity::getProductionDifference
 	const int iFoodProduction = iSurplusFood * (city.isMeleeFoodProduction() ? 2 : 1);
 	if (iFoodProduction > 0)
 	{
@@ -18057,6 +18063,12 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 	}
 
 	// Civ4 Reimagined
+	if (eYieldType == YIELD_PRODUCTION && city.getProductionFromFood() > 0)
+	{
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_SURPLUS_FOOD", city.getProductionFromFood()));
+		szBuffer.append(NEWLINE);
+	}
+
 	if (eYieldType == YIELD_PRODUCTION && city.getProductionFromAngryCitizens() > 0)
 	{
 		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_PROD_ANGRY_CITIZENS", city.getProductionFromAngryCitizens()));

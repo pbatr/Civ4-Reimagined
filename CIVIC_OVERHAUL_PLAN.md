@@ -17,7 +17,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Civic | Technology | Upkeep | Effects | Crisis |
 |---|---|---|---|---|
 | Autocracy | Start | Low | +25% military production, +10% per later era (Industrial 65%, Modern 75%) · +1 happiness per military unit in a city, max. 2, +1 per later era (Industrial 6) · No culture flips · Cottages grow 50% slower | Political +10% |
-| Dynasticism | Monarchy | High | No unhappiness in the capital, +2 happiness in all cities · Only the capital imports food from breadbaskets, up to twice as much | Political -15% |
+| Dynasticism | Monarchy | High | No unhappiness in the capital, +2 happiness in all cities · +0.4 food in the capital for every other city | Political -15% |
 | City States | Code of Laws | High | +2 happiness in the largest cities (4-6, depending on map size) · +2 commerce per specialist in those cities if they work at most 6 tiles · +100% domestic trade · +100% maintenance from distance, number of cities and colonies | Political +25% |
 | Theocracy | Monotheism | High | +2 happiness from the state religion, -1 per other religion in a city · +1 gold from each state religion building · Double priest slots, +1 production per priest | Political -15% |
 | Republic | Democracy | Medium | Cottages grow 50% faster · +1% commerce for every 3 turns without a crisis (Online speed), max. 20%; a crisis halves it, and leaving Republic loses it · Unhappiness in civs that aren't a Republic | Political -25% |
@@ -42,7 +42,7 @@ All numbers are starting values. They get adjusted after simulations and real ga
 | Caste System | Priesthood | Low | Double artist and merchant slots · +1 happiness in all cities · Cottages grow 25% slower | Political -15% |
 | Manorialism | Crop Rotation | Low | +1 commerce from farms, +1 food from pastures · Double production speed for granaries · Cottages grow 25% slower | Health -20% |
 | Individualism | Liberalism | Medium | +1 commerce from towns · +25% great people · When a civ you know falls into a crisis, up to 10% of its citizens move to the happiest cities of civs with this civic | Economic +15% |
-| Collectivism | Assembly Line | Medium | Breadbaskets can feed every city with up to 4 food, even without culture · +1 production for each food that a city gets from breadbaskets · +1 production from workshops · Double production speed for factories, coal plants and industrial parks | Economic -15% |
+| Collectivism | Assembly Line | Medium | 50% of the surplus food in every city becomes production · +1 production from workshops · Double production speed for factories, coal plants and industrial parks | Economic -15% |
 | Egalitarianism | Medicine | High | 1 free specialist in every city · +50% culture · Double artist and scientist slots · Double production speed for hospitals | Health -25% |
 
 ## Economy
@@ -88,7 +88,7 @@ With #33, only the Reform after a crisis allows a change to another ideology. A 
 |---|---|---|
 | Authoritarianism | Each new technology: 3 political in the Ancient Era, +2 per later era | Civil war |
 | Liberalism | Each turn without economic growth: 5 economic (12 today) | Inflation |
-| Communism | Each city that starves or doesn't grow: 3 health per turn, except breadbaskets that don't starve | Famine |
+| Communism | Each city that starves or doesn't grow: 3 health per turn | Famine |
 
 **Relations**
 
@@ -135,7 +135,7 @@ It fails without a timer. Every turn costs a part of the research, so the civ fa
 
 - The production from research is a share of what each city makes, so it depends neither on the map size nor on conquered resources. Factories don't increase it.
 - Production that a city turns back into research never counts twice.
-- Collectivism creates no food. Only the culture of the receiving city does that, as before.
+- Collectivism creates no food either. Half of the surplus becomes production before a city grows, so its cities grow more slowly. With a surplus of 1, a city still grows.
 
 ## Historic combinations
 
@@ -174,7 +174,7 @@ These stay as they are, unless noted. Civic texts should mention them.
 6. 5 instead of 12 for Liberalism without economic growth.
 7. AI: rate crisis percentages and Autocracy's growth. Today the AI ignores instability when it rates civics.
 
-8. Research that becomes production, production from angry citizens and from imported food, and food for cities without culture. The AI rates all of them.
+8. Research that becomes production, production from angry citizens and from surplus food. The AI rates all of them.
 
 All other effects exist already and only need XML.
 
@@ -190,7 +190,7 @@ All other effects exist already and only need XML.
 
 ## Order of work
 
-1. Done on `feature/civic-overhaul`: bring together master, #11, #33 and #43. The branches of these pull requests themselves still need master.
+1. Done on `feature/civic-overhaul`: bring together master, #11 and #33. Food sharing (#43) isn't part of it: its version of Dynasticism and Collectivism is on the local branch `feature/civic-overhaul-with-food-sharing`.
 2. Done: merge the two ideologies, with tests.
 3. Done: the relations bonus of Totalitarianism, and the new rules of the Olympiastadion.
 4. Done: new list of 36 civics in XML with existing effects, texts, start civics and favorite civics.

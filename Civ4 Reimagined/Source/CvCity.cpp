@@ -514,6 +514,7 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iFood = 0;
 	m_iFoodKept = 0;
 	m_iProductionFromResearch = 0; // Civ4 Reimagined
+	m_iProductionFromFood = 0; // Civ4 Reimagined
 	m_iAngryWorkers = 0; // Civ4 Reimagined
 	m_iMaxFoodKeptPercent = 0;
 	m_iOverflowProduction = 0;
@@ -1038,6 +1039,7 @@ void CvCity::doTurn()
 	setAirliftTargeted(false);
 	setCurrAirlift(0);
 	updateAngryWorkers(); // Civ4 Reimagined
+	updateProductionFromFood(); // Civ4 Reimagined
 	
 	AI_doTurn();
 
@@ -1222,7 +1224,7 @@ void CvCity::doTurn()
 					iCount += getImmigrants();
 				}
 
-				iCount += getProductionFromAngryCitizens();
+				iCount += getProductionFromAngryCitizens() + getProductionFromFood();
 			}
 
 			if (iCount != getBaseYieldRate((YieldTypes)iI))
@@ -3618,7 +3620,7 @@ int CvCity::getProductionDifference(int iProductionNeeded, int iProduction, int 
 	
 	// Civ4 Reimagined: Unit specific feature production bonus
 	int iBonusProduction = 0;
-	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) : 0;
+	int iFoodProduction = bFoodProduction ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption() - getProductionFromFood()) : 0; // A part of the food may already be production
 
 	if (eUnit != NO_UNIT)
 	{
@@ -5581,6 +5583,12 @@ int CvCity::foodDifference(bool bBottom, bool bIgnoreProduction) const
 	else
 	{
 		iDifference = (getYieldRate(YIELD_FOOD) - foodConsumption());
+
+		// Civ4 Reimagined: A part of the surplus becomes production
+		if (iDifference > 0)
+		{
+			iDifference = std::max(0, iDifference - getProductionFromFood());
+		}
 	}
 
 	if (bBottom)
@@ -6406,6 +6414,7 @@ void CvCity::setPopulation(int iNewValue)
 		// Civ4 Reimagined
 		updateExtraSpecialistYield();
 		updateAngryWorkers();
+		updateProductionFromFood();
 		updateCommerce();
 
 		// Civ4 Reimagined: City States only help the largest cities, so another city can gain or lose the bonus now
@@ -7370,6 +7379,7 @@ void CvCity::changeEspionageHealthCounter(int iChange)
 	if (iChange != 0)
 	{
 		m_iEspionageHealthCounter += iChange;
+		updateProductionFromFood(); // Civ4 Reimagined
 	}
 }
 
@@ -8777,6 +8787,7 @@ int CvCity::getUnhealthyPopulationModifier() const
 void CvCity::changeUnhealthyPopulationModifier(int iChange)
 {
 	m_iUnhealthyPopulationModifier += iChange;
+	updateProductionFromFood(); // Civ4 Reimagined
 }
 /*
 ** K-Mod end
@@ -9984,6 +9995,15 @@ int CvCity::getAdditionalYieldByBuilding(YieldTypes eIndex, BuildingTypes eBuild
 		iExtraRate += getAdditionalAngryPopuplation(iGood, iBad) * GET_PLAYER(getOwnerINLINE()).getProductionPerAngryCitizen();
 	}
 
+	// Civ4 Reimagined: More food or fewer sick citizens
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent() != 0)
+	{
+		int iGood = 0;
+		int iBad = 0;
+		getAdditionalHealthByBuilding(eBuilding, iGood, iBad);
+		iExtraRate += getAdditionalProductionFromFood(getAdditionalYieldByBuilding(YIELD_FOOD, eBuilding) - getAdditionalSpoiledFood(iGood, iBad));
+	}
+
 	int iExtra = ((iRate + iExtraRate) * (iModifier + getAdditionalYieldRateModifierByBuilding(eIndex, eBuilding)) / 100) - (iRate * iModifier / 100);
 
 	// Civ4 Reimagined
@@ -10213,7 +10233,15 @@ int CvCity::getAdditionalYieldBySpecialist(YieldTypes eIndex, SpecialistTypes eS
 {
 	int iRate = getBaseYieldRate(eIndex);
 	int iModifier = getBaseYieldRateModifier(eIndex);
-	int iExtra = ((iRate + getAdditionalBaseYieldRateBySpecialist(eIndex, eSpecialist, iChange)) * iModifier / 100) - (iRate * iModifier / 100);
+	int iExtraRate = getAdditionalBaseYieldRateBySpecialist(eIndex, eSpecialist, iChange);
+
+	// Civ4 Reimagined
+	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent() != 0)
+	{
+		iExtraRate += getAdditionalProductionFromFood(getAdditionalYieldBySpecialist(YIELD_FOOD, eSpecialist, iChange));
+	}
+
+	int iExtra = ((iRate + iExtraRate) * iModifier / 100) - (iRate * iModifier / 100);
 
 	// Civ4 Reimagined
 	if (eIndex == YIELD_PRODUCTION && GET_PLAYER(getOwnerINLINE()).getResearchToProductionPercent() != 0)
@@ -10268,7 +10296,7 @@ int CvCity::getBaseYieldRate(YieldTypes eIndex)	const
 			iBaseYield += std::min(getPopulation(), std::max(0, (happyLevel() - unhappyLevel())) * GET_PLAYER(getOwnerINLINE()).getProductionPerSurplusHappiness() / 100);
 		}
 
-		iBaseYield += getProductionFromAngryCitizens(); // Civ4 Reimagined
+		iBaseYield += getProductionFromAngryCitizens() + getProductionFromFood(); // Civ4 Reimagined
 	}
 	
 	return iBaseYield;
@@ -10330,6 +10358,12 @@ void CvCity::setBaseYieldRate(YieldTypes eIndex, int iNewValue)
 
 		m_aiBaseYieldRate[eIndex] = iNewValue;
 		FAssert(getYieldRate(eIndex) >= 0);
+
+		// Civ4 Reimagined
+		if (eIndex == YIELD_FOOD)
+		{
+			updateProductionFromFood();
+		}
 
 		updateCommerce();
 
@@ -11233,6 +11267,37 @@ int CvCity::getAdditionalProductionFromResearch(int iExtraResearchTimes100) cons
 
 	const int iResearchTimes100 = getBaseCommerceRateTimes100(COMMERCE_RESEARCH) * getTotalCommerceRateModifier(COMMERCE_RESEARCH) / 100;
 	return (iResearchTimes100 + iExtraResearchTimes100) * iPercent / 10000 - iResearchTimes100 * iPercent / 10000;
+}
+
+
+// Civ4 Reimagined
+int CvCity::getProductionFromFood() const
+{
+	return m_iProductionFromFood;
+}
+
+
+// Civ4 Reimagined: The number is stored, so that the food that the city loses always matches the production that it gets.
+// Most changes of food and health come here through AI_setAssignWorkDirty.
+void CvCity::updateProductionFromFood()
+{
+	const int iPercent = GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent();
+	const int iProduction = iPercent > 0 ? std::max(0, getYieldRate(YIELD_FOOD) - foodConsumption()) * iPercent / 100 : 0;
+
+	if (getProductionFromFood() != iProduction)
+	{
+		m_iProductionFromFood = iProduction;
+		updateAfterProductionChange();
+	}
+}
+
+
+// Civ4 Reimagined: What more food would add to it
+int CvCity::getAdditionalProductionFromFood(int iExtraFood) const
+{
+	const int iPercent = GET_PLAYER(getOwnerINLINE()).getSurplusFoodToProductionPercent();
+	const int iFood = getYieldRate(YIELD_FOOD) - foodConsumption();
+	return std::max(0, iFood + iExtraFood) * iPercent / 100 - std::max(0, iFood) * iPercent / 100;
 }
 
 
@@ -17047,6 +17112,7 @@ void CvCity::read(FDataStreamBase* pStream)
 	if (uiFlag >= 2)
 	{
 		pStream->Read(&m_iProductionFromResearch);
+		pStream->Read(&m_iProductionFromFood);
 		pStream->Read(&m_iAngryWorkers);
 	}
 }
@@ -17301,6 +17367,7 @@ void CvCity::write(FDataStreamBase* pStream)
 
 	// Civ4 Reimagined, uiFlag >= 2
 	pStream->Write(m_iProductionFromResearch);
+	pStream->Write(m_iProductionFromFood);
 	pStream->Write(m_iAngryWorkers);
 }
 

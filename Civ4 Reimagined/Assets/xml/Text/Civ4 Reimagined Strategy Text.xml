@@ -536,7 +536,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_DYNASTICISM_STRATEGY</Tag>
-		<English>First few military units in a city grant happiness.</English>
+		<English>A huge Capital: nobody is unhappy there, and every other city sends it a little [ICON_FOOD].</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_BUILDING_CASTLE_STRATEGY</Tag>
@@ -776,7 +776,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_COLLECTIVISM_STRATEGY</Tag>
-		<English>Productive workshops and cheap factories.</English>
+		<English>Farms feed the factories: half of the surplus [ICON_FOOD] becomes [ICON_PRODUCTION], but cities grow more slowly. Productive workshops and cheap factories.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_CIVIC_EGALITARIANISM_STRATEGY</Tag>

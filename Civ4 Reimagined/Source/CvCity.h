@@ -788,9 +788,12 @@ public:
 	// Civ4 Reimagined
 	void updateHappinessCommerce();
 
-	// Civ4 Reimagined: Some civics turn research into production or let angry citizens work.
+	// Civ4 Reimagined: Some civics turn research or surplus food into production, or let angry citizens work.
 	int getProductionFromResearch() const;
 	int getAdditionalProductionFromResearch(int iExtraResearchTimes100) const;
+	int getProductionFromFood() const;
+	int getAdditionalProductionFromFood(int iExtraFood) const;
+	void updateProductionFromFood();
 	int getAngryWorkers() const;
 	void updateAngryWorkers();
 	int getProductionFromAngryCitizens() const;
@@ -1268,6 +1271,7 @@ protected:
 	int m_iFood;
 	int m_iFoodKept;
 	int m_iProductionFromResearch; // Civ4 Reimagined
+	int m_iProductionFromFood; // Civ4 Reimagined: the part of the surplus food that becomes production
 	int m_iAngryWorkers; // Civ4 Reimagined: the angry citizens, if they have to work
 	int m_iMaxFoodKeptPercent;
 	int m_iOverflowProduction;

@@ -1088,6 +1088,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iNoCityResistanceCount = 0; // Civ4 Reimagined
 	m_iProductionPerSurplusHappiness = 0; // Civ4 Reimagined
 	m_iResearchToProductionPercent = 0; // Civ4 Reimagined
+	m_iSurplusFoodToProductionPercent = 0; // Civ4 Reimagined
 	m_iProductionPerAngryCitizen = 0; // Civ4 Reimagined
 	m_iTrustTurns = 0; // Civ4 Reimagined
 	m_iTrustModifier = 0; // Civ4 Reimagined
@@ -12296,6 +12297,13 @@ int CvPlayer::getUnhealthyPopulationModifier() const
 void CvPlayer::changeUnhealthyPopulationModifier(int iChange)
 {
 	m_iUnhealthyPopulationModifier += iChange;
+
+	// Civ4 Reimagined: The surplus food may have changed
+	int iLoop;
+	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+	{
+		pLoopCity->updateProductionFromFood();
+	}
 }
 /*
 ** K-Mod end
@@ -21647,6 +21655,7 @@ void CvPlayer::processCivics(CivicTypes eCivic, int iChange)
 	changeNoCityResistanceCount(GC.getCivicInfo(eCivic).isNoCityResistance() * iChange); //Civ4 Reimagined
 	changeProductionPerSurplusHappiness(GC.getCivicInfo(eCivic).getProductionPerSurplusHappiness() * iChange); //Civ4 Reimagined
 	changeResearchToProductionPercent(GC.getCivicInfo(eCivic).getResearchToProductionPercent() * iChange); // Civ4 Reimagined
+	changeSurplusFoodToProductionPercent(GC.getCivicInfo(eCivic).getSurplusFoodToProductionPercent() * iChange); // Civ4 Reimagined
 	changeProductionPerAngryCitizen(GC.getCivicInfo(eCivic).getProductionPerAngryCitizen() * iChange); // Civ4 Reimagined
 	changeMaxGlobalBuildingProductionModifier(GC.getCivicInfo(eCivic).getWonderProductionBonus() * iChange); //Civ4 Reimagined
 	changeUnitUpgradeCostModifier(GC.getCivicInfo(eCivic).getUnitUpgradeCostModifier() * iChange); //Civ4 Reimagined
@@ -22019,6 +22028,7 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	pStream->Read(&m_iNoCityResistanceCount); // Civ4 Reimagined
 	pStream->Read(&m_iProductionPerSurplusHappiness); // Civ4 Reimagined
 	pStream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
+	pStream->Read(&m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
 	pStream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
 	pStream->Read(&m_iTrustTurns); // Civ4 Reimagined
 	pStream->Read(&m_iTrustModifier); // Civ4 Reimagined
@@ -22734,6 +22744,7 @@ void CvPlayer::write(FDataStreamBase* pStream)
 	pStream->Write(m_iNoCityResistanceCount); // Civ4 Reimagined
 	pStream->Write(m_iProductionPerSurplusHappiness); // Civ4 Reimagined
 	pStream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
+	pStream->Write(m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
 	pStream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
 	pStream->Write(m_iTrustTurns); // Civ4 Reimagined
 	pStream->Write(m_iTrustModifier); // Civ4 Reimagined
@@ -29318,6 +29329,28 @@ void CvPlayer::changeResearchToProductionPercent(int iChange)
 		m_iResearchToProductionPercent += iChange;
 		FAssert(m_iResearchToProductionPercent >= 0);
 		updateCommerce();
+	}
+}
+
+// Civ4 Reimagined
+int CvPlayer::getSurplusFoodToProductionPercent() const
+{
+	return m_iSurplusFoodToProductionPercent;
+}
+
+// Civ4 Reimagined
+void CvPlayer::changeSurplusFoodToProductionPercent(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iSurplusFoodToProductionPercent += iChange;
+		FAssert(m_iSurplusFoodToProductionPercent >= 0 && m_iSurplusFoodToProductionPercent <= 100);
+
+		int iLoop;
+		for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
+		{
+			pLoopCity->updateProductionFromFood();
+		}
 	}
 }
 

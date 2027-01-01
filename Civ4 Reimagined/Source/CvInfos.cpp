@@ -5565,6 +5565,7 @@ m_iHealthInstabilityModifier(0), // Civ4 Reimagined
 m_bNoReligionInstability(false), // Civ4 Reimagined
 m_iResearchToProductionPercent(0), // Civ4 Reimagined
 m_iProductionPerAngryCitizen(0), // Civ4 Reimagined
+m_iSurplusFoodToProductionPercent(0), // Civ4 Reimagined
 m_iMaxTrust(0), // Civ4 Reimagined
 m_iImmigrationPercent(0), // Civ4 Reimagined
 m_bHolyWar(false), // Civ4 Reimagined
@@ -6203,6 +6204,12 @@ int CvCivicInfo::getProductionPerAngryCitizen() const
 }
 
 // Civ4 Reimagined
+int CvCivicInfo::getSurplusFoodToProductionPercent() const
+{
+	return m_iSurplusFoodToProductionPercent;
+}
+
+// Civ4 Reimagined
 int CvCivicInfo::getMaxTrust() const
 {
 	return m_iMaxTrust;
@@ -6644,6 +6651,7 @@ void CvCivicInfo::read(FDataStreamBase* stream)
 	stream->Read(&m_bNoReligionInstability); // Civ4 Reimagined
 	stream->Read(&m_iResearchToProductionPercent); // Civ4 Reimagined
 	stream->Read(&m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	stream->Read(&m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
 	stream->Read(&m_iMaxTrust); // Civ4 Reimagined
 	stream->Read(&m_iImmigrationPercent); // Civ4 Reimagined
 	stream->Read(&m_bHolyWar); // Civ4 Reimagined
@@ -6944,6 +6952,7 @@ void CvCivicInfo::write(FDataStreamBase* stream)
 	stream->Write(m_bNoReligionInstability); // Civ4 Reimagined
 	stream->Write(m_iResearchToProductionPercent); // Civ4 Reimagined
 	stream->Write(m_iProductionPerAngryCitizen); // Civ4 Reimagined
+	stream->Write(m_iSurplusFoodToProductionPercent); // Civ4 Reimagined
 	stream->Write(m_iMaxTrust); // Civ4 Reimagined
 	stream->Write(m_iImmigrationPercent); // Civ4 Reimagined
 	stream->Write(m_bHolyWar); // Civ4 Reimagined
@@ -7115,6 +7124,7 @@ bool CvCivicInfo::read(CvXMLLoadUtility* pXML)
 	pXML->GetChildXmlValByName(&m_bNoReligionInstability, "bNoReligionInstability"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iResearchToProductionPercent, "iResearchToProductionPercent"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iProductionPerAngryCitizen, "iProductionPerAngryCitizen"); // Civ4 Reimagined
+	pXML->GetChildXmlValByName(&m_iSurplusFoodToProductionPercent, "iSurplusFoodToProductionPercent"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iMaxTrust, "iMaxTrust"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_iImmigrationPercent, "iImmigrationPercent"); // Civ4 Reimagined
 	pXML->GetChildXmlValByName(&m_bHolyWar, "bHolyWar"); // Civ4 Reimagined
