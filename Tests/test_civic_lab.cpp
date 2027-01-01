@@ -211,6 +211,8 @@ TEST(civic_lab)
 					count[group + "techs"] += 100 * countTechs(p);
 					count[group + "ahead"] += 100 * countTechs(p) - 100 * techs / alive;
 					count[group + "cities"] += 100 * p.getNumCities();
+					count[group + "population"] += 100 * p.getTotalPopulation();
+					count[group + "trust"] += 100 * p.getTrustModifier();
 					count[group + "production"] += 100 * p.calculateTotalYield(YIELD_PRODUCTION);
 					count[group + "commerce"] += 100 * p.calculateTotalYield(YIELD_COMMERCE);
 					count[group + "research"] += 100 * p.calculateResearchRate();
