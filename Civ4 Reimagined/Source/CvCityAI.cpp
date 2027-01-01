@@ -374,6 +374,9 @@ void CvCityAI::AI_assignWorkingPlots()
 	FAssert((getWorkingPopulation() + getSpecialistPopulation()) <= (totalFreeSpecialists() + getPopulation()));
 	FAssert(extraPopulation() == 0); // K-Mod.
 
+	// Civ4 Reimagined: Happy citizens can give more commerce. Everything that changes happiness leads here.
+	updateHappinessCommerce();
+
 	AI_setAssignWorkDirty(false);
 
 	if ((getOwnerINLINE() == GC.getGameINLINE().getActivePlayer()) && isCitySelected())

@@ -4467,6 +4467,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 		}
 
 		GC.getGameINLINE().updatePlotGroups();
+		GC.getGameINLINE().AI_makeAssignWorkDirty(); // Civ4 Reimagined: vassals make citizens happy
 
 		if (isVassal(eIndex))
 		{
