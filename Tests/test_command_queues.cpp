@@ -1,4 +1,5 @@
 #include "engine/HumanPlayer.h"
+#include "CvMessageData.h"
 
 // Commands that humans give with the shift key wait until the ones before them are done.
 
@@ -158,5 +159,51 @@ TEST(workers_dont_build_in_the_wrong_place)
 				CHECK(plot->getImprovementType() == hamlet && plot->getBuildProgress(build) == 0);
 		CHECK_EQUAL(!blocked, worker->plot() == target);
 		CHECK_EQUAL(!blocked, target->getImprovementType() == workshop);
+	}
+}
+
+// With Alt, all units of a kind are upgraded at once. The button shows what that costs.
+TEST(upgrading_all_units_of_a_kind_costs_what_the_button_promised)
+{
+	for (int affordable : {100, 50}) // percent of the price
+	{
+		startGame("ERA_RENAISSANCE", 7);
+		playTurns(3);
+		HumanPlayer human(7);
+		CvPlayerAI& player = GET_PLAYER((PlayerTypes)0);
+		const CvCity* city = player.getCapitalCity();
+		const UnitTypes archer = type<UnitTypes>("UNIT_ARCHER");
+		player.killUnits();
+		std::vector<CvPlot*> land = landNear(*city);
+		CHECK(!land.empty());
+		CvUnit* first = player.initUnit(archer, city->getX(), city->getY());
+		for (int i = 0; i < 4; i++)
+			player.initUnit(archer, land[i % land.size()]->getX(), land[i % land.size()]->getY())->setExperience(5 * i);
+		player.initUnit(archer, city->getX(), city->getY())->finishMoves(); // too tired
+		player.initUnit(type<UnitTypes>("UNIT_WARRIOR"), city->getX(), city->getY());
+		UnitTypes better = NO_UNIT;
+		for (int i = 0; i < GC.getNumUnitInfos() && better == NO_UNIT; i++)
+			if (first->canUpgrade((UnitTypes)i, true))
+				better = (UnitTypes)i;
+		CHECK(better != NO_UNIT);
+		if (better == NO_UNIT)
+			return;
+		const int price = player.upgradeAllPrice(better, archer), single = first->upgradePrice(better);
+		CHECK_EQUAL(5 * single, price);
+		player.setGold(price * affordable / 100);
+		CvNetDoCommand(player.getID(), first->getID(), COMMAND_UPGRADE, better, -1, true).Execute();
+		const int upgraded = 5 * affordable / 100;
+		CHECK_EQUAL(price * affordable / 100 - upgraded * single, player.getGold());
+		int loop, archers = 0, betterOnes = 0, warriors = 0;
+		for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+			if (!unit->isDelayedDeath())
+			{
+				archers += unit->getUnitType() == archer;
+				betterOnes += unit->getUnitType() == better;
+				warriors += unit->getUnitType() == type<UnitTypes>("UNIT_WARRIOR");
+			}
+		CHECK_EQUAL(upgraded, betterOnes);
+		CHECK_EQUAL(6 - upgraded, archers);
+		CHECK_EQUAL(1, warriors);
 	}
 }
