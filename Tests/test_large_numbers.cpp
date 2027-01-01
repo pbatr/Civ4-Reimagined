@@ -213,3 +213,31 @@ TEST(large_armies_do_not_change_the_wish_for_peace)
 			failTest(__FILE__, __LINE__, "plan " + std::to_string(plan) + ": " + std::to_string(usual) + ", but " + std::to_string(large) + " with ten times as many units");
 	}
 }
+
+// The stronger the enemy, the more a war costs. Between large industrial countries this was too much for an int, and a war
+// against somebody four times as strong seemed to cost nothing.
+TEST(a_war_costs_more_against_a_stronger_enemy)
+{
+	for (WarPlanTypes plan : {WARPLAN_TOTAL, WARPLAN_LIMITED})
+	{
+		startGame("ERA_MODERN", 37);
+		playTurns(2);
+		CvPlayerAI &ai = GET_PLAYER((PlayerTypes)1), &enemy = GET_PLAYER((PlayerTypes)2);
+		const int turn = GC.getGame().getGameTurn();
+		for (int i = 1; i <= 5; i++) // large industrial countries
+		{
+			ai.updateIndustryHistory(turn - i, 800);
+			ai.updateEconomyHistory(turn - i, 2000);
+			enemy.updateIndustryHistory(turn - i, 1500);
+		}
+		int last = 0;
+		for (int strength = 1; strength <= 64; strength *= 2)
+		{
+			enemy.changePower(strength * ai.getPower() - enemy.getPower());
+			const int cost = GET_TEAM(ai.getTeam()).AI_warCommitmentCost(enemy.getTeam(), plan);
+			if (cost <= last)
+				failTest(__FILE__, __LINE__, "plan " + std::to_string(plan) + ", " + std::to_string(strength) + " times as strong: " + std::to_string(cost) + " after " + std::to_string(last));
+			last = cost;
+		}
+	}
+}

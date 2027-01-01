@@ -1594,7 +1594,8 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 	// Estimate of military production costs
 	{
 		// Base commitment for a war of this type.
-		int iCommitmentPerMil = bTotalWar ? 540 : 250;
+		// Civ4 Reimagined: __int64. A war against a much stronger enemy was too much for an int and then seemed to cost nothing.
+		__int64 iCommitmentPerMil = bTotalWar ? 540 : 250;
 		const int iBaseline = -25; // this value will be added to iCommitmentPerMil at the end of the calculation.
 
 		// scale based on our current strength relative to our enemies.
@@ -1681,7 +1682,7 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 			int iHighScale = 30 + 70 * std::max(iOurAttackUnit, iOurDefenceUnit) / iEnemyUnit;
 			int iLowScale = 10 + 90 * std::min(iOurAttackUnit, iOurDefenceUnit) / iEnemyUnit;
 
-			iCommitmentPerMil = std::min(iCommitmentPerMil, 300) * 100 / iHighScale + std::max(0, iCommitmentPerMil - 300) * 100 / iLowScale;
+			iCommitmentPerMil = std::min<__int64>(iCommitmentPerMil, 300) * 100 / iHighScale + std::max<__int64>(0, iCommitmentPerMil - 300) * 100 / iLowScale;
 
 			// Adjust for overseas wars
 			if (!AI_hasSharedPrimaryArea(eTarget))
@@ -1781,7 +1782,7 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 				}
 			}
 
-			iTotalCost += iCommitmentPerMil * iCommitmentPool / 1000;
+			iTotalCost += (int)std::min<__int64>(iCommitmentPerMil * iCommitmentPool / 1000, MAX_INT / 10);
 		}
 	}
 
