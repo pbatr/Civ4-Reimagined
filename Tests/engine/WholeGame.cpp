@@ -216,6 +216,8 @@ template <class T> static void load(T& object, MemoryStream& stream)
 
 void loadGame(SavedGame& saved)
 {
+	TestEngine::userInterface().unit = NULL; // Nothing is selected after loading.
+	TestEngine::userInterface().city = NULL;
 	load(GC.getInitCore(), saved.setup);
 	saved.statistics.Rewind();
 	CvEventReporter::getInstance().readStatistics(&saved.statistics);
