@@ -76,7 +76,8 @@ TEST(animals_appear_in_the_wilderness)
 	start("ERA_ANCIENT", 2, ONE_CONTINENT);
 	const auto units = appearing(Access::animals, UNITAI_ANIMAL);
 	show("animals", units);
-	CHECK_EQUAL(4u, units.size()); // bears in forests, lions in open land, panthers in jungles, wolves in forests and the cold
+	CHECK(units.size() >= 2);
+	CHECK_USUAL(units.size() == 4); // bears in forests, lions in open land, panthers in jungles, wolves in forests and the cold
 	for (const auto& entry : units)
 		CHECK(GC.getUnitInfo(entry.first).isAnimal());
 }

@@ -173,3 +173,43 @@ TEST(the_ai_rates_land_and_cities_with_a_lot_of_culture)
 	CHECK_EQUAL(usual.first, large.first);
 	CHECK_EQUAL(usual.second, large.second);
 }
+
+// How much a warmonger without money wants peace after a long war. Only the ratio of both armies matters, not their size.
+static int wishForPeace(int power, WarPlanTypes plan)
+{
+	startGame("ERA_MODERN", 36);
+	playTurns(2);
+	CvPlayerAI &ai = GET_PLAYER((PlayerTypes)1), &enemy = GET_PLAYER((PlayerTypes)2);
+	CvTeamAI& ourTeam = GET_TEAM(ai.getTeam());
+	LeaderHeadTypes warmonger = ai.getPersonalityType();
+	const auto peaceful = [](LeaderHeadTypes leader)
+	{
+		const CvLeaderHeadInfo& info = GC.getLeaderHeadInfo(leader);
+		return std::max(info.getMaxWarRand(), std::max(info.getLimitedWarRand(), info.getDogpileWarRand()));
+	};
+	for (int i = 0; i < GC.getNumLeaderHeadInfos(); i++)
+		if (peaceful((LeaderHeadTypes)i) < peaceful(warmonger))
+			warmonger = (LeaderHeadTypes)i;
+	ai.setPersonalityType(warmonger);
+	if (!ourTeam.isAtWar(enemy.getTeam()))
+		ourTeam.declareWar(enemy.getTeam(), true, plan);
+	ourTeam.AI_setWarPlan(enemy.getTeam(), plan);
+	GET_TEAM(enemy.getTeam()).AI_setWarSuccess(ai.getTeam(), 500);
+	ai.setGold(0);
+	ai.changeGoldPerTurnByPlayer(enemy.getID(), -10000);
+	CHECK(ai.AI_isFinancialTrouble());
+	ai.changePower(3 * power / 2 - ourTeam.getPower(true));
+	enemy.changePower(power - GET_TEAM(enemy.getTeam()).getPower(true));
+	return ourTeam.AI_endWarVal(enemy.getTeam());
+}
+
+TEST(large_armies_do_not_change_the_wish_for_peace)
+{
+	for (WarPlanTypes plan : {WARPLAN_TOTAL, WARPLAN_LIMITED, WARPLAN_DOGPILE})
+	{
+		const int usual = wishForPeace(2000, plan), large = wishForPeace(20000, plan);
+		CHECK(usual > 0);
+		if (abs(large - usual) > usual / 50)
+			failTest(__FILE__, __LINE__, "plan " + std::to_string(plan) + ": " + std::to_string(usual) + ", but " + std::to_string(large) + " with ten times as many units");
+	}
+}
