@@ -14,6 +14,12 @@ struct NetworkEvent
 // Does on another computer what the recorded one did. Stops at the first difference and returns what caused it.
 std::string replayNetworkEvents(const std::vector<NetworkEvent>& events);
 
+// Sets each personal option at random: stack attack, quick combat, showing the moves of others, automatic promotions...
+void chooseOptions(CvPlayer& player, int seed);
+
+// The defender and somebody they are at war with get random units near the defender's cities.
+void startInvasion(CvPlayer& defender, int units, int seed);
+
 // Plays like a human player who clicks on random buttons: gives orders to units and cities, and answers popups.
 // Orders arrive like in multiplayer: as messages that are sent and read again.
 class HumanPlayer
@@ -47,6 +53,7 @@ private:
 	void updateGame();
 	int random(int count) { return count > 0 ? (int)numbers.get((unsigned short)count, "human") : 0; }
 	CvPlot* randomPlotNear(const CvPlot* plot);
+	CvPlot* enemyNear(const CvUnit* unit);
 
 	std::vector<NetworkEvent>* recording;
 	CvPlayerAI& player;

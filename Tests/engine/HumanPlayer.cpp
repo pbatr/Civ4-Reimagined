@@ -65,6 +65,16 @@ std::string replayNetworkEvents(const std::vector<NetworkEvent>& events)
 	return "";
 }
 
+static const int MANY_UPDATES = 5000; // for one turn, because the player can choose to watch all moves and battles
+
+void chooseOptions(CvPlayer& player, int seed)
+{
+	CvRandom numbers;
+	numbers.init(seed);
+	for (int i = 0; i < NUM_PLAYEROPTION_TYPES; i++)
+		player.setOption((PlayerOptionTypes)i, numbers.get(2, "option") == 0);
+}
+
 HumanPlayer::HumanPlayer(int seed, std::vector<NetworkEvent>* recording) : recording(recording), player(GET_PLAYER(GC.getGame().getActivePlayer()))
 {
 	numbers.init(seed);
@@ -79,10 +89,65 @@ HumanPlayer::~HumanPlayer()
 	GC.getGame().setAIAutoPlay(10000);
 }
 
+static CvPlot* freePlotNear(CvCity* city, DomainTypes domain, TeamTypes team, CvRandom& numbers)
+{
+	std::vector<CvPlot*> plots;
+	for (int x = -2; x <= 2; x++)
+		for (int y = -2; y <= 2; y++)
+			if (CvPlot* plot = plotXY(city->getX(), city->getY(), x, y))
+				if (!plot->isCity() && !plot->isPeak() && plot->isWater() == (domain == DOMAIN_SEA) && plot->area()->getNumTiles() > 5)
+				{
+					bool free = true;
+					for (CLLNode<IDInfo>* node = plot->headUnitNode(); node; node = plot->nextUnitNode(node))
+						free = free && ::getUnit(node->m_data)->getTeam() == team;
+					if (free)
+						plots.push_back(plot);
+				}
+	return plots.empty() ? NULL : plots[numbers.get((unsigned short)plots.size(), "plot")];
+}
+
+void startInvasion(CvPlayer& defender, int units, int seed)
+{
+	CvPlayer* enemy = NULL;
+	for (int i = 0; i < MAX_CIV_PLAYERS && !enemy; i++)
+		if (GET_PLAYER((PlayerTypes)i).isAlive() && GET_TEAM(defender.getTeam()).isAtWar(GET_PLAYER((PlayerTypes)i).getTeam()))
+			enemy = &GET_PLAYER((PlayerTypes)i);
+	if (!enemy)
+		return;
+	CvRandom numbers;
+	numbers.init(seed);
+	for (CvPlayer* player : {&defender, enemy})
+	{
+		std::vector<UnitTypes> types;
+		for (int i = 0; i < GC.getNumUnitInfos(); i++)
+		{
+			const CvUnitInfo& info = GC.getUnitInfo((UnitTypes)i);
+			if (info.getCombat() > 0 && !info.isAnimal() && (info.getDomainType() == DOMAIN_LAND || info.getDomainType() == DOMAIN_SEA) && player->canTrain((UnitTypes)i, false, false, true))
+				types.push_back((UnitTypes)i);
+		}
+		for (int i = 0; i < units && !types.empty() && defender.getNumCities() > 0; i++)
+		{
+			const UnitTypes type = types[numbers.get((unsigned short)types.size(), "type")];
+			int loop;
+			CvCity* city = defender.firstCity(&loop);
+			for (int j = numbers.get((unsigned short)defender.getNumCities(), "city"); j > 0; j--)
+				city = defender.nextCity(&loop);
+			if (CvPlot* plot = freePlotNear(city, (DomainTypes)GC.getUnitInfo(type).getDomainType(), player->getTeam(), numbers))
+			{
+				// Half of them come as a stack, and some are about to get a promotion.
+				CvUnit* unit = player->initUnit(type, plot->getX(), plot->getY());
+				unit->changeExperience(numbers.get(6, "experience"));
+				if (numbers.get(2, "stack") == 0)
+					player->initUnit(type, plot->getX(), plot->getY())->joinGroup(unit->getGroup());
+			}
+		}
+	}
+}
+
 void HumanPlayer::waitForTurn()
 {
 	TestEngine::selectSomething();
-	for (int i = 0; i < 300 && player.isAlive() && !player.isTurnActive() && GC.getGame().getGameState() == GAMESTATE_ON; i++)
+	for (int i = 0; i < MANY_UPDATES && player.isAlive() && !player.isTurnActive() && GC.getGame().getGameState() == GAMESTATE_ON; i++)
 		updateGame();
 	user().unit = NULL;
 	user().city = NULL;
@@ -156,6 +221,17 @@ CvPlot* HumanPlayer::randomPlotNear(const CvPlot* plot)
 	return plotXY(plot->getX(), plot->getY(), random(9) - 4, random(9) - 4);
 }
 
+CvPlot* HumanPlayer::enemyNear(const CvUnit* unit)
+{
+	std::vector<CvPlot*> plots;
+	for (int x = -2; x <= 2; x++)
+		for (int y = -2; y <= 2; y++)
+			if (CvPlot* plot = plotXY(unit->getX(), unit->getY(), x, y))
+				if (plot->isVisible(player.getTeam(), false) && (plot->isVisibleEnemyUnit(player.getID()) || (plot->isCity() && GET_TEAM(player.getTeam()).isAtWar(plot->getTeam()))))
+					plots.push_back(plot);
+	return plots.empty() ? NULL : plots[random((int)plots.size())];
+}
+
 bool HumanPlayer::canClick(CvUnit* unit, int action)
 {
 	user().unit = unit;
@@ -204,7 +280,7 @@ void HumanPlayer::selectStack(CvUnit* head)
 	for (CLLNode<IDInfo>* node = head->plot()->headUnitNode(); node; node = head->plot()->nextUnitNode(node))
 	{
 		const CvUnit* unit = ::getUnit(node->m_data);
-		if (unit != head && unit->getOwner() == head->getOwner() && random(4) != 0)
+		if (unit != head && unit->getOwner() == head->getOwner() && !unit->isCombat() && random(4) != 0)
 			control.sendJoinGroup(unit->getID(), head->getID());
 	}
 	executeOrders();
@@ -213,8 +289,9 @@ void HumanPlayer::selectStack(CvUnit* head)
 
 void HumanPlayer::clickForUnit(CvUnit* unit)
 {
-	if (unit->plot()->getNumUnits() > 1 && random(3) == 0)
+	if (unit->plot()->getNumUnits() > 1 && !unit->isCombat() && random(3) == 0)
 		selectStack(unit);
+	CvPlot* enemy = unit->canFight() ? enemyNear(unit) : NULL;
 	user().shift = random(8) == 0; // adds the order to the unit's queue
 	std::vector<int> actions;
 	for (int i = 0; i < GC.getNumActionInfos(); i++)
@@ -224,10 +301,13 @@ void HumanPlayer::clickForUnit(CvUnit* unit)
 			if (unit->isActionRecommended(i)) // marks the button
 				done["recommended"]++;
 		}
-	if (!actions.empty() && random(4) != 0)
+	const bool attacks = enemy && random(2) == 0;
+	if (!actions.empty() && !attacks && random(4) != 0)
 		click(unit, actions[random((int)actions.size())]);
-	else if (CvPlot* plot = randomPlotNear(unit->plot()))
+	else if (CvPlot* plot = attacks ? enemy : randomPlotNear(unit->plot()))
 	{
+		if (attacks)
+			done["attack"]++;
 		user().unit = unit;
 		GC.getGame().selectionListMove(plot, false, user().shift, false);
 		executeOrders();
@@ -328,7 +408,7 @@ void HumanPlayer::endTurn()
 {
 	CvGame& game = GC.getGame();
 	const int turn = game.getGameTurn();
-	for (int i = 0; i < 300 && game.getGameTurn() == turn && game.getGameState() == GAMESTATE_ON; i++)
+	for (int i = 0; i < MANY_UPDATES && game.getGameTurn() == turn && game.getGameState() == GAMESTATE_ON; i++)
 	{
 		if (player.isAlive() && player.isTurnActive() && !player.isEndTurn())
 			CvMessageControl::getInstance().sendTurnComplete();
@@ -382,7 +462,7 @@ void HumanPlayer::passTurn()
 {
 	CvGame& game = GC.getGame();
 	const auto waiting = [&]() { return game.getGameState() == GAMESTATE_ON && (game.getActivePlayer() == player.getID() || !GET_PLAYER(game.getActivePlayer()).isTurnActive()); };
-	for (int i = 0; i < 300 && waiting(); i++)
+	for (int i = 0; i < MANY_UPDATES && waiting(); i++)
 	{
 		if (player.isAlive() && player.isTurnActive() && !player.isEndTurn())
 			CvMessageControl::getInstance().sendTurnComplete();

@@ -24,8 +24,12 @@ static void playAsHuman(const char* era, int turns, int clicks, int seed, MapKin
 	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
 		team.meet((TeamTypes)i, false);
 	if (team.canDeclareWar((TeamTypes)1))
+	{
 		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+		startInvasion(GET_PLAYER((PlayerTypes)0), 15, seed);
+	}
 	giveUnits(GET_PLAYER((PlayerTypes)0));
+	chooseOptions(GET_PLAYER((PlayerTypes)0), seed);
 	HumanPlayer human(seed);
 	human.playTurns(turns, clicks);
 	if (getenv("SHOW_TURNS"))
