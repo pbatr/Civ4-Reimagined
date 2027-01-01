@@ -124,3 +124,20 @@ TEST(weak_players_capitulate_to_strong_ones)
 		CHECK_EQUAL((int)NO_DENIAL, (int)GET_TEAM((TeamTypes)2).AI_surrenderTrade((TeamTypes)1, 100));
 	}
 }
+
+// The AI multiplies this advantage by up to a few hundred. It has to fit into an int even for the biggest army in front of an empty city.
+TEST(the_advantage_over_an_empty_city_is_not_too_big)
+{
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_MODERN", 24);
+	player(1).found(12, 12);
+	player(1).killUnits();
+	GET_TEAM((TeamTypes)1).meet((TeamTypes)2, false);
+	GET_TEAM((TeamTypes)2).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	CvUnit* first = player(2).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), 13, 12);
+	for (int i = 1; i < 80; i++)
+		player(2).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), 13, 12)->joinGroup(first->getGroup());
+	CHECK_EQUAL(80, first->getGroup()->getNumUnits());
+	const int advantage = first->getGroup()->AI_compareStacks(at(12, 12), false);
+	CHECK(advantage >= 1000);
+	CHECK(advantage <= MAX_INT / 1000);
+}

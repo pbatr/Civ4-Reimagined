@@ -564,6 +564,9 @@ int CvSelectionGroupAI::AI_compareStacks(const CvPlot* pPlot, bool bCheckCanAtta
 
 	compareRatio /= std::max(1, defenderSum);
 
+	// Civ4 Reimagined: nearly nothing is left of some defenders. The AI multiplies this value, and it has to fit into an int.
+	compareRatio = std::min(compareRatio, 100000);
+
 	// K-Mod. If there are more defenders than we have attacks, but yet the ratio is still greater than 100,
 	// then inflate the ratio futher to account for the fact that we are going to do significantly more damage to them than they to us.
 	// The purpose of this is to give the AI extra encouragement to attack when its units are better than the defender's units.
