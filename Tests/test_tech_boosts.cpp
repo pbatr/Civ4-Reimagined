@@ -305,7 +305,7 @@ static CvPlot* emptyPlot()
 	{
 		CvPlot* plot = GC.getMap().plotByIndex(i);
 		CvPlot* next = plotDirection(plot->getX(), plot->getY(), DIRECTION_EAST);
-		if (next && !plot->isWater() && !plot->isPeak() && plot->getNumUnits() == 0 && !plot->isCity() && !next->isWater() && !next->isPeak() && next->getNumUnits() == 0 && !next->isCity() && plot->area() == next->area())
+		if (next && !plot->isWater() && !plot->isPeak() && plot->getNumUnits() == 0 && !plot->isCity() && !next->isWater() && !next->isPeak() && next->getNumUnits() == 0 && !next->isCity() && plot->area() == next->area() && !plot->isGoody() && !next->isGoody())
 			return plot;
 	}
 	return NULL;

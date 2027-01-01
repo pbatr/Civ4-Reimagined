@@ -693,6 +693,30 @@ void CvTeam::addTeam(TeamTypes eTeam)
 		}
 	}
 
+	// Civ4 Reimagined: The new team takes over the office of the secretary general. Otherwise it would stay with a team that doesn't exist anymore.
+	for (int iSource = 0; iSource < GC.getNumVoteSourceInfos(); iSource++)
+	{
+		const VoteSourceTypes eVoteSource = (VoteSourceTypes)iSource;
+
+		if (GC.getGameINLINE().getSecretaryGeneral(eVoteSource) == eTeam)
+		{
+			for (int iVote = 0; iVote < GC.getNumVoteInfos(); iVote++)
+			{
+				if (GC.getVoteInfo((VoteTypes)iVote).isSecretaryGeneral() && GC.getVoteInfo((VoteTypes)iVote).isVoteSourceType(eVoteSource))
+				{
+					VoteTriggeredData kData;
+					kData.iId = FFreeList::INVALID_INDEX;
+					kData.eVoteSource = eVoteSource;
+					kData.kVoteOption.eVote = (VoteTypes)iVote;
+					kData.kVoteOption.iCityId = -1;
+					kData.kVoteOption.ePlayer = NO_PLAYER;
+					GC.getGameINLINE().setVoteOutcome(kData, (PlayerVoteTypes)getID());
+				}
+			}
+		}
+	}
+	GC.getGameINLINE().updateSecretaryGeneral();
+
 	// K-Mod. Adjust the progress of unfinished research so that it is proportionally the same as it was before the merge.
 	{
 		// cf. CvTeam::getResearchCost
@@ -818,6 +842,12 @@ void CvTeam::shareItems(TeamTypes eTeam)
 	for (iI = 0; iI < GC.getNumTechInfos(); iI++)
 	{
 		if (GET_TEAM(eTeam).isHasTech((TechTypes)iI))
+		{
+			setHasTech(((TechTypes)iI), true, NO_PLAYER, true, false);
+		}
+
+		// Civ4 Reimagined: technologies like Future Tech can be known several times and never count as known
+		while (getTechCount((TechTypes)iI) < GET_TEAM(eTeam).getTechCount((TechTypes)iI))
 		{
 			setHasTech(((TechTypes)iI), true, NO_PLAYER, true, false);
 		}
@@ -1047,9 +1077,10 @@ void CvTeam::shareCounters(TeamTypes eTeam)
 			//  transfered without adjustment, team 1 will immediately get the tech even though team 2 didn't finish it.)
 
 			//if (kShareTeam.getResearchProgress(eTech) > getResearchProgress(eTech))
-			if (kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) > getResearchProgress(eTech) * kShareTeam.getResearchCost(eTech))
+			// Civ4 Reimagined: __int64, because late technologies cost too much in long games
+			if ((__int64)kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) > (__int64)getResearchProgress(eTech) * kShareTeam.getResearchCost(eTech))
 			{
-				setResearchProgress(eTech, kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) / std::max(1, kShareTeam.getResearchCost(eTech)), getLeaderID());
+				setResearchProgress(eTech, (int)((__int64)kShareTeam.getResearchProgress(eTech) * getResearchCost(eTech) / std::max(1, kShareTeam.getResearchCost(eTech))), getLeaderID());
 			}
 			//
 			//else
@@ -3915,7 +3946,7 @@ void CvTeam::changeWarWeariness(TeamTypes eOtherTeam, const CvPlot& kPlot, int i
 	int iRatio = 100;
 	if (0 != iOurCulture + iTheirCulture)
 	{
-		iRatio = (100 * iTheirCulture) / (iOurCulture + iTheirCulture);
+		iRatio = (int)((__int64)100 * iTheirCulture / (iOurCulture + iTheirCulture)); // Civ4 Reimagined: __int64
 	}
 
 	changeWarWeariness(eOtherTeam, iRatio * iFactor);
@@ -4082,7 +4113,8 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bNewDiplo)
 
 		if (GC.getGameINLINE().isOption(GAMEOPTION_ALWAYS_WAR))
 		{
-			if (isHuman() && getID() != eIndex)
+			// Civ4 Reimagined: CvGame::updateWar declares war on the AI as soon as all moves are finished. Teams often meet in the middle of a move, and a war would disturb it.
+			if (isHuman() && getID() != eIndex && GET_TEAM(eIndex).isHuman())
 			{
 				declareWar(eIndex, false, NO_WARPLAN);
 			}
@@ -4379,7 +4411,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
-			if (kLoopPlayer.isAlive() && kLoopPlayer.getTeam() == eIndex)
+			if (kLoopPlayer.getTeam() == eIndex) // Civ4 Reimagined: also for a dying player, who still has units
 			{
 				int iLoop;
 				for (CvUnit* pLoopUnit = kLoopPlayer.firstUnit(&iLoop); NULL != pLoopUnit; pLoopUnit = kLoopPlayer.nextUnit(&iLoop))
@@ -4402,7 +4434,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
-			if (kLoopPlayer.isAlive() && kLoopPlayer.getTeam() == eIndex)
+			if (kLoopPlayer.getTeam() == eIndex) // Civ4 Reimagined
 			{
 				int iLoop;
 				for (CvUnit* pLoopUnit = kLoopPlayer.firstUnit(&iLoop); NULL != pLoopUnit; pLoopUnit = kLoopPlayer.nextUnit(&iLoop))
@@ -6579,6 +6611,7 @@ void CvTeam::setForceRevealedBonus(BonusTypes eBonus, bool bRevealed)
 		if (pLoopPlot->getBonusType() == eBonus)
 		{
 			pLoopPlot->updateYield();
+			pLoopPlot->updateYieldOfNeighbors(); // Civ4 Reimagined: Russia UP
 			pLoopPlot->setLayoutDirty(true);
 		}
 	}
@@ -7104,6 +7137,12 @@ void CvTeam::processTech(TechTypes eTech, int iChange)
 
 		if (eBonus != NO_BONUS)
 		{
+			// Civ4 Reimagined: Maya UP
+			if (GC.getBonusInfo(eBonus).getTechCityTrade() == eTech && pLoopPlot->isCity())
+			{
+				pLoopPlot->updateYield();
+			}
+
 			if (GC.getBonusInfo(eBonus).getTechReveal() == eTech)
 			{
 				pLoopPlot->updateYield();

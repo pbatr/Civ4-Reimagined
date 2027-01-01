@@ -1,4 +1,4 @@
-#include "engine/WholeGame.h"
+#include "engine/HumanPlayer.h"
 
 // How AI players end their wars: with a payment by the side that needs peace more, or by capitulation
 
@@ -18,7 +18,32 @@ struct Wealth
 // How often a war ended with gold, technologies, cities and a capitulation
 static std::vector<int> ended(4);
 
-static void endWars(const char* era, int turns, int seed, bool sellTechs)
+// The human player accepts every offer.
+static void acceptOffers()
+{
+	auto& contacts = TestEngine::userInterface().contacts;
+	while (!contacts.empty())
+	{
+		const std::unique_ptr<CvDiploParameters> contact = std::move(contacts.front());
+		contacts.pop_front();
+		const PlayerTypes ai = contact->getWhoTalkingTo();
+		CHECK_EQUAL(GC.getInfoTypeForString("AI_DIPLOCOMMENT_OFFER_PEACE"), (int)contact->getDiploComment());
+		CLinkList<TradeData> ours, theirs;
+		for (CLLNode<TradeData>* node = contact->getOurOfferList().head(); node; node = contact->getOurOfferList().next(node))
+		{
+			CHECK(player(0).canTradeItem(ai, node->m_data));
+			ours.insertAtEnd(node->m_data);
+		}
+		for (CLLNode<TradeData>* node = contact->getTheirOfferList().head(); node; node = contact->getTheirOfferList().next(node))
+		{
+			CHECK(player(ai).canTradeItem((PlayerTypes)0, node->m_data));
+			theirs.insertAtEnd(node->m_data);
+		}
+		GC.getGame().implementDeal((PlayerTypes)0, ai, &ours, &theirs);
+	}
+}
+
+static void endWars(const char* era, int turns, int seed, bool sellTechs, bool withHuman = false)
 {
 	seed += getenv("SEED") ? atoi(getenv("SEED")) : 0;
 	startGame(era, seed);
@@ -33,16 +58,27 @@ static void endWars(const char* era, int turns, int seed, bool sellTechs)
 		team(i).changeTechTradingCount(1);
 		team(i).changeGoldTradingCount(1);
 	}
+	std::unique_ptr<HumanPlayer> human(withHuman ? new HumanPlayer(seed) : NULL);
+	TestEngine::userInterface().contacts.clear();
 	int peaces = 0, surrenders = 0, paidGold = 0, paidTechs = 0, paidCities = 0;
-	for (int round = 0; round < 150; round++)
+	for (int round = 0; round < (withHuman ? 400 : 150); round++)
 	{
 		const int a = round % 4, b = (a + 1 + round / 4 % 3) % 4;
+		if (withHuman && b != 0)
+			continue;
 		if (!player(a).isAlive() || !player(b).isAlive() || team(a).isAVassal() || team(b).isAVassal())
 			continue;
 		for (int i = 0; i < 4; i++) // only one war at a time, so that nobody else pays
 			for (int j = 0; j < i; j++)
 				if (team(i).isAtWar((TeamTypes)j))
 					team(i).makePeace((TeamTypes)j, false);
+		for (const int i : {a, b}) // Here, the human fights every war. Both sides start with the same army.
+			if (withHuman)
+			{
+				player(i).killUnits();
+				for (int j = 0; j < 10; j++)
+					player(i).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), player(i).getCapitalCity()->getX(), player(i).getCapitalCity()->getY());
+			}
 		{
 			team(a).setForcePeace((TeamTypes)b, false);
 			team(a).declareWar((TeamTypes)b, false, WARPLAN_LIMITED);
@@ -80,6 +116,7 @@ static void endWars(const char* era, int turns, int seed, bool sellTechs)
 		{
 			player(a).AI_changeContactTimer((PlayerTypes)b, CONTACT_PEACE_TREATY, -player(a).AI_getContactTimer((PlayerTypes)b, CONTACT_PEACE_TREATY));
 			player(a).AI_doPeace();
+			acceptOffers();
 		}
 		if (team(a).isAtWar((TeamTypes)b))
 			continue;
@@ -129,4 +166,38 @@ TEST(ai_players_end_their_wars)
 	endWars("ERA_MODERN", 6, 5, false);
 	for (int i = 0; i < 4; i++)
 		CHECK_USUAL(ended[i] > 0);
+}
+
+TEST(ai_players_offer_peace_to_a_human)
+{
+	ended.assign(4, 0);
+	endWars("ERA_RENAISSANCE", 10, 3, false, true);
+	endWars("ERA_MEDIEVAL", 10, 5, true, true);
+	endWars("ERA_MODERN", 6, 5, false, true);
+	for (int i = 0; i < 4; i++)
+		CHECK_USUAL(ended[i] > 0);
+}
+
+// Armies grow large in long games on large maps. Only the proportions decide who is winning.
+TEST(the_size_of_the_armies_doesnt_change_who_is_winning)
+{
+	startGame("ERA_MODERN", 4);
+	playTurns(3);
+	for (int i = 1; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			if (team(i).isAtWar((TeamTypes)j))
+				team(i).makePeace((TeamTypes)j);
+	team(0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+	for (int i = 0; i < 2; i++)
+		for (int j = 0; j < 200; j++)
+			player(i).initUnit(type<UnitTypes>("UNIT_INFANTRY"), player(i).getCapitalCity()->getX(), player(i).getCapitalCity()->getY());
+	const auto setPower = [](int i, int power) { player(i).changePower(power - player(i).getPower()); };
+	for (int size = 1; size <= 1000; size *= 10)
+	{
+		setPower(0, 100 * size);
+		setPower(1, 300 * size);
+		const std::string when = "size " + std::to_string(size);
+		if (team(0).AI_getWarSuccessRating() >= -20 || team(1).AI_getWarSuccessRating() <= 10)
+			failTest(__FILE__, __LINE__, when + ": " + std::to_string(team(0).AI_getWarSuccessRating()) + " and " + std::to_string(team(1).AI_getWarSuccessRating()));
+	}
 }

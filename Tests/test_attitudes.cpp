@@ -118,3 +118,35 @@ TEST(the_peace_after_an_advanced_start_is_counted_down)
 		CHECK_EQUAL(length - start - turn, std::stoi(text.GetCString()));
 	}
 }
+
+// A favourite civic that most civilizations use is nothing special anymore, so it brings only half as much sympathy.
+TEST(a_popular_favorite_civic_brings_less_sympathy)
+{
+	TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE", "CIVILIZATION_EGYPT", "CIVILIZATION_INCA"});
+	const CvLeaderHeadInfo& leader = GC.getLeaderHeadInfo(player(0).getPersonalityType());
+	const CivicTypes favorite = (CivicTypes)leader.getFavoriteCivic();
+	CHECK(favorite != NO_CIVIC);
+	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(favorite).getCivicOptionType();
+	CivicTypes other = NO_CIVIC;
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+		if (i != favorite && GC.getCivicInfo((CivicTypes)i).getCivicOptionType() == option)
+			other = (CivicTypes)i;
+	const auto sympathyIfShared = [&](std::vector<bool> shared) {
+		for (int i = 0; i < 4; i++)
+			player(i).setCivics(option, shared[i] ? favorite : other);
+		return player(0).AI_getFavoriteCivicAttitude((PlayerTypes)1);
+	};
+	player(0).AI_changeFavoriteCivicCounter((PlayerTypes)1, 100);
+	const int full = leader.getFavoriteCivicAttitudeChange() + leader.getFavoriteCivicAttitudeChangeLimit();
+	CHECK(full >= 2);
+
+	CHECK_EQUAL(0, sympathyIfShared({true, false, true, true}));
+	CHECK_EQUAL(full, sympathyIfShared({true, true, false, false}));
+	CHECK_EQUAL(full, sympathyIfShared({true, true, true, false}));
+	CHECK_EQUAL(full / 2, sympathyIfShared({true, true, true, true}));
+
+	// Only the living count, although the dead keep their civics
+	player(2).setAlive(false);
+	player(3).setAlive(false);
+	CHECK_EQUAL(full, sympathyIfShared({true, true, true, true}));
+}

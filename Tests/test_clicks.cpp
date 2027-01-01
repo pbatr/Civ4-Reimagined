@@ -223,3 +223,46 @@ TEST(the_button_of_executives_shows_no_price)
 			}
 	CHECK(shown > 0);
 }
+
+// A button that can be clicked has an effect. Otherwise it should be grey.
+static void clickForUnits(const char* era, int turns, int seed, MapKind map, size_t enoughKinds)
+{
+	startGame(era, seed, map);
+	playTurns(turns);
+	HumanPlayer human(seed);
+	const CvPlayer& p = GET_PLAYER((PlayerTypes)0);
+	SavedGame before;
+	saveGame(before);
+	std::map<int, std::vector<int>> units; // for each button, some units that have it
+	int loop;
+	for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
+		for (int i = 0; i < GC.getNumActionInfos(); i++)
+			if (units[i].size() < 2 && human.canClick(unit, i))
+				units[i].push_back(unit->getID());
+	size_t kinds = 0;
+	for (const auto& entry : units)
+	{
+		// Not all orders for a place can be followed, and the player can answer "no" when asked whether to disband or to give away the unit.
+		const bool choosesPlace = GC.getActionInfo(entry.first).getInterfaceModeType() != NO_INTERFACEMODE;
+		if (choosesPlace || GC.getActionInfo(entry.first).isConfirmCommand() || entry.second.empty())
+			continue;
+		kinds++;
+		for (const int id : entry.second)
+		{
+			loadGame(before);
+			SavedGame loaded, after;
+			saveGame(loaded);
+			human.click(p.getUnit(id), entry.first);
+			saveGame(after);
+			if (findDifferences(loaded, after).empty())
+				failTest(__FILE__, __LINE__, std::string("nothing happens after a click on ") + GC.getActionInfo(entry.first).getType());
+		}
+	}
+	CHECK_USUAL(kinds > enoughKinds);
+}
+
+TEST(buttons_of_units_have_an_effect)
+{
+	clickForUnits("ERA_RENAISSANCE", 8, 12, ISLANDS, 15);
+	clickForUnits("ERA_MODERN", 8, 9, ONE_CONTINENT, 15);
+}

@@ -40,7 +40,52 @@ static std::vector<PlotData> randomWorld(MapKind kind, int seed, const TestEngin
 struct MovedWorld
 {
 	int dx, dy;
-	CvPlot* at(int x, int y) const { return GC.getMap().plot((x + dx) % SIZE, (y + dy) % SIZE); }
+	bool flippedX, flippedY, turned; // turned: north is east and east is north
+
+	CvPlot* at(int x, int y) const
+	{
+		if (flippedX) x = SIZE - 1 - x;
+		if (flippedY) y = SIZE - 1 - y;
+		if (turned) std::swap(x, y);
+		return GC.getMap().plot((x + dx + SIZE) % SIZE, (y + dy + SIZE) % SIZE);
+	}
+
+	// The neighbor that was in this direction
+	CvPlot* next(int x, int y, int east, int north) const { return at((x + east + SIZE) % SIZE, (y + north + SIZE) % SIZE); }
+
+	DirectionTypes direction(DirectionTypes old) const
+	{
+		int x = GC.getPlotDirectionX()[old], y = GC.getPlotDirectionY()[old];
+		if (flippedX) x = -x;
+		if (flippedY) y = -y;
+		if (turned) std::swap(x, y);
+		for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+			if (GC.getPlotDirectionX()[i] == x && GC.getPlotDirectionY()[i] == y)
+				return (DirectionTypes)i;
+		return NO_DIRECTION;
+	}
+
+	// A plot only knows the rivers in its south and east.
+	void addRiver(int x, int y, CardinalDirectionTypes side, CardinalDirectionTypes flow) const
+	{
+		if (flow == NO_CARDINALDIRECTION) return;
+		CvPlot* plot = at(x, y);
+		CvPlot* other = side == CARDINALDIRECTION_SOUTH ? next(x, y, 0, -1) : next(x, y, 1, 0);
+		const CardinalDirectionTypes newFlow = getCardinal(direction(cardinalDirectionToDirection(flow)));
+		switch (direction(cardinalDirectionToDirection(side)))
+		{
+			case DIRECTION_SOUTH: plot->setNOfRiver(true, newFlow); break;
+			case DIRECTION_NORTH: other->setNOfRiver(true, newFlow); break;
+			case DIRECTION_EAST: plot->setWOfRiver(true, newFlow); break;
+			default: other->setWOfRiver(true, newFlow);
+		}
+	}
+
+	static CardinalDirectionTypes getCardinal(DirectionTypes direction)
+	{
+		return direction == DIRECTION_NORTH ? CARDINALDIRECTION_NORTH : direction == DIRECTION_EAST ? CARDINALDIRECTION_EAST
+			: direction == DIRECTION_SOUTH ? CARDINALDIRECTION_SOUTH : CARDINALDIRECTION_WEST;
+	}
 
 	void create(const std::vector<PlotData>& world, const TestEngine::GameRules& rules) const
 	{
@@ -54,9 +99,8 @@ struct MovedWorld
 		GC.getMap().recalculateAreas();
 		for (int i = 0; i < SIZE * SIZE; i++)
 		{
-			CvPlot* plot = at(i % SIZE, i / SIZE);
-			plot->setNOfRiver(world[i].south != NO_CARDINALDIRECTION, world[i].south);
-			plot->setWOfRiver(world[i].east != NO_CARDINALDIRECTION, world[i].east);
+			addRiver(i % SIZE, i / SIZE, CARDINALDIRECTION_SOUTH, world[i].south);
+			addRiver(i % SIZE, i / SIZE, CARDINALDIRECTION_EAST, world[i].east);
 		}
 		for (int i = 0; i < SIZE * SIZE; i++)
 		{
@@ -86,6 +130,16 @@ struct MovedWorld
 		for (int x = 0; x < SIZE; x++)
 			if (!at(x, 4)->isWater() && !at(x, 4)->isPeak())
 				at(x, 4)->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+		for (int i = 0; i < SIZE * SIZE; i++) // Improvements with neighbors matter, too.
+		{
+			CvPlot* plot = at(i % SIZE, i / SIZE);
+			const ImprovementTypes improvement = (ImprovementTypes)(i * 7919 % 1009 % GC.getNumImprovementInfos());
+			if (!plot->isCity() && !plot->isWater() && plot->canHaveImprovement(improvement, NO_PLAYER, true))
+				plot->setImprovementType(improvement);
+			if (!plot->isWater() && !plot->isPeak() && i * 104729 % 1009 % 4 == 0)
+				plot->setRouteType(type<RouteTypes>("ROUTE_ROAD"), true);
+		}
+		GC.getMap().updateIrrigated();
 		for (int i = 0; i < 3; i++)
 		{
 			GC.getMap().setRevealedPlots((TeamTypes)i, true);
@@ -96,6 +150,10 @@ struct MovedWorld
 			player(i).updateTradeRoutes();
 		}
 		GC.getMap().updateWorkingCity();
+		int loop;
+		for (int i = 0; i < 3; i++)
+			for (CvCity* city = player(i).firstCity(&loop); city; city = player(i).nextCity(&loop))
+				city->AI_assignWorkingPlots();
 	}
 
 	typedef std::vector<std::pair<std::string, long long>> Numbers;
@@ -105,7 +163,7 @@ struct MovedWorld
 		const PlayerTypes owner = city->getOwner();
 		Numbers n;
 		for (int i = 0; i < NUM_YIELD_TYPES; i++)
-			n.push_back({"yield " + std::to_string(i), city->getYieldRate((YieldTypes)i)});
+			n.push_back({"yield rate " + std::to_string(i), city->getYieldRate((YieldTypes)i)});
 		n.push_back({"trade", city->getTradeYield(YIELD_COMMERCE)});
 		n.push_back({"maintenance", city->getMaintenanceTimes100()});
 		n.push_back({"distance maintenance", city->calculateDistanceMaintenanceTimes100()});
@@ -143,10 +201,17 @@ struct MovedWorld
 		n.push_back({"river", plot->isRiver()});
 		n.push_back({"river side", plot->isRiverSide()});
 		n.push_back({"river crossings", plot->getRiverCrossingCount()});
+		for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+		{
+			const DirectionTypes there = direction((DirectionTypes)i);
+			n.push_back({"river crossing", plot->isRiverCrossing(there)});
+			n.push_back({"river connection", plot->isRiverConnection(there)});
+		}
 		n.push_back({"coast", plot->isCoastalLand()});
 		n.push_back({"lake", plot->isLake()});
 		n.push_back({"potential city work", plot->isPotentialCityWork()});
 		n.push_back({"irrigation", plot->isIrrigationAvailable(false)});
+		n.push_back({"irrigated", plot->isIrrigated()});
 		n.push_back({"defense", plot->defenseModifier((TeamTypes)0, false)});
 		n.push_back({"working city", plot->getWorkingCity() ? plot->getWorkingCity()->getOwner() * 100 + plot->getWorkingCity()->getID() % 100 : -1});
 		for (int i = 0; i < 3; i++)
@@ -170,12 +235,12 @@ struct MovedWorld
 	}
 };
 
-static int checkSame(const MovedWorld::Numbers& expected, const MovedWorld::Numbers& actual, const std::string& where)
+static int checkSame(const MovedWorld::Numbers& expected, const MovedWorld::Numbers& actual, const std::string& where, bool ignoreCitizens = false)
 {
 	CHECK_EQUAL(expected.size(), actual.size());
 	int differences = 0;
 	for (size_t i = 0; i < expected.size(); i++)
-		if (expected[i] != actual[i])
+		if (expected[i] != actual[i] && !(ignoreCitizens && expected[i].first.find("yield rate") == 0))
 		{
 			differences++;
 			static std::map<std::string, int> shown;
@@ -185,13 +250,16 @@ static int checkSame(const MovedWorld::Numbers& expected, const MovedWorld::Numb
 	return differences;
 }
 
-static void moveWorld(MapKind kind, int seed, bool wrapsX, bool wrapsY)
+static void compareWorlds(MapKind kind, int seed, bool wrapsX, bool wrapsY, const MovedWorld& other)
 {
+	if (getenv("SEED"))
+		seed += atoi(getenv("SEED"));
 	const TestEngine::GameRules rules = wrapping(wrapsX, wrapsY);
 	const std::vector<PlotData> world = randomWorld(kind, seed, rules);
+	const bool mirrored = other.flippedX || other.flippedY || other.turned; // Citizens then choose another one of equally good plots.
 	std::vector<MovedWorld::Numbers> plots, cities;
 	int differences = 0;
-	for (const MovedWorld& moved : {MovedWorld{0, 0}, MovedWorld{wrapsX ? 11 : 0, wrapsY ? 17 : 0}})
+	for (const MovedWorld& moved : {MovedWorld{0, 0, false, false, false}, other})
 	{
 		moved.create(world, rules);
 		const bool first = plots.empty();
@@ -211,7 +279,7 @@ static void moveWorld(MapKind kind, int seed, bool wrapsX, bool wrapsY)
 				if (first)
 					cities.push_back(numbers);
 				else
-					differences += checkSame(cities[index], numbers, "city " + std::to_string(index));
+					differences += checkSame(cities[index], numbers, "city " + std::to_string(index), mirrored);
 			}
 		CHECK_EQUAL(9, index);
 	}
@@ -224,6 +292,11 @@ static void moveWorld(MapKind kind, int seed, bool wrapsX, bool wrapsY)
 				values.insert(numbers[n].second);
 			printf("%s: %d values\n", plots[0][n].first.c_str(), (int)values.size());
 		}
+}
+
+static void moveWorld(MapKind kind, int seed, bool wrapsX, bool wrapsY)
+{
+	compareWorlds(kind, seed, wrapsX, wrapsY, MovedWorld{wrapsX ? 11 : 0, wrapsY ? 17 : 0, false, false, false});
 }
 
 TEST(a_world_without_edges_can_be_moved_to_the_side) { moveWorld(ONE_CONTINENT, 3, true, false); }
@@ -349,4 +422,17 @@ TEST(the_ai_plays_on_maps_without_edges)
 		checkTotals("at the end");
 		showExplanations();
 	}
+}
+
+// It doesn't matter either where the north is.
+TEST(a_mirrored_world_is_as_good_as_the_original)
+{
+	compareWorlds(ONE_CONTINENT, 6, true, false, MovedWorld{0, 0, true, false, false});
+	compareWorlds(ISLANDS, 7, true, false, MovedWorld{0, 0, false, true, false});
+}
+
+TEST(a_turned_world_is_as_good_as_the_original)
+{
+	compareWorlds(ONE_CONTINENT, 8, true, true, MovedWorld{0, 0, false, false, true});
+	compareWorlds(ISLANDS, 9, true, true, MovedWorld{5, 3, true, false, true});
 }

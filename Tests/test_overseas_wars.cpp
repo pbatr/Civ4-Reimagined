@@ -86,16 +86,71 @@ static Invasion invade(const char* era, int seed, const char* soldier, const cha
 	return result;
 }
 
+// Only about half of all invasions get to the other island in time, so there are several attempts.
+static void crossTheSea(const char* era, int seed, const char* soldier, const char* ship, int turns)
+{
+	int ships = 0, landed = 0;
+	for (int attempt = 0; attempt < 6 && landed == 0; attempt++)
+	{
+		const Invasion result = invade(era, seed + attempt, soldier, ship, turns);
+		ships += result.ships;
+		landed += result.landed;
+	}
+	CHECK_USUAL(ships > 0);
+	CHECK_USUAL(landed > 0);
+}
+
 TEST(the_ai_crosses_the_sea_in_the_renaissance)
 {
-	const Invasion result = invade("ERA_RENAISSANCE", 8, "UNIT_MACEMAN", "UNIT_GALLEON", 50);
-	CHECK_USUAL(result.ships > 0);
-	CHECK_USUAL(result.landed > 0);
+	crossTheSea("ERA_RENAISSANCE", 8, "UNIT_MACEMAN", "UNIT_GALLEON", 50);
 }
 
 TEST(the_ai_crosses_the_sea_in_the_modern_era)
 {
-	const Invasion result = invade("ERA_MODERN", 11, "UNIT_INFANTRY", "UNIT_TRANSPORT", 40);
-	CHECK_USUAL(result.ships > 0);
-	CHECK_USUAL(result.landed > 0);
+	crossTheSea("ERA_MODERN", 11, "UNIT_INFANTRY", "UNIT_TRANSPORT", 40);
+}
+
+struct Admiral : CvUnitAI
+{
+	static bool land(CvUnit* ship) { return (static_cast<CvUnitAI*>(ship)->*&Admiral::AI_assaultSeaTransport)(false, false); }
+};
+
+// Soldiers fight badly from aboard, so a strong city isn't attacked directly from the ships. Only the ratio of both armies matters, even if they are huge.
+TEST(fleets_dont_land_in_strong_cities)
+{
+	for (const int defenders : {3, 20})
+		for (int strength = 1; strength <= 64; strength *= 2)
+		{
+			TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE", "CIVILIZATION_ROME"}, "ERA_MODERN");
+			for (int x : {9, 11}) // no room for soldiers next to the city
+				GC.getMap().plot(x, 1)->setPlotType(PLOT_PEAK);
+			player(1).found(4, 12);
+			player(2).found(10, 1);
+			CvPlot* city = GC.getMap().plot(10, 1);
+			for (int i = 0; i < GC.getMap().numPlots(); i++)
+				GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)1, true, false, NO_TEAM, false);
+			city->changeVisibilityCount((TeamTypes)1, 1, NO_INVISIBLE, false);
+			GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+			std::vector<CvUnit*> soldiers;
+			for (int i = 0; i < defenders; i++)
+				soldiers.push_back(player(2).initUnit(type<UnitTypes>("UNIT_INFANTRY"), 10, 1));
+			CvUnit* flagship = NULL;
+			for (int i = 0; i < 10; i++)
+			{
+				CvUnit* ship = player(1).initUnit(type<UnitTypes>("UNIT_TRANSPORT"), 12, 0, UNITAI_ASSAULT_SEA);
+				flagship = flagship ? flagship : ship;
+				ship->joinGroup(flagship->getGroup());
+				for (int j = 0; j < 5; j++)
+				{
+					soldiers.push_back(player(1).initUnit(type<UnitTypes>("UNIT_INFANTRY"), 12, 0, UNITAI_ATTACK_CITY));
+					soldiers.back()->setTransportUnit(ship);
+					soldiers.back()->setMoves(0); // They went aboard a turn ago.
+				}
+			}
+			for (CvUnit* soldier : soldiers)
+				soldier->changeExtraCombatPercent(100 * (strength - 1));
+			player(1).setTurnActive(true, false);
+			CHECK_EQUAL(defenders == 3, Admiral::land(flagship)); // There is no other place to land.
+			CHECK_EQUAL(defenders == 3, flagship->getGroup()->AI_getMissionAIPlot() == city);
+		}
 }

@@ -34,3 +34,9 @@ CvSelectionGroup.cpp: FAssert(iCarry >= -iGroupSize && iCarry <= iGroupSize)
 
 # Harmless: soldiers wait aboard if the AI got them as a gift together with their ship.
 CvUnitAI.cpp: FAssertMsg(false, "AI_handleStranded: this unit is already cargo.")
+
+# Harmless: When a team dies, its former vassals get their own culture back, and the DLL looks at the resources of the lost land.
+CvPlot.cpp: FAssert(GET_TEAM(eTeam).isAlive())
+
+# Harmless: the computer played for a human player until now. Its plan for a war runs out soon.
+CvTeamAI.cpp: FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_getWarPlan(eLoopTeam) == WARPLAN_LIMITED)

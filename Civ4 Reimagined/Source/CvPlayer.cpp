@@ -2161,7 +2161,7 @@ void CvPlayer::initFreeUnits()
 
 		if (!isHuman())
 		{
-			iPoints *= GC.getHandicapInfo(getHandicapType()).getAIAdvancedStartPercent();
+			iPoints *= GC.getHandicapInfo(GC.getGameINLINE().getHandicapType()).getAIAdvancedStartPercent(); // Civ4 Reimagined: The AI's own handicap is always the same, so the difficulty didn't matter.
 			iPoints /= 100;
 		}
 
@@ -12701,6 +12701,7 @@ void CvPlayer::changeNoCorporationsCount(int iChange)
 		FAssert(getNoCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -12725,6 +12726,7 @@ void CvPlayer::changeNoForeignCorporationsCount(int iChange)
 		FAssert(getNoForeignCorporationsCount() >= 0);
 
 		updateCorporation();
+		GC.getGameINLINE().updateBuildingCommerce(); // Civ4 Reimagined: headquarters count the active branches in all countries
 	}
 }
 
@@ -18986,7 +18988,7 @@ int CvPlayer::getEspionageMissionCostModifier(EspionageMissionTypes eMission, Pl
 		// K-Mod. Culture Mod. (Based on plot culture rather than city culture.)
 		if (eMission == NO_ESPIONAGEMISSION || GC.getEspionageMissionInfo(eMission).isSelectPlot() || GC.getEspionageMissionInfo(eMission).isTargetsCity())
 		{
-			iModifier *= 100 - (pPlot->getCulture(getID()) * GC.getDefineINT("ESPIONAGE_CULTURE_MULTIPLIER_MOD")) / std::max(1, pPlot->getCulture(eTargetPlayer) + pPlot->getCulture(getID()));
+			iModifier *= 100 - (int)((__int64)pPlot->getCulture(getID()) * GC.getDefineINT("ESPIONAGE_CULTURE_MULTIPLIER_MOD") / std::max(1, pPlot->getCulture(eTargetPlayer) + pPlot->getCulture(getID()))); // Civ4 Reimagined: __int64
 			iModifier /= 100;
 		}
 		// K-Mod end
@@ -23065,7 +23067,7 @@ void CvPlayer::setTriggerFired(const EventTriggeredData& kTriggeredData, bool bO
 
 				if (kLoopPlayer.isAlive())
 				{
-					if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == kTriggeredData.m_eOtherPlayer || GET_TEAM(GET_PLAYER(kTriggeredData.m_eOtherPlayer).getTeam()).isHasMet(getTeam())))
+					if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == kTriggeredData.m_eOtherPlayer || GET_TEAM(GET_PLAYER(kTriggeredData.m_eOtherPlayer).getTeam()).isHasMet(kLoopPlayer.getTeam()))) // Civ4 Reimagined: was getTeam()
 					{
 						bool bShowPlot = kTrigger.isShowPlot();
 
@@ -24577,7 +24579,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 
 			if (kLoopPlayer.isAlive())
 			{
-				if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == pTriggeredData->m_eOtherPlayer || GET_TEAM(GET_PLAYER(pTriggeredData->m_eOtherPlayer).getTeam()).isHasMet(getTeam())))
+				if (GET_TEAM(kLoopPlayer.getTeam()).isHasMet(getTeam()) && (NO_PLAYER == pTriggeredData->m_eOtherPlayer || GET_TEAM(GET_PLAYER(pTriggeredData->m_eOtherPlayer).getTeam()).isHasMet(kLoopPlayer.getTeam()))) // Civ4 Reimagined: was getTeam()
 				{
 					bool bShowPlot = GC.getEventTriggerInfo(pTriggeredData->m_eTrigger).isShowPlot();
 
@@ -24930,9 +24932,10 @@ void CvPlayer::doEvents()
 		{
 			if (GC.getGameINLINE().getGameTurn() >= pTriggeredData->m_iTurn)
 			{
-				applyEvent((EventTypes)i, pTriggeredData->m_iId);
+				const int iTriggeredId = pTriggeredData->m_iId; // Civ4 Reimagined: The reset deletes pTriggeredData.
+				applyEvent((EventTypes)i, iTriggeredId);
 				resetEventCountdown((EventTypes)i);
-				aCleanup.push_back(pTriggeredData->m_iId);
+				aCleanup.push_back(iTriggeredId);
 			}
 		}
 	}
@@ -25649,7 +25652,7 @@ bool CvPlayer::getSplitEmpireLeaders(CivLeaderArray& aLeaders) const
 				{
 					for (int k = 0; k < MAX_CIV_PLAYERS; ++k)
 					{
-						if (GET_PLAYER((PlayerTypes)k).isEverAlive() && GET_PLAYER((PlayerTypes)k).getPersonalityType() == j)
+						if (GET_PLAYER((PlayerTypes)k).isEverAlive() && GET_PLAYER((PlayerTypes)k).getLeaderType() == j) // Civ4 Reimagined: was the personality, which can be random
 						{
 							bLeaderValid = false;
 						}
@@ -28007,7 +28010,7 @@ void CvPlayer::getCultureLayerColors(std::vector<NiColorA>& aColors, std::vector
 			{
 				int iCurCultureAmount = pLoopPlot->getCulture((PlayerTypes)iPlayer);
 				//if (iCurCultureAmount != 0)
-				if (iCurCultureAmount * 100 / iTotalCulture >= 20) // K-Mod (to reduce visual spam from small amounts of culture)
+				if ((__int64)iCurCultureAmount * 100 / iTotalCulture >= 20) // K-Mod (to reduce visual spam from small amounts of culture)
 				{
 					//iNumNonzeroOwners ++;
 					plot_owners.push_back(std::pair<int,int>(iCurCultureAmount, iPlayer));

@@ -2474,7 +2474,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 			{
 				if (pMissionCity != NULL)
 				{
-					if (!(pMissionCity->isProductionBuilding()))
+					if (!pMissionCity->isProductionBuilding() && !pMissionCity->isProductionProject()) // Civ4 Reimagined: can hurry projects
 					{
 						szBuffer.append(NEWLINE);
 						szBuffer.append(gDLL->getText("TXT_KEY_ACTION_BUILDING_HURRY"));
@@ -2617,7 +2617,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 						{
 							pSelectedUnit = ::getUnit(pSelectedUnitNode->m_data);
 
-							if (pSelectedUnit->canEspionage(pMissionPlot))
+							if (pSelectedUnit->canInfiltrate(pMissionPlot)) // Civ4 Reimagined: Great Spies can't do missions of normal spies.
 							{
 								szTempBuffer.Format(L"%s+%d%c", NEWLINE, pSelectedUnit->getEspionagePoints(pMissionPlot), GC.getCommerceInfo(COMMERCE_ESPIONAGE).getChar());
 								szBuffer.append(szTempBuffer);
@@ -2973,10 +2973,10 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 					{
 						// Civ4 Reimagined: Quantifiable Resource System
 						// Increase flat route cost when low on resources required to build the improvement
-						// Checks only if the starting plot is connected to the required resources, not the end plot
+						// The plot itself may not be connected before the route exists.
 						if (GC.getRouteInfo(eRoute).getPrereqBonus() != NO_BONUS)
 						{
-							int iBonusCount = pMissionPlot->getPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqBonus())));
+							int iBonusCount = pMissionPlot->getAdjacentPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqBonus())));
 
 							if (iBonusCount != 0)
 							{
@@ -2993,7 +2993,7 @@ void CvDLLWidgetData::parseActionHelp(CvWidgetDataStruct &widgetDataStruct, CvWS
 							if (NO_BONUS != GC.getRouteInfo(eRoute).getPrereqOrBonus(i))
 							{
 								bHasPrereqOrBonusRequirement = true;
-								iMaxBonusCount = std::max(iMaxBonusCount, pMissionPlot->getPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqOrBonus(i)))));
+								iMaxBonusCount = std::max(iMaxBonusCount, pMissionPlot->getAdjacentPlotGroupConnectedBonus(pHeadSelectedUnit->getOwnerINLINE(), ((BonusTypes)(GC.getRouteInfo(eRoute).getPrereqOrBonus(i)))));
 							}
 						}
 						if (bHasPrereqOrBonusRequirement && iMaxBonusCount != 0)
@@ -5240,7 +5240,7 @@ void CvDLLWidgetData::parseEspionageCostHelp(CvWidgetDataStruct &widgetDataStruc
 	if (NULL != pUnit)
 	{
 		CvPlot* pPlot = pUnit->plot();
-		if (NULL != pPlot)
+		if (NULL != pPlot && pPlot->isOwned()) // Civ4 Reimagined: The plot can lose its owner while the missions are shown.
 		{
 			GAMETEXT.setEspionageCostHelp(szBuffer, (EspionageMissionTypes)widgetDataStruct.m_iData1, pPlot->getOwnerINLINE(), pPlot, widgetDataStruct.m_iData2, pUnit);
 		}

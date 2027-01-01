@@ -15,6 +15,7 @@ struct Computer
 };
 
 static TestEngine::GameRules rules;
+static bool simultaneousTurns = false;
 
 // Saves the game as it would look like for the first player.
 static void saveAsFirstPlayer(SavedGame& saved)
@@ -76,6 +77,8 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 {
 	std::vector<unsigned long> randomNumbers;
 	startGame(era, seed, map, rules);
+	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, simultaneousTurns);
+	GC.getInitCore().setType(GAME_MP_NEW);
 	GC.getGame().setActivePlayer(computer.activePlayer);
 	GC.getASyncRand().reseed(computer.localRandomNumbers);
 	for (int turn = 0; turn < turns; turn++)
@@ -88,6 +91,7 @@ static std::vector<unsigned long> playOnComputer(const Computer& computer, const
 		TestEngine::userInterface() = TestEngine::UserInterface();
 		randomNumbers.push_back(GC.getGame().getSorenRand().getSeed());
 	}
+	GC.getInitCore().setType(GAME_SP_NEW);
 	saveAsFirstPlayer(result);
 	return randomNumbers;
 }
@@ -113,6 +117,7 @@ static void playTogether(const char* era, int turns, int seed, MapKind map = ONE
 static void startNetworkGame(const char* era, int seed, MapKind map)
 {
 	startGame(era, seed, map, rules);
+	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, simultaneousTurns);
 	playTurns(2);
 	CvTeam& team = GET_TEAM((TeamTypes)0);
 	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
@@ -225,7 +230,7 @@ TEST(multiplayer_with_teams)
 	rules = TestEngine::GameRules();
 }
 
-// For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands); RANDOM_RULES=1
+// For example: MULTIPLAYER="ERA_MODERN 20 60 6 1" (era, turns, clicks in each turn, seed, islands); RANDOM_RULES=1; SIMULTANEOUS=1
 TEST(multiplayer_on_demand)
 {
 	char era[50];
@@ -234,7 +239,48 @@ TEST(multiplayer_on_demand)
 		return;
 	if (getenv("RANDOM_RULES"))
 		rules = TestEngine::GameRules::random(seed);
+	simultaneousTurns = getenv("SIMULTANEOUS") != NULL;
 	playWithHuman(era, turns, clicks, seed, islands ? ISLANDS : ONE_CONTINENT);
 	playTogether(era, turns, seed, islands ? ISLANDS : ONE_CONTINENT);
+	simultaneousTurns = false;
 	rules = TestEngine::GameRules();
+}
+
+// Everybody moves at the same time. The order of the players changes every turn, but has to be the same on every computer.
+TEST(multiplayer_with_simultaneous_turns)
+{
+	simultaneousTurns = true;
+	playTogether("ERA_MEDIEVAL", 10, 10);
+	playWithHuman("ERA_RENAISSANCE", 6, 60, 9);
+	CHECK(GC.getGame().isMPOption(MPOPTION_SIMULTANEOUS_TURNS));
+	simultaneousTurns = false;
+	GC.getGame().setMPOption(MPOPTION_SIMULTANEOUS_TURNS, false);
+}
+
+// Whoever moves a unit at the very end of a turn can't move it again at once in the next turn, before the others can react.
+TEST(no_double_moves_in_simultaneous_turns)
+{
+	const int wait = GC.getDefineINT("MIN_TIMER_UNIT_DOUBLE_MOVES");
+	CHECK(wait > 0);
+	enum Case { NORMAL, NO_SIMULTANEOUS_TURNS, NOBODY_ELSE, EARLY_MOVE };
+	for (const Case what : {NORMAL, NO_SIMULTANEOUS_TURNS, NOBODY_ELSE, EARLY_MOVE})
+	{
+		TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_ROME", "CIVILIZATION_FRANCE"});
+		CvGame& game = GC.getGame();
+		if (what != NOBODY_ELSE)
+			GC.getInitCore().setSlotStatus((PlayerTypes)1, SS_TAKEN);
+		GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+		GC.getInitCore().setType(GAME_MP_NEW);
+		game.setMPOption(MPOPTION_SIMULTANEOUS_TURNS, what != NO_SIMULTANEOUS_TURNS);
+		CvUnit* unit = GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 5);
+		game.setTurnSlice(100);
+		unit->setXY(6, 5);
+		CHECK_EQUAL(100, unit->getLastMoveTurn());
+		game.setTurnSlice(what == EARLY_MOVE ? 100 + wait : 110);
+		unit->getGroup()->doTurn();
+		CHECK_EQUAL(what == NORMAL ? wait - 10 : 0, unit->getGroup()->getMissionTimer());
+		CHECK_EQUAL(what == NORMAL, unit->getGroup()->isBusy());
+		game.setMPOption(MPOPTION_SIMULTANEOUS_TURNS, false);
+		GC.getInitCore().setType(GAME_SP_NEW);
+	}
 }

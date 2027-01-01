@@ -149,7 +149,7 @@ bool CvUnitAI::AI_update()
 			}
 			else
 			{
-				FAssert(false);
+				getGroup()->setAutomateType(NO_AUTOMATE); // Civ4 Reimagined: We can't do this, so the player has to decide.
 			}
 			break;
 
@@ -226,6 +226,10 @@ bool CvUnitAI::AI_update()
 			if (AI_getUnitAIType() == UNITAI_MISSIONARY)
 			{
 				AI_missionaryMove();
+			}
+			else
+			{
+				getGroup()->setAutomateType(NO_AUTOMATE); // Civ4 Reimagined
 			}
 			break;
 
@@ -529,7 +533,8 @@ void CvUnitAI::AI_upgrade()
 			iValue *= 80 + GC.getGameINLINE().getSorenRandNum(21, "AI Upgrade");
 
 			// (believe it or not, AI_unitValue is faster than canUpgrade.)
-			if (iValue > iBestValue && canUpgrade(eLoopUnit))
+			// Civ4 Reimagined: don't spend the gold that we need to avoid a strike
+			if (iValue > iBestValue && canUpgrade(eLoopUnit) && upgradePrice(eLoopUnit) <= std::max(0, kPlayer.AI_getSpendableGold()))
 			{
 				iBestValue = iValue;
 				eBestUnit = eLoopUnit;
@@ -5676,6 +5681,10 @@ bool CvUnitAI::AI_greatPersonMove()
 	ProjectTypes eBestProject = NO_PROJECT;
 	int iBestValue = 1;
 	int iBestPathTurns = MAX_INT; // just used as a tie-breaker.
+	// Civ4 Reimagined: the part of the space ship that this great person can speed up the most
+	CvPlot* pSpaceshipPlot = NULL;
+	ProjectTypes eSpaceshipPart = NO_PROJECT;
+	int iSpaceshipTurns = 4; // fewer saved turns aren't worth a great person
 	int iMoveFlags = alwaysInvisible() ? 0 : MOVE_NO_ENEMY_TERRITORY;
 	bool bCanHurry = m_pUnitInfo->getBaseHurry() > 0 || m_pUnitInfo->getHurryMultiplier() > 0;
 
@@ -5801,6 +5810,17 @@ bool CvUnitAI::AI_greatPersonMove()
 
 							int iValue = pLoopCity->AI_projectValue(eProject) * 100 * iFraction / 100;
 
+							if (kPlayer.AI_isDoVictoryStrategy(AI_VICTORY_SPACE4))
+							{
+								const int iTurnsSaved = std::min(iHurryProduction, iCost - iProgress) / std::max(1, pLoopCity->getCurrentProductionDifference(false, false)) - iPathTurns;
+								if (iTurnsSaved > iSpaceshipTurns)
+								{
+									iSpaceshipTurns = iTurnsSaved;
+									pSpaceshipPlot = getPathEndTurnPlot();
+									eSpaceshipPart = eProject;
+								}
+							}
+
 							if (iValue > iBestValue || (iValue == iBestValue && iPathTurns < iBestPathTurns))
 							{
 								iBestValue = iValue;
@@ -5884,8 +5904,7 @@ bool CvUnitAI::AI_greatPersonMove()
 		// convert the modifier into some percentage of the remaining turns
 		iModifier = range(30 + iModifier/2, 20, 80);
 		// apply it
-		iSlowValue *= iModifier;
-		iSlowValue /= 10000; // (also removing excess factor of 100)
+		iSlowValue = (int)((__int64)iSlowValue * iModifier / 10000); // (also removing excess factor of 100) // Civ4 Reimagined: __int64, because slow games have many turns
 
 		// half the value if anyone we know is up to stage 4. (including us)
 		for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS; i=(PlayerTypes)(i+1))
@@ -5900,6 +5919,15 @@ bool CvUnitAI::AI_greatPersonMove()
 		if (gUnitLogLevel > 2) logBBAI("    %S GP slow modifier: %d, value: %d", GET_PLAYER(getOwnerINLINE()).getCivilizationDescription(0), range(30 + iModifier/2, 20, 80), iSlowValue);
 		iSlowValue *= (75 + kPlayer.AI_getStrategyRand(6) % 51);
 		iSlowValue /= 100;
+		if (eSpaceshipPart != NO_PROJECT)
+		{
+			// Nothing is better than winning the game sooner.
+			pBestPlot = pSpaceshipPlot;
+			eBestSpecialist = NO_SPECIALIST;
+			eBestBuilding = NO_BUILDING;
+			eBestProject = eSpaceshipPart;
+			iSlowValue = MAX_INT;
+		}
 		missions.push_back(std::pair<int, int>(iSlowValue, GP_SLOW));
 	}
 
@@ -6047,7 +6075,7 @@ bool CvUnitAI::AI_greatPersonMove()
 						FAssert(pCity);
 
 						if (pCity->getProductionProject() != eBestProject)
-							pCity->pushOrder(ORDER_CONSTRUCT, eBestProject);
+							pCity->pushOrder(ORDER_CREATE, eBestProject);
 
 						if (pCity->getProductionProject() == eBestProject && canHurry(plot()))
 						{
@@ -11172,6 +11200,12 @@ bool CvUnitAI::AI_omniGroup(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitA
 								}
 							}
 
+							// Civ4 Reimagined: a visible submarine or stealth destroyer can share the plot with our ships. We could only attack there, not join them.
+							if (!atPlot(pPlot) && !canMoveInto(pPlot))
+							{
+								continue;
+							}
+
 							int iPathTurns = 0;
 							if (atPlot(pPlot) || generatePath(pPlot, iFlags, true, &iPathTurns, iMaxPath))
 							{
@@ -11930,7 +11964,8 @@ bool CvUnitAI::AI_guardCoast(bool bPrimaryOnly, int iFlags, int iMaxPath)
 		{
 			CvPlot* pAdjacentPlot = plotDirection(pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE(), i);
 
-			if (!pAdjacentPlot || !pAdjacentPlot->isWater() || pAdjacentPlot->area()->getNumTiles() < GC.getMIN_WATER_SIZE_FOR_OCEAN() || pAdjacentPlot->getTeam() != getTeam())
+			if (!pAdjacentPlot || !pAdjacentPlot->isWater() || pAdjacentPlot->area()->getNumTiles() < GC.getMIN_WATER_SIZE_FOR_OCEAN() || pAdjacentPlot->getTeam() != getTeam() ||
+				pAdjacentPlot->isVisibleEnemyUnit(this)) // Civ4 Reimagined: attacks with good odds were tried before
 				continue;
 
 			int iValue = iBaseValue;
@@ -15486,7 +15521,7 @@ CvCity* CvUnitAI::AI_pickTargetCity(int iFlags, int iMaxPathTurns, bool bHuntBar
 									if (100 * iEnemyDefence > iBase * iTotalOffence) // an uneven comparison, just in case we can get some air support or other help somehow.
 									{
 										iValue *= bCherryPick
-											? std::max(20, (3 * iBase * iTotalOffence - iBase * iEnemyDefence) / (2*iEnemyDefence)) // Civ4 Reimagined: iBase was missing
+											? std::max(20, (int)(iBase * (3 * (__int64)iTotalOffence - iEnemyDefence) / (2*(__int64)iEnemyDefence))) // Civ4 Reimagined: iBase was missing
 											: std::max(33, iBase * iTotalOffence / iEnemyDefence);
 										iValue /= 100;
 									}
@@ -16209,7 +16244,7 @@ bool CvUnitAI::AI_defensiveCollateral(int iThreshold, int iSearchRange)
 						int iOurAttack = kOwner.AI_localAttackStrength(pLoopPlot, getTeam(), getDomainType(), iSearchRange, true, true, true);
 						int iEnemyDefence = kOwner.AI_localDefenceStrength(pLoopPlot, NO_TEAM, getDomainType(), 0);
 
-						iValue += std::max(0, (bDanger ? 75 : 45) * (3 * iOurAttack - iEnemyDefence) / std::max(1, 3*iEnemyDefence));
+						iValue += std::max(0, (int)((bDanger ? 75 : 45) * (3 * (__int64)iOurAttack - iEnemyDefence) / std::max<__int64>(1, 3*(__int64)iEnemyDefence))); // Civ4 Reimagined: __int64
 						// note: the scale is choosen to be around +50% when attack == defence, while in danger.
 						if (bDanger && std::max(std::abs(iDX), std::abs(iDY)) <= 1)
 						{
@@ -16294,7 +16329,7 @@ bool CvUnitAI::AI_defendTeritory(int iThreshold, int iFlags, int iMaxPathTurns, 
 							FAssert(iBonus <= 100 - iOdds);
 
 							iValue += iBonus;*/
-							iValue += 100 * (iOdds+15) * (iOurAttack-iEnemyDefence)/((iThreshold+100) * iEnemyDefence);
+							iValue += (int)std::min((__int64)100000, (__int64)100 * (iOdds+15) * (iOurAttack-iEnemyDefence)/((iThreshold+100) * iEnemyDefence)); // Civ4 Reimagined: __int64, because this was negative for about 100 tanks
 						}
 					}
 
@@ -16417,7 +16452,8 @@ bool CvUnitAI::AI_blockade()
 	CvPlot* pBestPlot = NULL;
 	CvPlot* pBestBlockadePlot = NULL;
 
-	int iFlags = MOVE_DECLARE_WAR; // K-Mod
+	// Civ4 Reimagined: was MOVE_DECLARE_WAR. But we only declare war at the target, so the order to go through closed borders failed again and again.
+	int iFlags = 0;
 
 	for (int iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 	{
@@ -16496,7 +16532,7 @@ bool CvUnitAI::AI_blockade()
 		if (atPlot(pBestBlockadePlot) && !isEnemy(pBestBlockadePlot->getTeam(), pBestBlockadePlot))
 		{
 			//getGroup()->groupDeclareWar(pBestBlockadePlot, true);
-			AI_considerPathDOW(pBestBlockadePlot, iFlags); // K-Mod
+			AI_considerPathDOW(pBestBlockadePlot, iFlags | MOVE_DECLARE_WAR); // K-Mod
 		}
 
 		if (atPlot(pBestBlockadePlot))
@@ -17768,7 +17804,7 @@ bool CvUnitAI::AI_assaultSeaTransport(bool bAttackBarbs, bool bLocal)
 				iDefenceStrength = pLoopPlot->isVisible(getTeam(), false) ? kOwner.AI_localDefenceStrength(pLoopPlot, NO_TEAM) : GET_TEAM(kOwner.getTeam()).AI_getStrengthMemory(pLoopPlot);
 			// Note: the amphibious attack modifier is already taken into account by AI_localAttackStrength,
 			// but I'm going to apply a similar penality again just to discourage the AI from attacking amphibiously when they don't need to.
-			iDefenceStrength -= iDefenceStrength * GC.getAMPHIB_ATTACK_MODIFIER() * (iCargo - iAmphibiousAttackers) / (100*iCargo);
+			iDefenceStrength -= (int)((__int64)iDefenceStrength * GC.getAMPHIB_ATTACK_MODIFIER() * (iCargo - iAmphibiousAttackers) / (100*iCargo)); // Civ4 Reimagined: huge armies don't fit into an int
 
 			if (iAmphibiousAttackStrength * 100 < iDefenceStrength * GC.getBBAI_ATTACK_CITY_STACK_RATIO())
 				continue;
@@ -21163,8 +21199,8 @@ bool CvUnitAI::AI_handleStranded(int iFlags)
 	}
 
 	// ok.. so the group is standed.
-	// Try to get to the coast.
-	if (!plot()->isCoastalLand())
+	// Try to get to the coast. (Civ4 Reimagined: of the sea. No ship comes to a lake.)
+	if (!plot()->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 	{
 		// maybe we were already on our way?
 		CvPlot* pMissionPlot = 0;
@@ -21172,7 +21208,7 @@ bool CvUnitAI::AI_handleStranded(int iFlags)
 		if (getGroup()->AI_getMissionAIType() == MISSIONAI_STRANDED)
 		{
 			pMissionPlot = getGroup()->AI_getMissionAIPlot();
-			if (pMissionPlot && pMissionPlot->isCoastalLand() && !pMissionPlot->isVisibleEnemyUnit(this) && generatePath(pMissionPlot, iFlags, true))
+			if (pMissionPlot && pMissionPlot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()) && !pMissionPlot->isVisibleEnemyUnit(this) && generatePath(pMissionPlot, iFlags, true))
 			{
 				// The current mission looks good enough. Don't bother searching for a better option.
 				pEndTurnPlot = getPathEndTurnPlot();
@@ -21192,7 +21228,7 @@ bool CvUnitAI::AI_handleStranded(int iFlags)
 			{
 				CvPlot* pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(i);
 
-				if (pLoopPlot->getArea() == getArea() && pLoopPlot->isCoastalLand())
+				if (pLoopPlot->getArea() == getArea() && pLoopPlot->isCoastalLand(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
 				{
 					// TODO: check that the water isnt' blocked by ice.
 					int iPathTurns;
@@ -21951,8 +21987,7 @@ int CvUnitAI::AI_airOffenseBaseValue( CvPlot* pPlot )
 
 		if( 3*iEnemyOffense > iOurDefense || iOurDefense == 0 )
 		{
-			iValue *= iOurDefense;
-			iValue /= std::max(1,3*iEnemyOffense);
+			iValue = (int)((__int64)iValue * iOurDefense / std::max<__int64>(1, 3*(__int64)iEnemyOffense)); // Civ4 Reimagined: __int64
 		}
 
 		// Value forts less, they are generally riskier bases
@@ -21985,9 +22020,8 @@ int CvUnitAI::AI_airOffenseBaseValue( CvPlot* pPlot )
 			int iSpace = pPlot->airUnitSpaceAvailable(getTeam()) + (atPlot(pPlot) ? 1 : 0);
 			iValue = pCity->getPopulation() + 20;
 			iValue *= std::min(iDefNeeded+1, iDefHere+iSpace);
-			if (iDefNeeded > iSpace+iDefHere)
+			if (iDefNeeded > 0 && iDefNeeded > iSpace+iDefHere) // Civ4 Reimagined: iSpace is negative if a city lost its airport. Without a need for air defenders, this divided by 0, which is a crash.
 			{
-				FAssert(iDefNeeded > 0);
 				// drop value to zero if we can't even fit half of the air defenders we need here.
 				iValue *= 2*(iSpace+iDefHere) - iDefNeeded;
 				iValue /= iDefNeeded;
@@ -22149,8 +22183,8 @@ bool CvUnitAI::AI_airDefensiveCity()
 				else if (iEnemyOffense*4 > iOurDefense*3)
 				{
 					// note: this will drop to zero when iEnemyOffense = 1.5 * iOurDefence.
-					iValue *= 6*iOurDefense - 4*iEnemyOffense;
-					iValue /= 3*iOurDefense;
+					// Civ4 Reimagined: __int64, because large armies were too much for an int. Then hopeless cities seemed to be the best.
+					iValue = (int)((__int64)iValue * (6*(__int64)iOurDefense - 4*(__int64)iEnemyOffense) / (3*(__int64)iOurDefense));
 				}
 			}
 

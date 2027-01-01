@@ -1318,9 +1318,10 @@ int CvTeamAI::AI_chooseElection(const VoteSelectionData& kVoteSelectionData) con
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).getTeam() == getID())
 					{
-						PlayerVoteTypes eVote = GET_PLAYER((PlayerTypes)iJ).AI_diploVote(kVoteSelectionData.aVoteOptions[iI], eVoteSource, true);
+						PlayerVoteTypes ePlayerVote = GET_PLAYER((PlayerTypes)iJ).AI_diploVote(kVoteSelectionData.aVoteOptions[iI], eVoteSource, true);
 
-						if (eVote != PLAYER_VOTE_YES || eVote == GC.getGameINLINE().getVoteOutcome((VoteTypes)iI))
+						// Civ4 Reimagined: iI is only the position in the list, not the type of the vote
+						if (ePlayerVote != PLAYER_VOTE_YES || ePlayerVote == GC.getGameINLINE().getVoteOutcome(eVote))
 						{
 							bValid = false;
 							break;
@@ -1500,7 +1501,7 @@ int CvTeamAI::AI_warSpoilsValue(TeamTypes eTarget, WarPlanTypes eWarPlan) const
 
 			// denied
 			iDeniedValue += iCityValue * iDenyFactor / 100;
-			if (2*pLoopCity->getCulture(eLoopPlayer) > pLoopCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()))
+			if (GC.getGameINLINE().culturalVictoryValid() && 2*pLoopCity->getCulture(eLoopPlayer) > pLoopCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel())) // Civ4 Reimagined: added the first condition
 			{
 				iDeniedValue += (kLoopPlayer.AI_isDoVictoryStrategy(AI_VICTORY_CULTURE4) ? 100 : 30) * iDenyFactor / 100;
 			}
@@ -1665,7 +1666,8 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 	// Estimate of military production costs
 	{
 		// Base commitment for a war of this type.
-		int iCommitmentPerMil = bTotalWar ? 540 : 250;
+		// Civ4 Reimagined: __int64. A war against a much stronger enemy was too much for an int and then seemed to cost nothing.
+		__int64 iCommitmentPerMil = bTotalWar ? 540 : 250;
 		const int iBaseline = -25; // this value will be added to iCommitmentPerMil at the end of the calculation.
 
 		// scale based on our current strength relative to our enemies.
@@ -1752,7 +1754,7 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 			int iHighScale = 30 + 70 * std::max(iOurAttackUnit, iOurDefenceUnit) / iEnemyUnit;
 			int iLowScale = 10 + 90 * std::min(iOurAttackUnit, iOurDefenceUnit) / iEnemyUnit;
 
-			iCommitmentPerMil = std::min(iCommitmentPerMil, 300) * 100 / iHighScale + std::max(0, iCommitmentPerMil - 300) * 100 / iLowScale;
+			iCommitmentPerMil = std::min<__int64>(iCommitmentPerMil, 300) * 100 / iHighScale + std::max<__int64>(0, iCommitmentPerMil - 300) * 100 / iLowScale;
 
 			// Adjust for overseas wars
 			if (!AI_hasSharedPrimaryArea(eTarget))
@@ -1852,7 +1854,7 @@ int CvTeamAI::AI_warCommitmentCost(TeamTypes eTarget, WarPlanTypes eWarPlan) con
 				}
 			}
 
-			iTotalCost += iCommitmentPerMil * iCommitmentPool / 1000;
+			iTotalCost += (int)std::min<__int64>(iCommitmentPerMil * iCommitmentPool / 1000, MAX_INT / 10);
 		}
 	}
 
@@ -2027,8 +2029,8 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 	int iTheirPower = std::max(1, kWarTeam.getPower(true));
 	
 	
-	iValue *= iTheirPower + 10;
-	iValue /= std::max(1, iOurPower + iTheirPower + 10);
+	// Civ4 Reimagined: __int64 here and below. A long war between large armies was too much for an int.
+	iValue = (int)((__int64)iValue * (iTheirPower + 10) / std::max(1, iOurPower + iTheirPower + 10));
 	
 	//Civ4 Reimagined
 	iValue *= ( kWarTeam.hasNukes() && !hasNukes() ) ? 2 : 1;
@@ -2064,8 +2066,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 		// if dagger, value peace at 90% * power ratio
 		if (bDagger)
 		{
-			iValue *= 9 * iTheirPower;
-			iValue /= 10 * iOurPower;
+			iValue = (int)((__int64)iValue * 9 * iTheirPower / (10 * iOurPower));
 		}
 		
 	    // for now, we will always do the land mass check for domination
@@ -2086,8 +2087,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 					// if we total warmonger, value peace at 70% * power ratio factor
 					if (bDagger || AI_maxWarRand() < 100)
 					{
-						iValue *= 7 * (5 * iTheirPower);
-						iValue /= 10 * (iOurPower + (4 * iTheirPower));
+						iValue = (int)((__int64)iValue * 7 * (5 * iTheirPower) / (10 * (iOurPower + (4 * iTheirPower))));
 					}
 					break;
 
@@ -2095,8 +2095,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 					// if we limited warmonger, value peace at 70% * power ratio factor
 					if (AI_limitedWarRand() < 100)
 					{
-						iValue *= 7 * (5 * iTheirPower);
-						iValue /= 10 * (iOurPower + (4 * iTheirPower));
+						iValue = (int)((__int64)iValue * 7 * (5 * iTheirPower) / (10 * (iOurPower + (4 * iTheirPower))));
 					}
 					break;
 
@@ -2104,8 +2103,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 					// if we dogpile warmonger, value peace at 70% * power ratio factor
 					if (AI_dogpileWarRand() < 100)
 					{
-						iValue *= 7 * (5 * iTheirPower);
-						iValue /= 10 * (iOurPower + (4 * iTheirPower));
+						iValue = (int)((__int64)iValue * 7 * (5 * iTheirPower) / (10 * (iOurPower + (4 * iTheirPower))));
 					}
 					break;
 
@@ -2780,6 +2778,7 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 			}
 		}
 		int iAveragePower = iTotalPower / std::max(1, iNumNonVassals);
+		const int iMaxAveragePower = 100000000; // Civ4 Reimagined
 /************************************************************************************************/
 /* BETTER_BTS_AI_MOD                       END                                                  */
 /************************************************************************************************/
@@ -2870,7 +2869,8 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 									return DENIAL_POWER_YOUR_ENEMIES;
 								}
 
-								iAveragePower = (2 * iAveragePower * iLoopPower) / std::max(1, iLoopPower + iOurPower);
+								// Civ4 Reimagined: with strong neighbours, this doesn't fit into an int
+								iAveragePower = (int)std::min((__int64)iMaxAveragePower, (__int64)2 * iAveragePower * iLoopPower / std::max(1, iLoopPower + iOurPower));
 
 								//iAttitudeModifier += (3 * kLoopTeam.getPower(true)) / std::max(1, getPower(true)) - 2;
 								iAttitudeModifier += (6 * iLoopPower / std::max(1, iOurPower) - 5)/2; // K-Mod. (effectively -2.5 instead of 2)
@@ -2879,7 +2879,7 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 							if (!kLoopTeam.isAtWar(eTeam) && kLoopTeam.isAtWar(getID()))
 							{
 								//iAveragePower = (iAveragePower * (getPower(true) + GET_TEAM(eTeam).getPower(false))) / std::max(1, getPower(true));
-								iAveragePower = iAveragePower * (iOurPower + iMasterPower) / std::max(1, iOurPower + std::max(iOurPower, iLoopPower)); // K-Mod
+								iAveragePower = (int)std::min((__int64)iMaxAveragePower, (__int64)iAveragePower * (iOurPower + iMasterPower) / std::max(1, iOurPower + std::max(iOurPower, iLoopPower))); // K-Mod
 							}
 						}
 					}
@@ -2912,6 +2912,12 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 
 		for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		{
+			// Civ4 Reimagined
+			if (!GC.getGameINLINE().isVictoryValid((VictoryTypes)i))
+			{
+				continue;
+			}
+
 			bool bPopulationThreat = true;
 			if (GC.getGameINLINE().getAdjustedPopulationPercent((VictoryTypes)i) > 0)
 			{
@@ -3140,7 +3146,7 @@ int CvTeamAI::AI_getWarSuccessRating() const
 	int iSuccessScale = iMilitaryUnits * GC.getDefineINT("WAR_SUCCESS_ATTACKING") / 5;
 
 	int iThisTeamPower = getPower(true);
-	int iScore = 0;
+	__int64 iScore = 0; // Civ4 Reimagined: Large armies are too much for an int. A side that lost hopelessly believed that it was winning.
 
 	for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
 	{
@@ -3152,8 +3158,8 @@ int CvTeamAI::AI_getWarSuccessRating() const
 
 			int iOtherTeamPower = kLoopTeam.getPower(true);
 
-			iScore += (iThisTeamSuccess+iSuccessScale) * iThisTeamPower;
-			iScore -= (iOtherTeamSuccess+iSuccessScale) * iOtherTeamPower;
+			iScore += (__int64)(iThisTeamSuccess+iSuccessScale) * iThisTeamPower;
+			iScore -= (__int64)(iOtherTeamSuccess+iSuccessScale) * iOtherTeamPower;
 			
 			// Civ4 Reimagined
 			if ( kLoopTeam.hasNukes() && !hasNukes() )
@@ -3166,8 +3172,8 @@ int CvTeamAI::AI_getWarSuccessRating() const
 					
 		}
 	}
-	iScore = range((100*iScore)/std::max(1, iThisTeamPower*iSuccessScale*5), -99, 99);
-	return iScore;
+	iScore = 100*iScore / std::max((__int64)1, (__int64)iThisTeamPower*iSuccessScale*5);
+	return (int)std::max((__int64)-99, std::min((__int64)99, iScore));
 }
 // K-Mod end
 
@@ -5487,7 +5493,7 @@ void CvTeamAI::AI_doWar()
 					{
 						logBBAI("      Team %d (%S) abandoning WARPLAN_LIMITED against team %d (%S) after %d turns with enemy power percent %d", getID(), GET_PLAYER(getLeaderID()).getCivilizationDescription(0), eLoopTeam, GET_PLAYER(GET_TEAM(eLoopTeam).getLeaderID()).getCivilizationDescription(0), AI_getWarPlanStateCounter(eLoopTeam), iEnemyPowerPercent );
 					}
-					AI_setWarPlan(eLoopTeam, NO_WARPLAN);
+					AI_setWarPlan(eLoopTeam, NO_WARPLAN); // Civ4 Reimagined: The plan was only abandoned in the log.
 				}
 				// K-Mod end
 			}

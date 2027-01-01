@@ -30,6 +30,8 @@ namespace TestEngine
 		int leader = 0; // the first or a later one of the civilization
 		bool wrapsX = false, wrapsY = false; // Units that leave the map on one side come back on the other one, like on most maps.
 		int playersPerTeam = 1;
+		int teamDistance = 1; // 3: the first teams have the numbers 0, 3 and 6. Usually, players and their teams have the same number.
+		int playerDistance = 1; // 3: the first players have the numbers 0, 3 and 6, with closed slots in between.
 
 		static GameRules random(int seed);
 		std::string describe() const;
@@ -61,6 +63,7 @@ namespace TestEngine
 		std::deque<std::unique_ptr<CvPopupInfo>> popups;
 		std::deque<std::unique_ptr<CvDiploParameters>> contacts; // AI players who want to talk
 		std::vector<int> buttons; // of the popup that is shown
+		std::vector<std::wstring> buttonTexts;
 		bool advancedStart = false;
 		int markedPlots = 0; // circles and colors on the map
 		std::vector<std::wstring> news; // messages at the top of the screen
@@ -73,6 +76,7 @@ namespace TestEngine
 
 	// Calls the function with every line that the AI writes to its log. NULL to stop.
 	void onLog(std::function<void(const char*)> listener);
+	void onText(std::function<void(const std::wstring&)> listener); // for every text that the DLL looks up. NULL: nobody listens
 
 	// Error messages that the DLL wanted to show in a message box.
 	const std::vector<std::string>& messages();
