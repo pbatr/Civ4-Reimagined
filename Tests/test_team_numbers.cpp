@@ -20,11 +20,12 @@ static std::string withoutNumber(std::string line, int distance)
 	return line;
 }
 
-static std::vector<std::string> history(const char* era, int seed, MapKind map, int turns, int members, int distance, std::vector<std::string>* log)
+static std::vector<std::string> history(const char* era, int seed, MapKind map, int turns, int members, int distance, int playerDistance, std::vector<std::string>* log)
 {
 	TestEngine::GameRules rules;
 	rules.playersPerTeam = members;
 	rules.teamDistance = distance;
+	rules.playerDistance = playerDistance;
 	startGame(era, seed, map, rules);
 	if (log)
 		TestEngine::onLog([=](const char* line) { log->push_back(withoutNumber(line, distance)); });
@@ -35,7 +36,7 @@ static std::vector<std::string> history(const char* era, int seed, MapKind map, 
 		std::string now = "turn " + std::to_string(turn) + " random " + std::to_string(GC.getGame().getSorenRand().getSeed());
 		for (int i = 0; i < 4; i++)
 		{
-			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)(i * playerDistance));
 			CHECK_EQUAL(i / members * distance, (int)player.getTeam());
 			now += " | " + std::to_string(player.getNumCities()) + " " + std::to_string(player.getTotalPopulation()) + " " + std::to_string(player.getNumUnits())
 				+ " " + std::to_string(player.getGold()) + " " + std::to_string(player.calculateScore());
@@ -47,14 +48,14 @@ static std::vector<std::string> history(const char* era, int seed, MapKind map, 
 	return turnsPlayed;
 }
 
-static void compareGames(const char* era, int seed, MapKind map, int turns, int members = 1)
+static void compareGames(const char* era, int seed, MapKind map, int turns, int members = 1, int playerDistance = 1)
 {
 	if (getenv("SEED"))
 		seed += atoi(getenv("SEED"));
 	std::vector<std::string> logs[2];
 	const bool show = getenv("SHOW_LOG") != NULL;
-	const std::vector<std::string> usual = history(era, seed, map, turns, members, 1, show ? &logs[0] : NULL);
-	const std::vector<std::string> other = history(era, seed, map, turns, members, 3, show ? &logs[1] : NULL);
+	const std::vector<std::string> usual = history(era, seed, map, turns, members, 1, 1, show ? &logs[0] : NULL);
+	const std::vector<std::string> other = history(era, seed, map, turns, members, 3, playerDistance, show ? &logs[1] : NULL);
 	for (size_t i = 0; i < std::min(logs[0].size(), logs[1].size()); i++)
 		if (logs[0][i] != logs[1][i])
 		{
@@ -67,7 +68,7 @@ static void compareGames(const char* era, int seed, MapKind map, int turns, int 
 		}
 	for (size_t i = 0; i < usual.size(); i++)
 		if (usual[i] != other[i])
-			return failTest(__FILE__, __LINE__, "The game depends on the numbers of the teams:\n  " + usual[i] + "\n  " + other[i]);
+			return failTest(__FILE__, __LINE__, "The game depends on the numbers of the teams or players:\n  " + usual[i] + "\n  " + other[i]);
 }
 
 TEST(team_numbers_dont_matter_in_an_ancient_game) { compareGames("ERA_ANCIENT", 1, ONE_CONTINENT, 150); }
@@ -77,6 +78,14 @@ TEST(team_numbers_dont_matter_for_partners)
 {
 	compareGames("ERA_CLASSICAL", 4, ONE_CONTINENT, 80, 2);
 	compareGames("ERA_INDUSTRIAL", 5, ISLANDS, 60, 2);
+}
+
+// There can be closed slots between the players.
+TEST(closed_slots_dont_matter)
+{
+	compareGames("ERA_ANCIENT", 6, ONE_CONTINENT, 120, 1, 3);
+	compareGames("ERA_MEDIEVAL", 7, ISLANDS, 60, 1, 3);
+	compareGames("ERA_MODERN", 8, ONE_CONTINENT, 50, 1, 3);
 }
 
 // In the menu for custom games, players can choose any team. New colonies need one that nobody has.

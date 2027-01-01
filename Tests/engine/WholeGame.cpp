@@ -116,7 +116,7 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 	TestEngine::newGame(civilizations, startEra, 14 * columns, seed, rules);
 	createMap(mapKind);
 	for (int i = 0; i < players; i++)
-		GET_PLAYER((PlayerTypes)i).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
+		GET_PLAYER((PlayerTypes)(i * rules.playerDistance)).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
 	GC.getGame().setAIAutoPlay(10000);
 	GC.getGame().setInitialItems();
 	GC.getGame().initScoreCalculation();
