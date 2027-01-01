@@ -294,3 +294,41 @@ TEST(buildings_work_when_the_ideology_fits)
 	}
 	CHECK(checked > 0);
 }
+
+// A civic that brings free workers also raises the limit for workers. Without the civic, no more than the usual number may stay,
+// even if the free ones have died and the player has trained others instead.
+TEST(workers_above_the_limit_leave_with_their_civic)
+{
+	startModernGame();
+	CvPlayer& p = player(0);
+	const UnitClassTypes workers = type<UnitClassTypes>("UNITCLASS_WORKER");
+	const int limit = GC.getUnitClassInfo(workers).getMaxPlayerInstances();
+	const UnitTypes worker = type<UnitTypes>("UNIT_WORKER");
+	const CvCity* capital = p.getCapitalCity();
+	int civics = 0;
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+	{
+		const CvCivicInfo& civic = GC.getCivicInfo((CivicTypes)i);
+		if (civic.getFreeWorkers() == 0)
+			continue;
+		civics++;
+		const CivicOptionTypes option = (CivicOptionTypes)civic.getCivicOptionType();
+		CivicTypes other = (CivicTypes)0;
+		while (GC.getCivicInfo(other).getCivicOptionType() != option || other == i)
+			other = (CivicTypes)(other + 1);
+		p.setCivics(option, (CivicTypes)i);
+		int loop;
+		for (CvUnit* unit = p.firstUnit(&loop); unit; unit = p.nextUnit(&loop))
+			if (unit->getUnitClassType() == workers)
+				unit->kill(false);
+		while (!p.isUnitClassMaxedOut(workers))
+			p.initUnit(worker, capital->getX(), capital->getY());
+		CHECK_EQUAL(limit + civic.getFreeWorkers(), p.getUnitClassCount(workers));
+		const int others = p.getNumUnits() - p.getUnitClassCount(workers);
+		p.setCivics(option, other);
+		CHECK_EQUAL(limit, p.getUnitClassCount(workers));
+		CHECK_EQUAL(others, p.getNumUnits() - p.getUnitClassCount(workers));
+		checkTotals("without the civic");
+	}
+	CHECK(civics > 0);
+}
