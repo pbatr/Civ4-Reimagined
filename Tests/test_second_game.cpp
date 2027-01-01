@@ -69,3 +69,38 @@ TEST(a_loaded_game_doesnt_depend_on_the_one_before)
 	game.play(second);
 	checkEqual(first, second, "a loaded game after another one");
 }
+
+// A game in progress can have more or fewer players than the one that is loaded.
+TEST(a_game_can_be_loaded_during_one_with_another_number_of_players)
+{
+	const auto play = [](int players, int seed, SavedGame& start, SavedGame& end)
+	{
+		startCrowdedGame("ERA_INDUSTRIAL", seed, players);
+		playTurns(5);
+		saveGame(start);
+		loadGame(start);
+		playTurns(5);
+		calculateCityRanks();
+		saveGame(end);
+	};
+	const auto playOn = [](SavedGame& start, const SavedGame& end, const char* when)
+	{
+		loadGame(start);
+		for (int i = 0; i < MAX_PLAYERS; i++) // The screens ask for names as soon as the game is loaded.
+			if (GET_PLAYER((PlayerTypes)i).isEverAlive())
+			{
+				CHECK(GET_PLAYER((PlayerTypes)i).getName()[0] != 0);
+				CHECK(GET_PLAYER((PlayerTypes)i).getCivilizationDescription()[0] != 0);
+			}
+		SavedGame now;
+		playTurns(5);
+		calculateCityRanks();
+		saveGame(now);
+		checkEqual(end, now, when);
+	};
+	SavedGame few, fewEnd, many, manyEnd;
+	play(3, 1, few, fewEnd);
+	play(12, 2, many, manyEnd);
+	playOn(few, fewEnd, "three players after twelve");
+	playOn(many, manyEnd, "twelve players after three");
+}
