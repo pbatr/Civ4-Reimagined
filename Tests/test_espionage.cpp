@@ -31,7 +31,10 @@ static void start(int seed)
 	}
 	target->setNumRealBuilding(type<BuildingTypes>("BUILDING_WALLS"), 1);
 	target->setNumRealBuilding(type<BuildingTypes>("BUILDING_LIBRARY"), 1);
+	target->clearOrderQueue(); // It could produce gold instead.
+	target->pushOrder(ORDER_TRAIN, type<UnitTypes>("UNIT_SETTLER"), UNITAI_SETTLE, false, false, false);
 	target->setProduction(50);
+	CHECK_EQUAL(50, target->getProduction());
 	team(1).changeProjectCount(type<ProjectTypes>("PROJECT_SS_CASING"), 2);
 	for (int i = 0; i < GC.getNumTechInfos(); i++)
 		if (player(0).canResearch((TechTypes)i))
