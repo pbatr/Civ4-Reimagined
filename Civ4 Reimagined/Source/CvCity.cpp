@@ -10381,7 +10381,7 @@ void CvCity::changeTechYieldRateModifier(YieldTypes eIndex, int iChange)
 
 		GET_PLAYER(getOwnerINLINE()).invalidateYieldRankCache(eIndex);
 
-		if (eIndex == YIELD_COMMERCE)
+		if (eIndex == YIELD_COMMERCE || eIndex == YIELD_PRODUCTION) // Civ4 Reimagined: cities can turn production into commerce
 		{
 			updateCommerce();
 		}

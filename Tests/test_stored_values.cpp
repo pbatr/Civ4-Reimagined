@@ -791,6 +791,24 @@ TEST(cities_that_build_wealth_use_a_new_factory_immediately)
 	CHECK(city->getCommerceRateTimes100(COMMERCE_GOLD) > gold);
 }
 
+TEST(cities_that_build_wealth_use_robotics_in_their_factory_immediately)
+{
+	CvCity* city = startWithTwoCities("CIVILIZATION_CHINA");
+	city->setBaseYieldRate(YIELD_PRODUCTION, 40);
+	build(city, "BUILDING_FACTORY");
+	city->clearOrderQueue();
+	city->pushOrder(ORDER_MAINTAIN, type<ProcessTypes>("PROCESS_WEALTH"), -1, false, false, false, true);
+	const TechTypes robotics = type<TechTypes>("TECH_ROBOTICS");
+	CHECK(!GET_TEAM(city->getTeam()).isHasTech(robotics) && city->isProductionProcess());
+	const int gold = city->getCommerceRateTimes100(COMMERCE_GOLD), production = city->getYieldRate(YIELD_PRODUCTION);
+	GET_TEAM(city->getTeam()).setHasTech(robotics, true, city->getOwner(), false, false);
+	CHECK(city->getYieldRate(YIELD_PRODUCTION) > production);
+	const int now = city->getCommerceRateTimes100(COMMERCE_GOLD);
+	CHECK(now > gold);
+	city->updateCommerce();
+	CHECK_EQUAL(city->getCommerceRateTimes100(COMMERCE_GOLD), now);
+}
+
 // Resources are worth less in a large empire, and corporations then earn less.
 TEST(corporations_earn_less_when_the_empire_grows)
 {

@@ -110,3 +110,44 @@ TEST(soldiers_only_board_ships_that_reach_the_enemy)
 	CHECK(boardsToReachAnEnemy(false));
 	CHECK(!boardsToReachAnEnemy(true));
 }
+
+// Enemies block the way to a city. If they are next to the army, it attacks them immediately. Otherwise, it goes there first.
+TEST(armies_go_to_enemies_that_block_their_way)
+{
+	struct General : CvUnitAI
+	{
+		static bool clearTheWay(CvUnitAI* unit, CvPlot* goal) { return (unit->*&General::AI_solveBlockageProblem)(goal, false); }
+	};
+	for (int distance : {1, 3})
+	{
+		TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_ANCIENT");
+		GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+			GC.getMap().plotByIndex(i)->changeVisibilityCount((TeamTypes)1, 1, NO_INVISIBLE, false);
+		CvUnitAI* soldier = (CvUnitAI*)GET_PLAYER((PlayerTypes)1).initUnit(type<UnitTypes>("UNIT_SWORDSMAN"), 5, 8, UNITAI_ATTACK_CITY);
+		GET_PLAYER((PlayerTypes)0).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5 + distance, 8);
+		CHECK(General::clearTheWay(soldier, GC.getMap().plot(5 + distance, 8)));
+		const CLLNode<MissionData>* mission = soldier->getGroup()->headMissionQueueNode();
+		CHECK(mission != NULL);
+		if (mission)
+		{
+			CHECK_EQUAL((int)MISSION_MOVE_TO, (int)mission->m_data.eMissionType);
+			CHECK_EQUAL(5 + distance, mission->m_data.iData1);
+			CHECK_EQUAL(distance == 1, (mission->m_data.iFlags & MOVE_DIRECT_ATTACK) != 0);
+		}
+	}
+}
+
+// Every unit that can attack has a value as a sacrifice, even if it is almost dead. A healthy one is worth more.
+TEST(dying_units_can_be_sacrificed)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_ANCIENT");
+	CvUnitAI* warrior = (CvUnitAI*)GET_PLAYER((PlayerTypes)1).initUnit(type<UnitTypes>("UNIT_WARRIOR"), 5, 8, UNITAI_ATTACK);
+	const CvPlot* target = GC.getMap().plot(6, 8);
+	const int healthy = warrior->AI_sacrificeValue(target);
+	warrior->setDamage(warrior->maxHitPoints() - 1);
+	warrior->setHasPromotion(type<PromotionTypes>("PROMOTION_DISORGANIZED"), true);
+	CHECK_EQUAL(0, warrior->currEffectiveStr(target, warrior)); // rounded
+	CHECK(warrior->AI_sacrificeValue(target) > 0);
+	CHECK(warrior->AI_sacrificeValue(target) < healthy);
+}
