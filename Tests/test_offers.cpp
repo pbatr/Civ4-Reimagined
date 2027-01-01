@@ -348,3 +348,18 @@ TEST(gold_is_worth_more_to_players_in_trouble)
 		offerEverything(0, 1);
 	}
 }
+
+// How long a city resists after a conquest depends on how many of its citizens feel that they belong to the conqueror.
+TEST(famous_cities_remember_their_nationality)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+	player(0).found(4, 5);
+	CvCity* city = GC.getMap().plot(4, 5)->getPlotCity();
+	for (int culture = 1000; culture <= 1000000; culture += culture / 5)
+	{
+		city->setCulture((PlayerTypes)0, 3 * culture, false, false);
+		city->setCulture((PlayerTypes)1, culture, false, false);
+		if (city->calculateCulturePercent((PlayerTypes)0) != 75 || city->calculateTeamCulturePercent((TeamTypes)1) != 25)
+			failTest(__FILE__, __LINE__, "with a culture of " + std::to_string(culture) + ", " + std::to_string(city->calculateCulturePercent((PlayerTypes)0)) + "% are English and " + std::to_string(city->calculateTeamCulturePercent((TeamTypes)1)) + "% French");
+	}
+}

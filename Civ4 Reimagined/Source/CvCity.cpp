@@ -12115,7 +12115,7 @@ int CvCity::calculateCulturePercent(PlayerTypes eIndex) const
 
 	if (iTotalCulture > 0)
 	{
-		return ((getCultureTimes100(eIndex) * 100) / iTotalCulture);
+		return (int)((__int64)getCultureTimes100(eIndex) * 100 / iTotalCulture); // Civ4 Reimagined: too large for an int in long games
 	}
 
 	return 0;
