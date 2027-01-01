@@ -5477,7 +5477,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 		int iExistingTrade = 0;
 		for (TeamTypes i = (TeamTypes)0; i < MAX_CIV_TEAMS; i = (TeamTypes)(i+1))
 		{
-			if (i == getTeam() || !kTeam.isHasMet(i))
+			if (i == getTeam() || !kTeam.isHasMet(i) || !GET_TEAM(i).isAlive()) // Civ4 Reimagined: after a permanent alliance, one of the teams has no leader anymore
 				continue;
 			const CvTeamAI& kLoopTeam = GET_TEAM(i);
 			if (!kLoopTeam.isDefensivePactTrading())

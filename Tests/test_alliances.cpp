@@ -178,3 +178,26 @@ TEST(allies_share_their_research_even_for_expensive_technologies)
 		if (!first.isHasTech((TechTypes)i) && percents[i] > 0)
 			CHECK(std::abs(100LL * first.getResearchProgress((TechTypes)i) / first.getResearchCost((TechTypes)i) - percents[i]) <= 1);
 }
+
+// After a permanent alliance, one of the two teams is empty. Other players used to ask for its leader, and the game could crash.
+TEST(others_research_defensive_pacts_after_an_alliance)
+{
+	startGame("ERA_RENAISSANCE", 3);
+	playTurns(1);
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+	GET_TEAM((TeamTypes)0).addTeam((TeamTypes)1);
+	CHECK(!GET_TEAM((TeamTypes)1).isAlive());
+	CHECK_EQUAL((int)NO_PLAYER, (int)GET_TEAM((TeamTypes)1).getLeaderID());
+	TechTypes pacts = NO_TECH;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (GC.getTechInfo((TechTypes)i).isDefensivePactTrading())
+			pacts = (TechTypes)i;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		if (i != pacts && !GC.getTechInfo((TechTypes)i).isRepeat())
+			GET_TEAM((TeamTypes)2).setHasTech((TechTypes)i, true, (PlayerTypes)2, false, false);
+	CHECK(!GET_TEAM((TeamTypes)2).isHasTech(pacts));
+	GET_PLAYER((PlayerTypes)2).changeAnarchyTurns(-GET_PLAYER((PlayerTypes)2).getAnarchyTurns());
+	CHECK_EQUAL((int)pacts, (int)GET_PLAYER((PlayerTypes)2).AI_bestTech());
+}
