@@ -197,3 +197,26 @@ TEST(valuable_cities_are_rarely_razed)
 	CHECK(wonder < usual - 5);
 	CHECK(weak > usual); // They would lose it again.
 }
+
+// How close a team is to a city depends on the members who are still alive.
+TEST(the_dead_are_not_close_to_anybody)
+{
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = 2;
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND", "CIVILIZATION_ROME"}, "ERA_RENAISSANCE", 24, 1, rules);
+	const TeamTypes team = player(2).getTeam();
+	int fallen = -1;
+	for (int i = 0; i < 4; i++)
+		if (i != 2 && player(i).getTeam() == team)
+			fallen = i;
+	CHECK(fallen != -1);
+	const int other = fallen == 1 ? 3 : 1;
+	player(2).found(14, 8);
+	player(other).found(9, 8);
+	GET_TEAM(team).meet(player(other).getTeam(), false);
+	CvCityAI* city = static_cast<CvCityAI*>(at(9, 8)->getPlotCity());
+	const int closeness = city->AI_highestTeamCloseness(team);
+	CHECK(closeness > 0);
+	player(fallen).setAlive(false);
+	CHECK_EQUAL(closeness, city->AI_highestTeamCloseness(team)); // A check of the DLL fails if this asks about somebody who is dead.
+}

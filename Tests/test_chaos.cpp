@@ -18,6 +18,15 @@ static int getNumInfos(ReligionTypes) { return GC.getNumReligionInfos(); }
 static int getNumInfos(BuildingTypes) { return GC.getNumBuildingInfos(); }
 static int getNumInfos(CorporationTypes) { return GC.getNumCorporationInfos(); }
 static int getNumInfos(EventTriggerTypes) { return GC.getNumEventTriggerInfos(); }
+static int getNumInfos(BonusTypes) { return GC.getNumBonusInfos(); }
+static int getNumInfos(HurryTypes) { return GC.getNumHurryInfos(); }
+static int getNumInfos(ImprovementTypes) { return GC.getNumImprovementInfos(); }
+static int getNumInfos(ProjectTypes) { return GC.getNumProjectInfos(); }
+static int getNumInfos(PromotionTypes) { return GC.getNumPromotionInfos(); }
+static int getNumInfos(SpecialistTypes) { return GC.getNumSpecialistInfos(); }
+static int getNumInfos(UnitTypes) { return GC.getNumUnitInfos(); }
+static int getNumInfos(VoteTypes) { return GC.getNumVoteInfos(); }
+static int getNumInfos(VoteSourceTypes) { return GC.getNumVoteSourceInfos(); }
 
 static int randomPlayer()
 {
@@ -60,6 +69,43 @@ static void conquer(CvCity* city, int newOwner)
 	player(newOwner).acquireCity(city, war, !war, true);
 }
 
+// A great person appears in the city and does one of the things that are possible there.
+static void useGreatPerson(CvCity* city)
+{
+	const UnitTypes type = (UnitTypes)GC.getSpecialistInfo(random<SpecialistTypes>()).getGreatPeopleUnitClass();
+	if (type == NO_UNIT)
+		return;
+	const UnitTypes kind = (UnitTypes)GC.getUnitClassInfo((UnitClassTypes)type).getDefaultUnitIndex();
+	CvUnit* unit = player(city->getOwner()).initUnit(kind, city->getX(), city->getY());
+	const SpecialistTypes job = random<SpecialistTypes>();
+	const BuildingTypes building = random<BuildingTypes>();
+	switch (random(7))
+	{
+	case 0: if (unit->canDiscover(unit->plot())) unit->discover(); break;
+	case 1: if (unit->canHurry(unit->plot())) unit->hurry(); break;
+	case 2: if (unit->canTrade(unit->plot())) unit->trade(); break;
+	case 3: if (unit->canGreatWork(unit->plot())) unit->greatWork(); break;
+	case 4: if (unit->canGoldenAge(unit->plot())) unit->goldenAge(); break;
+	case 5: if (unit->canJoin(unit->plot(), job)) unit->join(job); break;
+	case 6: if (unit->canConstruct(unit->plot(), building)) unit->construct(building); break;
+	}
+}
+
+static void vote(int a, int b, int city)
+{
+	const VoteTypes type = random<VoteTypes>();
+	const CvVoteInfo& vote = GC.getVoteInfo(type);
+	VoteTriggeredData data;
+	data.iId = -1;
+	data.eVoteSource = random<VoteSourceTypes>();
+	data.kVoteOption.eVote = type;
+	data.kVoteOption.ePlayer = (vote.isForcePeace() || vote.isForceWar() || vote.isForceNoTrade() || vote.isAssignCity()) ? (PlayerTypes)a : NO_PLAYER;
+	data.kVoteOption.eOtherPlayer = vote.isAssignCity() ? (PlayerTypes)b : NO_PLAYER;
+	data.kVoteOption.iCityId = vote.isAssignCity() ? city : -1;
+	if (vote.isVoteSourceType(data.eVoteSource) && !vote.isVictory() && GC.getGame().canDoResolution(data.eVoteSource, data.kVoteOption))
+		GC.getGame().setVoteOutcome(data, vote.isSecretaryGeneral() ? (PlayerVoteTypes)player(a).getTeam() : PLAYER_VOTE_YES);
+}
+
 // Most of it is only possible sometimes. Then nothing happens.
 static void doSomething()
 {
@@ -69,11 +115,11 @@ static void doSomething()
 	const std::vector<std::function<void()> > deeds = {
 		[=] { if (team(teamA).canDeclareWar(teamB)) team(teamA).declareWar(teamB, true, NO_WARPLAN); },
 		[=] { if (team(teamA).isAtWar(teamB) && team(teamA).canChangeWarPeace(teamB)) team(teamA).makePeace(teamB); },
-		[=] { if (a != b && !team(teamA).isAtWar(teamB) && !team(teamA).isOpenBorders(teamB)) team(teamA).signOpenBorders(teamB); },
+		[=] { if (teamA != teamB && !team(teamA).isAtWar(teamB) && !team(teamA).isOpenBorders(teamB)) team(teamA).signOpenBorders(teamB); },
 		[=] { player(a).killAllDeals(); },
 		[=] { if (a != b && player(a).getNumCities() > 1) conquer(city, b); },
 		[=] { if (player(a).getNumCities() > 2) player(a).raze(city); },
-		[=] { if (a != b && !team(teamA).isAVassal() && !team(teamB).isAVassal() && team(teamA).getVassalCount() == 0) team(teamB).assignVassal(teamA, team(teamA).isAtWar(teamB)); },
+		[=] { if (teamA != teamB && !team(teamA).isAVassal() && !team(teamB).isAVassal() && team(teamA).getVassalCount() == 0) team(teamB).assignVassal(teamA, team(teamA).isAtWar(teamB)); },
 		[=] { if (team(teamA).isVassal(teamB)) team(teamB).freeVassal(teamA); },
 		[=] { const TechTypes tech = random<TechTypes>(); if (player(a).canResearch(tech)) team(teamA).setHasTech(tech, true, (PlayerTypes)a, true, true); },
 		[=] { player(a).changeGoldenAgeTurns(1 + random(5)); },
@@ -93,24 +139,40 @@ static void doSomething()
 		[=] { city->setOccupationTimer(random(6)); },
 		[=] { city->plot()->changeCulture((PlayerTypes)b, random(20000), true); },
 		[=] { player(a).setGold(random(1000)); },
+		[=] { useGreatPerson(city); },
+		[=] { vote(a, b, city->getID()); },
+		[=] { CvUnit* unit = randomUnit(a); for (int i = 0; unit != NULL && i < GC.getNumUnitInfos(); i++) if (unit->canUpgrade((UnitTypes)i)) { unit->upgrade((UnitTypes)i); break; } },
+		[=] { CvUnit* unit = randomUnit(a); const PromotionTypes promotion = random<PromotionTypes>(); if (unit != NULL && unit->canAcquirePromotion(promotion)) unit->setHasPromotion(promotion, true); },
+		[=] { const HurryTypes hurry = random<HurryTypes>(); if (city->canHurry(hurry)) city->hurry(hurry); },
+		[=] { if (city->canConscript()) city->conscript(); },
+		[=] { const ProjectTypes project = random<ProjectTypes>(); if (player(a).canCreate(project)) team(teamA).changeProjectCount(project, 1); },
+		[=] { if (player(a).getNumCities() > 1) conquer(city, BARBARIAN_PLAYER); },
+		[=] { int loop; if (CvCity* lost = player(BARBARIAN_PLAYER).firstCity(&loop)) conquer(lost, a); },
+		[=] { CvPlot* plot = GC.getMap().plotByIndex(random(GC.getMap().numPlots())); if (!plot->isWater() && !plot->isCity()) plot->setBonusType(random(2) ? NO_BONUS : random<BonusTypes>()); },
+		[=] { CvPlot* plot = GC.getMap().plotByIndex(random(GC.getMap().numPlots())); const ImprovementTypes improvement = random<ImprovementTypes>(); if (plot->isOwned() && !plot->isCity() && plot->canHaveImprovement(improvement, plot->getOwner())) plot->setImprovementType(improvement); },
+		[=] { CvPlot* plot = GC.getMap().plotByIndex(random(GC.getMap().numPlots())); if (plot->getNumUnits() == 0 && !plot->isCity()) plot->setPlotType(random(2) ? PLOT_LAND : PLOT_OCEAN); }, // only possible in the WorldBuilder
 	};
 	deeds[random(deeds.size())]();
 }
 
-static void playChaos(const char* era, int seed, MapKind map)
+static void playChaos(const char* era, int seed, MapKind map, int playersPerTeam = 1)
 {
 	dice.seed(seed);
-	startGame(era, seed, map);
+	TestEngine::GameRules rules;
+	rules.playersPerTeam = playersPerTeam;
+	startGame(era, seed, map, rules);
 	for (int i = 0; i < GC.getNumVictoryInfos(); i++)
 		GC.getInitCore().setVictory((VictoryTypes)i, false);
 	for (int turn = 1; turn <= 30; turn++)
 	{
+		preventBankruptcy();
 		playTurns(1);
 		for (int i = 0; i < 6; i++)
 			doSomething();
 		if (turn % 5 == 0)
 			checkTotals("turn " + std::to_string(turn));
 	}
+	preventBankruptcy();
 	SavedGame before, original, loaded;
 	saveGame(before);
 	playTurns(3);
@@ -123,3 +185,4 @@ static void playChaos(const char* era, int seed, MapKind map)
 
 TEST(chaos_in_the_middle_ages) { playChaos("ERA_MEDIEVAL", 1, ONE_CONTINENT); }
 TEST(chaos_in_modern_times) { playChaos("ERA_MODERN", 2, ISLANDS); }
+TEST(chaos_between_teams) { playChaos("ERA_RENAISSANCE", 3, ONE_CONTINENT, 2); }
