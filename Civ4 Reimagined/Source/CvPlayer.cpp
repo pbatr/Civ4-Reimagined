@@ -13532,6 +13532,9 @@ void CvPlayer::setAlive(bool bNewValue)
 				GET_PLAYER(getID()).AI_updateAttitudeCache(i);
 			}
 			// K-Mod end
+
+			// Civ4 Reimagined
+			GC.getGameINLINE().updateIdeologyCount();
 		}
 		else
 		{

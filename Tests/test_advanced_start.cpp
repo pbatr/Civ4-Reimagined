@@ -290,11 +290,6 @@ TEST(liberalism_from_an_advanced_start_enables_ideologies)
 	CHECK(GET_TEAM(player.getTeam()).isHasTech(liberalism));
 	CHECK(game.areIdeologiesEnabled());
 
-	trade(liberalism, false); // returned
-	CHECK(!game.areIdeologiesEnabled());
-	trade(liberalism, true);
-	CHECK(game.areIdeologiesEnabled());
-
 	// It stays like that when somebody else discovers it later.
 	GET_TEAM(other.getTeam()).setHasTech(liberalism, true, other.getID(), true, true);
 	CHECK(game.areIdeologiesEnabled());
@@ -310,7 +305,35 @@ TEST(liberalism_from_a_scenario_enables_ideologies)
 	{
 		GET_TEAM((TeamTypes)i).setHasTech(liberalism, true, NO_PLAYER, false, false);
 		CHECK(GC.getGame().areIdeologiesEnabled());
+		checkTotals("with Liberalism"); // Everybody is conservative and counts as that.
 	}
 	GET_TEAM((TeamTypes)2).setHasTech(liberalism, false, NO_PLAYER, false, false);
 	CHECK(GC.getGame().areIdeologiesEnabled()); // One team still knows it.
+}
+
+// Until Liberalism is known, everybody is conservative. Then the civics that a player already has count immediately.
+TEST(liberalism_changes_the_ideology_immediately)
+{
+	for (const bool discovered : {true, false})
+	{
+		startGame("ERA_RENAISSANCE", 5);
+		playTurns(2);
+		CvPlayer& player = GET_PLAYER((PlayerTypes)1);
+		for (const char* civic : {"CIVIC_REPUBLIC", "CIVIC_REPRESENTATION", "CIVIC_CAPITALISM", "CIVIC_FREE_MARKET"})
+			player.setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>(civic)).getCivicOptionType(), type<CivicTypes>(civic));
+		CHECK(player.getIdeologyInfluence(IDEOLOGY_LIBERALISM) > player.getIdeologyInfluence(IDEOLOGY_CONSERVATISM));
+		CHECK_EQUAL(IDEOLOGY_CONSERVATISM, player.getIdeology());
+		GET_TEAM(player.getTeam()).setHasTech(type<TechTypes>("TECH_LIBERALISM"), true, player.getID(), discovered, discovered);
+		CHECK_EQUAL(IDEOLOGY_LIBERALISM, player.getIdeology());
+		checkTotals("with Liberalism"); // also how many players have which ideology
+	}
+}
+
+// Everybody counts from the first turn on, also before somebody changes their ideology.
+TEST(ideologies_are_counted_from_the_start_of_an_industrial_game)
+{
+	startGame("ERA_INDUSTRIAL", 1);
+	CHECK(GC.getGame().areIdeologiesEnabled());
+	checkTotals("at the start");
+	CHECK(GC.getGame().getIdeologyCount(IDEOLOGY_CONSERVATISM) > 1);
 }
