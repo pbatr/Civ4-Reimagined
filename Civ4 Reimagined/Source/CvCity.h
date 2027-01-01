@@ -995,6 +995,7 @@ public:
 	void setNumRealBuilding(BuildingTypes eIndex, int iNewValue);		// Exposed to Python
 	void setNumRealBuildingTimed(BuildingTypes eIndex, int iNewValue, bool bFirst, PlayerTypes eOriginalOwner, int iOriginalTime);
 	void setNumFreeBuilding(BuildingTypes eIndex, int iNewValue);
+	void updateFreeBuildings(); // Civ4 Reimagined
 
 	bool isValidBuildingLocation(BuildingTypes eIndex) const;
 

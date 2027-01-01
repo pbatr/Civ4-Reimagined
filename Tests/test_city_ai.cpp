@@ -9,6 +9,14 @@ struct CityAccess : CvCityAI
 	{
 		return (static_cast<const CvCityAI*>(city)->*&CityAccess::AI_countGoodSpecialists)(true);
 	}
+	static int plotValue(const CvCity* city, CvPlot* plot, bool withPlans)
+	{
+		return (static_cast<const CvCityAI*>(city)->*&CityAccess::AI_getPlotMagicValue)(plot, true, withPlans);
+	}
+	static void plan(CvCity* city, const CvPlot* plot, BuildTypes build)
+	{
+		(static_cast<CvCityAI*>(city)->*&CityAccess::m_aeBestBuild)[city->getCityPlotIndex(plot)] = build;
+	}
 };
 
 // Medieval Khmer cities with a temple of the state religion can have any number of priests.
@@ -321,4 +329,143 @@ TEST(leaders_only_avoid_the_buildings_that_they_dislike)
 	}
 	CHECK(compared > 10);
 	CHECK_USUAL(disliked > 0);
+}
+
+// How often does the AI choose these orders in all cities of a player, in percent?
+static int shareOfOrders(CvPlayerAI& p, bool (*isWanted)(const CvCity*), bool coastalOnly = false)
+{
+	int wanted = 0, all = 0, loop;
+	for (int i = 0; i < 50; i++) // the choice is partly random
+		for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		{
+			if (coastalOnly && !city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+				continue;
+			city->clearOrderQueue();
+			city->AI_chooseProduction();
+			wanted += isWanted(city);
+			all++;
+		}
+	CHECK(all > 0);
+	return 100 * wanted / std::max(1, all);
+}
+
+// Cities that see an enemy ship build warships, but only until there is one for each port. The AI didn't count ships in ports.
+TEST(the_ai_counts_warships_in_ports)
+{
+	startGame("ERA_RENAISSANCE", 3, ISLANDS);
+	playTurns(60);
+	CvPlayerAI& p = player(0);
+	GET_TEAM(p.getTeam()).meet((TeamTypes)1, false);
+	GET_TEAM(p.getTeam()).declareWar((TeamTypes)1, true, WARPLAN_LIMITED);
+	int loop;
+	for (CvCity* city = p.firstCity(&loop); city; city = p.nextCity(&loop))
+		if (city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN()))
+		{
+			city->setCulture(p.getID(), 5000, true, true); // it doesn't have to grow its borders
+			city->clearOrderQueue();
+			for (int i = 0; i < GC.getNumBuildingInfos(); i++) // nothing more urgent to build
+				if (city->canConstruct((BuildingTypes)i))
+					city->setNumRealBuilding((BuildingTypes)i, 1);
+			for (int i = 0; i < 3; i++)
+				p.initUnit(type<UnitTypes>("UNIT_FRIGATE"), city->getX(), city->getY(), UNITAI_ATTACK_SEA);
+			for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+			{
+				CvPlot* plot = plotDirection(city->getX(), city->getY(), (DirectionTypes)i);
+				if (plot && plot->isWater() && plot->area() == city->waterArea(true) && plot->getNumUnits() == 0)
+				{
+					player(1).initUnit(type<UnitTypes>("UNIT_FRIGATE"), plot->getX(), plot->getY(), UNITAI_ATTACK_SEA);
+					break;
+				}
+			}
+		}
+	const int ships = shareOfOrders(p, [](const CvCity* city) { return city->isProductionUnit() && city->getProductionUnitAI() == UNITAI_ATTACK_SEA; }, true);
+	CHECK(ships < 30); // was 100
+}
+
+// Broadway gives as many copies of its resource as the size of the map says (-1 in the XML). The AI has to count those, too.
+TEST(the_ai_counts_all_copies_of_a_free_resource)
+{
+	startGame("ERA_MODERN", 4);
+	playTurns(2);
+	const CvPlayerAI& ai = player(1);
+	CvCityAI* city = static_cast<CvCityAI*>(ai.getCapitalCity());
+	const auto value = [&](BuildingTypes building) {
+		city->AI_ClearConstructionValueCache();
+		return city->AI_buildingValue(building);
+	};
+	int compared = 0;
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+	{
+		const BuildingTypes building = (BuildingTypes)i;
+		CvBuildingInfo& info = GC.getBuildingInfo(building);
+		if (info.getFreeBonus() == NO_BONUS || info.getNumFreeBonuses() != -1)
+			continue;
+		struct Access : CvBuildingInfo
+		{
+			static int& number(CvBuildingInfo& i) { return i.*&Access::m_iNumFreeBonuses; }
+		};
+		const int copies = GC.getGame().getNumFreeBonuses(building);
+		CHECK(copies > 0);
+		const int bySize = value(building);
+		Access::number(info) = copies;
+		const int byNumber = value(building);
+		Access::number(info) = copies + 20;
+		CHECK(value(building) > byNumber); // The number of copies matters.
+		Access::number(info) = -1;
+		CHECK_EQUAL(byNumber, bySize);
+		compared++;
+	}
+	CHECK_EQUAL(3, compared);
+}
+
+// Workers are wanted for resources without an improvement, and not for those that are connected already.
+TEST(connected_resources_dont_need_more_workers)
+{
+	TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_EGYPT"}, "ERA_INDUSTRIAL");
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		GET_TEAM(player(1).getTeam()).setHasTech((TechTypes)i, true, (PlayerTypes)1, false, false);
+	CvCityAI* city = static_cast<CvCityAI*>(player(1).initCity(10, 10, true, true));
+	CHECK_EQUAL(0, city->AI_countNumImprovableBonuses(true, NO_TECH));
+	const struct { int x, y; const char* bonus; const char* improvement; } resources[] = {
+		{9, 10, "BONUS_IRON", "IMPROVEMENT_MINE"}, {11, 10, "BONUS_CORN", "IMPROVEMENT_FARM"}, {10, 11, "BONUS_COW", "IMPROVEMENT_PASTURE"}};
+	for (const auto& r : resources)
+		GC.getMap().plot(r.x, r.y)->setBonusType(type<BonusTypes>(r.bonus));
+	int left = 3;
+	CHECK_EQUAL(left, city->AI_countNumImprovableBonuses(true, NO_TECH));
+	for (const auto& r : resources)
+	{
+		CvPlot* plot = GC.getMap().plot(r.x, r.y);
+		plot->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_COTTAGE")); // doesn't connect it
+		CHECK_EQUAL(left, city->AI_countNumImprovableBonuses(true, NO_TECH));
+		plot->setImprovementType(type<ImprovementTypes>(r.improvement));
+		CHECK(plot->canBuild(type<BuildTypes>("BUILD_FORT"), (PlayerTypes)1));
+		CHECK_EQUAL(--left, city->AI_countNumImprovableBonuses(true, NO_TECH));
+	}
+	GC.getMap().plot(9, 10)->setImprovementType(type<ImprovementTypes>("IMPROVEMENT_FORT")); // connects everything
+	CHECK_EQUAL(0, city->AI_countNumImprovableBonuses(true, NO_TECH));
+}
+
+// Before it grows, a city counts the good tiles it could work, including those that workers will improve.
+TEST(planned_improvements_count_as_much_as_finished_ones)
+{
+	for (const char* improvement : {"", "IMPROVEMENT_COTTAGE"})
+	{
+		TestEngine::newGame({"CIVILIZATION_FRANCE", "CIVILIZATION_EGYPT"});
+		CvCity* city = player(0).initCity(10, 10, true, true);
+		CvPlot* plot = GC.getMap().plot(11, 10);
+		plot->setPlotType(PLOT_LAND);
+		plot->setFeatureType(NO_FEATURE);
+		plot->setTerrainType(type<TerrainTypes>("TERRAIN_GRASS"));
+		plot->setBonusType(type<BonusTypes>("BONUS_WHEAT"));
+		plot->setImprovementType(*improvement ? type<ImprovementTypes>(improvement) : NO_IMPROVEMENT);
+		CHECK_EQUAL((void*)city, (void*)plot->getWorkingCity());
+
+		const BuildTypes farm = type<BuildTypes>("BUILD_FARM");
+		CityAccess::plan(city, plot, farm);
+		const int planned = CityAccess::plotValue(city, plot, true);
+		plot->changeBuildProgress(farm, 1000000, plot->getTeam());
+		CHECK_EQUAL(type<ImprovementTypes>("IMPROVEMENT_FARM"), plot->getImprovementType());
+		CHECK_EQUAL(CityAccess::plotValue(city, plot, false), planned);
+		CHECK(planned > 50); // what a city counts as a good tile
+	}
 }

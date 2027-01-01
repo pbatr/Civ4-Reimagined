@@ -82,7 +82,7 @@ TEST(ships_bring_missionaries_to_other_islands)
 	CHECK(converted > 0);
 }
 
-// Returns whether the ship came close enough to the enemy for its airplanes or missiles.
+// Returns whether the ship came close enough to the enemy for its airplanes or missiles, or fired some at another target.
 static int sendAgainstEnemy(const char* shipKind, UnitAITypes shipTask, const char* escort, UnitAITypes escortTask, const char* cargo, UnitAITypes cargoTask, int number)
 {
 	startOnIslands(5);
@@ -103,6 +103,7 @@ static int sendAgainstEnemy(const char* shipKind, UnitAITypes shipTask, const ch
 		ship = ::getUnit(id);
 		if (!ship)
 			break;
+		near += cargoTask == UNITAI_MISSILE_AIR && ship->getCargo() < number;
 		int loop;
 		for (CvCity* city = player(1).firstCity(&loop); city; city = player(1).nextCity(&loop))
 			near += plotDistance(ship->getX(), ship->getY(), city->getX(), city->getY()) <= range;

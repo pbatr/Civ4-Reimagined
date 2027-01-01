@@ -86,6 +86,43 @@ CvGame::~CvGame()
 	SAFE_DELETE_ARRAY(m_aiTeamScore);
 }
 
+// Civ4 Reimagined: Players can choose the team number of a closed slot. New colonies take closed slots, and they need a team of their own.
+void CvGame::separateTeamsOfClosedSlots()
+{
+	CvInitCore& kInitCore = GC.getInitCore();
+	bool abUsed[MAX_TEAMS] = {};
+	int iI;
+
+	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		const SlotStatus eStatus = kInitCore.getSlotStatus((PlayerTypes)iI);
+		const TeamTypes eTeam = kInitCore.getTeam((PlayerTypes)iI);
+		if ((eStatus == SS_TAKEN || eStatus == SS_COMPUTER) && eTeam != NO_TEAM)
+		{
+			abUsed[eTeam] = true;
+		}
+	}
+
+	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	{
+		const SlotStatus eStatus = kInitCore.getSlotStatus((PlayerTypes)iI);
+		if (eStatus != SS_TAKEN && eStatus != SS_COMPUTER)
+		{
+			TeamTypes eTeam = kInitCore.getTeam((PlayerTypes)iI);
+			if (eTeam == NO_TEAM || abUsed[eTeam])
+			{
+				eTeam = (TeamTypes)0;
+				while (eTeam < MAX_CIV_TEAMS - 1 && abUsed[eTeam])
+				{
+					eTeam = (TeamTypes)(eTeam + 1);
+				}
+				kInitCore.setTeam((PlayerTypes)iI, eTeam);
+			}
+			abUsed[eTeam] = true;
+		}
+	}
+}
+
 void CvGame::init(HandicapTypes eHandicap)
 {
 	bool bValid;
@@ -169,6 +206,8 @@ void CvGame::init(HandicapTypes eHandicap)
 			}
 		}
 	}
+
+	separateTeamsOfClosedSlots(); // Civ4 Reimagined
 
 	if (isOption(GAMEOPTION_LOCK_MODS))
 	{
@@ -2175,7 +2214,8 @@ void CvGame::normalizeAddExtras()
 
 					if ((pLoopPlot != NULL) && (pLoopPlot != pStartingPlot))
 					{
-						if (getSorenRandNum(((bLandBias && pLoopPlot->isWater()) ? 1 : 0), "Placing Bonuses") == 0)
+						// Civ4 Reimagined: skips half of the water if there is little land. The number has to be one higher than the highest result.
+						if (getSorenRandNum(((bLandBias && pLoopPlot->isWater()) ? 2 : 1), "Placing Bonuses") == 0)
 						{
 							if (kLoopPlayer.AI_foundValue(pStartingPlot->getX_INLINE(), pStartingPlot->getY_INLINE(), -1, true) >= iTargetValue)
 							{
@@ -4897,6 +4937,16 @@ void CvGame::changeDiploVote(VoteSourceTypes eVoteSource, int iChange)
 
 bool CvGame::canDoResolution(VoteSourceTypes eVoteSource, const VoteSelectionSubData& kData) const
 {
+	// Civ4 Reimagined: The player may have died or lost the city since the resolution was proposed.
+	if ((kData.ePlayer != NO_PLAYER && !GET_PLAYER(kData.ePlayer).isAlive()) || (kData.eOtherPlayer != NO_PLAYER && !GET_PLAYER(kData.eOtherPlayer).isAlive()))
+	{
+		return false;
+	}
+	if (GC.getVoteInfo(kData.eVote).isAssignCity() && GET_PLAYER(kData.ePlayer).getCity(kData.iCityId) == NULL)
+	{
+		return false;
+	}
+
 	if (GC.getVoteInfo(kData.eVote).isVictory())
 	{
 		int iVotesRequired = getVoteRequired(kData.eVote, eVoteSource); // K-Mod - for efficiency
@@ -7402,7 +7452,8 @@ void CvGame::createBarbarianCities()
 				
 					if (iTargetCitiesMultiplier > 100)
 					{
-						iValue *= pLoopPlot->area()->getNumOwnedTiles();
+						// Civ4 Reimagined: The rating used to be multiplied by 0 on continents without owned land, so the first plot always won.
+						iValue *= pLoopPlot->area()->getNumOwnedTiles() + NUM_CITY_PLOTS;
 					}
 
 					iValue += (100 + getSorenRandNum(50, "Barb City Found"));
@@ -10631,6 +10682,14 @@ int CvGame::getIdeologyCount(IdeologyTypes eIdeology) const
 	return m_aiIdeologyPlayerCount[(int)eIdeology];
 }
 
+// Civ4 Reimagined: 125 becomes 2 in a quarter of all cases, and 1 otherwise. Small numbers would always lose their bonus if we rounded down.
+int CvGame::roundByChance(int iTimes100)
+{
+	FAssert(iTimes100 >= 0);
+	const int iRest = iTimes100 % 100;
+	return iTimes100 / 100 + ((iRest > 0 && getSorenRandNum(100, "Round by chance") < iRest) ? 1 : 0);
+}
+
 // Civ4 Reimagined
 void CvGame::changeIdeologyCombatExperience(IdeologyTypes eIdeology, int iChange)
 {
@@ -10641,7 +10700,7 @@ void CvGame::changeIdeologyCombatExperience(IdeologyTypes eIdeology, int iChange
 
 	if (ePlayer != NO_PLAYER)
 	{
-		const int iCombatExperience = (GET_PLAYER(ePlayer).getIdeologyCombatExperienceModifier(eIdeology) * iChange) / 100;
+		const int iCombatExperience = roundByChance(GET_PLAYER(ePlayer).getIdeologyCombatExperienceModifier(eIdeology) * iChange);
 		GET_PLAYER(ePlayer).changeCombatExperience(iCombatExperience);
 	}
 }

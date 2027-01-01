@@ -666,3 +666,37 @@ TEST(yields_of_improved_resources_are_shown_correctly)
 	}
 	CHECK(shown > 40);
 }
+
+// The Mayan city on the marble is older than Masonry.
+TEST(maya_use_the_resource_under_their_city_as_soon_as_they_can)
+{
+	start("CIVILIZATION_MAYA");
+	const BonusTypes marble = type<BonusTypes>("BONUS_MARBLE");
+	at(5, 12)->setBonusType(marble);
+	found(0, 5, 12);
+	const int before = yield(5, 12, YIELD_PRODUCTION);
+	learn(0, "TECH_MASONRY");
+	CHECK_EQUAL(before + GC.getImprovementInfo(type<ImprovementTypes>("IMPROVEMENT_QUARRY")).getImprovementBonusYield(marble, YIELD_PRODUCTION), yield(5, 12, YIELD_PRODUCTION));
+}
+
+// Mines can discover resources, and events can reveal them.
+TEST(russian_workshops_profit_from_discovered_resources)
+{
+	for (const bool revealed : {false, true})
+	{
+		start("CIVILIZATION_RUSSIA");
+		const BonusTypes iron = type<BonusTypes>("BONUS_IRON");
+		player(0).setCurrentEra(ERA_MEDIEVAL);
+		put(6, 5, "IMPROVEMENT_WORKSHOP");
+		if (!revealed)
+			learn(0, "TECH_IRON_WORKING");
+		const int before = yield(6, 5, YIELD_COMMERCE);
+		at(6, 6)->setBonusType(iron);
+		if (revealed)
+		{
+			CHECK_EQUAL(before, yield(6, 5, YIELD_COMMERCE));
+			team(0).setForceRevealedBonus(iron, true);
+		}
+		CHECK_EQUAL(before + 2, yield(6, 5, YIELD_COMMERCE));
+	}
+}

@@ -1264,7 +1264,7 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_GAMEOPTION_UNLIMITED_WORKERS_HELP</Tag>
-		<English>Removes the restriction of 8 workers per player. Per default the number of workers is limited to reduce micro-managing and make expanding more challenging.</English>
+		<English>Removes the restriction of 6 workers per player. Per default the number of workers is limited to reduce micro-managing and make expanding more challenging.</English>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_ESPIONAGE_TARGET_STEAL_TREASURY</Tag>

@@ -6001,7 +6001,7 @@ int CvCity::culturePressureFactor() const
 				{
 					int iForeignCulture = pLoopPlot->getCulture((PlayerTypes)iP);
 					// scale it by how it compares to our culture
-					iForeignCulture = 100 * iForeignCulture / std::max(1, iForeignCulture + pLoopPlot->getCulture(getOwner()));
+					iForeignCulture = (int)((__int64)100 * iForeignCulture / std::max(1, iForeignCulture + pLoopPlot->getCulture(getOwner()))); // Civ4 Reimagined: __int64
 					// lower the value if the foreign culture is not allowed take control of the plot
 					// lower the value if the foreign culture is not allowed to flip the city
 					iForeignCulture *= 2;
@@ -8065,6 +8065,7 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 		iBaseAngerPercent += getConscriptPercentAnger();
 		iBaseAngerPercent += getDefyResolutionPercentAnger();
 		iBaseAngerPercent += getColonyPercentAnger(); //Civ4 Reimagined
+		iBaseAngerPercent += std::max(0, GET_PLAYER(getOwnerINLINE()).getGwPercentAnger()*10); // Civ4 Reimagined: global warming, as in unhappyLevel
 		
 		for (iI = 0; iI < GC.getNumCivicInfos(); iI++)
 		{
@@ -8089,7 +8090,8 @@ int CvCity::getAdditionalHappinessByBuilding(BuildingTypes eBuilding, int& iGood
 	}
 	
 	// K-Mod. If the city is immune to unhappiness, then clear the "bad" from this building.
-	if (isNoUnhappiness())
+	// Civ4 Reimagined: or if the capital is
+	if (isNoUnhappiness() || (isCapital() && GET_PLAYER(getOwnerINLINE()).isNoCapitalUnhappiness()))
 	{
 		iBad = iStartingBad;
 	}
@@ -9584,7 +9586,7 @@ void CvCity::setWeLoveTheKingDay(bool bNewValue)
 			}
 		}
 
-		if (eCivic != NO_CIVIC)
+		if (eCivic != NO_CIVIC && bNewValue) // Civ4 Reimagined: not when the celebration ends
 		{
 			szBuffer = gDLL->getText("TXT_KEY_CITY_CELEBRATE", getNameKey(), GC.getCivicInfo(eCivic).getWeLoveTheKing());
 			gDLL->getInterfaceIFace()->addHumanMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_WELOVEKING", MESSAGE_TYPE_MINOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("INTERFACE_HAPPY_PERSON")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_WHITE"), getX_INLINE(), getY_INLINE(), true, true);
@@ -12176,7 +12178,7 @@ int CvCity::calculateCulturePercent(PlayerTypes eIndex) const
 
 	if (iTotalCulture > 0)
 	{
-		return ((getCultureTimes100(eIndex) * 100) / iTotalCulture);
+		return (int)((__int64)getCultureTimes100(eIndex) * 100 / iTotalCulture); // Civ4 Reimagined: too large for an int in long games
 	}
 
 	return 0;
@@ -13280,12 +13282,10 @@ void CvCity::alterSpecialistCount(SpecialistTypes eIndex, int iChange)
 			{
 				for (iI = 0; iI < iChange; iI++)
 				{
-					if ((extraPopulation() > 0) || AI_removeWorstCitizen(eIndex))
+					// Civ4 Reimagined: look for a free place first, otherwise somebody loses their job for nothing
+					if (isSpecialistValid(eIndex, 1) && ((extraPopulation() > 0) || AI_removeWorstCitizen(eIndex)))
 					{
-						if (isSpecialistValid(eIndex, 1))
-						{
-							changeSpecialistCount(eIndex, 1);
-						}
+						changeSpecialistCount(eIndex, 1);
 					}
 				}
 			}
@@ -14197,6 +14197,18 @@ void CvCity::setNumFreeBuilding(BuildingTypes eIndex, int iNewValue)
 		{
 			processBuilding(eIndex, iNewValue - iOldNumBuilding);
 		}
+	}
+}
+
+
+// Civ4 Reimagined: The buildings that the player gets for free in all cities or in the cities of this area
+void CvCity::updateFreeBuildings()
+{
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		const BuildingTypes eBuilding = (BuildingTypes)iI;
+		const bool bFree = GET_PLAYER(getOwnerINLINE()).isBuildingFree(eBuilding) || area()->getFreeBuildingCount(getOwnerINLINE(), eBuilding) > 0;
+		setNumFreeBuilding(eBuilding, bFree ? 1 : 0);
 	}
 }
 
@@ -15160,7 +15172,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 			// K-Mod. use excess production to build more of the same unit
 			int iToBuild = 1 + iLostProduction / iProductionNeeded;
 			int iBuilt = 0;
-			for (iBuilt = 0; iBuilt < iToBuild; iBuilt++)
+			while (iBuilt < iToBuild)
 			{
 				// original build code
 				CvUnit* pUnit = GET_PLAYER(getOwnerINLINE()).initUnit(eTrainUnit, getX_INLINE(), getY_INLINE(), eTrainAIUnit);
@@ -15216,6 +15228,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 					}
 				}
 				// end original build code
+				iBuilt++; // Civ4 Reimagined: also count the last unit that is allowed. Otherwise, its cost came back as gold
 				if (!canTrain(eTrainUnit))
 					break; //  can't build any more.
 			}
@@ -16004,7 +16017,7 @@ bool CvCity::doCheckProduction()
 				FAssertMsg(eUpgradeUnit != iI, "eUpgradeUnit is expected to be different from iI");
 				iUpgradeProduction = getUnitProduction((UnitTypes)iI);
 				setUnitProduction(((UnitTypes)iI), 0);
-				setUnitProduction(eUpgradeUnit, iUpgradeProduction);
+				changeUnitProduction(eUpgradeUnit, iUpgradeProduction); // Civ4 Reimagined: was set, which lost what the city already had for the better unit
 
 				pOrderNode = headOrderQueueNode();
 
@@ -18584,7 +18597,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		}
 
 		//int iCultureTimes100 = getCultureTimes100(ePlayer);
-		int iCultureTimes100 = iBaseCulture + getCultureTimes100(ePlayer);// K-Mod
+		__int64 iCultureTimes100 = iBaseCulture + getCultureTimes100(ePlayer);// K-Mod // Civ4 Reimagined: too large for an int in long games
 
 		if (bConquest)
 		{
@@ -18610,7 +18623,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		// K-Mod end
 
 		//int iValue = std::max(100, iCultureTimes100) / std::max(1, iCapitalDistance);
-		int iValue = iCultureTimes100 / std::max(1, iCapitalDistance); // K-Mod (minimum culture moved higher up)
+		const int iValue = (int)std::min((__int64)MAX_INT, iCultureTimes100 / std::max(1, iCapitalDistance)); // K-Mod (minimum culture moved higher up)
 
 		if (iValue > iBestValue)
 		{

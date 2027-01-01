@@ -329,3 +329,22 @@ TEST(exports_of_all_players_are_the_imports_of_the_others)
 	CHECK_USUAL(exports > 0);
 	CHECK(abs(exports - imports) < players); // Each total is rounded down.
 }
+
+// When a player dies, the vassals get free before the units disappear.
+TEST(a_dead_player_has_no_units_abroad)
+{
+	startGame("ERA_RENAISSANCE", 5);
+	playTurns(3);
+	CvTeam& vassal = GET_TEAM((TeamTypes)2);
+	vassal.meet((TeamTypes)1, false);
+	vassal.setVassal((TeamTypes)1, true, false);
+	const CvCity* city = player(2).getCapitalCity();
+	const int before = player(1).getNumOutsideUnits();
+	for (int i = 0; i < 3; i++)
+		player(1).initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), city->getX(), city->getY());
+	CHECK_EQUAL(before, player(1).getNumOutsideUnits());
+	player(1).setAlive(false);
+	CHECK(!vassal.isVassal((TeamTypes)1));
+	CHECK_EQUAL(0, player(1).getNumUnits());
+	CHECK_EQUAL(0, player(1).getNumOutsideUnits());
+}

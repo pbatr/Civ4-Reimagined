@@ -529,9 +529,11 @@ void CvPlayerAI::AI_doTurnUnitsPost()
 	else
 	{
 		int iMaxBudget = AI_goldTarget(true);
-		iUpgradeBudget = std::min(iMaxBudget, getGold() * iMaxBudget / std::max(1, AI_goldTarget(false)));
+		iUpgradeBudget = (int)std::min((__int64)iMaxBudget, (__int64)getGold() * iMaxBudget / std::max(1, AI_goldTarget(false))); // Civ4 Reimagined: __int64, because a rich AI would get a negative budget
 	}
 	// K-Mod end
+
+	iUpgradeBudget = std::min(iUpgradeBudget, AI_getSpendableGold()); // Civ4 Reimagined
 
 	// Always willing to upgrade 1 unit if we have the money
 	iUpgradeBudget = std::max(iUpgradeBudget,1);
@@ -1807,7 +1809,8 @@ void CvPlayerAI::AI_conquerCity(CvCity* pCity)
 		int iCloseness = pCity->AI_playerCloseness(getID());
 
 		// Reasons to always raze
-		if( 2*pCity->getCulture(pCity->getPreviousOwner()) > pCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()) )
+		// Civ4 Reimagined: Without the cultural victory the threshold is 1 and no cities are needed, so this was true for nearly every city.
+		if( GC.getGameINLINE().culturalVictoryValid() && 2*pCity->getCulture(pCity->getPreviousOwner()) > pCity->getCultureThreshold(GC.getGameINLINE().culturalVictoryCultureLevel()) )
 		{
 			CvCity* pLoopCity;
 			int iLoop;
@@ -3225,9 +3228,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 
 				int iOurCulture = pLoopPlot->getCulture(getID());
 				int iOtherCulture = std::max(1, pLoopPlot->getCulture(pLoopPlot->getOwnerINLINE()));
-				iCultureMultiplier = 100 * (iOurCulture + kSet.iClaimThreshold);
-				iCultureMultiplier /= (iOtherCulture + kSet.iClaimThreshold);
-				iCultureMultiplier = std::min(100, iCultureMultiplier);
+				iCultureMultiplier = (int)std::min((__int64)100, (__int64)100 * (iOurCulture + kSet.iClaimThreshold) / (iOtherCulture + kSet.iClaimThreshold)); // Civ4 Reimagined: __int64
 			}
 
 			if (iCultureMultiplier < ((iNumAreaCities > 0) ? 25 : 50))
@@ -5255,7 +5256,7 @@ TechTypes CvPlayerAI::AI_bestTech(int iMaxPathLength, bool bIgnoreCost, bool bAs
 							{
 								iPathLength = findPathLength(((TechTypes)iI), false);
 
-								if (iPathLength <= iMaxPathLength)
+								if (iPathLength <= iMaxPathLength && (!bIgnoreCost || canResearch((TechTypes)iI, false, true))) // Civ4 Reimagined: A free technology can't wait for the research queue.
 								{
 									iValue = AI_techValue( (TechTypes)iI, iPathLength, bIgnoreCost, bAsync, viBonusClassRevealed, viBonusClassUnrevealed, viBonusClassHave );
 
@@ -5527,7 +5528,7 @@ int CvPlayerAI::AI_techValue( TechTypes eTech, int iPathLength, bool bIgnoreCost
 		int iExistingTrade = 0;
 		for (TeamTypes i = (TeamTypes)0; i < MAX_CIV_TEAMS; i = (TeamTypes)(i+1))
 		{
-			if (i == getTeam() || !kTeam.isHasMet(i))
+			if (i == getTeam() || !kTeam.isHasMet(i) || !GET_TEAM(i).isAlive()) // Civ4 Reimagined: after a permanent alliance, one of the teams has no leader anymore
 				continue;
 			const CvTeamAI& kLoopTeam = GET_TEAM(i);
 			if (!kLoopTeam.isDefensivePactTrading())
@@ -8958,6 +8959,12 @@ int CvPlayerAI::AI_getFavoriteCivicAttitude(PlayerTypes ePlayer) const
 			int iCivicCount = -2; // Start at -2 to offset that both the AI in question and the player being exermined already have the favourite civic (most notable case would be for 2 Player maps where the reduction would otherwise always apply)
 			for (PlayerTypes i = (PlayerTypes)0; i < MAX_CIV_PLAYERS; i = (PlayerTypes)(i+1))
 			{
+				// The dead and the unused player slots don't count
+				if (!GET_PLAYER(i).isAlive())
+				{
+					continue;
+				}
+				
 				if (GET_PLAYER(i).isCivic((CivicTypes)(GC.getLeaderHeadInfo(getPersonalityType()).getFavoriteCivic())))
 				{
 					iCivicCount++;
@@ -10715,6 +10722,9 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 	}
 	else if (iValueForUs > iValueForThem)
 	{
+		// Civ4 Reimagined: We pay, so it counts what gold is worth to them
+		iGoldValuePercent = GET_PLAYER(ePlayer).AI_goldTradeValuePercent();
+
 		if (atWar(getTeam(), GET_PLAYER(ePlayer).getTeam()))
 		{
 			/* original bts code
@@ -10933,7 +10943,7 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 			if (pGoldNode)
 			{
 				iGoldData = iGoldWeight * 100;
-				iGoldData /= AI_goldTradeValuePercent();
+				iGoldData /= iGoldValuePercent;
 
 				iGoldData = std::min(iGoldData, AI_maxGoldTrade(ePlayer));
 
@@ -11875,7 +11885,7 @@ int CvPlayerAI::AI_cityTradeVal(CvCity* pCity) const
 	iValue += pCity->getPopulation()*20 + pCity->getHighestPopulation()*30; // K-Mod
 
 	iValue += (pCity->getCultureLevel() * 200);
-	iValue += 200 * pCity->getCultureLevel() * pCity->getCulture(getID()) / std::max(1, pCity->getCulture(pCity->getOwnerINLINE())); // K-Mod
+	iValue += (int)((__int64)200 * pCity->getCultureLevel() * pCity->getCulture(getID()) / std::max(1, pCity->getCulture(pCity->getOwnerINLINE()))); // K-Mod, Civ4 Reimagined: __int64
 
 	//iValue += (((((pCity->getPopulation() * 50) + GC.getGameINLINE().getElapsedGameTurns() + 100) * 4) * pCity->plot()->calculateCulturePercent(pCity->getOwnerINLINE())) / 100);
 	// K-Mod
@@ -15419,7 +15429,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		{
 			iTempValue += kCivic.getWorkerSpeedModifier() * iNeededWorkers / 30;  
 		}
-		iTempValue += kCivic.getFreeWorkers() * (iNeededWorkers + 1) * 2;
+		iTempValue += kCivic.getFreeWorkers() * std::max(0, iNeededWorkers + 1) * 2; // Civ4 Reimagined: free workers aren't a disadvantage if we have enough
 		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of free workers / workerspeedmodifier: %d", iTempValue);
 		iValue += iTempValue;
 	}
@@ -16433,8 +16443,9 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 			
 			if (kCivic.isNoForeignCultureUnhappiness())
 			{
-				int iAngryCulture = 0;
-				int iCulture = 0;
+				// Civ4 Reimagined: __int64 as in CvCity::getCulturePercentAnger
+				__int64 iAngryCulture = 0;
+				__int64 iCulture = 0;
 				int iTotalCulture = pLoopCity->plot()->countTotalCulture();
 
 				for (int iI = 0; iI < MAX_PLAYERS; iI++)
@@ -16460,7 +16471,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				}
 				if (iAngryCulture > 0)
 				{
-					iCityHappiness += (((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
+					iCityHappiness += ((int)((GC.getCULTURE_PERCENT_ANGER() * iAngryCulture) / iTotalCulture) * pLoopCity->getPopulation()) / GC.getPERCENT_ANGER_DIVISOR();
 				}
 				iTempValue += iCities * (bWarPlan ? 2 : 1);
 			}
@@ -16552,14 +16563,14 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 		{
 			iHealthDifference = ROUND_DIVIDE(-kCivic.getPollutionModifier() * pLoopCity->badHealth(), 100);
-			iTempValue += (9 * AI_getHealthWeight(isCivic(eCivic) ? -iHealthDifference : iHealthDifference, 1));
+			iTempValue += 9 * iS * AI_getHealthWeight(iS * iHealthDifference, 1);
 		}
 		iValue += iTempValue / 100;
 	}
 	
 
 	if (kCivic.getExtraHealth() != 0)
-		iValue += (iCities * 9 * AI_getHealthWeight(iS*kCivic.getExtraHealth(), 1)) / 100;
+		iValue += (iCities * 9 * iS * AI_getHealthWeight(iS*kCivic.getExtraHealth(), 1)) / 100;
 	
 	//iValue += (kCivic.getNonStateReligionHappiness() * (iTotalReligonCount - iHighestReligionCount) * 5);
 	// K-Mod
@@ -19281,7 +19292,7 @@ void CvPlayerAI::AI_doCommerce()
 				iEspionageTargetRate /= 140; // was 110
 			}
 
-			iEspionageTargetRate *= GC.getLeaderHeadInfo(getLeaderType()).getEspionageWeight();
+			iEspionageTargetRate *= GC.getLeaderHeadInfo(getPersonalityType()).getEspionageWeight();
 			iEspionageTargetRate /= 100;
 
 			int iCap = AI_isDoStrategy(AI_STRATEGY_BIG_ESPIONAGE) ? 20 : 10;
@@ -21369,7 +21380,7 @@ void CvPlayerAI::AI_doDiplo()
 													{
 														iValue = (1 + GC.getGameINLINE().getSorenRandNum(100, "AI Tech Trading #2"));
 														
-														iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
+														iValue *= GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getResearchLeft((TechTypes)iJ); // Civ4 Reimagined: The ally gets it. This was the progress of the enemy, so nothing was offered that the enemy knows.
 
 														if (iValue > iBestValue)
 														{
@@ -21404,7 +21415,7 @@ void CvPlayerAI::AI_doDiplo()
 															{
 																iValue = (1 + GC.getGameINLINE().getSorenRandNum(100, "AI Tech Trading #2"));
 																
-																iValue *= GET_TEAM(eBestTeam).getResearchLeft((TechTypes)iJ);
+																iValue *= GET_TEAM(GET_PLAYER((PlayerTypes)iI).getTeam()).getResearchLeft((TechTypes)iJ);
 
 																if (iValue > iBestValue2)
 																{
@@ -21441,7 +21452,9 @@ void CvPlayerAI::AI_doDiplo()
 												}
 												else if (iOurValue > iTheirValue)
 												{
-													iGold = std::min(((iOurValue - iTheirValue) * 100) / iGoldValuePercent, AI_maxGoldTrade((PlayerTypes)iI));
+													// Civ4 Reimagined: We pay, so it counts what gold is worth to them
+													const int iTheirGoldValuePercent = GET_PLAYER((PlayerTypes)iI).AI_goldTradeValuePercent();
+													iGold = std::min(((iOurValue - iTheirValue) * 100) / iTheirGoldValuePercent, AI_maxGoldTrade((PlayerTypes)iI));
 
 													if (iGold > 0)
 													{
@@ -21450,7 +21463,7 @@ void CvPlayerAI::AI_doDiplo()
 														if (canTradeItem(((PlayerTypes)iI), item, true))
 														{
 															iGiveGold = iGold;
-															iTheirValue += (iGold * iGoldValuePercent) / 100;
+															iTheirValue += (iGold * iTheirGoldValuePercent) / 100;
 														}
 													}
 												}
@@ -23500,13 +23513,14 @@ void CvPlayerAI::AI_updateVictoryStrategyHash()
 // K-Mod, based on BBAI
 void CvPlayerAI::AI_initStrategyRand()
 {
-	const unsigned iBits = 24;
-	m_iStrategyRand = GC.getGameINLINE().getSorenRandNum((1<<(iBits+1))-1, "AI Strategy Rand");
+	// Civ4 Reimagined: The limit is an unsigned short, so there can't be more than 16 random bits. K-Mod wanted 24, and the missing ones
+	// made all numbers of AI_getStrategyRand even for most eras.
+	m_iStrategyRand = GC.getGameINLINE().getSorenRandNum(MAX_UNSIGNED_SHORT, "AI Strategy Rand");
 }
 
 int CvPlayerAI::AI_getStrategyRand(int iShift) const
 {
-	const unsigned iBits = 24; // cf bits in AI_initStrategyRand
+	const unsigned iBits = 16; // cf bits in AI_initStrategyRand
 
 	iShift += getCurrentEra();
 	while (iShift < 0)
@@ -24464,7 +24478,7 @@ void CvPlayerAI::AI_updateStrategyHash()
 				}
 				else if (kVictory.getCityCulture() > 0)
 				{
-					if (m_iStrategyHash & AI_VICTORY_CULTURE1)
+					if (AI_isDoVictoryStrategy(AI_VICTORY_CULTURE1)) // Civ4 Reimagined: was a comparison with m_iStrategyHash
 					{
 						iAchieveVictories++;
 					}
@@ -24560,6 +24574,7 @@ void CvPlayerAI::AI_updateGreatPersonWeights()
 	int iLoop;
 
 	m_GreatPersonWeights.clear();
+	std::map<UnitClassTypes, int> aiValues; // Civ4 Reimagined: The values below use the weights. So they can't be stored there before all of them are known.
 
 	if (isHuman())
 		return; // Humans can use their own reasoning for choosing specialists
@@ -24573,7 +24588,7 @@ void CvPlayerAI::AI_updateGreatPersonWeights()
 
 		FAssert(GC.getSpecialistInfo((SpecialistTypes)i).getGreatPeopleRateChange() > 0);
 
-		if (m_GreatPersonWeights.find(eGreatPersonClass) != m_GreatPersonWeights.end())
+		if (aiValues.find(eGreatPersonClass) != aiValues.end())
 			continue; // already evaluated
 
 		UnitTypes eGreatPerson = (UnitTypes)GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(eGreatPersonClass);
@@ -24685,33 +24700,32 @@ void CvPlayerAI::AI_updateGreatPersonWeights()
 
 		// don't bother trying to evaluate bulbing etc. That kind of value is too volatile anyway.
 
-		// store the value in the weights map - but remember, this isn't yet the actual weight.
 		FAssert(iValue >= 0);
-		m_GreatPersonWeights[eGreatPersonClass] = iValue;
+		aiValues[eGreatPersonClass] = iValue;
 	}
 
 	// find the mean value.
 	int iSum = 0;
 
 	std::map<UnitClassTypes, int>::iterator it;
-	for (it = m_GreatPersonWeights.begin(); it != m_GreatPersonWeights.end(); ++it)
+	for (it = aiValues.begin(); it != aiValues.end(); ++it)
 	{
 		iSum += it->second;
 	}
-	int iMean = iSum / std::max(1, (int)m_GreatPersonWeights.size());
+	int iMean = iSum / std::max(1, (int)aiValues.size());
 
 	// scale the values so that they are between 50 and 500 (depending on flavour), with the mean value translating to 100.
 	// (note: I don't expect it to get anywhere near the maximum. The maximum only occurs when the value is infinite!)
 	const int iMin = AI_getFlavorValue(FLAVOR_SCIENCE) == 0 ? 50 : 35 - AI_getFlavorValue(FLAVOR_SCIENCE);
 	FAssert(iMin > 10 && iMin < 95);
 	// (smaller iMin means more focus on high-value specialists)
-	for (it = m_GreatPersonWeights.begin(); it != m_GreatPersonWeights.end(); ++it)
+	for (it = aiValues.begin(); it != aiValues.end(); ++it)
 	{
 		int iValue = it->second;
 		iValue = 100 * iValue / std::max(1, iMean);
 		//iValue = (40000 + 500 * iValue) / (800 + iValue);
 		iValue = (800*iMin + (9*100-8*iMin) * iValue) / (800 + iValue);
-		it->second = iValue;
+		m_GreatPersonWeights[it->first] = iValue;
 	}
 }
 
@@ -24936,6 +24950,14 @@ void CvPlayerAI::AI_updateAvailableIncome()
 	m_iAvailableIncome += getCommerceRate(COMMERCE_GOLD) - iTotalRaw * AI_averageCommerceMultiplier(COMMERCE_GOLD) * getCommercePercent(COMMERCE_GOLD) / 10000;
 }
 
+// Civ4 Reimagined: The gold that we can spend without a strike at the end of the next turn.
+// Players who lose gold even if they don't do any research have to keep enough for their costs.
+int CvPlayerAI::AI_getSpendableGold() const
+{
+	const int iCosts = calculateInflatedCosts() + std::max(0, -getGoldPerTurn());
+	return getGold() - std::max(0, iCosts - AI_getAvailableIncome());
+}
+
 // Estimate what percentage of commerce is needed on gold to cover our expenses
 int CvPlayerAI::AI_estimateBreakEvenGoldPercent() const
 {
@@ -24950,7 +24972,7 @@ int CvPlayerAI::AI_estimateBreakEvenGoldPercent() const
 	iExpenses -= getCommerceRate(COMMERCE_GOLD) - iTotalRaw * AI_averageCommerceMultiplier(COMMERCE_GOLD) * getCommercePercent(COMMERCE_GOLD) / 10000;
 
 	// divide what's left to determine what our gold slider would need to be to break even.
-	int iGoldCommerceRate = 10000 * iExpenses / (iTotalRaw * AI_averageCommerceMultiplier(COMMERCE_GOLD));
+	int iGoldCommerceRate = 10000 * iExpenses / std::max(1, iTotalRaw * AI_averageCommerceMultiplier(COMMERCE_GOLD)); // Civ4 Reimagined: players without cities have no commerce
 
 	iGoldCommerceRate = range(iGoldCommerceRate, 0, 100); // (perhaps it would be useful to just return the unbounded value?)
 

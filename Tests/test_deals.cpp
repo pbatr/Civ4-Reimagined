@@ -143,3 +143,37 @@ TEST(the_price_for_an_embargo_only_contains_deals_with_the_rival)
 	GC.getGame().firstDeal(&loop)->kill();
 	CHECK(withRival > price() + 100);
 }
+
+// Payments start with the deal, in both directions, and end with it.
+TEST(payments_end_with_the_deal)
+{
+	for (const int payer : {1, 2})
+	{
+		start(4);
+		const int receiver = 3 - payer;
+		const auto paid = [](int to, int from) { return player(to).getGoldPerTurnByPlayer((PlayerTypes)from); };
+		const int before = paid(receiver, payer), income = player(receiver).getGoldPerTurn();
+		CHECK_EQUAL(-before, paid(payer, receiver));
+		CLinkList<TradeData> payment, nothing;
+		TradeData gold;
+		setTradeItem(&gold, TRADE_GOLD_PER_TURN, 7);
+		payment.insertAtEnd(gold);
+		GC.getGame().implementDeal((PlayerTypes)1, (PlayerTypes)2, payer == 1 ? &payment : &nothing, payer == 1 ? &nothing : &payment);
+		CHECK_EQUAL(before + 7, paid(receiver, payer));
+		CHECK_EQUAL(-before - 7, paid(payer, receiver));
+		CHECK_EQUAL(income + 7, player(receiver).getGoldPerTurn());
+		int loop;
+		CvDeal* deal = GC.getGame().firstDeal(&loop);
+		for (; deal; deal = GC.getGame().nextDeal(&loop))
+		{
+			const CLLNode<TradeData>* item = deal->getFirstPlayer() == payer ? deal->headFirstTradesNode() : deal->getSecondPlayer() == payer ? deal->headSecondTradesNode() : NULL;
+			if (item && item->m_data.m_eItemType == TRADE_GOLD_PER_TURN && item->m_data.m_iData == 7)
+				break;
+		}
+		CHECK(deal != NULL);
+		deal->kill();
+		CHECK_EQUAL(before, paid(receiver, payer));
+		CHECK_EQUAL(-before, paid(payer, receiver));
+		checkTotals("after the payments");
+	}
+}

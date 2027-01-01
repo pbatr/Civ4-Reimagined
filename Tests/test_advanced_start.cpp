@@ -4,6 +4,7 @@
 static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const CvPlot* plot, int data, const std::string& what)
 {
 	const int before = player.getAdvancedStartPoints();
+	const FeatureTypes feature = plot->getFeatureType();
 	player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, true);
 	const int price = before - player.getAdvancedStartPoints();
 	if (price == 0)
@@ -11,7 +12,8 @@ static int buyAndReturn(CvPlayer& player, AdvancedStartActionTypes action, const
 	CHECK(price > 0);
 	checkTotals(what);
 	player.doAdvancedStartAction(action, plot->getX(), plot->getY(), data, false);
-	if (player.getAdvancedStartPoints() != before)
+	const int cut = action == ADVANCEDSTARTACTION_IMPROVEMENT && feature != NO_FEATURE && plot->getFeatureType() == NO_FEATURE ? GC.getFeatureInfo(feature).getAdvancedStartRemoveCost() : 0; // The forest doesn't come back.
+	if (player.getAdvancedStartPoints() != before - cut)
 		failTest(__FILE__, __LINE__, what + " costs " + std::to_string(price) + ", but returns " + std::to_string(price - before + player.getAdvancedStartPoints()));
 	checkTotals(what + ", returned");
 	return 1;
@@ -55,6 +57,7 @@ static void checkAdvancedStart(const char* era, int seed, bool roads)
 	player.getCapitalCity()->setPopulation(std::max(8, home->getPlotCity()->getPopulation())); // Cities can't be made smaller than at the start.
 	bought[ADVANCEDSTARTACTION_POP] += buyAndReturn(player, ADVANCEDSTARTACTION_POP, home, -1, "population");
 	bought[ADVANCEDSTARTACTION_CULTURE] += buyAndReturn(player, ADVANCEDSTARTACTION_CULTURE, home, -1, "culture");
+	player.killUnits(); // Technologies that a unit needs can't be returned.
 	for (int j = 0; j < GC.getNumTechInfos(); j++)
 		bought[ADVANCEDSTARTACTION_TECH] += buyAndReturn(player, ADVANCEDSTARTACTION_TECH, home, j, GC.getTechInfo((TechTypes)j).getType());
 	for (int j = 0; j < GC.getMap().numPlots(); j++)
@@ -180,4 +183,80 @@ TEST(advanced_start_returns_only_what_belongs_to_the_player)
 	take(ADVANCEDSTARTACTION_IMPROVEMENT, ours, mine);
 	CHECK_EQUAL(NO_IMPROVEMENT, ours->getImprovementType());
 	checkTotals("after the returns");
+}
+
+// A whole game that begins with it: nobody has units at first, but everybody gets points, sees the land and builds something.
+TEST(games_with_an_advanced_start)
+{
+	int defenders = 0;
+	for (const char* era : {"ERA_ANCIENT", "ERA_MEDIEVAL"})
+	{
+		TestEngine::GameRules rules;
+		rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		startCrowdedGame(era, 2, 6, ONE_CONTINENT, rules);
+		const int range = GC.getDefineINT("ADVANCED_START_SIGHT_RANGE");
+		int points = 0;
+		for (int i = 0; i < 6; i++)
+		{
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			CHECK_EQUAL(0, player.getNumUnits());
+			CHECK(player.getAdvancedStartPoints() > 0);
+			points += player.getAdvancedStartPoints();
+			const CvPlot* start = player.getStartingPlot();
+			for (int j = 0; j < GC.getMap().numPlots(); j++)
+			{
+				const CvPlot* plot = GC.getMap().plotByIndex(j);
+				if (plotDistance(plot->getX(), plot->getY(), start->getX(), start->getY()) <= range)
+					CHECK(plot->isRevealed(player.getTeam(), false));
+			}
+		}
+		playTurns(1);
+		checkTotals("after an advanced start");
+		int left = 0;
+		for (int i = 0; i < 6; i++)
+		{
+			const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			CHECK(player.getNumCities() > 0);
+			int loop;
+			for (CvUnit* unit = player.firstUnit(&loop); unit; unit = player.nextUnit(&loop))
+				defenders += unit->canFight() && unit->getUnitInfo().getUnitAIType(UNITAI_CITY_DEFENSE);
+			left += std::max(0, player.getAdvancedStartPoints());
+		}
+		if (getenv("SHOW_TURNS"))
+			printf("%s: %d points, %d left, %d defenders\n", era, points, left, defenders);
+		CHECK_EQUAL(0, left);
+		playTurns(10);
+		checkTotals("ten turns later");
+	}
+	CHECK(defenders > 8); // In the ancient era, the AI often spends everything on cities and gets its first unit later.
+}
+
+// The higher the difficulty, the more points the AI gets. Its own handicap is always that of a Noble player.
+TEST(the_ai_starts_with_more_points_on_higher_difficulties)
+{
+	const HandicapTypes noble = type<HandicapTypes>("HANDICAP_NOBLE");
+	int before = 0;
+	for (int i = 0; i < GC.getNumHandicapInfos(); i++)
+	{
+		const CvHandicapInfo& difficulty = GC.getHandicapInfo((HandicapTypes)i);
+		TestEngine::GameRules rules;
+		rules.handicap = difficulty.getType();
+		rules.options.push_back(GAMEOPTION_ADVANCED_START);
+		startGame("ERA_ANCIENT", 4, ONE_CONTINENT, rules);
+		CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
+		CvPlayer& human = GET_PLAYER((PlayerTypes)2);
+		GC.getInitCore().setHandicap((PlayerTypes)1, noble);
+		GC.getInitCore().setHandicap((PlayerTypes)2, (HandicapTypes)i);
+		GC.getInitCore().setSlotStatus((PlayerTypes)2, SS_TAKEN);
+		CHECK(!ai.isHuman() && human.isHuman());
+		ai.initFreeUnits();
+		human.initFreeUnits();
+		const int points = GC.getGame().getNumAdvancedStartPoints();
+		CHECK(points > 0);
+		CHECK_EQUAL(points * GC.getHandicapInfo(noble).getAdvancedStartPointsMod() / 100 * difficulty.getAIAdvancedStartPercent() / 100, ai.getAdvancedStartPoints());
+		CHECK_EQUAL(points * difficulty.getAdvancedStartPointsMod() / 100, human.getAdvancedStartPoints());
+		CHECK(ai.getAdvancedStartPoints() >= before);
+		before = ai.getAdvancedStartPoints();
+	}
+	CHECK(before > GC.getGame().getNumAdvancedStartPoints());
 }

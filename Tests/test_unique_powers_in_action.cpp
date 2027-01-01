@@ -466,6 +466,7 @@ TEST(vikings_raid_the_coast)
 		CHECK(town->getImprovementType() == (ImprovementTypes)GC.getImprovementInfo(type<ImprovementTypes>("IMPROVEMENT_TOWN")).getImprovementPillage());
 		CHECK(player(0).getGold() >= gold);
 		gold = player(0).getGold();
+		CHECK_EQUAL(GC.getMOVE_DENOMINATOR(), ship->getMoves());
 		CHECK(!ship->coastalRaid(11, 1)); // It counts as an attack.
 		ship->getGroup()->setMissionTimer(0); // The animation is over.
 		ship->getGroup()->clearMissionQueue();

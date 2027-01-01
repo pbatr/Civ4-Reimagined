@@ -80,3 +80,49 @@ TEST(flanking_attacks_hurt_up_to_six_units_in_the_field)
 	attackCrossbowmen(3, true, 0, hurt, dead);
 	CHECK(hurt + dead <= 1); // the defender itself
 }
+
+// Siege units can only damage a defender up to a limit. A cannon that has to wait for a battle on its own plot may find a defender
+// that others have damaged more than that in the meantime. Its attack doesn't bring any of it back.
+TEST(an_attack_never_heals_the_defender)
+{
+	TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_FRANCE"}, "ERA_RENAISSANCE");
+	CvPlayer &rome = GET_PLAYER((PlayerTypes)0), &france = GET_PLAYER((PlayerTypes)1);
+	GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+	GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	rome.found(3, 8);
+	france.found(15, 8);
+	CvPlot* target = GC.getMap().plot(9, 8);
+	int alreadyHurt = 0;
+	for (int i = 0; i < 60; i++)
+	{
+		const IDInfo defender = france.initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), 9, 8)->getIDInfo();
+		const IDInfo neighbour = france.initUnit(type<UnitTypes>("UNIT_MUSKETMAN"), 9, 9)->getIDInfo();
+		const IDInfo companion = rome.initUnit(type<UnitTypes>("UNIT_KNIGHT"), 8, 8)->getIDInfo();
+		const IDInfo knight = rome.initUnit(type<UnitTypes>("UNIT_KNIGHT"), 8, 7)->getIDInfo();
+		const IDInfo cannon = rome.initUnit(type<UnitTypes>("UNIT_CANNON"), 8, 8)->getIDInfo();
+		const auto finishBattle = [](const IDInfo& id)
+		{
+			for (int update = 0; update < 100 && ::getUnit(id) && ::getUnit(id)->isCombat(); update++)
+				::getUnit(id)->updateCombat();
+		};
+		::getUnit(companion)->attack(GC.getMap().plot(9, 9), false);
+		::getUnit(cannon)->attack(target, false);
+		CHECK(!::getUnit(cannon)->isFighting()); // It has to wait.
+		::getUnit(knight)->attack(target, false);
+		finishBattle(knight);
+		finishBattle(companion);
+		const int damage = ::getUnit(defender) ? ::getUnit(defender)->getDamage() : 0;
+		if (damage > ::getUnit(cannon)->combatLimit())
+		{
+			alreadyHurt++;
+			finishBattle(cannon);
+			CHECK(::getUnit(defender) != NULL);
+			if (::getUnit(defender))
+				CHECK_EQUAL(damage, ::getUnit(defender)->getDamage());
+		}
+		for (const IDInfo& id : {defender, neighbour, companion, knight, cannon})
+			if (CvUnit* unit = ::getUnit(id))
+				unit->kill(false);
+	}
+	CHECK(alreadyHurt > 5);
+}

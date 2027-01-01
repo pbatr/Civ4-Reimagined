@@ -538,7 +538,7 @@ bool CvDeal::isUncancelableVassalDeal(PlayerTypes eByPlayer, CvWString* pszReaso
 				if (pszReason)
 				{
 					szBuffer.clear();
-					GAMETEXT.setVassalRevoltHelp(szBuffer, eMaster, GET_PLAYER(getFirstPlayer()).getTeam());
+					GAMETEXT.setVassalRevoltHelp(szBuffer, eMaster, GET_PLAYER(getSecondPlayer()).getTeam());
 					*pszReason = szBuffer.getCString();
 				}
 

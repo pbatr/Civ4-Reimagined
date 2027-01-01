@@ -1072,7 +1072,7 @@ int getEspionageModifier(TeamTypes eOurTeam, TeamTypes eTargetTeam)
 	int iOurPoints = 10 * kOurTeam.getEspionagePointsEver() / std::max(1, iPopScale + kOurTeam.getTotalPopulation(false));
 
 	// Civ4 Reimagined - BugFix by Archid in the Forum
-	return GC.getDefineINT("ESPIONAGE_SPENDING_MULTIPLIER") * std::max(1, (2 * iTargetPoints + iOurPoints) / std::max(1, iTargetPoints + 2 * iOurPoints));
+	return GC.getDefineINT("ESPIONAGE_SPENDING_MULTIPLIER") * std::max(1, 2 * iTargetPoints + iOurPoints) / std::max(1, iTargetPoints + 2 * iOurPoints);
 	// K-Mod end
 }
 
@@ -1596,7 +1596,7 @@ int pathDestValid(int iToX, int iToY, const void* pointer, FAStar* finder)
 							if (pLoopUnit2->isGroupHead())
 							{
 								//if (pLoopUnit2->getGroup()->canMoveOrAttackInto(pToPlot, (pSelectionGroup->AI_isDeclareWar(pToPlot) || (iFlags & MOVE_DECLARE_WAR))))
-								if (pLoopUnit2->getGroup()->canMoveOrAttackInto(pToPlot, iFlags & MOVE_DECLARE_WAR, false, bAIControl)) // K-Mod. The new AI must be explicit about declaring war.
+								if (pLoopUnit2->getGroup()->canMoveOrAttackInto(pToPlot, iFlags & MOVE_DECLARE_WAR, false, !pSelectionGroup->isHuman())) // K-Mod. The new AI must be explicit about declaring war. Civ4 Reimagined: !isHuman like in pathValid_source, or automated units are stuck when an enemy they can't see is where they want to rest
 								{
 									bValid = true;
 									break;
@@ -1617,7 +1617,7 @@ int pathDestValid(int iToX, int iToY, const void* pointer, FAStar* finder)
 		else
 		{
 			//if (!(pSelectionGroup->canMoveOrAttackInto(pToPlot, (pSelectionGroup->AI_isDeclareWar(pToPlot) || (iFlags & MOVE_DECLARE_WAR)))))
-			if (!pSelectionGroup->canMoveOrAttackInto(pToPlot, iFlags & MOVE_DECLARE_WAR, false, bAIControl)) // K-Mod. The new AI must be explicit about declaring war.
+			if (!pSelectionGroup->canMoveOrAttackInto(pToPlot, iFlags & MOVE_DECLARE_WAR, false, !pSelectionGroup->isHuman())) // K-Mod. The new AI must be explicit about declaring war. Civ4 Reimagined: !isHuman like in pathValid_source, or automated units are stuck when an enemy they can't see is where they want to rest
 			{
 				return FALSE;
 			}

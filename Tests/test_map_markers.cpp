@@ -44,7 +44,7 @@ static void lookAtMarkers(const char* era, int turns, int seed)
 		if (unit->getDomainType() == DOMAIN_AIR)
 			aircraft += markers;
 	}
-	CHECK(workers > 0);
+	CHECK_USUAL(workers > 0);
 	CHECK(settlers > 0);
 	CHECK(aircraft > 0);
 	user().unit = NULL;

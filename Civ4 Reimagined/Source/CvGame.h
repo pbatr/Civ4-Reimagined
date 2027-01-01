@@ -547,6 +547,7 @@ public:
 	// Civ4 Reimagined
 	void updateIdeologyCount();
 	int getIdeologyCount(IdeologyTypes eIndex) const;
+	int roundByChance(int iTimes100); // Civ4 Reimagined
 	void changeIdeologyCombatExperience(IdeologyTypes eIdeology, int iChange);
 	void setIdeologyCombatExperienceOwner(IdeologyTypes eIdeology, PlayerTypes ePlayer);
 	PlayerTypes getIdeologyCombatExperienceOwner(IdeologyTypes eIdeology) const;
@@ -704,6 +705,7 @@ protected:
 	int		m_iNumCultureVictoryCities;
 	int		m_eCultureVictoryCultureLevel;
 
+	void separateTeamsOfClosedSlots(); // Civ4 Reimagined
 	void doTurn();
 	void doDeals();
 	void doGlobalWarming();

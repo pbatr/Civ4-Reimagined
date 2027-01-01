@@ -609,8 +609,6 @@ TEST(events_about_a_city_have_a_city)
 		const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo((EventTriggerTypes)i);
 		if (trigger.isPickCity() || isPlotEventTrigger((EventTriggerTypes)i) || !CvString(trigger.getPythonCanDo()).empty()) // Python can choose the city, too.
 			continue;
-		if (trigger.getType() == std::string("EVENTTRIGGER_GREAT_DEPRESSION"))
-			continue; // still impossible
 		for (int j = 0; j < trigger.getNumEvents(); j++)
 			if (GC.getEventInfo((EventTypes)trigger.getEvent(j)).isCityEffect())
 				failTest(__FILE__, __LINE__, std::string(trigger.getType()) + " doesn't choose a city for " + GC.getEventInfo((EventTypes)trigger.getEvent(j)).getType());
@@ -833,9 +831,8 @@ TEST(happiness_and_health_from_events_disappear_with_the_building)
 	playTurns(2);
 	CvPlayerAI& p = GET_PLAYER((PlayerTypes)1);
 	CvCity* city = p.getCapitalCity();
-	const BuildingTypes granary = type<BuildingTypes>("BUILDING_GRANARY");
-	const BuildingClassTypes granaries = (BuildingClassTypes)GC.getBuildingInfo(granary).getBuildingClassType();
-	CHECK_EQUAL((int)granary, (int)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(granaries));
+	const BuildingClassTypes granaries = type<BuildingClassTypes>("BUILDINGCLASS_GRANARY");
+	const BuildingTypes granary = (BuildingTypes)GC.getCivilizationInfo(p.getCivilizationType()).getCivilizationBuildings(granaries);
 	city->setNumRealBuilding(granary, 0);
 	for (const int change : {2, -2})
 	{
@@ -899,5 +896,162 @@ TEST(bonuses_from_events_survive_a_new_owner)
 		checkTotals("with a granary");
 		city->setNumRealBuilding(theirs, 0);
 		checkTotals("without the granary");
+	}
+}
+
+// It needs Free Market and two corporations, one of them with its headquarters in the empire. The event itself is in Python.
+TEST(the_great_depression_can_happen)
+{
+	startGame("ERA_MODERN", 6);
+	playTurns(2);
+	CvPlayerAI& player = GET_PLAYER((PlayerTypes)1);
+	const EventTriggerTypes trigger = type<EventTriggerTypes>("EVENTTRIGGER_GREAT_DEPRESSION");
+	const CivicTypes market = type<CivicTypes>("CIVIC_FREE_MARKET");
+	CvCity* city = player.getCapitalCity();
+	const CivicOptionTypes option = (CivicOptionTypes)GC.getCivicInfo(market).getCivicOptionType();
+	CorporationTypes second = (CorporationTypes)1; // Competitors can't share a city.
+	while (GC.getGame().isCompetingCorporation((CorporationTypes)0, second))
+		second = (CorporationTypes)(second + 1);
+	GC.getGame().setHeadquarters((CorporationTypes)0, city, false);
+	GC.getGame().setHeadquarters(second, city, false);
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+		if (GC.getCivicInfo((CivicTypes)i).getCivicOptionType() == option && i != market)
+			player.setCivics(option, (CivicTypes)i);
+	CHECK_EQUAL(0, player.getEventTriggerWeight(trigger));
+	player.setCivics(option, market);
+	CHECK(player.getEventTriggerWeight(trigger) > 0);
+	EventTriggeredData* data = player.initTriggeredData(trigger);
+	CHECK(data != NULL);
+	if (!data)
+		return;
+	CHECK(data->m_eCorporation != NO_CORPORATION);
+	const EventTypes event = type<EventTypes>("EVENT_GREAT_DEPRESSION_1");
+	CHECK(player.canDoEvent(event, *data));
+	player.applyEvent(event, data->getID());
+	checkTotals("after the great depression");
+}
+
+struct EventRating : CvPlayerAI
+{
+	static int rate(const CvPlayerAI& player, EventTypes event, const EventTriggeredData& data) { return (player.*&EventRating::AI_eventValue)(event, data); }
+};
+
+TEST(the_ai_prefers_to_help_its_friends)
+{
+	startGame("ERA_CLASSICAL", 3);
+	playTurns(3);
+	connectEverybody();
+	CvPlayerAI& giver = GET_PLAYER((PlayerTypes)1);
+	CvPlayerAI& receiver = GET_PLAYER((PlayerTypes)2);
+	EventTriggeredData* data = aboutPlayers("EVENTTRIGGER_BROTHERS_IN_NEED", giver, receiver.getID());
+	const CvEventTriggerInfo& trigger = GC.getEventTriggerInfo(data->m_eTrigger);
+	const auto rate = [&](EventTypes event, int attitude)
+	{
+		giver.AI_setAttitudeExtra(receiver.getID(), attitude);
+		GC.getGame().getSorenRand().reseed(1); // The rating is partly random.
+		return EventRating::rate(giver, event, *data);
+	};
+	int gifts = 0;
+	for (int i = 0; i < trigger.getNumEvents(); i++)
+	{
+		const EventTypes event = (EventTypes)trigger.getEvent(i);
+		const BonusTypes bonus = (BonusTypes)GC.getEventInfo(event).getBonusGift();
+		if (bonus == NO_BONUS)
+		{
+			CHECK_EQUAL(rate(event, -100), rate(event, 100));
+			continue;
+		}
+		giver.getCapitalCity()->changeFreeBonus(bonus, 3);
+		const int enemy = rate(event, -100), friendly = rate(event, 100);
+		if (receiver.AI_bonusVal(bonus, 1) > 0)
+		{
+			CHECK(friendly > enemy);
+			gifts++;
+		}
+	}
+	CHECK_USUAL(gifts > 0);
+}
+
+// Player 0 has an event with player 1. Who has met only one of them doesn't hear about it.
+TEST(news_are_only_for_those_who_know_both_sides)
+{
+	EventTypes event = type<EventTypes>("EVENT_HEROIC_GESTURE_2");
+	EventTriggerTypes trigger = NO_EVENTTRIGGER;
+	for (int i = 0; i < GC.getNumEventTriggerInfos(); i++)
+		for (int j = 0; j < GC.getEventTriggerInfo((EventTriggerTypes)i).getNumEvents(); j++)
+			if (GC.getEventTriggerInfo((EventTriggerTypes)i).getEvent(j) == event)
+				trigger = (EventTriggerTypes)i;
+	CHECK(trigger != NO_EVENTTRIGGER);
+	for (int known = 0; known < 4; known++)
+	{
+		startGame("ERA_RENAISSANCE", 7, ISLANDS);
+		CHECK(!GET_TEAM((TeamTypes)3).isHasMet((TeamTypes)0) && !GET_TEAM((TeamTypes)3).isHasMet((TeamTypes)1));
+		GET_TEAM((TeamTypes)0).meet((TeamTypes)1, false);
+		for (int i = 0; i < 2; i++)
+			if (known & 1 << i)
+				GET_TEAM((TeamTypes)3).meet((TeamTypes)i, false);
+		GC.getInitCore().setSlotStatus((PlayerTypes)3, SS_TAKEN);
+		CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+		EventTriggeredData* data = player.addEventTriggered();
+		data->m_eTrigger = trigger;
+		data->m_ePlayer = (PlayerTypes)0;
+		data->m_eOtherPlayer = (PlayerTypes)1;
+		data->m_iTurn = GC.getGame().getGameTurn();
+		data->m_iCityId = data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+		data->m_iPlotX = data->m_iPlotY = INVALID_PLOT_COORD;
+		data->m_eReligion = NO_RELIGION;
+		data->m_eCorporation = NO_CORPORATION;
+		data->m_eBuilding = NO_BUILDING;
+		data->m_szGlobalText = L"Something happened.";
+		std::vector<std::wstring>& news = TestEngine::userInterface().news;
+		news.clear();
+		player.setTriggerFired(*data, false, true);
+		CHECK_EQUAL(known == 3, !news.empty());
+		news.clear();
+		data->m_szGlobalText.clear(); // only the news about the choice
+		player.applyEvent(event, data->getID());
+		CHECK_EQUAL(known == 3, !news.empty());
+	}
+}
+
+struct Events : CvPlayer
+{
+	static void happen(CvPlayer& player) { void (CvPlayer::*turn)() = &Events::doEvents; (player.*turn)(); }
+};
+
+// Events can have consequences many turns later, although none of the mod does at the moment.
+TEST(delayed_events_happen_on_time)
+{
+	startGame("ERA_RENAISSANCE", 8);
+	playTurns(3);
+	CvPlayer& player = GET_PLAYER((PlayerTypes)0);
+	const CvCity* capital = player.getCapitalCity();
+	for (const char* name : {"EVENT_CITY_RUINS_3", "EVENT_HORTICULTURE_3"})
+	{
+		const EventTypes event = type<EventTypes>(name);
+		EventTriggeredData* data = player.addEventTriggered();
+		data->m_eTrigger = (EventTriggerTypes)0;
+		data->m_ePlayer = (PlayerTypes)0;
+		data->m_eOtherPlayer = (PlayerTypes)1;
+		data->m_iTurn = GC.getGame().getGameTurn() + 1;
+		data->m_iCityId = capital->getID();
+		data->m_iOtherPlayerCityId = data->m_iUnitId = -1;
+		data->m_iPlotX = capital->getX();
+		data->m_iPlotY = capital->getY();
+		data->m_eReligion = NO_RELIGION;
+		data->m_eCorporation = NO_CORPORATION;
+		data->m_eBuilding = NO_BUILDING;
+		const int id = data->getID();
+		player.setEventCountdown(event, *data);
+		Events::happen(player);
+		CHECK(player.getEventCountdown(event) != NULL); // too early
+		CHECK(player.getEventTriggered(id) != NULL);
+
+		EventTriggeredData now = *player.getEventTriggered(id);
+		now.m_iTurn--;
+		player.setEventCountdown(event, now);
+		Events::happen(player);
+		CHECK(player.getEventCountdown(event) == NULL);
+		CHECK(player.getEventTriggered(id) == NULL); // The game doesn't need its data any more.
 	}
 }

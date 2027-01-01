@@ -2106,6 +2106,20 @@ static float getCombatOddsSpecific(CvUnit* pAttacker, CvUnit* pDefender, int n_A
 	return answer;
 }// getCombatOddsSpecific
 
+// Civ4 Reimagined: 200 is "2", 150 is "1.5" and 125 is "1.25"
+static CvWString formatHundredths(int iTimes100)
+{
+	if (iTimes100 % 100 == 0)
+	{
+		return CvWString::format(L"%d", iTimes100 / 100);
+	}
+	if (iTimes100 % 10 == 0)
+	{
+		return CvWString::format(L"%d.%d", iTimes100 / 100, iTimes100 % 100 / 10);
+	}
+	return CvWString::format(L"%d.%02d", iTimes100 / 100, iTimes100 % 100);
+}
+
 // I had to add this function to the header file CvGameCoreUtils.h
 /*************************************************************************************************/
 /** ADVANCED COMBAT ODDS                      11/7/09                           PieceOfMind      */
@@ -2297,23 +2311,6 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 //						CvPlot* pAttackerPlot = pAttacker->plot();
 //		                  CvPlot* pDefenderPlot = pDefender->plot();
 //					}
-			int iAttackerExperienceModifier = pAttacker->getCombatXPModifier(); // Civ4 Reimagined: Added combatXPModifier;
-			int iDefenderExperienceModifier = pDefender->getCombatXPModifier(); // Civ4 Reimagined: Added combatXPModifier;
-			for (int ePromotion = 0; ePromotion < GC.getNumPromotionInfos(); ++ePromotion)
-			{
-				if (pAttacker->isHasPromotion((PromotionTypes)ePromotion) && GC.getPromotionInfo((PromotionTypes)ePromotion).getExperiencePercent() != 0)
-				{
-					iAttackerExperienceModifier += GC.getPromotionInfo((PromotionTypes)ePromotion).getExperiencePercent();
-				}
-			}
-
-			for (int ePromotion = 0; ePromotion < GC.getNumPromotionInfos(); ++ePromotion)
-			{
-				if (pDefender->isHasPromotion((PromotionTypes)ePromotion) && GC.getPromotionInfo((PromotionTypes)ePromotion).getExperiencePercent() != 0)
-				{
-					iDefenderExperienceModifier += GC.getPromotionInfo((PromotionTypes)ePromotion).getExperiencePercent();
-				}
-			}
 			/** phungus end **/ //thanks to phungus420
 
 
@@ -2375,13 +2372,14 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 
 
 			//XP calculations
+			// Civ4 Reimagined: Everything is in hundredths, because the game rounds the experience by chance.
+			const int iWithdrawal = 100 * GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL");
 			int iExperience;
-			int iWithdrawXP;//thanks to phungus420
-			iWithdrawXP = GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL");//thanks to phungus420
+			int iWithdrawXP = iWithdrawal;//thanks to phungus420
 
 			if (pAttacker->combatLimit() < 100)
 			{
-				iExperience        = GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL");
+				iExperience        = iWithdrawal;
 			}
 			else
 			{
@@ -2389,7 +2387,6 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 				iExperience        = range(iExperience, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
 				// Civ4 Reimagined
 				iExperience *= 100 + GET_PLAYER(pAttacker->getOwnerINLINE()).getDomainExperienceGainModifier(pAttacker->getDomainType());
-				iExperience /= 100;
 			}
 
 			int iDefExperienceKill;
@@ -2397,11 +2394,12 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			iDefExperienceKill = range(iDefExperienceKill, GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT"), GC.getDefineINT("MAX_EXPERIENCE_PER_COMBAT"));
 			// Civ4 Reimagined
 			iDefExperienceKill *= 100 + GET_PLAYER(pDefender->getOwnerINLINE()).getDomainExperienceGainModifier(pDefender->getDomainType());
-			iDefExperienceKill /= 100;
 
-			int iBonusAttackerXP = (iExperience * iAttackerExperienceModifier) / 100;
-			int iBonusDefenderXP = (iDefExperienceKill * iDefenderExperienceModifier) / 100;
-			int iBonusWithdrawXP = (GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL") * iAttackerExperienceModifier) / 100;
+			const bool bAttackerInBorders = pPlot->getOwnerINLINE() == pAttacker->getOwnerINLINE();
+			const bool bDefenderInBorders = pPlot->getOwnerINLINE() == pDefender->getOwnerINLINE();
+			int iBonusAttackerXP = pAttacker->getCombatExperienceTimes100(iExperience, bAttackerInBorders) - iExperience;
+			int iBonusDefenderXP = pDefender->getCombatExperienceTimes100(iDefExperienceKill, bDefenderInBorders) - iDefExperienceKill;
+			int iBonusWithdrawXP = pAttacker->getCombatExperienceTimes100(iWithdrawXP, bAttackerInBorders) - iWithdrawXP;
 
 
 			//The following code adjusts the XP for barbarian encounters.  In standard game, barb and animal xp cap is 10,5 respectively.
@@ -2409,7 +2407,8 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			if(pDefender->isBarbarian())
 			{
 				// Civ4 Reimagined: some players get unlimited experience from barbarians
-				const int iMaxGain = std::max(0, pDefender->maxXPValue(pAttacker->getOwnerINLINE()) - pAttacker->getExperience());
+				const int iMaxExperience = std::min(pDefender->maxXPValue(pAttacker->getOwnerINLINE()), MAX_INT / 200);
+				const int iMaxGain = 100 * std::max(0, iMaxExperience - pAttacker->getExperience());
 				iExperience = std::min(iExperience, iMaxGain);
 				iWithdrawXP = std::min(iWithdrawXP, iMaxGain);
 				iBonusAttackerXP = std::min(iBonusAttackerXP, iMaxGain - iExperience);
@@ -2709,13 +2708,13 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			szString.append(NEWLINE);
 			if (pAttacker->combatLimit() == (pDefender->maxHitPoints() ))
 			{
-				szTempBuffer.Format(L": " SETCOLR L"%.2f%% " L"%d" ENDCOLR,
-					TEXT_COLOR("COLOR_POSITIVE_TEXT"),100.0f*AttackerKillOdds,iExperience);
+				szTempBuffer.Format(L": " SETCOLR L"%.2f%% " L"%s" ENDCOLR,
+					TEXT_COLOR("COLOR_POSITIVE_TEXT"),100.0f*AttackerKillOdds,formatHundredths(iExperience).GetCString());
 				szString.append(gDLL->getText("TXT_ACO_Victory"));
 				szString.append(szTempBuffer.GetCString());
-				if (iAttackerExperienceModifier > 0)
+				if (iBonusAttackerXP > 0)
 				{
-					szTempBuffer.Format(SETCOLR L"+%d" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),iBonusAttackerXP);
+					szTempBuffer.Format(SETCOLR L"+%s" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),formatHundredths(iBonusAttackerXP).GetCString());
 					szString.append(szTempBuffer.GetCString());
 				}
 
@@ -2732,14 +2731,14 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			}
 			else
 			{
-				szTempBuffer.Format(L": " SETCOLR L"%.2f%% " L"%d" ENDCOLR,
-					TEXT_COLOR("COLOR_POSITIVE_TEXT"),100.0f*PullOutOdds,GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL"));
+				szTempBuffer.Format(L": " SETCOLR L"%.2f%% " L"%s" ENDCOLR,
+					TEXT_COLOR("COLOR_POSITIVE_TEXT"),100.0f*PullOutOdds,formatHundredths(iWithdrawXP).GetCString());
 				//iExperience,TEXT_COLOR("COLOR_POSITIVE_TEXT"), E_HP_Att_Victory/AttackerKillOdds);
 				szString.append(gDLL->getText("TXT_ACO_Withdraw"));
 				szString.append(szTempBuffer.GetCString());
-				if (iAttackerExperienceModifier > 0)
+				if (iBonusWithdrawXP > 0)
 				{
-					szTempBuffer.Format(SETCOLR L"+%d" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),iBonusWithdrawXP);
+					szTempBuffer.Format(SETCOLR L"+%s" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),formatHundredths(iBonusWithdrawXP).GetCString());
 					szString.append(szTempBuffer.GetCString());
 				}
 
@@ -2770,13 +2769,13 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			if ((pAttacker->withdrawalProbability()) > 0)//if there are retreat odds
 			{
 				szString.append(NEWLINE);
-				szTempBuffer.Format(L": " SETCOLR L"%.2f%% " ENDCOLR SETCOLR L"%d" ENDCOLR,
-					TEXT_COLOR("COLOR_UNIT_TEXT"),100.0f*RetreatOdds,TEXT_COLOR("COLOR_POSITIVE_TEXT"),GC.getDefineINT("EXPERIENCE_FROM_WITHDRAWL"));
+				szTempBuffer.Format(L": " SETCOLR L"%.2f%% " ENDCOLR SETCOLR L"%s" ENDCOLR,
+					TEXT_COLOR("COLOR_UNIT_TEXT"),100.0f*RetreatOdds,TEXT_COLOR("COLOR_POSITIVE_TEXT"),formatHundredths(iWithdrawXP).GetCString());
 				szString.append(gDLL->getText("TXT_ACO_Retreat"));
 				szString.append(szTempBuffer.GetCString());
-				if (iAttackerExperienceModifier > 0)
+				if (iBonusWithdrawXP > 0)
 				{
-					szTempBuffer.Format(SETCOLR L"+%d" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),iBonusWithdrawXP);
+					szTempBuffer.Format(SETCOLR L"+%s" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),formatHundredths(iBonusWithdrawXP).GetCString());
 					szString.append(szTempBuffer.GetCString());
 				}
 				szString.append(gDLL->getText("TXT_KEY_COLOR_POSITIVE"));
@@ -2792,13 +2791,13 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 			}
 
 			szString.append(NEWLINE);
-			szTempBuffer.Format(L": " SETCOLR L"%.2f%% " L"%d" ENDCOLR,
-				TEXT_COLOR("COLOR_NEGATIVE_TEXT"),100.0f*DefenderKillOdds,iDefExperienceKill);
+			szTempBuffer.Format(L": " SETCOLR L"%.2f%% " L"%s" ENDCOLR,
+				TEXT_COLOR("COLOR_NEGATIVE_TEXT"),100.0f*DefenderKillOdds,formatHundredths(iDefExperienceKill).GetCString());
 			szString.append(gDLL->getText("TXT_ACO_Defeat"));
 			szString.append(szTempBuffer.GetCString());
-			if (iDefenderExperienceModifier > 0)
+			if (iBonusDefenderXP > 0)
 			{
-				szTempBuffer.Format(SETCOLR L"+%d" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),iBonusDefenderXP);
+				szTempBuffer.Format(SETCOLR L"+%s" ENDCOLR,TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),formatHundredths(iBonusDefenderXP).GetCString());
 				szString.append(szTempBuffer.GetCString());
 			}
 			szString.append(gDLL->getText("TXT_KEY_COLOR_NEGATIVE"));
@@ -3272,8 +3271,8 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 									CombatRatioThresholds[i],GC.getDefineINT("MIN_EXPERIENCE_PER_COMBAT")+1);
 								szString.append(szTempBuffer.GetCString());
 								szString.append(gDLL->getText("TXT_ACO_XP"));
-								szTempBuffer.Format(L"), (R=" SETCOLR L"%.2f" ENDCOLR L":%d",
-									TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),CombatRatio,iExperience);
+								szTempBuffer.Format(L"), (R=" SETCOLR L"%.2f" ENDCOLR L":%s",
+									TEXT_COLOR("COLOR_HIGHLIGHT_TEXT"),CombatRatio,formatHundredths(iExperience).GetCString());
 								szString.append(szTempBuffer.GetCString());
 								szString.append(gDLL->getText("TXT_ACO_XP"));
 								szString.append(")");
@@ -3868,15 +3867,18 @@ bool CvGameTextMgr::setCombatPlotHelp(CvWStringBuffer &szString, CvPlot* pPlot)
 		if (iView & getBugOptionINT("ACO__ShowTotalDefenseModifier", 2, "ACO_SHOW_TOTAL_DEFENSE_MODIFIER"))
 		{
 			//szString.append(L' ');//XXX
-			if (pDefender->maxCombatStr(pPlot,pAttacker)>pDefender->baseCombatStr()*100) // modifier is positive
+			// Civ4 Reimagined: Show the real modifier. Calculating it from the rounded strength gave for example -503% instead of -500%
+			CombatDetails kDetails;
+			pDefender->maxCombatStr(pPlot, pAttacker, &kDetails);
+			if (kDetails.iModifierTotal > 0) // modifier is positive
 			{
 				szTempBuffer.Format(SETCOLR L"%d%%" ENDCOLR,
-					TEXT_COLOR("COLOR_NEGATIVE_TEXT"),(((pDefender->maxCombatStr(pPlot,pAttacker)))/pDefender->baseCombatStr())-100);
+					TEXT_COLOR("COLOR_NEGATIVE_TEXT"), kDetails.iModifierTotal);
 			}
 			else   // modifier is negative
 			{
 				szTempBuffer.Format(SETCOLR L"%d%%" ENDCOLR,
-					TEXT_COLOR("COLOR_POSITIVE_TEXT"),(100-((pDefender->baseCombatStr()*10000)/(pDefender->maxCombatStr(pPlot,pAttacker)))));
+					TEXT_COLOR("COLOR_POSITIVE_TEXT"), kDetails.iModifierTotal);
 			}
 
 			szString.append(gDLL->getText("TXT_ACO_TotalDefenseModifier"));
@@ -5675,17 +5677,15 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 			}
 		}
 
-		if (pPlot->hasYield())
+		// Civ4 Reimagined: Without asking for the real yield first. A desert with a resource only showed its yield once somebody owned it, even in the fog.
+		for (iI = 0; iI < NUM_YIELD_TYPES; ++iI)
 		{
-			for (iI = 0; iI < NUM_YIELD_TYPES; ++iI)
-			{
-				iYield = pPlot->calculateYield(((YieldTypes)iI), true);
+			iYield = pPlot->calculateYield(((YieldTypes)iI), true);
 
-				if (iYield != 0)
-				{
-					szTempBuffer.Format(L", %d%c", iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
-					szString.append(szTempBuffer);
-				}
+			if (iYield != 0)
+			{
+				szTempBuffer.Format(L", %d%c", iYield, GC.getYieldInfo((YieldTypes) iI).getChar());
+				szString.append(szTempBuffer);
 			}
 		}
 
@@ -5743,11 +5743,11 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 					szString.append(gDLL->getText("TXT_KEY_PLOT_RESEARCH", GC.getTechInfo((TechTypes) GC.getBonusInfo(eBonus).getTechCityTrade()).getTextKeyWide()));
 				}
 
-				ImprovementTypes ePlotImprovement = pPlot->getImprovementType();
+				const ImprovementTypes ePlotImprovement = pPlot->getRevealedImprovementType(GC.getGameINLINE().getActiveTeam(), true); // Civ4 Reimagined: not what others have built there since
 
 				if (!pPlot->isCity())
 				{
-					if (!GET_PLAYER(GC.getGameINLINE().getActivePlayer()).doesImprovementConnectBonus(pPlot->getImprovementType(), eBonus))
+					if (!GET_PLAYER(GC.getGameINLINE().getActivePlayer()).doesImprovementConnectBonus(ePlotImprovement, eBonus))
 					{
 						// K-Mod note: unfortunately, the following code assumes that there is only one improvement marked "isImprovementBonusTrade" for each bonus.
 						for (iI = 0; iI < GC.getNumBuildInfos(); ++iI)
@@ -5834,7 +5834,9 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 							}
 						}
 					}
-					if (!(pPlot->isBonusNetwork(GC.getGameINLINE().getActiveTeam())))
+					// Civ4 Reimagined: only roads that the player knows. isBonusNetwork also counts those that others have built there since.
+					const TeamTypes eActiveTeam = GC.getGameINLINE().getActiveTeam();
+					if (pPlot->getRevealedRouteType(eActiveTeam, true) == NO_ROUTE && !pPlot->isRiverNetwork(eActiveTeam) && !pPlot->isNetworkTerrain(eActiveTeam))
 					{
 						szString.append(gDLL->getText("TXT_KEY_PLOT_REQUIRES_ROUTE"));
 					}
@@ -5870,7 +5872,7 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 
 			if (bFound)
 			{
-				if (pPlot->isIrrigationAvailable())
+				if (pPlot->isRevealedIrrigationAvailable()) // Civ4 Reimagined
 				{
 					szString.append(gDLL->getText("TXT_KEY_PLOT_IRRIGATED"));
 				}
@@ -20260,7 +20262,7 @@ void CvGameTextMgr::setEspionageCostHelp(CvWStringBuffer &szBuffer, EspionageMis
 			// K-Mod. Culture Mod. (Based on plot culture rather than city culture.)
 			if (eMission == NO_ESPIONAGEMISSION || GC.getEspionageMissionInfo(eMission).isSelectPlot() || GC.getEspionageMissionInfo(eMission).isTargetsCity())
 			{
-				iTempModifier = - (pPlot->getCulture(kPlayer.getID()) * GC.getDefineINT("ESPIONAGE_CULTURE_MULTIPLIER_MOD")) / std::max(1, pPlot->getCulture(eTargetPlayer) + pPlot->getCulture(kPlayer.getID()));
+				iTempModifier = - (int)((__int64)pPlot->getCulture(kPlayer.getID()) * GC.getDefineINT("ESPIONAGE_CULTURE_MULTIPLIER_MOD") / std::max(1, pPlot->getCulture(eTargetPlayer) + pPlot->getCulture(kPlayer.getID()))); // Civ4 Reimagined: __int64
 				if (0 != iTempModifier)
 				{
 					szBuffer.append(NEWLINE);
