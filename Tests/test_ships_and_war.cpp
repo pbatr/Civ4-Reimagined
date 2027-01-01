@@ -202,3 +202,37 @@ TEST(commands_for_passengers_of_ships)
 	checkTotals("after the gift");
 	playTurns(3);
 }
+
+// Submarines can share a plot with our ships. If a destroyer there sees them, other ships can't enter. An AI ship that wanted to join
+// the destroyer tried it again and again, and its turn never ended.
+TEST(ships_do_not_join_others_next_to_a_visible_submarine)
+{
+	struct Access : CvGame { static void update(CvGame& game) { (game.*&Access::updateMoves)(); } };
+	for (const bool submarine : {false, true})
+	{
+		TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_MODERN", 24);
+		CvPlayer& ai = GET_PLAYER((PlayerTypes)1);
+		CvPlayer& enemy = GET_PLAYER((PlayerTypes)2);
+		ai.found(10, 1);
+		GET_TEAM((TeamTypes)1).meet((TeamTypes)2, false);
+		GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+		ai.killUnits();
+		ai.initUnit(type<UnitTypes>("UNIT_MECHANIZED_INFANTRY"), 10, 1, UNITAI_CITY_DEFENSE);
+		if (submarine)
+			enemy.initUnit(type<UnitTypes>("UNIT_SUBMARINE"), 11, 0);
+		CvUnit* destroyer = ai.initUnit(type<UnitTypes>("UNIT_DESTROYER"), 11, 0, UNITAI_RESERVE_SEA);
+		CHECK_EQUAL(submarine ? 2 : 1, destroyer->plot()->getNumUnits());
+		CvUnit* ship = ai.initUnit(type<UnitTypes>("UNIT_SHIP_OF_THE_LINE"), 10, 1, UNITAI_RESERVE_SEA);
+		CHECK_EQUAL(!submarine, ship->canMoveInto(destroyer->plot()));
+		destroyer->finishMoves();
+		ai.setTurnActive(true, false);
+		const int group = ship->getGroupID();
+		ship->getGroup()->pushMission(MISSION_MOVE_TO_UNIT, 1, destroyer->getID(), 0, false, false, MISSIONAI_GROUP, NULL, destroyer);
+		CHECK_EQUAL(!submarine, ship->at(11, 0));
+		CHECK_EQUAL(group, ship->getGroupID());
+		CHECK_EQUAL(0, ship->getGroup()->getLengthMissionQueue());
+		for (int i = 0; i < 30 && ai.hasReadyUnit(true); i++)
+			Access::update(GC.getGame());
+		CHECK(!ai.hasReadyUnit(true));
+	}
+}

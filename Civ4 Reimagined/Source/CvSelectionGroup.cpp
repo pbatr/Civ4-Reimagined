@@ -3463,6 +3463,13 @@ bool CvSelectionGroup::groupPathTo(int iX, int iY, int iFlags)
 		{
 			return false;
 		}
+
+		// Civ4 Reimagined: the path can end where we could only attack. If nobody can enter, groupMove would put all units into a new group.
+		// That one would try the same again, and the turn of an AI player would never end.
+		if (!canMoveInto(pPathPlot))
+		{
+			return false;
+		}
 	}
 	
 	/* original bts code

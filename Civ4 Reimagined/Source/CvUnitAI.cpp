@@ -11180,6 +11180,12 @@ bool CvUnitAI::AI_omniGroup(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitA
 								}
 							}
 
+							// Civ4 Reimagined: a visible submarine or stealth destroyer can share the plot with our ships. We could only attack there, not join them.
+							if (!atPlot(pPlot) && !canMoveInto(pPlot))
+							{
+								continue;
+							}
+
 							int iPathTurns = 0;
 							if (atPlot(pPlot) || generatePath(pPlot, iFlags, true, &iPathTurns, iMaxPath))
 							{
