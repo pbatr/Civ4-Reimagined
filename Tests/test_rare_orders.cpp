@@ -1,4 +1,4 @@
-#include "engine/WholeGame.h"
+#include "engine/HumanPlayer.h"
 #include "CvCityAI.h"
 
 // Orders that units hardly ever get in whole games
@@ -101,6 +101,14 @@ TEST(airlifts)
 	from->doTurn();
 	to->doTurn();
 	CHECK_EQUAL(0, from->getCurrAirlift());
+	// Automated workers go on with their work where they have landed.
+	HumanPlayer human(1);
+	CvUnit* worker = player(0).initUnit(type<UnitTypes>("UNIT_WORKER"), from->getX(), from->getY(), UNITAI_WORKER);
+	worker->getGroup()->setAutomateType(AUTOMATE_BUILD);
+	CHECK(worker->airlift(to->getX(), to->getY()));
+	CHECK_EQUAL((int)AUTOMATE_BUILD, (int)worker->getGroup()->getAutomateType());
+	from->doTurn();
+	to->doTurn();
 	CHECK(!to->isAirliftTargeted());
 	checkTotals("after airlifts");
 }

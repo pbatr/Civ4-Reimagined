@@ -45,3 +45,26 @@ TEST(the_great_wall_gives_walls_to_its_continent)
 	CHECK_EQUAL(0, capital->getNumBuilding(walls()));
 	CHECK_EQUAL(0, near->getNumBuilding(walls()));
 }
+
+// In the WorldBuilder, land can become water while somebody owns the wonder.
+TEST(cities_lose_their_walls_when_the_sea_separates_them_from_the_great_wall)
+{
+	startOnTwoContinents();
+	CvCity* capital = found(0, 5, 5);
+	CvCity* near = found(0, 5, 11);
+	CvCity* far = found(0, 5, 18);
+	capital->setNumRealBuilding(type<BuildingTypes>("BUILDING_GREAT_WALL"), 1);
+	CHECK_EQUAL(1, far->getNumBuilding(walls()));
+	for (int x = 1; x < 12; x++)
+		GC.getMap().plot(x, 15)->setPlotType(PLOT_OCEAN);
+	CHECK(capital->area() != far->area());
+	CHECK_EQUAL(1, capital->getNumBuilding(walls()));
+	CHECK_EQUAL(1, near->getNumBuilding(walls()));
+	CHECK_EQUAL(0, far->getNumBuilding(walls()));
+
+	GC.getMap().plot(6, 15)->setPlotType(PLOT_LAND);
+	CHECK(capital->area() == far->area());
+	CHECK_EQUAL(1, far->getNumBuilding(walls()));
+	capital->setNumRealBuilding(type<BuildingTypes>("BUILDING_GREAT_WALL"), 0);
+	CHECK_EQUAL(0, far->getNumBuilding(walls()));
+}

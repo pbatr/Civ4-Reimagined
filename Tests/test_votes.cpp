@@ -4,6 +4,7 @@
 struct Access : CvGame
 {
 	static void process(CvGame& game, const VoteTriggeredData& data, int change) { (game.*&Access::processVote)(data, change); }
+	static void count(CvGame& game) { (game.*&Access::doVoteResults)(); }
 };
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
@@ -628,4 +629,64 @@ TEST(an_alliance_keeps_the_office_of_the_secretary_general)
 		}
 	CHECK_EQUAL(3, kept);
 	CHECK_EQUAL(1, vacant);
+}
+
+// Who defied a resolution isn't a full member anymore, until they vote for one that passes.
+TEST(rebels_become_loyal_when_they_support_a_resolution)
+{
+	for (const bool support : {false, true})
+	{
+		start("BUILDING_UNITED_NATIONS", 21);
+		CvGame& game = GC.getGame();
+		const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_UNITED_NATIONS")).getVoteSourceType();
+		VoteSelectionSubData option;
+		option.eVote = NO_VOTE;
+		for (const VoteSelectionSubData& possible : allOptions(source))
+			if (option.eVote == NO_VOTE && !GC.getVoteInfo(possible.eVote).isSecretaryGeneral() && !GC.getVoteInfo(possible.eVote).isVictory() && game.isValidVoteSelection(source, possible))
+				option = possible;
+		CHECK(option.eVote != NO_VOTE);
+		player(2).setLoyalMember(source, false);
+		CHECK(!player(2).isFullMember(source));
+		const int id = game.addVoteTriggered(source, option)->getID();
+		for (int i = 0; i < 4; i++)
+		{
+			CHECK(player(i).isVotingMember(source));
+			game.setPlayerVote((PlayerTypes)i, id, i == 2 && !support ? PLAYER_VOTE_NO : PLAYER_VOTE_YES);
+		}
+		player(2).getCapitalCity()->setPopulation(1); // can't prevent it alone
+		Access::count(game);
+		CHECK(game.isVotePassed(option.eVote));
+		CHECK_EQUAL(support, player(2).isLoyalMember(source));
+		CHECK_EQUAL(support, player(2).isFullMember(source));
+	}
+}
+
+// Who wants to take a city away from somebody isn't their friend, but who votes against it is.
+TEST(owners_remember_votes_about_their_cities)
+{
+	start("BUILDING_APOSTOLIC_PALACE", 22);
+	CvGame& game = GC.getGame();
+	const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_APOSTOLIC_PALACE")).getVoteSourceType();
+	VoteSelectionSubData option;
+	option.eVote = NO_VOTE;
+	for (int i = 0; i < GC.getNumVoteInfos(); i++)
+		if (GC.getVoteInfo((VoteTypes)i).isAssignCity() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
+			option.eVote = (VoteTypes)i;
+	CHECK(option.eVote != NO_VOTE);
+	option.ePlayer = (PlayerTypes)1;
+	option.iCityId = player(1).getCapitalCity()->getID();
+	option.eOtherPlayer = (PlayerTypes)2;
+	const int id = game.addVoteTriggered(source, option)->getID();
+	const auto against = [](int voter) { return player(1).AI_getMemoryCount((PlayerTypes)voter, MEMORY_VOTED_AGAINST_US); };
+	const auto forUs = [](int voter) { return player(1).AI_getMemoryCount((PlayerTypes)voter, MEMORY_VOTED_FOR_US); };
+	const struct { int voter; PlayerVoteTypes vote; int against, forUs; } votes[] = {
+		{2, PLAYER_VOTE_YES, 1, 0}, {0, PLAYER_VOTE_NO, 0, 1}, {3, PLAYER_VOTE_ABSTAIN, 0, 0}, {1, PLAYER_VOTE_NO, 0, 0}};
+	for (const auto& entry : votes)
+	{
+		const int badBefore = against(entry.voter), goodBefore = forUs(entry.voter);
+		game.castVote((PlayerTypes)entry.voter, id, entry.vote);
+		CHECK_EQUAL((int)entry.vote, (int)game.getPlayerVote((PlayerTypes)entry.voter, id));
+		CHECK_EQUAL(badBefore + entry.against, against(entry.voter));
+		CHECK_EQUAL(goodBefore + entry.forUs, forUs(entry.voter));
+	}
 }

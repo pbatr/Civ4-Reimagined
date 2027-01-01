@@ -132,8 +132,21 @@ TEST(colony)
 	checkTotals("after founding the colony");
 	const int before = GC.getGame().countCivPlayersAlive();
 	CHECK(player(0).canSplitEmpire());
+	CvPlot* land = GC.getMap().plot(12, 4);
+	land->setCulture((PlayerTypes)0, 500, true, true);
+	land->getPlotCity()->setCultureTimes100((PlayerTypes)0, 1234, false, true);
+	const int cultureOfCity = land->getPlotCity()->getCultureTimes100((PlayerTypes)0);
 	CHECK(player(0).splitEmpire(area->getID()));
 	CHECK_EQUAL(before + 1, GC.getGame().countCivPlayersAlive());
+	// The colony knows everything that its mother country knows, and owns the culture of its land.
+	const PlayerTypes colony = land->getOwner();
+	CHECK(colony >= 4);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+		CHECK_EQUAL(team(0).isHasTech((TechTypes)i), GET_TEAM(GET_PLAYER(colony).getTeam()).isHasTech((TechTypes)i));
+	CHECK_EQUAL(0, land->getCulture((PlayerTypes)0));
+	CHECK(land->getCulture(colony) >= 500);
+	CHECK_EQUAL(cultureOfCity, land->getPlotCity()->getCultureTimes100(colony));
+	CHECK(GET_PLAYER(colony).isGoldenAge());
 	finish("the independence of a colony");
 }
 

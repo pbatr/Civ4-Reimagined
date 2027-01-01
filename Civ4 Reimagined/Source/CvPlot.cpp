@@ -9754,7 +9754,8 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 
 					if (eFreeBuilding != NO_BUILDING)
 					{
-						pArea->changeFreeBuildingCount(pCity->getOwnerINLINE(), eFreeBuilding, iChange * pCity->getNumActiveBuilding((BuildingTypes)iI));
+						// Only count here: other plots may not have an area at the moment, see CvMap::recalculateAreas.
+						pArea->changeFreeBuildingCount(pCity->getOwnerINLINE(), eFreeBuilding, iChange * pCity->getNumActiveBuilding((BuildingTypes)iI), false);
 					}
 				}
 			}

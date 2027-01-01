@@ -86,7 +86,7 @@ public:
 
 	// Civ4 Reimagined
 	int getFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding) const;
-	void changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding, int iChange);
+	void changeFreeBuildingCount(PlayerTypes eIndex, BuildingTypes eBuilding, int iChange, bool bUpdateCities = true);
 
 	int getPower(PlayerTypes eIndex) const;																		// Exposed to Python
 	void changePower(PlayerTypes eIndex, int iChange);

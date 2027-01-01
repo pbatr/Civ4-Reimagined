@@ -3074,7 +3074,7 @@ UnitTypes CvCityAI::AI_bestUnit(bool bAsync, AdvisorTypes eIgnoreAdvisor, UnitAI
 								if (kHurryInfo.getGoldPerProduction() > 0 && kHurryInfo.isUnits())
 								{
 									int iHurryGold = getHurryGold(i, getHurryCost(false, eUnit, false));
-									if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).getGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
+									if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).AI_getSpendableGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
 									{
 										//iProductionMultiplier = 25;
 										iProductionMultiplier = 100;
@@ -3191,7 +3191,7 @@ UnitTypes CvCityAI::AI_bestUnitAI(UnitAITypes eUnitAI, bool bAsync, AdvisorTypes
 						if (kHurryInfo.getGoldPerProduction() > 0 && kHurryInfo.isUnits())
 						{
 							int iHurryGold = getHurryGold(eHurry, getHurryCost(false, eLoopUnit, false));
-							if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).getGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
+							if (iHurryGold * 2 <= GET_PLAYER(getOwnerINLINE()).AI_getSpendableGold() - GET_PLAYER(getOwnerINLINE()).AI_goldTarget(true))
 							{
 								iProductionMultiplier = 100;
 								break;
@@ -8662,7 +8662,7 @@ void CvCityAI::AI_doHurry(bool bForce)
 		int iGoldCost = 0;
 		if (iHurryGold > 0)
 		{
-			if (iHurryGold > kOwner.getGold() - kOwner.AI_goldTarget(true))
+			if (iHurryGold > kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 				continue; // we don't have enough gold for this hurry type.
 			iGoldTarget = kOwner.AI_goldTarget();
 			iGoldCost = iHurryGold;
@@ -9027,7 +9027,7 @@ bool CvCityAI::AI_chooseUnit(UnitAITypes eUnitAI, int iOdds)
 					if (!GET_PLAYER(getOwnerINLINE()).canHurry((HurryTypes)iI))
 						continue;
 					int iHurryGold = getHurryGold((HurryTypes)iI, getHurryCost(false, eBestUnit, false));
-					if (iHurryGold > 0 && iHurryGold <= kOwner.getGold() - kOwner.AI_goldTarget(true))
+					if (iHurryGold > 0 && iHurryGold <= kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 					{
 						pushOrder(ORDER_TRAIN, eBestUnit, eUnitAI);
 						if (gCityLogLevel >= 2)
@@ -9061,7 +9061,7 @@ bool CvCityAI::AI_chooseUnit(UnitTypes eUnit, UnitAITypes eUnitAI)
 				if (!GET_PLAYER(getOwnerINLINE()).canHurry((HurryTypes)iI))
 						continue;
 				int iHurryGold = getHurryGold((HurryTypes)iI, getHurryCost(false, eUnit, false));
-				if (iHurryGold > 0 && iHurryGold <= kOwner.getGold() - kOwner.AI_goldTarget(true))
+				if (iHurryGold > 0 && iHurryGold <= kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 				{
 					pushOrder(ORDER_TRAIN, eUnit, eUnitAI);
 					if (gCityLogLevel >= 2)
@@ -11982,7 +11982,7 @@ void CvCityAI::AI_buildGovernorChooseProduction()
 							if (!canHurry((HurryTypes)iI))
 								continue;
 							int iHurryGold = hurryGold((HurryTypes)iI);
-							if (iHurryGold > 0 && iHurryGold <= kOwner.getGold() - kOwner.AI_goldTarget(true))
+							if (iHurryGold > 0 && iHurryGold <= kOwner.AI_getSpendableGold() - kOwner.AI_goldTarget(true))
 							{
 								pushOrder(ORDER_TRAIN, eBestUnit, eUnitAI);
 								if (gCityLogLevel >= 2)

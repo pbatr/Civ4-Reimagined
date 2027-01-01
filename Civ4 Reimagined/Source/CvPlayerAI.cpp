@@ -530,6 +530,8 @@ void CvPlayerAI::AI_doTurnUnitsPost()
 	}
 	// K-Mod end
 
+	iUpgradeBudget = std::min(iUpgradeBudget, AI_getSpendableGold()); // Civ4 Reimagined
+
 	// Always willing to upgrade 1 unit if we have the money
 	iUpgradeBudget = std::max(iUpgradeBudget,1);
 /************************************************************************************************/
@@ -15388,7 +15390,7 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 		{
 			iTempValue += kCivic.getWorkerSpeedModifier() * iNeededWorkers / 30;  
 		}
-		iTempValue += kCivic.getFreeWorkers() * (iNeededWorkers + 1) * 2;
+		iTempValue += kCivic.getFreeWorkers() * std::max(0, iNeededWorkers + 1) * 2; // Civ4 Reimagined: free workers aren't a disadvantage if we have enough
 		if (gPlayerLogLevel > 2) logBBAI("	Civic Value of free workers / workerspeedmodifier: %d", iTempValue);
 		iValue += iTempValue;
 	}
@@ -24859,6 +24861,14 @@ void CvPlayerAI::AI_updateAvailableIncome()
 	m_iAvailableIncome = iTotalRaw * AI_averageCommerceMultiplier(COMMERCE_GOLD) / 100;
 	m_iAvailableIncome += std::max(0, getGoldPerTurn());
 	m_iAvailableIncome += getCommerceRate(COMMERCE_GOLD) - iTotalRaw * AI_averageCommerceMultiplier(COMMERCE_GOLD) * getCommercePercent(COMMERCE_GOLD) / 10000;
+}
+
+// Civ4 Reimagined: The gold that we can spend without a strike at the end of the next turn.
+// Players who lose gold even if they don't do any research have to keep enough for their costs.
+int CvPlayerAI::AI_getSpendableGold() const
+{
+	const int iCosts = calculateInflatedCosts() + std::max(0, -getGoldPerTurn());
+	return getGold() - std::max(0, iCosts - AI_getAvailableIncome());
 }
 
 // Estimate what percentage of commerce is needed on gold to cover our expenses

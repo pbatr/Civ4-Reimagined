@@ -223,3 +223,21 @@ TEST(the_displayed_chance_of_a_revolt_is_right)
 			CHECK(std::abs(revolts - expected) <= 5 * std::sqrt(expected) + expected / 50);
 		}
 }
+
+// A vassal becomes free if it loses much land, or if its master does. A city that the master gives to the vassal is no loss.
+TEST(a_gift_of_the_master_does_not_count_as_a_loss)
+{
+	CvCity* city = threatenedCity(1000, 0);
+	CvPlot* center = city->plot();
+	GET_TEAM((TeamTypes)2).setVassal((TeamTypes)1, true, false);
+	player(2).setParent((PlayerTypes)1);
+	CvTeam& vassal = GET_TEAM((TeamTypes)2);
+	CvTeam& master = GET_TEAM((TeamTypes)1);
+	const int masterLand = master.getTotalLand() - vassal.getMasterPower(), vassalLand = vassal.getTotalLand(false) - vassal.getVassalPower(), land = vassal.getTotalLand(false);
+	city->liberate(false);
+	CHECK_EQUAL(2, (int)center->getOwner());
+	CHECK(vassal.isVassal((TeamTypes)1));
+	CHECK(vassal.getTotalLand(false) > land);
+	CHECK_EQUAL(masterLand, master.getTotalLand() - vassal.getMasterPower());
+	CHECK_EQUAL(vassalLand, vassal.getTotalLand(false) - vassal.getVassalPower());
+}

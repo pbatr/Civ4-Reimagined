@@ -93,3 +93,51 @@ TEST(vassals_only_fear_domination_if_it_is_possible)
 		CHECK_EQUAL(domination ? (int)DENIAL_POWER_YOU : (int)NO_DENIAL, (int)denial);
 	}
 }
+
+// A weak player who loses a war capitulates, above all if strong neighbours attack as well. Their power was multiplied until the number was too big.
+TEST(weak_players_capitulate_to_strong_ones)
+{
+	for (const int strength : {1000, 30000, 200000})
+	{
+		TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND", "CIVILIZATION_ROME", "CIVILIZATION_GREECE"}, "ERA_RENAISSANCE", 24);
+		GC.getInitCore().setVictory(type<VictoryTypes>("VICTORY_DOMINATION"), false);
+		const int places[][2] = {{12, 12}, {16, 12}, {12, 17}, {16, 17}};
+		for (int i = 1; i < 5; i++)
+			player(i).found(places[i - 1][0], places[i - 1][1]);
+		for (int i = 1; i < 5; i++)
+		{
+			for (int j = 1; j < i; j++)
+				GET_TEAM((TeamTypes)i).meet((TeamTypes)j, false);
+			player(i).changePower((i == 2 ? strength / 20 : strength) - player(i).getPower());
+		}
+		for (int i = 0; i < GC.getMap().numPlots(); i++) // so that they have common borders
+		{
+			CvPlot* plot = GC.getMap().plotByIndex(i);
+			if (!plot->isWater() && !plot->isOwned())
+				plot->setOwner((PlayerTypes)(i % 5 == 0 ? 1 : i % 5), false, false); // The second player has less than the first.
+		}
+		player(1).getCapitalCity()->setPopulation(20);
+		for (int i = 1; i < 5; i++)
+			if (i != 2)
+				GET_TEAM((TeamTypes)i).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+		GET_TEAM((TeamTypes)1).AI_changeWarSuccess((TeamTypes)2, 200);
+		CHECK_EQUAL((int)NO_DENIAL, (int)GET_TEAM((TeamTypes)2).AI_surrenderTrade((TeamTypes)1, 100));
+	}
+}
+
+// The AI multiplies this advantage by up to a few hundred. It has to fit into an int even for the biggest army in front of an empty city.
+TEST(the_advantage_over_an_empty_city_is_not_too_big)
+{
+	TestEngine::newGame({"CIVILIZATION_GERMANY", "CIVILIZATION_FRANCE", "CIVILIZATION_ENGLAND"}, "ERA_MODERN", 24);
+	player(1).found(12, 12);
+	player(1).killUnits();
+	GET_TEAM((TeamTypes)1).meet((TeamTypes)2, false);
+	GET_TEAM((TeamTypes)2).declareWar((TeamTypes)1, false, WARPLAN_TOTAL);
+	CvUnit* first = player(2).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), 13, 12);
+	for (int i = 1; i < 80; i++)
+		player(2).initUnit(type<UnitTypes>("UNIT_MODERN_ARMOR"), 13, 12)->joinGroup(first->getGroup());
+	CHECK_EQUAL(80, first->getGroup()->getNumUnits());
+	const int advantage = first->getGroup()->AI_compareStacks(at(12, 12), false);
+	CHECK(advantage >= 1000);
+	CHECK(advantage <= MAX_INT / 1000);
+}

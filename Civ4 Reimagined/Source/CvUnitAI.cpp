@@ -529,7 +529,8 @@ void CvUnitAI::AI_upgrade()
 			iValue *= 80 + GC.getGameINLINE().getSorenRandNum(21, "AI Upgrade");
 
 			// (believe it or not, AI_unitValue is faster than canUpgrade.)
-			if (iValue > iBestValue && canUpgrade(eLoopUnit))
+			// Civ4 Reimagined: don't spend the gold that we need to avoid a strike
+			if (iValue > iBestValue && canUpgrade(eLoopUnit) && upgradePrice(eLoopUnit) <= std::max(0, kPlayer.AI_getSpendableGold()))
 			{
 				iBestValue = iValue;
 				eBestUnit = eLoopUnit;
@@ -11180,6 +11181,12 @@ bool CvUnitAI::AI_omniGroup(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitA
 								}
 							}
 
+							// Civ4 Reimagined: a visible submarine or stealth destroyer can share the plot with our ships. We could only attack there, not join them.
+							if (!atPlot(pPlot) && !canMoveInto(pPlot))
+							{
+								continue;
+							}
+
 							int iPathTurns = 0;
 							if (atPlot(pPlot) || generatePath(pPlot, iFlags, true, &iPathTurns, iMaxPath))
 							{
@@ -16426,7 +16433,8 @@ bool CvUnitAI::AI_blockade()
 	CvPlot* pBestPlot = NULL;
 	CvPlot* pBestBlockadePlot = NULL;
 
-	int iFlags = MOVE_DECLARE_WAR; // K-Mod
+	// Civ4 Reimagined: was MOVE_DECLARE_WAR. But we only declare war at the target, so the order to go through closed borders failed again and again.
+	int iFlags = 0;
 
 	for (int iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 	{
@@ -16505,7 +16513,7 @@ bool CvUnitAI::AI_blockade()
 		if (atPlot(pBestBlockadePlot) && !isEnemy(pBestBlockadePlot->getTeam(), pBestBlockadePlot))
 		{
 			//getGroup()->groupDeclareWar(pBestBlockadePlot, true);
-			AI_considerPathDOW(pBestBlockadePlot, iFlags); // K-Mod
+			AI_considerPathDOW(pBestBlockadePlot, iFlags | MOVE_DECLARE_WAR); // K-Mod
 		}
 
 		if (atPlot(pBestBlockadePlot))

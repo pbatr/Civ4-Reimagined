@@ -14138,6 +14138,18 @@ void CvCity::setNumFreeBuilding(BuildingTypes eIndex, int iNewValue)
 }
 
 
+// Civ4 Reimagined: The buildings that the player gets for free in all cities or in the cities of this area
+void CvCity::updateFreeBuildings()
+{
+	for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	{
+		const BuildingTypes eBuilding = (BuildingTypes)iI;
+		const bool bFree = GET_PLAYER(getOwnerINLINE()).isBuildingFree(eBuilding) || area()->getFreeBuildingCount(getOwnerINLINE(), eBuilding) > 0;
+		setNumFreeBuilding(eBuilding, bFree ? 1 : 0);
+	}
+}
+
+
 bool CvCity::isHasReligion(ReligionTypes eIndex) const													 
 {
 	FASSERT_BOUNDS(0, GC.getNumReligionInfos(), eIndex, "CvCity::isHasReligion");
