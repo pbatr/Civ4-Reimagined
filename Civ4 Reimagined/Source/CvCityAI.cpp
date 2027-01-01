@@ -10898,7 +10898,7 @@ int CvCityAI::AI_jobChangeValue(std::pair<bool, int> new_job, std::pair<bool, in
 			if (new_job.second >= 0 && new_job.first)
 				iExperience += GC.getSpecialistInfo((SpecialistTypes)new_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)new_job.second);
 			if (old_job.second >= 0 && old_job.first)
-				iExperience += GC.getSpecialistInfo((SpecialistTypes)old_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)old_job.second);
+				iExperience -= GC.getSpecialistInfo((SpecialistTypes)old_job.second).getExperience() + GET_PLAYER(getOwnerINLINE()).getExtraSpecialistExperience((SpecialistTypes)old_job.second);
 
 			if (iExperience != 0)
 			{
@@ -12338,7 +12338,7 @@ int CvCityAI::AI_getPlotMagicValue(CvPlot* pPlot, bool bHealthy, bool bWorkerOpt
 	{
 		if ((bWorkerOptimization) && (pPlot->getWorkingCity() == this) && (AI_getBestBuild(getCityPlotIndex(pPlot)) != NO_BUILD))
 		{
-			aiYields[iI] = pPlot->getYieldWithBuild(AI_getBestBuild(getCityPlotIndex(pPlot)), (YieldTypes)iI, true);
+			aiYields[iI] = pPlot->getYieldWithBuild(AI_getBestBuild(getCityPlotIndex(pPlot)), (YieldTypes)iI, true) * 100; // Civ4 Reimagined: in hundredths like below
 		}
 		else
 		{

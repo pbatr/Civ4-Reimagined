@@ -113,6 +113,8 @@ TEST(every_bonus_makes_a_building_more_valuable_to_the_ai)
 		for (CvCity* c = p.firstCity(&loop); c; c = p.nextCity(&loop))
 		{
 			CvCityAI* city = static_cast<CvCityAI*>(c);
+			if (city->isCapital()) // Happiness only helps cities that are unhappy or soon will be.
+				city->changePopulation(std::max(0, city->happyLevel() - city->unhappyLevel()) + 1);
 			if (!city->isDisorder())
 				tryBonuses(GC.getBuildingInfo(walls), Building::bonuses(), who, [&]() { city->AI_ClearConstructionValueCache(); return city->AI_buildingValue(walls); }, tally);
 		} });
