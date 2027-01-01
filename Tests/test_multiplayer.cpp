@@ -123,8 +123,12 @@ static void startNetworkGame(const char* era, int seed, MapKind map)
 	for (int i = 1; i < GC.getGame().countCivTeamsAlive(); i++)
 		team.meet((TeamTypes)i, false);
 	if (team.canDeclareWar((TeamTypes)1))
+	{
 		team.declareWar((TeamTypes)1, true, WARPLAN_TOTAL);
+		startInvasion(GET_PLAYER((PlayerTypes)0), 15, seed);
+	}
 	GET_PLAYER((PlayerTypes)0).setGold(5000);
+	chooseOptions(GET_PLAYER((PlayerTypes)0), seed);
 	GC.getInitCore().setType(GAME_MP_NEW);
 	GC.getGame().setAIAutoPlay(0);
 }

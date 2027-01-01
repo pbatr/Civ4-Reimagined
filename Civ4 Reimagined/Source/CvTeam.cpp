@@ -462,7 +462,12 @@ void CvTeam::addTeam(TeamTypes eTeam)
 	bool bValid;
 	int iLoop;
 	int iI;
-	int iOriginalTeamSize = getNumMembers();// K-Mod
+	// Civ4 Reimagined: The costs also depend on the difficulty levels of all members, not only on their number.
+	std::vector<int> aiOldResearchCost(GC.getNumTechInfos());
+	for (iI = 0; iI < GC.getNumTechInfos(); iI++)
+	{
+		aiOldResearchCost[iI] = getResearchCost((TechTypes)iI);
+	}
 
 	FAssert(eTeam != NO_TEAM);
 	FAssert(eTeam != getID());
@@ -719,17 +724,10 @@ void CvTeam::addTeam(TeamTypes eTeam)
 
 	// K-Mod. Adjust the progress of unfinished research so that it is proportionally the same as it was before the merge.
 	{
-		// cf. CvTeam::getResearchCost
-		int iCostMultiplier = 100;
-		iCostMultiplier *= 100 + GC.getDefineINT("TECH_COST_EXTRA_TEAM_MEMBER_MODIFIER") * (getNumMembers() - 1); // new
-		iCostMultiplier /= 100 + GC.getDefineINT("TECH_COST_EXTRA_TEAM_MEMBER_MODIFIER") * (iOriginalTeamSize - 1); // old
-
-		FAssert(iCostMultiplier >= 100);
-
 		for (TechTypes i = (TechTypes)0; i < GC.getNumTechInfos(); i=(TechTypes)(i+1))
 		{
 			if (!isHasTech(i) && getResearchProgress(i) > 0)
-				setResearchProgress(i, getResearchProgress(i)*iCostMultiplier/100, getLeaderID());
+				setResearchProgress(i, (int)((__int64)getResearchProgress(i) * getResearchCost(i) / std::max(1, aiOldResearchCost[i])), getLeaderID());
 		}
 	}
 	// K-Mod end

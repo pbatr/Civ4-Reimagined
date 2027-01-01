@@ -40,3 +40,6 @@ CvPlot.cpp: FAssert(GET_TEAM(eTeam).isAlive())
 
 # Harmless: the computer played for a human player until now. Its plan for a war runs out soon.
 CvTeamAI.cpp: FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_getWarPlan(eLoopTeam) == WARPLAN_LIMITED)
+
+# Harmless: a unit that explores on its own found weapons in a village. The new unit takes its place and the old one is removed right afterwards.
+CvSelectionGroupAI.cpp: FAssert(!pHeadUnit->isDelayedDeath())

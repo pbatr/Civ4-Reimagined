@@ -12335,11 +12335,13 @@ int CvCityAI::AI_getPlotMagicValue(CvPlot* pPlot, bool bHealthy, bool bWorkerOpt
 
 	FAssert(pPlot != NULL);
 
+	const BuildTypes ePlannedBuild = (bWorkerOptimization && pPlot->getWorkingCity() == this) ? AI_getBestBuild(getCityPlotIndex(pPlot)) : NO_BUILD;
+
 	for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
 	{
-		if ((bWorkerOptimization) && (pPlot->getWorkingCity() == this) && (AI_getBestBuild(getCityPlotIndex(pPlot)) != NO_BUILD))
+		if (ePlannedBuild != NO_BUILD)
 		{
-			aiYields[iI] = pPlot->getYieldWithBuild(AI_getBestBuild(getCityPlotIndex(pPlot)), (YieldTypes)iI, true) * 100; // Civ4 Reimagined: in hundredths like below
+			aiYields[iI] = pPlot->getYieldWithBuild(ePlannedBuild, (YieldTypes)iI, true) * 100; // Civ4 Reimagined: in hundredths like below
 		}
 		else
 		{
@@ -12349,7 +12351,8 @@ int CvCityAI::AI_getPlotMagicValue(CvPlot* pPlot, bool bHealthy, bool bWorkerOpt
 
 	eCurrentImprovement = pPlot->getImprovementType();
 
-	if (eCurrentImprovement != NO_IMPROVEMENT)
+	// Civ4 Reimagined: The yields with the planned build already include upgrades, and it may even replace this improvement.
+	if (ePlannedBuild == NO_BUILD && eCurrentImprovement != NO_IMPROVEMENT)
 	{
 		eFinalImprovement = finalImprovementUpgrade(eCurrentImprovement);
 
