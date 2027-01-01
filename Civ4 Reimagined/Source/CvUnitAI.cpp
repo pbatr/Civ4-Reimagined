@@ -16309,7 +16309,7 @@ bool CvUnitAI::AI_defendTeritory(int iThreshold, int iFlags, int iMaxPathTurns, 
 							FAssert(iBonus <= 100 - iOdds);
 
 							iValue += iBonus;*/
-							iValue += 100 * (iOdds+15) * (iOurAttack-iEnemyDefence)/((iThreshold+100) * iEnemyDefence);
+							iValue += (int)std::min((__int64)100000, (__int64)100 * (iOdds+15) * (iOurAttack-iEnemyDefence)/((iThreshold+100) * iEnemyDefence)); // Civ4 Reimagined: __int64, because this was negative for about 100 tanks
 						}
 					}
 

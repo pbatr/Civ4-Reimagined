@@ -97,3 +97,79 @@ TEST(great_people_are_valuable_for_rich_cities_in_long_games)
 	}
 	TestEngine::onLog(NULL);
 }
+
+struct Defender : CvUnitAI
+{
+	static bool attack(CvUnit* unit) { return (static_cast<CvUnitAI*>(unit)->*&Defender::AI_defendTeritory)(55, 0, 2, true); }
+	static int odds(CvUnit* unit, CvPlot* target) { return (static_cast<CvUnitAI*>(unit)->*&Defender::AI_getWeightedOdds)(target, false); }
+};
+
+// The more tanks stand in a city, the better for an attack on a single intruder. The strength of about 100 of them was too much for an int.
+TEST(large_armies_attack_intruders)
+{
+	startGame("ERA_MODERN", 34);
+	playTurns(2);
+	connectEverybody();
+	CvPlayerAI &ai = GET_PLAYER((PlayerTypes)1), &enemy = GET_PLAYER((PlayerTypes)2);
+	if (!atWar(ai.getTeam(), enemy.getTeam()))
+		GET_TEAM(ai.getTeam()).declareWar(enemy.getTeam(), true, WARPLAN_TOTAL);
+	CvCity* city = ai.getCapitalCity();
+	CvPlot* target = NULL;
+	for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+	{
+		CvPlot* near = plotDirection(city->getX(), city->getY(), (DirectionTypes)i);
+		if (near && !near->isWater() && !near->isImpassable() && near->getOwner() == ai.getID() && near->getNumUnits() == 0)
+			target = near;
+	}
+	CHECK(target);
+	if (!target)
+		return;
+	enemy.initUnit(type<UnitTypes>("UNIT_INFANTRY"), target->getX(), target->getY());
+	for (int tanks = 1; tanks <= 200; tanks++) // It isn't their turn, so they only get the order.
+	{
+		CvUnit* tank = ai.initUnit(type<UnitTypes>("UNIT_TANK"), city->getX(), city->getY());
+		if (tanks % 10)
+			continue;
+		const int odds = Defender::odds(tank, target);
+		CHECK(odds > 0 && odds < 100);
+		if (!Defender::attack(tank))
+			failTest(__FILE__, __LINE__, std::to_string(tanks) + " tanks don't attack (" + std::to_string(odds) + "%)");
+	}
+}
+
+// How much the AI would like to have land and cities of others, where it has a little more culture than they do
+static std::pair<int, int> wishes(int culture)
+{
+	startGame("ERA_RENAISSANCE", 35);
+	playTurns(2);
+	CvPlayerAI &ai = GET_PLAYER((PlayerTypes)1), &other = GET_PLAYER((PlayerTypes)2);
+	GET_TEAM(ai.getTeam()).meet(other.getTeam(), false);
+	CvCity* city = other.getCapitalCity();
+	city->setCulture(ai.getID(), culture + culture / 10, false, false);
+	city->setCulture(other.getID(), culture, false, false);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		plot->setRevealed(ai.getTeam(), true, false, NO_TEAM, false);
+		if (plot->getOwner() == other.getID())
+		{
+			plot->setCulture(ai.getID(), 10 * (culture + culture / 10), false, false);
+			plot->setCulture(other.getID(), 10 * culture, false, false);
+		}
+	}
+	int sites = 0;
+	for (int x = -6; x <= 6; x++)
+		for (int y = -6; y <= 6; y++)
+			if (const CvPlot* plot = plotXY(city->getX(), city->getY(), x, y))
+				sites += ai.AI_foundValue(plot->getX(), plot->getY());
+	return std::make_pair(sites, ai.AI_cityTradeVal(city));
+}
+
+TEST(the_ai_rates_land_and_cities_with_a_lot_of_culture)
+{
+	const std::pair<int, int> usual = wishes(1000000), large = wishes(3000000);
+	CHECK(usual.first > 0);
+	CHECK(usual.second > 0);
+	CHECK_EQUAL(usual.first, large.first);
+	CHECK_EQUAL(usual.second, large.second);
+}

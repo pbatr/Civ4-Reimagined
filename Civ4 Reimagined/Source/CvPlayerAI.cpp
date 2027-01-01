@@ -3225,9 +3225,7 @@ short CvPlayerAI::AI_foundValue_bulk(int iX, int iY, const CvFoundSettings& kSet
 
 				int iOurCulture = pLoopPlot->getCulture(getID());
 				int iOtherCulture = std::max(1, pLoopPlot->getCulture(pLoopPlot->getOwnerINLINE()));
-				iCultureMultiplier = 100 * (iOurCulture + kSet.iClaimThreshold);
-				iCultureMultiplier /= (iOtherCulture + kSet.iClaimThreshold);
-				iCultureMultiplier = std::min(100, iCultureMultiplier);
+				iCultureMultiplier = (int)std::min((__int64)100, (__int64)100 * (iOurCulture + kSet.iClaimThreshold) / (iOtherCulture + kSet.iClaimThreshold)); // Civ4 Reimagined: __int64
 			}
 
 			if (iCultureMultiplier < ((iNumAreaCities > 0) ? 25 : 50))
@@ -11840,7 +11838,7 @@ int CvPlayerAI::AI_cityTradeVal(CvCity* pCity) const
 	iValue += pCity->getPopulation()*20 + pCity->getHighestPopulation()*30; // K-Mod
 
 	iValue += (pCity->getCultureLevel() * 200);
-	iValue += 200 * pCity->getCultureLevel() * pCity->getCulture(getID()) / std::max(1, pCity->getCulture(pCity->getOwnerINLINE())); // K-Mod
+	iValue += (int)((__int64)200 * pCity->getCultureLevel() * pCity->getCulture(getID()) / std::max(1, pCity->getCulture(pCity->getOwnerINLINE()))); // K-Mod, Civ4 Reimagined: __int64
 
 	//iValue += (((((pCity->getPopulation() * 50) + GC.getGameINLINE().getElapsedGameTurns() + 100) * 4) * pCity->plot()->calculateCulturePercent(pCity->getOwnerINLINE())) / 100);
 	// K-Mod
