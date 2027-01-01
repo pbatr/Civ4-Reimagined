@@ -3798,7 +3798,23 @@ bool CvGame::areIdeologiesEnabled() const
 // Civ4 Reimagined
 void CvGame::enableIdeologies(bool bEnable)
 {
+	if (areIdeologiesEnabled() == bEnable)
+	{
+		return;
+	}
+
 	m_bIdeologiesEnabled = bEnable;
+
+	// Everybody was conservative until now, whatever the civics are
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		if (GET_PLAYER((PlayerTypes)iI).isAlive())
+		{
+			GET_PLAYER((PlayerTypes)iI).updateIdeology();
+		}
+	}
+
+	updateIdeologyCount();
 }
 
 
