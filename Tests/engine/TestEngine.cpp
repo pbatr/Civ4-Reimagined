@@ -126,6 +126,9 @@ namespace
 			// These are the answers of BugGameUtils.py.
 			if (function == "canRazeCity" || function == "citiesDestroyFeatures" || function == "canPickPlot")
 				*result = 1;
+			// The original CvGameUtils.py, which the mod still uses: Nobody wins in the first turns, while others still look for a place for their first city.
+			if (function == "isVictoryTest")
+				*result = GC.getGame().getElapsedGameTurns() > 10;
 			if (function == "getOptionBOOL")
 				*result = user.bugOptions && !(user.bugOptions == 2 && ++user.bugQuestions % 5 == 0);
 			if (function == "getOptionINT")

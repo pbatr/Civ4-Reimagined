@@ -14,6 +14,8 @@ static void start(int seed)
 {
 	startGame("ERA_MODERN", seed);
 	playTurns(3);
+	while (GC.getGame().getElapsedGameTurns() <= 10) // Nobody can win earlier.
+		GC.getGame().incrementElapsedGameTurns();
 	GC.getInitCore().setVictory(spaceRace(), true);
 }
 
