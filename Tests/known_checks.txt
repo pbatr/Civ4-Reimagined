@@ -45,3 +45,7 @@ CvTeamAI.cpp: FAssert(AI_getWarPlan(eLoopTeam) == WARPLAN_PREPARING_TOTAL || AI_
 CvSelectionGroupAI.cpp: FAssert(!pHeadUnit->isDelayedDeath())
 # Harmless: enemies block every way to the target city, so the AI attacks them first. The authors of K-Mod wanted to know how often that happens.
 CvUnitAI.cpp: FAssertMsg(false, "AI_attackCityMove is resorting to AI_solveBlockageProblem")
+
+# The AI declares a war that it was still preparing. The plan for the war changes right after these checks.
+CvTeam.cpp: FAssert(!(AI_isSneakAttackPreparing(eTeam)))
+CvTeam.cpp: FAssert(!(AI_isSneakAttackPreparing((TeamTypes)iI)))

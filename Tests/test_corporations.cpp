@@ -210,7 +210,7 @@ TEST(courthouses_make_corporations_more_attractive)
 	startGame("ERA_MODERN", 31);
 	playTurns(3);
 	CvPlayerAI& owner = player(0);
-	owner.setGold(100000); // The AI values gold more when it is short of money.
+	owner.setCommercePercent(COMMERCE_GOLD, 50); // Only then, the AI values gold the same whether it gains or loses money.
 	const CorporationTypes corporation = type<CorporationTypes>("CORPORATION_7");
 	std::vector<CvCity*> cities;
 	int loop;
