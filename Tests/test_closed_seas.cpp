@@ -99,3 +99,29 @@ TEST(groups_split_when_only_some_ships_have_to_leave)
 			}
 		}
 }
+
+// Before a unit enters closed borders, the game asks whether to declare war. It asks about the owner that the player knows, even if the land belongs to somebody else by now, or to nobody.
+TEST(the_known_owner_decides_about_war)
+{
+	for (const PlayerTypes owner : {(PlayerTypes)1, (PlayerTypes)2, NO_PLAYER})
+		for (const bool warWithKnown : {false, true})
+			for (const bool warWithOther : {false, true})
+			{
+				TestEngine::newGame({"CIVILIZATION_CHINA", "CIVILIZATION_FRANCE", "CIVILIZATION_ROME"}, "ERA_MODERN");
+				player(0).found(5, 12);
+				player(1).found(10, 5);
+				player(2).found(15, 12);
+				for (const int i : {1, 2})
+					GET_TEAM((TeamTypes)0).meet((TeamTypes)i, false);
+				if (warWithKnown)
+					GET_TEAM((TeamTypes)0).declareWar((TeamTypes)1, false, NO_WARPLAN);
+				if (warWithOther)
+					GET_TEAM((TeamTypes)0).declareWar((TeamTypes)2, false, NO_WARPLAN);
+				CvPlot* plot = GC.getMap().plot(3, 5);
+				plot->setRevealed((TeamTypes)0, true, false, NO_TEAM, false);
+				plot->setOwner(owner, false, false);
+				plot->setRevealedOwner((TeamTypes)0, (PlayerTypes)1);
+				const CvUnit* soldier = player(0).initUnit(type<UnitTypes>("UNIT_INFANTRY"), 5, 12); // too far away to see the plot
+				CHECK_EQUAL(warWithKnown ? (int)NO_TEAM : 1, (int)soldier->getDeclareWarMove(plot));
+			}
+}
