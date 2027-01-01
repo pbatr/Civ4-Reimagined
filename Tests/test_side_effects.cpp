@@ -378,6 +378,32 @@ TEST(foreign_forests_give_less)
 	CHECK(checked > 0);
 }
 
+struct Production : CvCity { static void check(CvCity& city) { (city.*&Production::doCheckProduction)(); } };
+
+// The last missionary that is allowed arrives from elsewhere: the work on another one turns into gold, once.
+TEST(units_that_are_not_allowed_anymore_turn_into_gold_once)
+{
+	start("ERA_MEDIEVAL", 47);
+	const UnitTypes missionary = type<UnitTypes>("UNIT_JEWISH_MISSIONARY");
+	const UnitClassTypes kind = (UnitClassTypes)GC.getUnitInfo(missionary).getUnitClassType();
+	CvCity* city = player(1).getCapitalCity();
+	city->setUnitProduction(missionary, 30);
+	const int gold = player(1).getGold();
+	while (player(1).getUnitClassCount(kind) < GC.getUnitClassInfo(kind).getMaxPlayerInstances())
+	{
+		Production::check(*city);
+		CHECK_EQUAL(30, city->getUnitProduction(missionary));
+		player(1).initUnit(missionary, city->getX(), city->getY());
+	}
+	CHECK_EQUAL(gold, player(1).getGold());
+	for (int i = 0; i < 2; i++)
+	{
+		Production::check(*city);
+		CHECK_EQUAL(0, city->getUnitProduction(missionary));
+		CHECK_EQUAL(gold + 30 * GC.getDefineINT("MAXED_UNIT_GOLD_PERCENT") / 100, player(1).getGold());
+	}
+}
+
 // Somebody else finishes the project first: the work turns into gold, once.
 TEST(lost_projects_turn_into_gold_once)
 {
@@ -387,17 +413,16 @@ TEST(lost_projects_turn_into_gold_once)
 		if (GC.getProjectInfo((ProjectTypes)i).getMaxGlobalInstances() == 1 && GC.getGame().getProjectCreatedCount((ProjectTypes)i) == 0)
 			project = (ProjectTypes)i;
 	CHECK(project != NO_PROJECT);
-	struct Access : CvCity { static void check(CvCity& city) { (city.*&Access::doCheckProduction)(); } };
 	CvCity* city = player(1).getCapitalCity();
 	city->setProjectProduction(project, 300);
 	const int gold = player(1).getGold();
-	Access::check(*city);
+	Production::check(*city);
 	CHECK_EQUAL(300, city->getProjectProduction(project)); // still possible
 	CHECK_EQUAL(gold, player(1).getGold());
 	team(2).changeProjectCount(project, 1);
 	for (int i = 0; i < 2; i++)
 	{
-		Access::check(*city);
+		Production::check(*city);
 		CHECK_EQUAL(0, city->getProjectProduction(project));
 		CHECK_EQUAL(gold + 300 * GC.getDefineINT("MAXED_PROJECT_GOLD_PERCENT") / 100, player(1).getGold());
 	}

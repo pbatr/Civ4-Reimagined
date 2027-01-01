@@ -660,3 +660,33 @@ TEST(rebels_become_loyal_when_they_support_a_resolution)
 		CHECK_EQUAL(support, player(2).isFullMember(source));
 	}
 }
+
+// Who wants to take a city away from somebody isn't their friend, but who votes against it is.
+TEST(owners_remember_votes_about_their_cities)
+{
+	start("BUILDING_APOSTOLIC_PALACE", 22);
+	CvGame& game = GC.getGame();
+	const VoteSourceTypes source = (VoteSourceTypes)GC.getBuildingInfo(type<BuildingTypes>("BUILDING_APOSTOLIC_PALACE")).getVoteSourceType();
+	VoteSelectionSubData option;
+	option.eVote = NO_VOTE;
+	for (int i = 0; i < GC.getNumVoteInfos(); i++)
+		if (GC.getVoteInfo((VoteTypes)i).isAssignCity() && GC.getVoteInfo((VoteTypes)i).isVoteSourceType(source))
+			option.eVote = (VoteTypes)i;
+	CHECK(option.eVote != NO_VOTE);
+	option.ePlayer = (PlayerTypes)1;
+	option.iCityId = player(1).getCapitalCity()->getID();
+	option.eOtherPlayer = (PlayerTypes)2;
+	const int id = game.addVoteTriggered(source, option)->getID();
+	const auto against = [](int voter) { return player(1).AI_getMemoryCount((PlayerTypes)voter, MEMORY_VOTED_AGAINST_US); };
+	const auto forUs = [](int voter) { return player(1).AI_getMemoryCount((PlayerTypes)voter, MEMORY_VOTED_FOR_US); };
+	const struct { int voter; PlayerVoteTypes vote; int against, forUs; } votes[] = {
+		{2, PLAYER_VOTE_YES, 1, 0}, {0, PLAYER_VOTE_NO, 0, 1}, {3, PLAYER_VOTE_ABSTAIN, 0, 0}, {1, PLAYER_VOTE_NO, 0, 0}};
+	for (const auto& entry : votes)
+	{
+		const int badBefore = against(entry.voter), goodBefore = forUs(entry.voter);
+		game.castVote((PlayerTypes)entry.voter, id, entry.vote);
+		CHECK_EQUAL((int)entry.vote, (int)game.getPlayerVote((PlayerTypes)entry.voter, id));
+		CHECK_EQUAL(badBefore + entry.against, against(entry.voter));
+		CHECK_EQUAL(goodBefore + entry.forUs, forUs(entry.voter));
+	}
+}
