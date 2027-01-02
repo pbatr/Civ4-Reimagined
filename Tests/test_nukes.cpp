@@ -77,7 +77,7 @@ TEST(bunkers_protect_people)
 		start(5);
 		CvCity* target = player(1).getCapitalCity();
 		target->setNumRealBuilding(type<BuildingTypes>("BUILDING_BOMB_SHELTER"), bunker);
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < 200; i++) // The losses depend on chance.
 		{
 			target->setPopulation(20);
 			target->plot()->nukeExplosion(1);
@@ -87,7 +87,8 @@ TEST(bunkers_protect_people)
 	}
 	CHECK(lost[0] > 0);
 	const int protection = GC.getBuildingInfo(type<BuildingTypes>("BUILDING_BOMB_SHELTER")).getNukeModifier();
-	CHECK(abs(lost[1] - lost[0] * (100 + protection) / 100) <= 12);
+	const int expected = lost[0] * (100 + protection) / 100;
+	CHECK(abs(lost[1] - expected) * 100 <= expected * 10);
 }
 
 TEST(interception_stops_rockets)

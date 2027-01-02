@@ -112,3 +112,35 @@ TEST(losing_a_resource_costs_as_much_as_getting_it_back)
 	}
 	CHECK_USUAL(enough > 100 && partly > 100 && scarce > 100);
 }
+
+// Otherwise, the AI cancels deals that it offered itself, because the resource is worth less to it as soon as it has it.
+TEST(resources_keep_their_value_when_the_ai_gets_them)
+{
+	int compared = 0;
+	for (const char* era : {"ERA_CLASSICAL", "ERA_RENAISSANCE", "ERA_MODERN"})
+	{
+		startGame(era, 51);
+		playTurns(15);
+		for (int i = 0; i < 4; i++)
+		{
+			CvPlayerAI& player = GET_PLAYER((PlayerTypes)i);
+			for (int j = 0; j < GC.getNumBonusInfos() && player.getNumCities() > 0; j++)
+			{
+				const BonusTypes bonus = (BonusTypes)j;
+				if (player.getNumAvailableBonuses(bonus) != 0 || GC.getBonusInfo(bonus).getHappiness() + GC.getBonusInfo(bonus).getHealth() == 0)
+					continue;
+				const int gain = player.AI_bonusVal(bonus, 1);
+				player.changeBonusImport(bonus, 1);
+				const int loss = player.AI_bonusVal(bonus, -1);
+				if (player.getNumAvailableBonuses(bonus) == 1)
+				{
+					compared++;
+					if (abs(loss - gain) > 1)
+						failTest(__FILE__, __LINE__, std::string(era) + ", player " + std::to_string(i) + ": " + GC.getBonusInfo(bonus).getType() + " is worth " + std::to_string(gain) + " before the player has it, and " + std::to_string(loss) + " afterwards");
+				}
+				player.changeBonusImport(bonus, -1);
+			}
+		}
+	}
+	CHECK(compared > 50);
+}
