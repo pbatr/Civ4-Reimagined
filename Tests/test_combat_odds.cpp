@@ -409,7 +409,7 @@ TEST(experience_shown_before_a_fight_is_what_the_winner_gets)
 		player.changeUnlimitedBarbXPCount(-wonder);
 	}
 	CHECK(compared > 200);
-	CHECK(fractions > 30);
+	CHECK_USUAL(fractions > 30); // depends on the traits of the leader
 	TestEngine::userInterface().unit = NULL;
 }
 

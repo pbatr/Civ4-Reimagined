@@ -131,7 +131,8 @@ void addPlayerChanges(std::vector<Change>& list, int i)
 		list.push_back({GC.getBonusInfo((BonusTypes)j).getType() + std::string(" imported") + of, "import" + std::to_string(j) + of,
 			[=] { p->changeBonusImport((BonusTypes)j, 1); }, [=] { p->changeBonusImport((BonusTypes)j, -1); }});
 	}
-	list.push_back({"golden age" + of, "golden age" + of, [=] { p->changeGoldenAgeTurns(5); }, [=] { p->changeGoldenAgeTurns(-p->getGoldenAgeTurns()); }});
+	if (p->getCivilizationType() != type<CivilizationTypes>("CIVILIZATION_FRANCE")) // Its revolution only starts a golden age if there is none.
+		list.push_back({"golden age" + of, "golden age" + of, [=] { p->changeGoldenAgeTurns(5); }, [=] { p->changeGoldenAgeTurns(-p->getGoldenAgeTurns()); }});
 	if (cityOf(i, false))
 	{
 		const BuildingTypes palace = (BuildingTypes)GC.getCivilizationInfo(p->getCivilizationType()).getCivilizationBuildings(GC.getDefineINT("CAPITAL_BUILDINGCLASS"));
