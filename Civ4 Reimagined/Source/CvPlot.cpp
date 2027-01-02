@@ -4374,12 +4374,10 @@ bool CvPlot::isTradeNetworkConnected(const CvPlot* pPlot, TeamTypes eTeam) const
 		return false;
 	}
 
-	if (!isOwned())
+	// Civ4 Reimagined: The same in both directions. Otherwise the network depends on which plot is updated first.
+	if ((!isOwned() && !isRevealed(eTeam, false)) || (!pPlot->isOwned() && !pPlot->isRevealed(eTeam, false)))
 	{
-		if (!isRevealed(eTeam, false) || !(pPlot->isRevealed(eTeam, false)))
-		{
-			return false;
-		}
+		return false;
 	}
 
 	if (isRoute())
@@ -6009,10 +6007,18 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 			updateSeeFromSight(false, true);
 		}
 
+		const bool bWasImpassable = isImpassable();
+
 		m_eFeatureType = eNewValue;
 		m_iFeatureVariety = iVariety;
 
 		updateYield();
+
+		// Civ4 Reimagined: Nothing can be traded across ice
+		if (isImpassable() != bWasImpassable)
+		{
+			updatePlotGroup();
+		}
 
 		if (bUpdateSight)
 		{
