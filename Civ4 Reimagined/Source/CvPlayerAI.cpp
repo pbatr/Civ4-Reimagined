@@ -11138,7 +11138,7 @@ int CvPlayerAI::AI_bonusVal(BonusTypes eBonus, int iChange, bool bAssumeEnabled)
 	if ((iChange == 0) || ((iChange == 1) && (iBonusCount == 0)) || ((iChange == -1) && (iBonusCount == 1)))
 	{
 		//This is assuming the none-to-one or one-to-none case.
-		iValue = AI_baseBonusVal(eBonus,false) + AI_corporationBonusVal(eBonus);
+		iValue = AI_baseBonusVal(eBonus, false, iChange < 0) + AI_corporationBonusVal(eBonus);
 		
 		// K-Mod.
 		if (!bAssumeEnabled)
@@ -11196,7 +11196,7 @@ int CvPlayerAI::AI_bonusVal(BonusTypes eBonus, int iChange, bool bAssumeEnabled)
 // (K-Mod note: very vague units. roughly 4x gold / turn / city.)
 // Edited by Civ4 Reimagined
 // Additional boni have less value
-int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
+int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional, bool bLosing) const
 {
 	PROFILE_FUNC();
 	
@@ -11586,14 +11586,17 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus, bool bAdditional) const
 	{
 		int iRealHealth = std::min(GC.getBonusInfo(eBonus).getHealth() * 100, GC.getBonusInfo(eBonus).getHealth() * getTechValue() / getTotalPopulation());
 		int iRealHap = std::min(GC.getBonusInfo(eBonus).getHappiness() * 100, GC.getBonusInfo(eBonus).getHappiness() * getTechValue() / getTotalPopulation());
+		// If we'd lose the resource, compare with our cities without it. Otherwise it would be worth less as soon as we have it,
+		// and we would cancel deals that we offered ourselves.
+		const BonusTypes eWithoutBonus = bLosing ? eBonus : NO_BONUS;
 		if (iRealHealth > 0)
 		{
-			iValue += (iRealHealth + 2 * AI_getHealthWeight(1, 1)) / 20;
+			iValue += (iRealHealth + 2 * AI_getHealthWeight(1, 1, false, eWithoutBonus)) / 20;
 		}
 		
 		if (iRealHap > 0)
 		{
-			iValue += (iRealHap + 2 * AI_getHappinessWeight(1, 1)) / 20;
+			iValue += (iRealHap + 2 * AI_getHappinessWeight(1, 1, 0, false, eWithoutBonus)) / 20;
 			iValue += getGoldPerHappinessBonus() / 100;
 
 		}
@@ -27646,7 +27649,7 @@ int CvPlayerAI::AI_getPlotCanalValue(CvPlot* pPlot) const
 //This returns approximately to the sum
 //of the percentage values of each unit (there is no need to scale the output by iHappy)
 //100 * iHappy means a high value.
-int CvPlayerAI::AI_getHappinessWeight(int iHappy, int iExtraPop, int iSubtractHappiness, bool bPercent) const
+int CvPlayerAI::AI_getHappinessWeight(int iHappy, int iExtraPop, int iSubtractHappiness, bool bPercent, BonusTypes eWithoutBonus) const
 {
 	int iWorstHappy = 0;
 	int iBestHappy = 0;
@@ -27690,6 +27693,10 @@ int CvPlayerAI::AI_getHappinessWeight(int iHappy, int iExtraPop, int iSubtractHa
 		int iCurrentHappy = 100*(pLoopCity->happyLevel() - iSubtractHappiness - pLoopCity->unhappyLevel(iExtraPop));
 		// I'm only going to subtract half of the commerce happiness, because we might not be using that commerce for only happiness.
 		iCurrentHappy -= 50*std::max(0, pLoopCity->getCommerceHappiness());
+		if (eWithoutBonus != NO_BONUS && pLoopCity->getNumBonuses(eWithoutBonus) > 0)
+		{
+			iCurrentHappy -= pLoopCity->getBonusHappiness(eWithoutBonus); // Civ4 Reimagined: already times 100
+		}
 		int iTestHappy = iCurrentHappy +
 			(bPercent ? ((pLoopCity->getPopulation()+iExtraPop)*iHappy) : 100 * iHappy);
 		iValue += std::max(0, -iCurrentHappy) - std::max(0, -iTestHappy); // change in the number of angry citizens
@@ -27712,7 +27719,7 @@ int CvPlayerAI::AI_getHappinessWeight(int iHappy, int iExtraPop, int iSubtractHa
 	return iResult;
 }
 
-int CvPlayerAI::AI_getHealthWeight(int iHealth, int iExtraPop, bool bPercent) const
+int CvPlayerAI::AI_getHealthWeight(int iHealth, int iExtraPop, bool bPercent, BonusTypes eWithoutBonus) const
 {
 	int iWorstHealth = 0;
 	int iBestHealth = 0;
@@ -27750,6 +27757,10 @@ int CvPlayerAI::AI_getHealthWeight(int iHealth, int iExtraPop, bool bPercent) co
 
 		// K-Mod. Changed to match the happiness function.
 		int iCurrentHealth = 100*(pLoopCity->goodHealth() - pLoopCity->badHealth(false, iExtraPop));
+		if (eWithoutBonus != NO_BONUS && pLoopCity->getNumBonuses(eWithoutBonus) > 0)
+		{
+			iCurrentHealth -= pLoopCity->getBonusHealth(eWithoutBonus); // Civ4 Reimagined: already times 100
+		}
 		int iTestHealth = iCurrentHealth +
 			(bPercent ? ((pLoopCity->getPopulation()+iExtraPop)*iHealth) : 100 * iHealth);
 		iValue += std::max(0, -iCurrentHealth) - std::max(0, -iTestHealth); // change in the number of angry citizens

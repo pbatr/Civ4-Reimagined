@@ -204,7 +204,7 @@ public:
 	int AI_goldPerTurnTradeVal(int iGoldPerTurn) const;
 
 	int AI_bonusVal(BonusTypes eBonus, int iChange, bool bAssumeEnabled = false) const; // K-Mod added bAssumeEnabled
-	int AI_baseBonusVal(BonusTypes eBonus, bool bAdditional = false) const;
+	int AI_baseBonusVal(BonusTypes eBonus, bool bAdditional = false, bool bLosing = false) const;
 	int AI_bonusTradeVal(BonusTypes eBonus, PlayerTypes ePlayer, int iChange) const;
 	DenialTypes AI_bonusTrade(BonusTypes eBonus, PlayerTypes ePlayer) const;
 	int AI_corporationBonusVal(BonusTypes eBonus) const;
@@ -460,8 +460,8 @@ public:
 	int AI_getPlotCanalValue(CvPlot* pPlot) const;
 
 	// Civ4 Reimagined: SubtractHappiness added
-	int AI_getHappinessWeight(int iHappy, int iExtraPop, int iSubtractHappiness=0, bool bPercent=false) const;
-	int AI_getHealthWeight(int iHealth, int iExtraPop, bool bPercent=false) const;
+	int AI_getHappinessWeight(int iHappy, int iExtraPop, int iSubtractHappiness = 0, bool bPercent = false, BonusTypes eWithoutBonus = NO_BONUS) const;
+	int AI_getHealthWeight(int iHealth, int iExtraPop, bool bPercent = false, BonusTypes eWithoutBonus = NO_BONUS) const;
 
 	bool AI_isPlotThreatened(CvPlot* pPlot, int iRange = -1, bool bTestMoves = true) const;
 
