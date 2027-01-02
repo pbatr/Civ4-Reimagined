@@ -152,6 +152,7 @@ void recalculateNetworks(const std::string& when)
 	}
 }
 
+// With ONE_BY_ONE=1, this compares the game after each update. It's much slower, but says which value was outdated.
 void recalculate(const std::string& when)
 {
 	for (int i = 0; i < GC.getMap().numPlots(); i++) // Without a city that can work them, plots only show their yield. It's updated later.
@@ -163,10 +164,12 @@ void recalculate(const std::string& when)
 	for (const Update& update : updates)
 	{
 		update.run();
+		if (!getenv("ONE_BY_ONE") && &update != &updates[sizeof(updates) / sizeof(updates[0]) - 1])
+			continue;
 		calculateCityRanks();
 		std::unique_ptr<SavedGame> after(new SavedGame);
 		saveGame(*after);
-		checkEqual(*before, *after, when + ", after updating " + update.name);
+		checkEqual(*before, *after, when + ", after updating " + (getenv("ONE_BY_ONE") ? update.name : "everything"));
 		before = std::move(after);
 	}
 	recalculateNetworks(when);
@@ -374,6 +377,19 @@ TEST(everything_is_updated_when_the_capital_moves)
 namespace
 {
 
+// Builds or destroys it, but never more wonders than allowed
+bool changeBuilding(CvCity& city, BuildingTypes building)
+{
+	const BuildingClassTypes kind = (BuildingClassTypes)GC.getBuildingInfo(building).getBuildingClassType();
+	const bool build = city.getNumRealBuilding(building) == 0;
+	if (build && (isNationalWonderClass(kind) || isTeamWonderClass(kind)) && GET_PLAYER(city.getOwner()).getBuildingClassCount(kind) > 0)
+		return false;
+	if (build && isWorldWonderClass(kind) && GC.getGame().getBuildingClassCreatedCount(kind) > 0)
+		return false;
+	city.setNumRealBuilding(building, build ? 1 : 0);
+	return true;
+}
+
 bool foundCity(CvPlayer& player, CvRandom& random)
 {
 	for (int i = 0; i < 200; i++)
@@ -425,7 +441,11 @@ std::string changeSomething(CvRandom& random, CivicTypes fixedCivic, bool everyt
 		if (team.isVassal(otherTeam.getID()))
 			team.setVassal(otherTeam.getID(), false, false);
 		else if (!team.isAVassal() && !otherTeam.isAVassal() && team.getVassalCount() == 0)
+		{
+			if (team.isAtWar(otherTeam.getID()))
+				team.makePeace(otherTeam.getID());
 			team.setVassal(otherTeam.getID(), true, false);
+		}
 		return "a change of vassals";
 	case 4:
 		player.changeGoldenAgeTurns(player.isGoldenAge() ? -player.getGoldenAgeTurns() : 5);
@@ -452,8 +472,7 @@ std::string changeSomething(CvRandom& random, CivicTypes fixedCivic, bool everyt
 		const BuildingTypes building = (BuildingTypes)pick(GC.getNumBuildingInfos());
 		if (GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(GC.getBuildingInfo(building).getBuildingClassType()) != building)
 			return "";
-		city->setNumRealBuilding(building, city->getNumRealBuilding(building) ? 0 : 1);
-		return GC.getBuildingInfo(building).getType();
+		return changeBuilding(*city, building) ? GC.getBuildingInfo(building).getType() : "";
 	}
 	case 10:
 	{
@@ -529,6 +548,9 @@ std::string changeSomething(CvRandom& random, CivicTypes fixedCivic, bool everyt
 	case 22:
 	{
 		const ProjectTypes project = (ProjectTypes)pick(GC.getNumProjectInfos());
+		const CvProjectInfo& info = GC.getProjectInfo(project);
+		if ((info.getMaxGlobalInstances() >= 0 && GC.getGame().getProjectCreatedCount(project) >= info.getMaxGlobalInstances()) || (info.getMaxTeamInstances() >= 0 && team.getProjectCount(project) >= info.getMaxTeamInstances()))
+			return "";
 		team.changeProjectCount(project, 1);
 		return GC.getProjectInfo(project).getType();
 	}
@@ -603,8 +625,7 @@ std::string changeSomething(CvRandom& random, CivicTypes fixedCivic, bool everyt
 				buildings.push_back(building);
 		}
 		const BuildingTypes building = buildings.at(pick((int)buildings.size()));
-		city->setNumRealBuilding(building, city->getNumRealBuilding(building) ? 0 : 1);
-		return GC.getBuildingInfo(building).getType();
+		return changeBuilding(*city, building) ? GC.getBuildingInfo(building).getType() : "";
 	}
 	default:
 		return foundCity(player, random) ? "a new city" : "";
@@ -650,6 +671,7 @@ void switchOnEffects(CvPlayer& p, const std::function<void(const char*, const st
 	switchOn("changeResearchPerCulture", [&] { p.changeResearchPerCulture(10); });
 	switchOn("changeRadiusImprovementHappiness IMPROVEMENT_FOREST_PRESERVE", [&] { p.changeRadiusImprovementHappiness(improvement("IMPROVEMENT_FOREST_PRESERVE"), 1); });
 	switchOn("changeBuildingOnlyHealthyCount", [&] { p.changeBuildingOnlyHealthyCount(1); });
+	switchOn("changeGoldPerHappinessBonus", [&] { p.changeGoldPerHappinessBonus(2, true); });
 	switchOn("changeUnhealthyPopulationModifier", [&] { p.changeUnhealthyPopulationModifier(-20); });
 	switchOn("changeNonStateReligionHappiness", [&] { p.changeNonStateReligionHappiness(1); });
 	switchOn("changeCommerceHappiness", [&] { p.changeCommerceHappiness(COMMERCE_CULTURE, 10); });
@@ -676,18 +698,17 @@ void checkRandomChanges(const char* era, int seed, MapKind mapKind, int changes,
 		for (int i = 0; i < 4; i++)
 			switchOnEffects(GET_PLAYER((PlayerTypes)i), [&](const char* name, const std::function<void()>& effect) { effect(); if (getenv("EACH_EFFECT")) recalculate(std::string(era) + ", after switching on " + name); });
 	recalculate(std::string(era) + ", at the start");
-	for (int i = 0; i < 100; i++)
+	for (int i = 0; i < 300; i++)
 	{
 		const std::string change = changeSomething(random, civic, everything);
 		updateBonusRatios(); // Otherwise only updated every turn
-		if (civic != NO_CIVIC)
-			for (int j = 0; j < 4; j++)
-				GET_PLAYER((PlayerTypes)j).AI_updateAssignWork(); // as in every update of the game
+		for (int j = 0; j < 4; j++)
+			GET_PLAYER((PlayerTypes)j).AI_updateAssignWork(); // as in every update of the game
 		if (!change.empty())
 			recalculate(std::string(era) + ", change " + std::to_string(i) + ", after " + change);
 	}
 	if (!everything) // The totals don't know where the effects come from.
-		checkTotals("after 100 random changes");
+		checkTotals("after 300 random changes");
 }
 
 } // namespace
@@ -822,4 +843,291 @@ TEST(ice_cuts_connections_until_it_melts)
 	}
 	CHECK_USUAL(checked >= 5);
 	recalculateNetworks("after the ice has melted");
+}
+
+// Random changes rarely find the one building or technology that the game forgets to update, so this tries all of them.
+namespace
+{
+
+void startWithEffects(const char* era, int seed, MapKind mapKind, int cities)
+{
+	startGame(era, seed, mapKind);
+	playTurns(4);
+	CvRandom random;
+	random.init(seed);
+	const CivicTypes absolutism = type<CivicTypes>("CIVIC_ABSOLUTISM");
+	for (int i = 0; i < 4; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		player.setCivics((CivicOptionTypes)GC.getCivicInfo(absolutism).getCivicOptionType(), absolutism);
+		for (int j = 1; j < cities; j++)
+			foundCity(player, random);
+		switchOnEffects(player, [](const char*, const std::function<void()>& effect) { effect(); });
+		int loop;
+		for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+			city->changePopulation(6);
+	}
+}
+
+void checkChange(const std::string& change)
+{
+	updateBonusRatios();
+	for (int i = 0; i < 4; i++)
+		GET_PLAYER((PlayerTypes)i).AI_updateAssignWork();
+	recalculate("after " + change);
+}
+
+CvCity* anyCity(CvPlayer& player, int number)
+{
+	int loop;
+	CvCity* city = player.firstCity(&loop);
+	for (int i = number % player.getNumCities(); i > 0; i--)
+		city = player.nextCity(&loop);
+	return city;
+}
+
+} // namespace
+
+TEST(everything_is_updated_after_every_building)
+{
+	startWithEffects("ERA_MODERN", 11, ONE_CONTINENT, 5);
+	checkChange("the start");
+	for (int i = 0; i < GC.getNumBuildingInfos(); i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)(i % 4));
+		CvCity* city = anyCity(player, i / 4);
+		if (GC.getBuildingInfo((BuildingTypes)i).isCapital() || city->getNumRealBuilding((BuildingTypes)i) > 0)
+			continue;
+		city->setNumRealBuilding((BuildingTypes)i, 1);
+		checkChange(std::string("building ") + GC.getBuildingInfo((BuildingTypes)i).getType());
+		if (i % 2) // The others stay, because some effects depend on other buildings.
+			continue;
+		city->setNumRealBuilding((BuildingTypes)i, 0);
+		checkChange(std::string("losing ") + GC.getBuildingInfo((BuildingTypes)i).getType());
+	}
+}
+
+TEST(everything_is_updated_after_every_technology)
+{
+	startWithEffects("ERA_ANCIENT", 12, ONE_CONTINENT, 4);
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+	{
+		const PlayerTypes player = (PlayerTypes)(i % 4);
+		CvTeam& team = GET_TEAM(GET_PLAYER(player).getTeam());
+		if (team.isHasTech((TechTypes)i))
+			continue;
+		team.setHasTech((TechTypes)i, true, player, true, false);
+		checkChange(GC.getTechInfo((TechTypes)i).getType());
+	}
+}
+
+TEST(everything_is_updated_after_every_civic)
+{
+	startWithEffects("ERA_MODERN", 13, ONE_CONTINENT, 5);
+	for (int i = 0; i < GC.getNumCivicInfos(); i++)
+	{
+		const CvCivicInfo& civic = GC.getCivicInfo((CivicTypes)i);
+		GET_PLAYER((PlayerTypes)(i % 4)).setCivics((CivicOptionTypes)civic.getCivicOptionType(), (CivicTypes)i);
+		checkChange(civic.getType());
+	}
+}
+
+TEST(everything_is_updated_after_every_resource_specialist_and_project)
+{
+	startWithEffects("ERA_RENAISSANCE", 14, ONE_CONTINENT, 5);
+	for (int i = 0; i < GC.getNumBonusInfos(); i++)
+		for (int change : {1, -1})
+		{
+			GET_PLAYER((PlayerTypes)(i % 4)).changeBonusImport((BonusTypes)i, change);
+			checkChange(std::string(change > 0 ? "getting " : "losing ") + GC.getBonusInfo((BonusTypes)i).getType());
+		}
+	for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+		for (int change : {1, -1})
+		{
+			anyCity(GET_PLAYER((PlayerTypes)(i % 4)), i)->changeFreeSpecialistCount((SpecialistTypes)i, change);
+			checkChange(std::string(change > 0 ? "getting " : "losing ") + GC.getSpecialistInfo((SpecialistTypes)i).getType());
+		}
+	for (int i = 0; i < GC.getNumProjectInfos(); i++)
+	{
+		GET_TEAM((TeamTypes)(i % 4)).changeProjectCount((ProjectTypes)i, 1);
+		checkChange(GC.getProjectInfo((ProjectTypes)i).getType());
+	}
+}
+
+// Events, global warming and workers change the map. Everything nearby has to follow.
+// Rivers, water, hills and peaks are missing here, because only the World Builder changes them.
+TEST(everything_is_updated_after_every_change_of_the_map)
+{
+	startWithEffects("ERA_MODERN", 15, ONE_CONTINENT, 5);
+	checkChange("the start");
+	int changes = 0;
+	for (int i = 0; i < 12; i++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)(i % 4));
+		CvCity* city = anyCity(player, i / 4);
+		const auto isFree = [&](const CvPlot* plot) { return plot && !plot->isCity() && !plot->isWater() && plot->getNumUnits() == 0 && plot->getOwner() == player.getID(); };
+		CvPlot* plot = NULL;
+		for (int j = 1; j < NUM_CITY_PLOTS && !isFree(plot); j++)
+			plot = city->getCityIndexPlot(1 + (i * 5 + j) % (NUM_CITY_PLOTS - 1));
+		if (!isFree(plot))
+			continue;
+		const char* improvements[] = {"IMPROVEMENT_WORKSHOP", "IMPROVEMENT_TOWN", "IMPROVEMENT_FARM", "IMPROVEMENT_MINE"};
+		for (int j = 0; j < NUM_DIRECTION_TYPES; j++) // Some effects depend on the neighbors.
+		{
+			CvPlot* neighbor = plotDirection(plot->getX(), plot->getY(), (DirectionTypes)j);
+			if (isFree(neighbor) && neighbor->canHaveImprovement(type<ImprovementTypes>(improvements[(i + j) % 4]), player.getID()))
+				neighbor->setImprovementType(type<ImprovementTypes>(improvements[(i + j) % 4]));
+		}
+		const auto check = [&](const std::string& change) { checkChange(change + " near city " + std::to_string(i)); changes++; };
+		check("new improvements");
+
+		for (int j = 0; j < GC.getNumFeatureInfos(); j++)
+			for (int feature : {j, (int)NO_FEATURE})
+			{
+				plot->setFeatureType((FeatureTypes)feature);
+				check(std::string(feature == NO_FEATURE ? "losing " : "getting ") + GC.getFeatureInfo((FeatureTypes)j).getType());
+			}
+		for (int j = 0; j < GC.getNumBonusInfos(); j++)
+			for (int bonus : {j, (int)NO_BONUS})
+			{
+				plot->setBonusType((BonusTypes)bonus);
+				check(std::string(bonus == NO_BONUS ? "losing " : "getting ") + GC.getBonusInfo((BonusTypes)j).getType());
+			}
+		for (int j = 0; j < GC.getNumImprovementInfos(); j++)
+			if (plot->canHaveImprovement((ImprovementTypes)j, player.getID()))
+			{
+				plot->setImprovementType((ImprovementTypes)j);
+				check(GC.getImprovementInfo((ImprovementTypes)j).getType());
+			}
+		plot->setImprovementType(NO_IMPROVEMENT);
+		check("losing an improvement");
+		GC.getGame().setPlotExtraYield(plot->getX(), plot->getY(), YIELD_COMMERCE, 2);
+		check("more commerce from an event");
+		const TerrainTypes oldTerrain = plot->getTerrainType();
+		for (const char* terrain : {"TERRAIN_TUNDRA", "TERRAIN_DESERT", "TERRAIN_GRASS"})
+		{
+			plot->setTerrainType(type<TerrainTypes>(terrain), true, false);
+			check(terrain);
+		}
+		plot->setTerrainType(oldTerrain, true, false);
+	}
+	CHECK_USUAL(changes > 1000);
+}
+
+TEST(everything_is_updated_after_every_rare_event)
+{
+	startWithEffects("ERA_MODERN", 16, ONE_CONTINENT, 5);
+	checkChange("the start");
+	CvGame& game = GC.getGame();
+	for (int i = 0; i < 4; i++)
+	{
+		const PlayerTypes owner = (PlayerTypes)i;
+		CvPlayer& player = GET_PLAYER(owner);
+		CvTeam& team = GET_TEAM(player.getTeam());
+		CvCity* city = player.getCapitalCity();
+		CvCity* other = anyCity(player, 0) != city ? anyCity(player, 0) : anyCity(player, 1);
+		CvCity* foreign = GET_PLAYER((PlayerTypes)((i + 1) % 4)).getCapitalCity();
+		const ReligionTypes religion = (ReligionTypes)i;
+		const CorporationTypes corporation = (CorporationTypes)i;
+		const auto building = [&](const char* name) { return (BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(type<BuildingClassTypes>(name)); };
+
+		const std::pair<const char*, std::function<void()>> events[] = {
+			{"a holy city", [&] { city->setHasReligion(religion, true, false, true); game.setHolyCity(religion, city, false); }},
+			{"a state religion", [&] { player.setLastStateReligion(religion); }},
+			{"a holy city somewhere else", [&] { other->setHasReligion(religion, true, false, true); game.setHolyCity(religion, other, false); }},
+			{"a foreign holy city", [&] { game.setHolyCity(religion, foreign, false); }},
+			{"headquarters", [&] { city->setHasCorporation(corporation, true, false, true); game.setHeadquarters(corporation, city, false); }},
+			{"headquarters somewhere else", [&] { other->setHasCorporation(corporation, true, false, true); game.setHeadquarters(corporation, other, false); }},
+			{"foreign headquarters", [&] { game.setHeadquarters(corporation, foreign, false); }},
+			{"We Love the King Day", [&] { other->setWeLoveTheKingDay(true); }},
+			{"the end of We Love the King Day", [&] { other->setWeLoveTheKingDay(false); }},
+			{"a factory", [&] { other->setNumRealBuilding(building("BUILDINGCLASS_FACTORY"), 1); }},
+			{"power", [&] { other->changePowerCount(1, true); }},
+			{"no power", [&] { other->changePowerCount(-1, true); }},
+			{"a revolt", [&] { other->setOccupationTimer(3); }},
+			{"the end of a revolt", [&] { other->setOccupationTimer(0); }},
+			{"more buildings commerce from an event", [&] { city->setBuildingCommerceChange(type<BuildingClassTypes>("BUILDINGCLASS_PALACE"), COMMERCE_GOLD, 3); }},
+			{"more yields of a building from an event", [&] { city->setBuildingYieldChange(type<BuildingClassTypes>("BUILDINGCLASS_PALACE"), YIELD_PRODUCTION, 3); }},
+			{"a free resource from an event", [&] { city->changeFreeBonus(type<BonusTypes>("BONUS_GOLD"), 1); }},
+			{"free coal from an event", [&] { city->changeFreeBonus(type<BonusTypes>("BONUS_COAL"), 2); }},
+			{"a resource that a city can't use", [&] { city->changeNoBonusCount(type<BonusTypes>("BONUS_COAL"), 1); }},
+			{"a resource that a city can use again", [&] { city->changeNoBonusCount(type<BonusTypes>("BONUS_COAL"), -1); }},
+			{"more production in the capital", [&] { player.changeCapitalYieldRateModifier(YIELD_PRODUCTION, 25); }},
+			{"more commerce in the capital", [&] { player.changeCapitalYieldRateModifier(YIELD_COMMERCE, 25); }},
+			{"more research in the capital", [&] { player.changeCapitalCommerceRateModifier(COMMERCE_RESEARCH, 25); }},
+			{"free culture in every city", [&] { player.changeFreeCityCommerce(COMMERCE_CULTURE, 2); }},
+			{"more maintenance of colonies", [&] { player.changeColonyMaintenanceModifier(20); }},
+			{"more maintenance of corporations", [&] { player.changeCorporationMaintenanceModifier(20); }},
+			{"slaves", [&] { player.changeNumSlaveUnits(3); }},
+			{"no corporations", [&] { player.changeNoCorporationsCount(1); }},
+			{"corporations again", [&] { player.changeNoCorporationsCount(-1); }},
+			{"no foreign corporations", [&] { player.changeNoForeignCorporationsCount(1); }},
+			{"foreign corporations again", [&] { player.changeNoForeignCorporationsCount(-1); }},
+			{"no state religion", [&] { player.changeStateReligionCount(-player.getStateReligionCount()); }},
+			{"a state religion again", [&] { player.changeStateReligionCount(1); }},
+			{"happiness from the state religion", [&] { player.changeStateReligionHappiness(1); }},
+			{"better shrines", [&] { player.changeStateReligionShrineModifier(50); }},
+			{"fresh water everywhere", [&] { player.setAlwaysFreshWater(true); GC.getMap().updateIrrigated(); }},
+			{"cities that improve resources", [&] { player.setIsCityImprovesBonus(true); }},
+			{"better workshops", [&] { team.changeImprovementYieldChange(type<ImprovementTypes>("IMPROVEMENT_WORKSHOP"), YIELD_PRODUCTION, 1); }},
+			{"a revealed resource", [&] { team.setForceRevealedBonus(type<BonusTypes>("BONUS_URANIUM"), true); }},
+			{"anarchy", [&] { player.changeAnarchyTurns(2); }},
+			{"the end of anarchy", [&] { player.changeAnarchyTurns(-2); }},
+			{"a new era", [&] { player.setCurrentEra((EraTypes)(player.getCurrentEra() + 1)); }},
+			{"many years", [&] { game.setGameTurn(game.getGameTurn() + 60); }},
+			{"the loss of the last capital", [&] { city->setNumRealBuilding(building("BUILDINGCLASS_PALACE"), 0); other->setNumRealBuilding(building("BUILDINGCLASS_PALACE"), 1); }},
+		};
+		for (const auto& event : events)
+		{
+			event.second();
+			checkChange(std::string(event.first) + ", player " + std::to_string(i));
+		}
+	}
+}
+
+// A player's cities get more from a corporation if the headquarters are their own, and with Central Planning only then.
+// So the other cities have to notice when the headquarters are conquered.
+TEST(all_cities_notice_when_headquarters_are_conquered)
+{
+	for (const char* civic : {"CIVIC_FREE_MARKET", "CIVIC_CENTRAL_PLANNING"})
+	{
+		TestEngine::newGame({"CIVILIZATION_ROME", "CIVILIZATION_FRANCE"}, "ERA_MODERN");
+		const CorporationTypes corporation = type<CorporationTypes>("CORPORATION_9");
+		CvCity* others[2];
+		for (int i = 0; i < 2; i++)
+		{
+			CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+			player.setCivics((CivicOptionTypes)GC.getCivicInfo(type<CivicTypes>(civic)).getCivicOptionType(), type<CivicTypes>(civic));
+			for (int j = 0; j < GC.getNumTechInfos(); j++) // Resources are worth nothing without technologies.
+				GET_TEAM(player.getTeam()).setHasTech((TechTypes)j, true, NO_PLAYER, false, false);
+			player.found(5 + 9 * i, 5);
+			player.found(5 + 9 * i, 14);
+			others[i] = GC.getMap().plot(5 + 9 * i, 14)->getPlotCity();
+			others[i]->changeFreeBonus(type<BonusTypes>("BONUS_WHEAT"), 1);
+		}
+		const auto income = [&](int player)
+		{
+			int result = 0;
+			for (int i = 0; i < NUM_COMMERCE_TYPES; i++) result += others[player]->getCorporationCommerce((CommerceTypes)i);
+			for (int i = 0; i < NUM_YIELD_TYPES; i++) result += others[player]->getCorporationYield((YieldTypes)i);
+			return result;
+		};
+		CvCity* headquarters = GC.getMap().plot(5, 5)->getPlotCity();
+		GC.getGame().setHeadquarters(corporation, headquarters, false);
+		updateBonusRatios(); // The game does this every turn.
+		for (CvCity* city : others)
+			city->setHasCorporation(corporation, true, false, true);
+		for (int i = 0; i < 20 && income(0) == income(1); i++) // The output is rounded up, so one resource more isn't always visible.
+			for (CvCity* city : others)
+				city->changeFreeBonus(type<BonusTypes>("BONUS_WHEAT"), 1);
+		const int own = income(0), foreign = income(1);
+		CHECK(own > foreign);
+		CHECK_EQUAL(std::string(civic) == "CIVIC_FREE_MARKET", foreign > 0);
+
+		GET_PLAYER((PlayerTypes)1).acquireCity(headquarters, true, false, true);
+		CHECK(GET_PLAYER((PlayerTypes)1).hasHeadquarters(corporation));
+		CHECK_EQUAL(foreign, income(0));
+		CHECK_EQUAL(own, income(1));
+		recalculate(std::string("after conquering headquarters with ") + civic);
+	}
 }
