@@ -12,15 +12,27 @@ struct Update
 	void (*run)();
 };
 
-template <void (CvCity::*update)()> void inAllCities()
+void doInAllCities(void (*update)(CvCity&))
 {
 	for (int i = 0; i < MAX_PLAYERS; i++)
 	{
 		int loop;
 		const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
 		for (CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
-			(city->*update)();
+			update(*city);
 	}
+}
+
+template <void (CvCity::*update)()> void inAllCities()
+{
+	doInAllCities([](CvCity& city) { (city.*update)(); });
+}
+
+template <void (CvCity::*update)()> void forAllCapitals()
+{
+	for (int i = 0; i < MAX_PLAYERS; i++)
+		if (CvCity* capital = GET_PLAYER((PlayerTypes)i).getCapitalCity())
+			(capital->*update)();
 }
 
 template <void (CvPlayer::*update)()> void forAllPlayers()
@@ -42,6 +54,14 @@ void updateThresholds()
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		for (int j = 0; j < NUM_YIELD_TYPES && GET_PLAYER((PlayerTypes)i).isAlive(); j++)
 			GET_PLAYER((PlayerTypes)i).updateExtraYieldThreshold((YieldTypes)j);
+}
+
+struct TeamAccess : CvTeam { static void (CvTeam::*techShare())() { return static_cast<void (CvTeam::*)()>(&TeamAccess::updateTechShare); } };
+
+template <void (CvPlot::*update)()> void onAllPlots()
+{
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		(GC.getMap().plotByIndex(i)->*update)();
 }
 
 // Without what the game updates only once a turn on purpose, such as trade routes, inflation and the anger about wars.
@@ -71,23 +91,85 @@ const Update updates[] = {
 	{"colonial cities", forAllPlayers<&CvPlayer::updateColonialCities>},
 	{"value of resources", updateBonusRatios},
 	{"thresholds of extra yields", updateThresholds},
+	{"gold for resources", forAllCapitals<&CvCity::updateGoldForHappinessBonus>},
+	{"resources of corporations", inAllCities<&CvCity::updateCorporationBonus>},
+	{"improvements near cities", inAllCities<&CvCity::updateImprovementsInRadius>},
+	{"resources near cities", [] { doInAllCities([](CvCity& city) { city.updateNumBonusesInFatCross(); }); }},
+	{"terrain near cities", [] { doInAllCities([](CvCity& city) { city.updateNumTerrainTypesInFatCross(); }); }},
+	{"peaks near cities", [] { doInAllCities([](CvCity& city) { city.updateNumPlotTypesInFatCross(); }); }},
+	{"culture levels", [] { doInAllCities([](CvCity& city) { city.updateCultureLevel(true); }); }},
+	{"ideologies", forAllPlayers<&CvPlayer::updateIdeology>},
+	{"number of ideologies", [] { GC.getGame().updateIdeologyCount(); }},
+	{"known technologies", [] { for (int i = 0; i < MAX_TEAMS; i++) if (GET_TEAM((TeamTypes)i).isAlive()) (GET_TEAM((TeamTypes)i).*TeamAccess::techShare())(); }},
+	{"irrigation", onAllPlots<&CvPlot::updateIrrigated>},
+	{"cities that work plots", onAllPlots<&CvPlot::updateWorkingCity>},
+	{"possible city sites", onAllPlots<&CvPlot::updatePotentialCityWork>},
 };
+
+// Every plot's network, named after its first plot, and the networks' resources
+std::vector<std::vector<int>> networks(PlayerTypes player)
+{
+	std::vector<std::vector<int>> result(1);
+	std::map<int, int> first;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlotGroup* group = GC.getMap().plotByIndex(i)->getPlotGroup(player);
+		if (group && first.insert({group->getID(), i}).second)
+		{
+			result.push_back({i});
+			for (int j = 0; j < GC.getNumBonusInfos(); j++)
+				result.back().push_back(group->getNumBonuses((BonusTypes)j));
+		}
+		result[0].push_back(group ? first[group->getID()] : -1);
+	}
+	return result;
+}
+
+void recalculateNetworks(const std::string& when)
+{
+	for (int p = 0; p < MAX_PLAYERS; p++)
+	{
+		CvPlayer& player = GET_PLAYER((PlayerTypes)p);
+		if (!player.isAlive())
+			continue;
+		const auto before = networks((PlayerTypes)p);
+		player.updatePlotGroups();
+		const auto after = networks((PlayerTypes)p);
+		int shown = 0, other = 0;
+		std::string where;
+		for (int i = 0; i < GC.getMap().numPlots(); i++)
+			if (before[0][i] != after[0][i])
+			{
+				other++;
+				const CvPlot& plot = *GC.getMap().plotByIndex(i);
+				if (shown++ < 3)
+					where += " (" + std::to_string(plot.getX()) + "," + std::to_string(plot.getY()) + (plot.isWater() ? " water" : " land") + " owner " + std::to_string(plot.getOwner()) + ": " + std::to_string(before[0][i]) + " -> " + std::to_string(after[0][i]) + ")";
+			}
+		if (other)
+			failTest(__FILE__, __LINE__, when + ": connections of player " + std::to_string(p) + " are outdated on " + std::to_string(other) + " plots" + where);
+		else if (before != after)
+			failTest(__FILE__, __LINE__, when + ": resources in the networks of player " + std::to_string(p) + " are outdated");
+	}
+}
 
 void recalculate(const std::string& when)
 {
 	for (int i = 0; i < GC.getMap().numPlots(); i++) // Without a city that can work them, plots only show their yield. It's updated later.
 		if (!GC.getMap().plotByIndex(i)->getWorkingCity())
 			GC.getMap().plotByIndex(i)->updateYield();
+	calculateCityRanks();
+	std::unique_ptr<SavedGame> before(new SavedGame);
+	saveGame(*before);
 	for (const Update& update : updates)
 	{
-		SavedGame before, after;
-		calculateCityRanks();
-		saveGame(before);
 		update.run();
 		calculateCityRanks();
-		saveGame(after);
-		checkEqual(before, after, when + ", after updating " + update.name);
+		std::unique_ptr<SavedGame> after(new SavedGame);
+		saveGame(*after);
+		checkEqual(*before, *after, when + ", after updating " + update.name);
+		before = std::move(after);
 	}
+	recalculateNetworks(when);
 }
 
 void checkRecalculation(const char* era, int seed, int turns, MapKind mapKind)
@@ -292,8 +374,21 @@ TEST(everything_is_updated_when_the_capital_moves)
 namespace
 {
 
+bool foundCity(CvPlayer& player, CvRandom& random)
+{
+	for (int i = 0; i < 200; i++)
+	{
+		const CvPlot* plot = GC.getMap().plotByIndex(random.get(GC.getMap().numPlots()));
+		if ((plot->isOwned() && plot->getOwner() != player.getID()) || !player.canFound(plot->getX(), plot->getY()))
+			continue;
+		player.found(plot->getX(), plot->getY());
+		return true;
+	}
+	return false;
+}
+
 // Something random that can happen in a game, or nothing if it isn't possible right now
-std::string changeSomething(CvRandom& random, CivicTypes fixedCivic)
+std::string changeSomething(CvRandom& random, CivicTypes fixedCivic, bool everything)
 {
 	const auto pick = [&](int count) { return (int)random.get(count); };
 	const PlayerTypes first = (PlayerTypes)pick(4), second = (PlayerTypes)((first + 1 + pick(3)) % 4);
@@ -309,7 +404,7 @@ std::string changeSomething(CvRandom& random, CivicTypes fixedCivic)
 	CvPlot* plot = city->getCityIndexPlot(1 + pick(NUM_CITY_PLOTS - 1));
 	const bool canChangePlot = plot && !plot->isCity() && plot->getOwner() == first;
 
-	switch (pick(fixedCivic == NO_CIVIC ? 25 : 37))
+	switch (pick(everything ? 41 : fixedCivic == NO_CIVIC ? 25 : 37))
 	{
 	case 0:
 		if (player.getNumCities() == 1)
@@ -492,14 +587,77 @@ std::string changeSomething(CvRandom& random, CivicTypes fixedCivic)
 		city->changeCulture(second, 2000 * pick(5), true, true);
 		city->plot()->changeCulture(second, 2000 * pick(5), true);
 		return "foreign culture";
-	default:
+	case 36:
 		for (int i = 0; i < 5; i++)
 			city->changePopulation(1);
 		return "much more population";
+	case 37:
+	case 38:
+	{
+		const bool government = pick(2) == 0;
+		std::vector<BuildingTypes> buildings;
+		for (int i = 0; i < GC.getNumBuildingClassInfos(); i++)
+		{
+			const BuildingTypes building = (BuildingTypes)GC.getCivilizationInfo(player.getCivilizationType()).getCivilizationBuildings(i);
+			if (building != NO_BUILDING && !GC.getBuildingInfo(building).isCapital() && (government ? GC.getBuildingInfo(building).isGovernmentCenter() : isWorldWonderClass((BuildingClassTypes)i)))
+				buildings.push_back(building);
+		}
+		const BuildingTypes building = buildings.at(pick((int)buildings.size()));
+		city->setNumRealBuilding(building, city->getNumRealBuilding(building) ? 0 : 1);
+		return GC.getBuildingInfo(building).getType();
+	}
+	default:
+		return foundCity(player, random) ? "a new city" : "";
 	}
 }
 
-void checkRandomChanges(const char* era, int seed, MapKind mapKind, int changes, const char* fixedCivic = NULL)
+// The effects of unique powers and of rare buildings and civics that change cities or plots.
+// With EACH_EFFECT=1, everything is calculated again after each of them.
+void switchOnEffects(CvPlayer& p, const std::function<void(const char*, const std::function<void()>&)>& switchOn)
+{
+	const auto feature = [](const char* name) { return type<FeatureTypes>(name); };
+	const auto improvement = [](const char* name) { return type<ImprovementTypes>(name); };
+	const auto specialist = [](const char* name) { return type<SpecialistTypes>(name); };
+	switchOn("changeTownAdjacencyBonus", [&] { p.changeTownAdjacencyBonus(YIELD_COMMERCE, 3); });
+	switchOn("changeTerrainYieldChange TERRAIN_TUNDRA", [&] { p.changeTerrainYieldChange(type<TerrainTypes>("TERRAIN_TUNDRA"), YIELD_PRODUCTION, 1); });
+	switchOn("changeImprovementYieldChangeAdjacentToStrategicBonus IMPROVEMENT_WORKSHOP", [&] { p.changeStrategicBonusYieldModifier(100); p.changeImprovementYieldChangeAdjacentToStrategicBonus(improvement("IMPROVEMENT_WORKSHOP"), YIELD_COMMERCE, 2); });
+	switchOn("changeStateReligionCommercePerPopulationOverThreshold", [&] { p.changeStateReligionCommercePerPopulationOverThreshold(COMMERCE_GOLD, 50); });
+	switchOn("changeStateReligionBuildingCommerce", [&] { p.changeStateReligionBuildingCommerce(COMMERCE_CULTURE, 2); });
+	switchOn("changeSpecialistExtraYield SPECIALIST_MERCHANT", [&] { p.changeSpecialistExtraYield(specialist("SPECIALIST_MERCHANT"), YIELD_FOOD, 1); });
+	switchOn("changeSpecialistCommerceChange SPECIALIST_PRIEST", [&] { p.changeSpecialistCommerceChange(specialist("SPECIALIST_PRIEST"), COMMERCE_GOLD, 1); });
+	switchOn("changeSpecialistExtraCommerce", [&] { p.changeSpecialistExtraCommerce(COMMERCE_RESEARCH, 1); });
+	switchOn("changeSpecialistExtraYieldBaseThreshold", [&] { p.changeSpecialistExtraYieldBaseThreshold(2); });
+	switchOn("changeSpecialistThresholdExtraYield", [&] { p.changeSpecialistThresholdExtraYield(YIELD_PRODUCTION, 1); });
+	switchOn("changeReligiousColonyMaintenanceModifier", [&] { p.changeReligiousColonyMaintenanceModifier(-50); });
+	switchOn("changePeakYield", [&] { p.changePeakYield(YIELD_PRODUCTION, 3); });
+	switchOn("changePeakYieldChangeAdjacentToTerrace", [&] { p.changePeakYieldChangeAdjacentToTerrace(YIELD_FOOD, 1); });
+	switchOn("changeSeaPlotYield", [&] { p.changeSeaPlotYield(YIELD_COMMERCE, 1); });
+	switchOn("changeLakePlotYield", [&] { p.changeLakePlotYield(YIELD_FOOD, 1); });
+	switchOn("changeImprovementYieldChange IMPROVEMENT_TOWN", [&] { p.changeImprovementYieldChange(improvement("IMPROVEMENT_TOWN"), YIELD_COMMERCE, 1); });
+	switchOn("changeGreatPeopleRatePerReligionModifier", [&] { p.changeGreatPeopleRatePerReligionModifier(35); });
+	switchOn("changeFreshWaterHealthModifier", [&] { p.changeFreshWaterHealthModifier(100); });
+	switchOn("changeFeatureExtraYield FEATURE_OASIS", [&] { p.changeFeatureExtraYield(feature("FEATURE_OASIS"), YIELD_FOOD, 2); });
+	switchOn("changeFeatureHappiness FEATURE_FOREST", [&] { p.changeFeatureHappiness(feature("FEATURE_FOREST"), 1); });
+	switchOn("changeFeatureHappiness FEATURE_JUNGLE", [&] { p.changeFeatureHappiness(feature("FEATURE_JUNGLE"), 1); });
+	switchOn("changeFeatureCommerce FEATURE_FOREST", [&] { p.changeFeatureCommerce(feature("FEATURE_FOREST"), COMMERCE_CULTURE, 1); });
+	switchOn("changeExtraYieldPerReligion", [&] { p.changeExtraYieldPerReligion(YIELD_FOOD, 1); });
+	switchOn("changeCapitalExtraYieldFromCityPercent", [&] { p.changeCapitalExtraYieldFromCityPercent(YIELD_FOOD, 40); });
+	switchOn("changeExtraSpecialistHappiness SPECIALIST_GREAT_PRIEST", [&] { p.changeExtraSpecialistHappiness(specialist("SPECIALIST_GREAT_PRIEST"), 1); });
+	switchOn("changeGreatPeopleExtraCommerceInCapital", [&] { p.changeGreatPeopleExtraCommerceInCapital(COMMERCE_CULTURE, 2); });
+	switchOn("changeCanFarmHillsCount", [&] { p.changeCanFarmHillsCount(1); });
+	switchOn("changeAdditionalFarmBonusYield", [&] { p.changeAdditionalFarmBonusYield(1); });
+	switchOn("changeAdditionalMineBonusCommerce", [&] { p.changeAdditionalMineBonusCommerce(2); });
+	switchOn("changeResearchPerCulture", [&] { p.changeResearchPerCulture(10); });
+	switchOn("changeRadiusImprovementHappiness IMPROVEMENT_FOREST_PRESERVE", [&] { p.changeRadiusImprovementHappiness(improvement("IMPROVEMENT_FOREST_PRESERVE"), 1); });
+	switchOn("changeBuildingOnlyHealthyCount", [&] { p.changeBuildingOnlyHealthyCount(1); });
+	switchOn("changeUnhealthyPopulationModifier", [&] { p.changeUnhealthyPopulationModifier(-20); });
+	switchOn("changeNonStateReligionHappiness", [&] { p.changeNonStateReligionHappiness(1); });
+	switchOn("changeCommerceHappiness", [&] { p.changeCommerceHappiness(COMMERCE_CULTURE, 10); });
+	switchOn("changeExtraBuildingHappiness BUILDING_LIBRARY", [&] { p.changeExtraBuildingHappiness(type<BuildingTypes>("BUILDING_LIBRARY"), 1); });
+	switchOn("changeExtraBuildingHealth BUILDING_MARKET", [&] { p.changeExtraBuildingHealth(type<BuildingTypes>("BUILDING_MARKET"), 1); });
+}
+
+void checkRandomChanges(const char* era, int seed, MapKind mapKind, int changes, const char* fixedCivic = NULL, bool everything = false)
 {
 	startGame(era, seed, mapKind);
 	playTurns(4);
@@ -508,10 +666,19 @@ void checkRandomChanges(const char* era, int seed, MapKind mapKind, int changes,
 	const CivicTypes civic = fixedCivic ? type<CivicTypes>(fixedCivic) : NO_CIVIC;
 	for (int i = 0; i < 4 && civic != NO_CIVIC; i++)
 		GET_PLAYER((PlayerTypes)i).setCivics((CivicOptionTypes)GC.getCivicInfo(civic).getCivicOptionType(), civic);
+	if (everything) // Distances and the size of an empire matter too.
+		for (int i = 0; i < 20; i++)
+		{
+			CvPlayer& player = GET_PLAYER((PlayerTypes)(i % 4));
+			foundCity(player, random);
+		}
+	if (everything)
+		for (int i = 0; i < 4; i++)
+			switchOnEffects(GET_PLAYER((PlayerTypes)i), [&](const char* name, const std::function<void()>& effect) { effect(); if (getenv("EACH_EFFECT")) recalculate(std::string(era) + ", after switching on " + name); });
 	recalculate(std::string(era) + ", at the start");
 	for (int i = 0; i < 100; i++)
 	{
-		const std::string change = changeSomething(random, civic);
+		const std::string change = changeSomething(random, civic, everything);
 		updateBonusRatios(); // Otherwise only updated every turn
 		if (civic != NO_CIVIC)
 			for (int j = 0; j < 4; j++)
@@ -519,7 +686,8 @@ void checkRandomChanges(const char* era, int seed, MapKind mapKind, int changes,
 		if (!change.empty())
 			recalculate(std::string(era) + ", change " + std::to_string(i) + ", after " + change);
 	}
-	checkTotals("after 100 random changes");
+	if (!everything) // The totals don't know where the effects come from.
+		checkTotals("after 100 random changes");
 }
 
 } // namespace
@@ -608,4 +776,50 @@ TEST(gold_from_happiness_follows_every_change_of_the_whole_empire)
 		if (gold != city->getCommerceRateTimes100(COMMERCE_GOLD))
 			failTest(__FILE__, __LINE__, std::string(change.first) + ": " + std::to_string(gold) + " gold instead of " + std::to_string(city->getCommerceRateTimes100(COMMERCE_GOLD)));
 	}
+}
+
+TEST(everything_is_updated_after_random_changes_with_all_special_effects) { checkRandomChanges("ERA_RENAISSANCE", 7, ONE_CONTINENT, 7, "CIVIC_ABSOLUTISM", true); }
+
+TEST(plots_are_connected_in_both_directions)
+{
+	startGame("ERA_RENAISSANCE", 41, ONE_CONTINENT);
+	playTurns(10);
+	int connected = 0;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+		for (int j = 0; j < NUM_DIRECTION_TYPES; j++)
+		{
+			const CvPlot& plot = *GC.getMap().plotByIndex(i);
+			const CvPlot* other = plotDirection(plot.getX(), plot.getY(), (DirectionTypes)j);
+			for (int team = 0; team < 4 && other; team++)
+			{
+				if (!plot.isTradeNetwork((TeamTypes)team) || !other->isTradeNetwork((TeamTypes)team))
+					continue;
+				const bool there = plot.isTradeNetworkConnected(other, (TeamTypes)team), back = other->isTradeNetworkConnected(&plot, (TeamTypes)team);
+				if (there != back)
+					failTest(__FILE__, __LINE__, "team " + std::to_string(team) + " is only connected in one direction at " + std::to_string(plot.getX()) + "," + std::to_string(plot.getY()));
+				connected += there;
+			}
+		}
+	CHECK(connected > 100);
+}
+
+TEST(ice_cuts_connections_until_it_melts)
+{
+	startGame("ERA_MODERN", 7, ISLANDS);
+	playTurns(5);
+	const FeatureTypes ice = type<FeatureTypes>("FEATURE_ICE");
+	int checked = 0;
+	for (int i = 0; i < GC.getMap().numPlots() && checked < 20; i += 7)
+	{
+		CvPlot& plot = *GC.getMap().plotByIndex(i);
+		if (!plot.isWater() || plot.getFeatureType() != NO_FEATURE || !plot.getPlotGroup((PlayerTypes)0))
+			continue;
+		plot.setFeatureType(ice);
+		CHECK(plot.getPlotGroup((PlayerTypes)0) == NULL);
+		plot.setFeatureType(NO_FEATURE);
+		CHECK(plot.getPlotGroup((PlayerTypes)0) != NULL);
+		checked++;
+	}
+	CHECK_USUAL(checked >= 5);
+	recalculateNetworks("after the ice has melted");
 }
