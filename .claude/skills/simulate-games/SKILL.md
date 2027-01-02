@@ -21,8 +21,9 @@ It runs on Mac and Linux and needs clang++, but not the game. Everyone shares on
 3. **Check the setup:** `python3 Tests/arena.py war none --maps 5` has to give a lead of exactly 0.
 4. **Screen with wars:** `python3 Tests/arena.py war 1 2 1,2`. This takes a few minutes and catches bad ideas early. If both sides are exactly equal, the experiment never did anything: check that the code is reached before you conclude that it doesn't matter.
 5. **Judge with full games:** `python3 Tests/arena.py full 1`. Wars start with a finished army, so they miss everything about building, paying for and gathering one. The two can disagree, and full games are closer to what players see.
-6. **Confirm on new maps** with `--first-map 1001`. Decide beforehand what counts as success, such as "ahead on the new maps too, and the lead over all games is at least twice its error". After trying ten ideas, one of them looks good by luck.
-7. **Finish:** if it holds up, remove the switch, write the change cleanly and add a unit test in `Tests/`. If it doesn't, remove it and report that too. The DLL doesn't compile while an `EXPERIMENT` is left in the code, which is on purpose.
+6. **Repeat strategic changes in big games:** `python3 Tests/arena.py big 1`, for decisions about war, budget, settling or the economy. 32 civilizations play on the biggest Totestra maps, at Emperor difficulty and Online speed and without trading technologies. Small maps don't show how upkeep, distances and many neighbours change the result. This needs Python 2.7 or PyPy 2.7 (`--python2`) and takes hours, so start it in the background.
+7. **Confirm on new maps** with `--first-map 1001`. Decide beforehand what counts as success, such as "ahead on the new maps too, and the lead over all games is at least twice its error". After trying ten ideas, one of them looks good by luck.
+8. **Finish:** if it holds up, remove the switch, write the change cleanly and add a unit test in `Tests/`. If it doesn't, remove it and report that too. The DLL doesn't compile while an `EXPERIMENT` is left in the code, which is on purpose.
 
 ## Read the results
 
@@ -31,6 +32,7 @@ It runs on Mac and Linux and needs clang++, but not the game. Everyone shares on
 - Interim results swing a lot. Leads of 0.9 after 80 games have ended at 0.1. Don't stop early because a number looks good.
 - To combine runs, weight each by 1/error². The new error is 1/sqrt(sum of the weights).
 - Look at the other lines, not only the lead. If a change was meant to stop weak sieges but "never strong enough" stays the same, the lead is probably luck. If sieges succeed more often but there are fewer of them, the gain may cancel out.
+- Simulated games have to start like the real game. Until January 2027, the big Totestra maps had no resources at all, and nobody noticed because everything else looked normal. Make the maps with `Tests/mapscripts/make_map.py`, which places the resources before the script chooses the starting positions. About 850 to 1000 resources are normal. Still missing: 84 of the 222 random event triggers ask a Python function first, so they never happen here.
 - Take every `PROBLEM` line seriously. Earlier results in this project were worthless because the armies were disbanded in the first turn, and nobody noticed until much later.
 
 ## Run it well

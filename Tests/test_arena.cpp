@@ -5,7 +5,7 @@
 #include <set>
 
 // Which players use the experiments. In all other tests, everyone does.
-static bool g_experimental[4] = {true, true, true, true};
+static std::vector<char> g_experimental(MAX_PLAYERS, true);
 
 bool isExperiment(int player, int number)
 {
@@ -17,7 +17,7 @@ bool isExperiment(int player, int number)
 			result.insert(atoi(item.c_str()));
 		return result;
 	}();
-	return numbers.count(number) && (player < 0 || player >= 4 || g_experimental[player]);
+	return numbers.count(number) && (player < 0 || g_experimental[player]);
 }
 
 int experimentValue(const char* name, int normal) { return getenv(name) ? atoi(getenv(name)) : normal; }
@@ -230,5 +230,48 @@ TEST(arena_game)
 	}
 	TestEngine::onLog(NULL);
 	statistics.print();
-	std::fill(g_experimental, g_experimental + 4, true);
+	std::fill(g_experimental.begin(), g_experimental.end(), true);
+}
+
+// The same with 32 civilizations on a map of Tests/mapscripts/make_map.py, whose path is in MAP_FILE.
+// BIG_ARENA=1 gives the experiments to the players with odd numbers, BIG_ARENA=0 to the others.
+TEST(big_arena_game)
+{
+	char era[50];
+	int turns, seed;
+	if (!getenv("BIG_ARENA") || !getenv("MAP_FILE") || !getenv("PLAY") || sscanf(getenv("PLAY"), "%49s %d %d", era, &turns, &seed) != 3)
+		return;
+	for (size_t i = 0; i < g_experimental.size(); i++)
+		g_experimental[i] = (int)i % 2 == atoi(getenv("BIG_ARENA"));
+	startTotestraGame(era, seed, getenv("MAP_FILE"));
+	playTurns(turns);
+	long alive[2] = {0, 0}, cities[2] = {0, 0}, population[2] = {0, 0}, land[2] = {0, 0}, commerce[2] = {0, 0}, techs[2] = {0, 0}, score[2] = {0, 0};
+	for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+	{
+		const CvPlayer& player = GET_PLAYER((PlayerTypes)i);
+		const int side = g_experimental[i];
+		if (!player.isAlive())
+			continue;
+		alive[side]++;
+		cities[side] += player.getNumCities();
+		population[side] += player.getTotalPopulation();
+		land[side] += player.getTotalLand();
+		commerce[side] += player.calculateTotalYield(YIELD_COMMERCE);
+		for (int tech = 0; tech < GC.getNumTechInfos(); tech++)
+			techs[side] += GET_TEAM(player.getTeam()).isHasTech((TechTypes)tech);
+		score[side] += GC.getGame().getPlayerScore((PlayerTypes)i);
+	}
+	printf("\nBIG {\"turn\": %d", GC.getGame().getGameTurn());
+	const std::pair<const char*, const long*> values[] = {{"alive", alive}, {"cities", cities}, {"population", population}, {"land", land}, {"commerce", commerce}, {"techs", techs}, {"score", score}};
+	for (const auto& value : values)
+		printf(", \"%s\": [%ld, %ld]", value.first, value.second[0], value.second[1]);
+	printf("}\n");
+	std::fill(g_experimental.begin(), g_experimental.end(), true);
+}
+
+// Used by Tests/mapscripts/make_map.py. PLACE_RESOURCES is the map's number.
+TEST(place_totestra_resources)
+{
+	if (getenv("PLACE_RESOURCES") && getenv("MAP_FILE") && getenv("RESULT_FILE"))
+		placeTotestraResources(atoi(getenv("PLACE_RESOURCES")), getenv("MAP_FILE"), getenv("RESULT_FILE"));
 }

@@ -112,6 +112,10 @@ namespace
 			arguments.assign(args, args + count);
 			return NULL;
 		}
+		bool callFunction(const char*, const char* functionName, void*) override
+		{
+			return functionName && TestEngine::mapScript && TestEngine::mapScript(functionName);
+		}
 		bool callFunction(const char* moduleName, const char* functionName, void*, long* result) override
 		{
 			const std::string function = functionName ? functionName : "";
@@ -310,6 +314,7 @@ int findType(const char* name)
 }
 
 TestEngine::UserInterface& TestEngine::userInterface() { return user; }
+std::function<bool(const std::string&)> TestEngine::mapScript;
 std::set<std::string>& TestEngine::fulfilledConditions() { return conditions; }
 
 void TestEngine::selectSomething()
@@ -408,6 +413,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 	CvInitCore& initCore = GC.getInitCore();
 	user = UserInterface();
 	conditions.clear();
+	mapScript = nullptr;
 	for (int i = 0; i < MAX_PLAYERS; i++)
 		GET_PLAYER((PlayerTypes)i).reset((PlayerTypes)i);
 	for (int i = 0; i < MAX_TEAMS; i++)
@@ -452,7 +458,7 @@ void TestEngine::newGame(const std::vector<const char*>& civilizations, const ch
 
 	CvEventReporter::getInstance().resetStatistics();
 	GC.getGame().init(type<HandicapTypes>(rules.handicap));
-	CvMapInitData mapData(mapSize, mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
+	CvMapInitData mapData(rules.width ? rules.width : mapSize, rules.height ? rules.height : mapSize, 90, -90, rules.wrapsX, rules.wrapsY);
 	GC.getMap().init(&mapData);
 	for (int i = 0; i < MAX_TEAMS; i++)
 		GET_TEAM((TeamTypes)i).init((TeamTypes)i);

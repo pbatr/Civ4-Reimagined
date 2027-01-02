@@ -23,6 +23,10 @@ JUNGLE = fake_civ4.FEATURES.index("FEATURE_JUNGLE")
 EAST = fake_civ4.CardinalDirectionTypes.CARDINALDIRECTION_EAST
 
 
+class Info:
+    def __init__(self, **content): self.__dict__.update(content)
+
+
 def small_world(width, height, wrap=CYLINDER, land=True):
     """A script whose big and small maps both have this size, for testing single steps."""
     game = Totestra(Wrap=wrap)
@@ -375,6 +379,41 @@ class StartingPlots(unittest.TestCase):
         game.run(game.spf.ensureMinimumHills, 10, 10)
         flat_jungle = [p for p in plots[4:] if p.feature == JUNGLE]
         self.assertEqual(len(flat_jungle), 4)  # Clearing the hills is enough to get below the limit of 6
+
+
+class NeededResources(unittest.TestCase):
+    """BonusBalancer of the mod, which Totestra uses to give everybody iron, copper and oil."""
+
+    def balance(self, seed, others):
+        game = small_world(40, 40)
+        for plot in game.world.plots:
+            plot.canHaveBonus = lambda bonus, ignore_latitude, plot=plot: plot.isHills()
+        start, hill = game.world.plot(20, 20), game.world.plot(25, 20)
+        for plot in [hill] + [game.world.plot(x, y) for x, y in others]:
+            plot.type = PlotTypes.PLOT_HILLS
+        source = open(os.path.join(fake_civ4.MOD, "Assets", "Python", "CvMapGeneratorUtil.py"), "rb").read().replace("\r\n", "\n")
+        start_of_class = source.index("class BonusBalancer:")
+        names = {"random": random, "gc": Info(getGame=lambda: Info(getSorenRandNum=lambda n, text: seed))}
+        names.update(DirectionTypes=fake_civ4.DirectionTypes, BonusTypes=Info(NO_BONUS=-1))
+        names.update(plotXY=lambda x, y, dx, dy: game.world.plot(x + dx, y + dy))
+        names.update(plotDirection=lambda x, y, i: game.world.plot(x + fake_civ4.DIRECTIONS[i][0], y + fake_civ4.DIRECTIONS[i][1]))
+        player = Info(isAlive=lambda: True, getStartingPlot=lambda: start)
+        iron = Info(getType=lambda: "BONUS_IRON", isOneArea=lambda: False, getUniqueRange=lambda: 0)
+        names["CyGlobalContext"] = lambda: Info(getMAX_CIV_PLAYERS=lambda: 1, getPlayer=lambda i: player, getNumBonusInfos=lambda: 1, getBonusInfo=lambda i: iron)
+        names["CyMap"] = lambda: game.world
+        for x, y in others:
+            game.world.plot(x, y).bonus = 0
+        exec(source[start_of_class:], names)
+        game.run(names["BonusBalancer"]().normalizeAddExtras)
+        return hill.bonus, [game.world.plot(x, y).bonus for x, y in others]
+
+    def test_new_iron_is_not_removed_again(self):
+        for seed in range(20):
+            self.assertEqual(self.balance(seed, []), (0, []))
+
+    def test_iron_from_farther_away_is_moved(self):
+        for seed in range(20):
+            self.assertEqual(self.balance(seed, [(27, 27)]), (0, [-1]))
 
 
 if __name__ == "__main__":

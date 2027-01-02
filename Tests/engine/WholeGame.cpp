@@ -99,16 +99,29 @@ static CvPlot* startingPlot(int x, int y)
 	return best;
 }
 
-void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
+std::vector<const char*> chooseCivilizations(int seed, int players)
 {
-	if (getenv("WORLD")) // other civilizations on another map, for every test
-		seed += atoi(getenv("WORLD"));
 	std::vector<const char*> playable, civilizations;
 	for (int i = 0; i < GC.getNumCivilizationInfos(); i++)
 		if (GC.getCivilizationInfo((CivilizationTypes)i).isPlayable())
 			playable.push_back(GC.getCivilizationInfo((CivilizationTypes)i).getType());
 	for (int i = 0; i < players; i++)
 		civilizations.push_back(playable[(seed * 4 + i) % playable.size()]);
+	return civilizations;
+}
+
+void startPlaying()
+{
+	GC.getGame().setAIAutoPlay(10000);
+	GC.getGame().setInitialItems();
+	GC.getGame().initScoreCalculation();
+}
+
+void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKind, const TestEngine::GameRules& rules)
+{
+	if (getenv("WORLD")) // other civilizations on another map, for every test
+		seed += atoi(getenv("WORLD"));
+	const std::vector<const char*> civilizations = chooseCivilizations(seed, players);
 
 	int columns = 1; // Everyone starts in the middle of a square of 14 x 14 plots.
 	while (columns * columns < players)
@@ -117,9 +130,7 @@ void startCrowdedGame(const char* startEra, int seed, int players, MapKind mapKi
 	createMap(mapKind);
 	for (int i = 0; i < players; i++)
 		GET_PLAYER((PlayerTypes)(i * rules.playerDistance)).setStartingPlot(startingPlot(6 + i % columns * 14, 6 + i / columns * 14), true);
-	GC.getGame().setAIAutoPlay(10000);
-	GC.getGame().setInitialItems();
-	GC.getGame().initScoreCalculation();
+	startPlaying();
 }
 
 void startGame(const char* startEra, int seed, MapKind mapKind, const TestEngine::GameRules& rules)
