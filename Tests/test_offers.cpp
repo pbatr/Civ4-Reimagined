@@ -365,3 +365,94 @@ TEST(famous_cities_remember_their_nationality)
 			failTest(__FILE__, __LINE__, "with a culture of " + std::to_string(culture) + ", " + std::to_string(city->calculateCulturePercent((PlayerTypes)0)) + "% are English and " + std::to_string(city->calculateTeamCulturePercent((TeamTypes)1)) + "% French");
 	}
 }
+
+static std::string describe(const std::vector<TradeData>& items)
+{
+	std::string result;
+	for (const TradeData& item : items)
+		result += " " + std::to_string(item.m_eItemType) + ":" + std::to_string(item.m_iData);
+	return result;
+}
+
+static bool containsMoney(const std::vector<TradeData>& items)
+{
+	for (const TradeData& item : items)
+		if (item.m_eItemType == TRADE_GOLD || item.m_eItemType == TRADE_GOLD_PER_TURN)
+			return true;
+	return false;
+}
+
+static bool accepts(int ai, int human, const std::vector<TradeData>& theirs, const std::vector<TradeData>& ours)
+{
+	TradeList theirList, ourList;
+	for (const TradeData& item : theirs) theirList.insertAtEnd(item);
+	for (const TradeData& item : ours) ourList.insertAtEnd(item);
+	return player(ai).AI_considerOffer((PlayerTypes)human, &theirList, &ourList);
+}
+
+// Whoever accepts a deal also accepts it with a gift on top, or if they have to give less. Only money for money is always refused.
+static int improveOffers(const char* era, int seed, int rounds)
+{
+	startGame(era, seed);
+	playTurns(5);
+	connectEverybody();
+	HumanPlayer human(1);
+	CvRandom random;
+	random.init(seed);
+	int accepted = 0;
+	for (int i = 0; i < 4; i++)
+		for (int j = 0; j < i; j++)
+			team(i).meet((TeamTypes)j, false);
+	for (int i = 0; i < 4; i++)
+		player(i).setGold(500);
+	for (int ai = 1; ai < 4; ai++)
+	{
+		if (!player(ai).isAlive() || !player(0).isAlive() || team(ai).isAtWar((TeamTypes)0))
+			continue;
+		for (int attitude : {0, 10})
+		{
+			setAttitude(ai, 0, attitude);
+			const std::vector<TradeData> theirs = tradeTable(0, ai), ours = tradeTable(ai, 0);
+			if (theirs.empty() || ours.empty())
+				continue;
+			for (int round = 0; round < rounds; round++)
+			{
+				std::vector<TradeData> give, get;
+				const auto add = [&](std::vector<TradeData>& list, const std::vector<TradeData>& all)
+				{
+					TradeData item = all[random.get(all.size(), "item")];
+					if (item.m_eItemType == TRADE_GOLD)
+						item.m_iData = 1 + random.get(400, "gold");
+					for (const TradeData& other : list)
+						if (other.m_eItemType == item.m_eItemType && (other.m_iData == item.m_iData || item.m_eItemType == TRADE_GOLD || item.m_eItemType == TRADE_GOLD_PER_TURN))
+							return;
+					list.push_back(item);
+				};
+				const int numGive = 1 + random.get(3, "their items"), numGet = 1 + random.get(2, "our items");
+				for (int i = 0; i < numGive; i++) add(give, theirs);
+				for (int i = 0; i < numGet; i++) add(get, ours);
+				if (!accepts(ai, 0, give, get))
+					continue;
+				accepted++;
+				std::vector<TradeData> more = give, less = get;
+				add(more, theirs);
+				if (!(containsMoney(more) && containsMoney(get)) && !accepts(ai, 0, more, get))
+					failTest(__FILE__, __LINE__, "AI " + std::to_string(ai) + " accepts" + describe(give) + " for" + describe(get) + ", but not" + describe(more));
+				less.erase(less.begin() + random.get(less.size(), "less"));
+				if (!less.empty() && !accepts(ai, 0, give, less))
+					failTest(__FILE__, __LINE__, "AI " + std::to_string(ai) + " gives" + describe(get) + " for" + describe(give) + ", but not" + describe(less));
+			}
+		}
+	}
+	return accepted;
+}
+
+TEST(a_better_offer_is_never_refused)
+{
+	int accepted = 0;
+	for (const char* era : {"ERA_CLASSICAL", "ERA_RENAISSANCE", "ERA_MODERN"})
+		accepted += improveOffers(era, 21, 400);
+	if (getenv("SHOW_TURNS"))
+		printf("accepted %d\n", accepted);
+	CHECK(accepted > 200);
+}

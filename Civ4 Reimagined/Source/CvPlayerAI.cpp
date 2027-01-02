@@ -16457,13 +16457,18 @@ int CvPlayerAI::AI_civicValue(CivicTypes eCivic, bool bNoWarWeariness, bool bSta
 				}
 			}
 			
-			if (kCivic.isNoCapitalUnhappiness() && pLoopCity == pCapital && !bGlobeTheater)
+			// Civ4 Reimagined: it's no advantage if a unique power prevents the unhappiness anyway
+			const bool bAnyway = getNoCapitalUnhappinessCount() > (isCivic(eCivic) && !m_bComparingCivics ? 1 : 0);
+			if (kCivic.isNoCapitalUnhappiness() && pLoopCity == pCapital && !bGlobeTheater && !bAnyway)
 			{
 				iCityHappiness = std::max(pLoopCity->unhappyLevel(0, true), pLoopCity->getPopulation());
 				iTempValue += pLoopCity->getPopulation();
 			}
 			
-			int iCurrentHappy = 100*(pLoopCity->happyLevel() - iHappy - pLoopCity->unhappyLevel(1, false));
+			// Civ4 Reimagined: iHappy leaves out the happiness of the current civic. Do the same if that civic prevents all unhappiness in the capital.
+			const bool bIgnoreNoUnhappiness = !m_bComparingCivics && pLoopCity == pCapital && !pLoopCity->isNoUnhappiness() && getNoCapitalUnhappinessCount() == 1
+				&& GC.getCivicInfo(getCivics((CivicOptionTypes)kCivic.getCivicOptionType())).isNoCapitalUnhappiness();
+			int iCurrentHappy = 100*(pLoopCity->happyLevel() - iHappy - pLoopCity->unhappyLevel(1, bIgnoreNoUnhappiness));
 			// I'm only going to subtract half of the commerce happiness, because we might not be using that commerce for only happiness.
 			iCurrentHappy -= 50*std::max(0, pLoopCity->getCommerceHappiness());
 			int iTestHappy = iCurrentHappy + 100 * iCityHappiness;
