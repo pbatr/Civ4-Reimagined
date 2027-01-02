@@ -1,4 +1,4 @@
-#include "Testing.h"
+#include "engine/WholeGame.h"
 
 static CvPlayerAI& player(int i) { return GET_PLAYER((PlayerTypes)i); }
 static CvPlot* at(int x, int y) { return GC.getMap().plot(x, y); }
@@ -413,4 +413,42 @@ TEST(tired_units_stay_behind_after_a_battle)
 		CHECK(unit->plot() == start);
 	CHECK(tired[0]->getGroup() == tired[1]->getGroup());
 	CHECK_EQUAL(2, tired[0]->getGroup()->getNumUnits());
+}
+
+static std::string jobs(const CvCity& city)
+{
+	std::string result;
+	for (int i = 0; i < NUM_CITY_PLOTS; i++)
+		result += city.isWorkingPlot(i) ? 'X' : '.';
+	for (int i = 0; i < GC.getNumSpecialistInfos(); i++)
+		result += " " + std::to_string(city.getSpecialistCount((SpecialistTypes)i));
+	return result;
+}
+
+// As long as nothing changes, a city finds a good distribution and keeps it. Going around in circles over several steps is rare.
+TEST(citizens_do_not_swap_their_jobs_back_and_forth)
+{
+	int cities = 0, restless = 0;
+	for (const char* era : {"ERA_ANCIENT", "ERA_CLASSICAL", "ERA_MEDIEVAL", "ERA_RENAISSANCE", "ERA_INDUSTRIAL", "ERA_MODERN"})
+	{
+		startGame(era, 99);
+		playTurns(std::string(era) == "ERA_ANCIENT" ? 100 : 40);
+		for (int i = 0; i < 4; i++)
+		{
+			int loop;
+			for (CvCity* city = GET_PLAYER((PlayerTypes)i).firstCity(&loop); city; city = GET_PLAYER((PlayerTypes)i).nextCity(&loop))
+			{
+				for (int pass = 0; pass < 3; pass++)
+					city->AI_assignWorkingPlots();
+				const std::string before = jobs(*city);
+				city->AI_assignWorkingPlots();
+				restless += before != jobs(*city);
+				cities++;
+			}
+		}
+	}
+	if (getenv("SHOW_TURNS"))
+		printf("%d of %d cities don't come to rest\n", restless, cities);
+	CHECK_USUAL(cities > 50);
+	CHECK(restless * 20 <= cities);
 }

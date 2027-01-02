@@ -9630,6 +9630,32 @@ bool CvCityAI::AI_removeWorstCitizen(SpecialistTypes eIgnoreSpecialist)
 	return false;
 }
 
+// Civ4 Reimagined
+void CvCityAI::AI_swapJobs(const std::pair<bool, int>& new_job, const std::pair<bool, int>& old_job)
+{
+	if (old_job.first)
+	{
+		FAssert(getSpecialistCount((SpecialistTypes)old_job.second) > 0);
+		changeSpecialistCount((SpecialistTypes)old_job.second, -1);
+	}
+	else
+	{
+		FAssert(isWorkingPlot(old_job.second));
+		setWorkingPlot(old_job.second, false);
+	}
+
+	if (new_job.first)
+	{
+		FAssert(isSpecialistValid((SpecialistTypes)new_job.second, 1));
+		changeSpecialistCount((SpecialistTypes)new_job.second, 1);
+	}
+	else
+	{
+		FAssert(!isWorkingPlot(new_job.second));
+		setWorkingPlot(new_job.second, true);
+	}
+}
+
 // This function has been completely rewritten for K-Mod - original code deleted
 void CvCityAI::AI_juggleCitizens()
 {
@@ -9741,6 +9767,7 @@ void CvCityAI::AI_juggleCitizens()
 			&& unworked_it->first > worked_it->first)
 		{
 			bTakeNewJob = true; // default position is the take the new job.
+			int iGain = 0;
 
 			// Don't take the job if it would make us starve
 			int iCurrentFood = worked_it->second.first
@@ -9774,9 +9801,19 @@ void CvCityAI::AI_juggleCitizens()
 			}
 			// finally, don't take the new job if a direct comparison shows that it is not more valuable than the old job.
 			// (exception, switching away from zero-value jobs, such as unwanted specialists)
-			else if (worked_it->first > 0 && AI_jobChangeValue(unworked_it->second, worked_it->second, false, false, iGrowthValue) <= 0)
+			else if (worked_it->first > 0 && (iGain = AI_jobChangeValue(unworked_it->second, worked_it->second, false, false, iGrowthValue)) <= 0)
 			{
 				bTakeNewJob = false;
+			}
+			else
+			{
+				AI_swapJobs(unworked_it->second, worked_it->second);
+				// Civ4 Reimagined: The value of a job depends on the others. Stay if we would gain at least as much by going back, or we'd swap forever.
+				if (worked_it->first > 0 && AI_jobChangeValue(worked_it->second, unworked_it->second, false, false, AI_growthValuePerFood()) >= iGain)
+				{
+					AI_swapJobs(worked_it->second, unworked_it->second);
+					bTakeNewJob = false;
+				}
 			}
 
 			// If we can't do this job switch, check another option. Loop through worked jobs first, then unworked jobs.
@@ -9798,29 +9835,6 @@ void CvCityAI::AI_juggleCitizens()
 		}
 		else
 		{
-			// remove the current job
-			if (worked_it->second.first)
-			{
-				FAssert(getSpecialistCount((SpecialistTypes)worked_it->second.second) > 0);
-				changeSpecialistCount((SpecialistTypes)worked_it->second.second, -1);
-			}
-			else
-			{
-				FAssert(isWorkingPlot(worked_it->second.second));
-				setWorkingPlot(worked_it->second.second, false);
-			}
-
-			// assign the new job
-			if (unworked_it->second.first)
-			{
-				FAssert(isSpecialistValid((SpecialistTypes)unworked_it->second.second, 1));
-				changeSpecialistCount((SpecialistTypes)unworked_it->second.second, 1);
-			}
-			else
-			{
-				FAssert(!isWorkingPlot(unworked_it->second.second));
-				setWorkingPlot(unworked_it->second.second, true);
-			}
 			// add the new job to the new jobs list
 			new_jobs.push_back(unworked_it->second);
 		}
