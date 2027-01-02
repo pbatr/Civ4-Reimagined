@@ -270,3 +270,55 @@ static void compareValues(const char* era, int seed)
 TEST(values_of_civics_do_not_depend_on_the_current_one_in_an_ancient_game) { compareValues("ERA_ANCIENT", 3); }
 TEST(values_of_civics_do_not_depend_on_the_current_one_in_a_renaissance_game) { compareValues("ERA_RENAISSANCE", 4); }
 TEST(values_of_civics_do_not_depend_on_the_current_one_in_a_modern_game) { compareValues("ERA_MODERN", 5); }
+
+// Dynasticism prevents all unhappiness in the capital. An unhappy capital makes it more valuable, even if it is already in use.
+// The AI first rates the current civic while it has an effect, and then again without it.
+TEST(ai_remembers_why_it_needs_dynasticism)
+{
+	const CivicTypes dynasticism = type<CivicTypes>("CIVIC_DYNASTICISM");
+	const int happiness = GC.getCivicInfo(dynasticism).getExtraHappiness();
+	int compared = 0;
+	for (int seed = 4; seed < 8; seed++)
+	{
+		startGame("ERA_MEDIEVAL", seed);
+		playTurns(5);
+		for (int i = 1; i < 4; i++)
+		{
+			CvPlayerAI& p = player(i);
+			CvCity* capital = p.getCapitalCity();
+			adopt(p, "CIVIC_DYNASTICISM");
+			if (!capital || capital->isNoUnhappiness() || p.getNoCapitalUnhappinessCount() != 1)
+				continue;
+			int inUse[2], without[2];
+			for (int unhappy = 0; unhappy < 2; unhappy++)
+			{
+				capital->changeExtraHappiness(-10 * unhappy);
+				inUse[unhappy] = p.AI_civicValue(dynasticism, false, true, happiness);
+				Trial::set(p, true);
+				Trial::process(p, dynasticism, -1);
+				without[unhappy] = p.AI_civicValue(dynasticism, false, true, 0);
+				Trial::process(p, dynasticism, 1);
+				Trial::set(p, false);
+			}
+			CHECK(without[1] > without[0]);
+			CHECK_EQUAL(without[1] - without[0], inUse[1] - inUse[0]);
+			compared++;
+
+			// Babylon's capital is never unhappy anyway.
+			capital->changeExtraHappiness(10);
+			p.changeNoCapitalUnhappinessCount(1);
+			CHECK(p.AI_civicValue(dynasticism, false, true, happiness) <= inUse[0] - capital->getPopulation());
+			Trial::set(p, true);
+			Trial::process(p, dynasticism, -1);
+			const int babylon = p.AI_civicValue(dynasticism, false, true, 0);
+			CHECK(babylon <= without[0] - capital->getPopulation());
+			capital->changeExtraHappiness(-10);
+			CHECK_EQUAL(babylon, p.AI_civicValue(dynasticism, false, true, 0));
+			capital->changeExtraHappiness(10);
+			Trial::process(p, dynasticism, 1);
+			Trial::set(p, false);
+			p.changeNoCapitalUnhappinessCount(-1);
+		}
+	}
+	CHECK(compared >= 6);
+}
