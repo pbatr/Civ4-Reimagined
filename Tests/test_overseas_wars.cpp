@@ -155,3 +155,36 @@ TEST(fleets_dont_land_in_strong_cities)
 			CHECK_EQUAL(defenders == 3, flagship->getGroup()->AI_getMissionAIPlot() == city);
 		}
 }
+
+// The strength of a dying scout is rounded down to 0. This made the AI divide by zero if the soldiers aboard had no moves left.
+TEST(tired_fleets_dont_attack_dying_scouts)
+{
+	TestEngine::newGame({"CIVILIZATION_ENGLAND", "CIVILIZATION_FRANCE", "CIVILIZATION_ROME"}, "ERA_MODERN");
+	player(1).found(4, 12);
+	player(2).found(10, 2);
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		GC.getMap().plotByIndex(i)->setRevealed((TeamTypes)1, true, false, NO_TEAM, false);
+		GC.getMap().plotByIndex(i)->changeVisibilityCount((TeamTypes)1, 1, NO_INVISIBLE, false);
+	}
+	GET_TEAM((TeamTypes)1).declareWar((TeamTypes)2, false, WARPLAN_TOTAL);
+	CvUnit* ship = player(1).initUnit(type<UnitTypes>("UNIT_TRANSPORT"), 12, 0, UNITAI_ASSAULT_SEA);
+	for (int i = 0; i < 2; i++) // The AI ignores guarded places if it has too few soldiers.
+	{
+		CvUnit* soldier = player(1).initUnit(type<UnitTypes>("UNIT_INFANTRY"), 12, 0, UNITAI_ATTACK_CITY);
+		soldier->setTransportUnit(ship);
+		soldier->finishMoves();
+	}
+	int dying = 0;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
+	{
+		CvPlot* plot = GC.getMap().plotByIndex(i);
+		if (plot->getOwnerINLINE() != 2 || !plot->isCoastalLand() || plot->isCity()) continue;
+		CvUnit* scout = player(2).initUnit(type<UnitTypes>("UNIT_SCOUT"), plot->getX(), plot->getY());
+		scout->setDamage(scout->maxHitPoints() - 1, NO_PLAYER, false);
+		dying += plot->getNumVisiblePotentialEnemyDefenders(ship) == 1 && player(1).AI_localDefenceStrength(plot, NO_TEAM) == 0;
+	}
+	CHECK(dying > 0);
+	player(1).setTurnActive(true, false);
+	CHECK(!Admiral::land(ship));
+}
