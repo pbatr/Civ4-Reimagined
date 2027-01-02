@@ -221,16 +221,28 @@ TEST(the_ai_uses_airports)
 {
 	start("ERA_MODERN", 6, ISLANDS);
 	CvCity* home = player(1).getCapitalCity();
-	CvCity* colony = NULL;
-	for (int i = 0; i < GC.getMap().numPlots() && !colony; i++)
+	CvPlot* site = NULL; // the free place on another island with the most land to improve
+	int mostLand = -1;
+	for (int i = 0; i < GC.getMap().numPlots(); i++)
 	{
 		CvPlot* plot = GC.getMap().plotByIndex(i);
-		if (plot->area() != home->area() && plot->getNumUnits() == 0 && !plot->isOwned() && player(1).canFound(plot->getX(), plot->getY()))
+		if (plot->area() == home->area() || plot->getNumUnits() > 0 || plot->isOwned() || !player(1).canFound(plot->getX(), plot->getY()))
+			continue;
+		int land = 0;
+		for (int j = 0; j < NUM_CITY_PLOTS; j++)
 		{
-			player(1).found(plot->getX(), plot->getY());
-			colony = plot->getPlotCity();
+			const CvPlot* near = plotCity(plot->getX(), plot->getY(), j);
+			land += near && near->area() == plot->area() && !near->isPeak();
+		}
+		if (land > mostLand)
+		{
+			mostLand = land;
+			site = plot;
 		}
 	}
+	CHECK(site != NULL);
+	player(1).found(site->getX(), site->getY());
+	CvCity* colony = site->getPlotCity();
 	CHECK(colony != NULL);
 	home->setNumRealBuilding(type<BuildingTypes>("BUILDING_AIRPORT"), 0);
 	const auto unit = [&](const char* name, UnitAITypes role) { return player(1).initUnit(type<UnitTypes>(name), home->getX(), home->getY(), role); };
