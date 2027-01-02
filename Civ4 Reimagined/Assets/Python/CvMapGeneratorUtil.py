@@ -1392,6 +1392,7 @@ class BonusBalancer:
 						type_string = self.gc.getBonusInfo(bonus).getType()
 						if (type_string not in resources_placed) and (type_string in self.resourcesToProcess):
 							bBonusPlaced = False
+							pNewPlot = None
 							
 							if pass_num < 4:
 								for (pLoopPlot) in plots:										
@@ -1407,6 +1408,7 @@ class BonusBalancer:
 									if (pLoopPlot.canHaveBonus(bonus, True)):
 										if self.isBonusValid(bonus, pLoopPlot, bIgnoreUniqueRange, bIgnoreOneArea, bIgnoreAdjacent):
 											pLoopPlot.setBonusType(bonus)
+											pNewPlot = pLoopPlot
 											resources_placed.append(type_string)
 											print "placed", type_string, "on pass", pass_num
 											bBonusPlaced = True
@@ -1415,7 +1417,7 @@ class BonusBalancer:
 							# instead of simply adding a bonus, try to move it from outside balancing range
 							if (bBonusPlaced):
 								for (pLoopPlot) in outsidePlots:
-									if (pLoopPlot.getBonusType(-1) == bonus):
+									if (pLoopPlot.getBonusType(-1) == bonus) and (pLoopPlot is not pNewPlot): # Civ4 Reimagined: don't remove the one that was just placed
 										pLoopPlot.setBonusType(BonusTypes.NO_BONUS)
 										print "removed", type_string, "from", pLoopPlot.getX(), ",", pLoopPlot.getY()
 										break;
