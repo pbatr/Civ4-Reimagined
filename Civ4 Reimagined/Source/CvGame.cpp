@@ -6428,7 +6428,8 @@ void CvGame::setHeadquarters(CorporationTypes eIndex, CvCity* pNewValue, bool bA
 
 		if (pOldValue != NULL)
 		{
-			pOldValue->updateCorporation();
+			// Civ4 Reimagined: all cities of the owner get more from their own corporation, and with Central Planning only from their own
+			GET_PLAYER(pOldValue->getOwnerINLINE()).updateCorporation();
 
 			pOldValue->setInfoDirty(true);
 		}
@@ -6438,7 +6439,7 @@ void CvGame::setHeadquarters(CorporationTypes eIndex, CvCity* pNewValue, bool bA
 		if (NULL != pHeadquarters)
 		{
 			pHeadquarters->setHasCorporation(eIndex, true, bAnnounce);
-			pHeadquarters->updateCorporation();
+			GET_PLAYER(pHeadquarters->getOwnerINLINE()).updateCorporation(); // Civ4 Reimagined
 			pHeadquarters->setInfoDirty(true);
 
 			if (bAnnounce)

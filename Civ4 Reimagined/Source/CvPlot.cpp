@@ -6328,12 +6328,12 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue)
 		updateIrrigated();
 		updateYield();
 
-		// Civ4 Reimagined: Update adjacent plots
+		// Civ4 Reimagined: Update adjacent plots. Effects like the Inca's count the improvements of other players too.
 		for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
 		{
 			CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
 
-			if ((pAdjacentPlot != NULL) && pAdjacentPlot->getOwnerINLINE() == getOwnerINLINE())
+			if (pAdjacentPlot != NULL)
 			{
 				pAdjacentPlot->updateYield();
 			}
