@@ -1,4 +1,5 @@
 #include "engine/WholeGame.h"
+#include <set>
 #include "engine/HumanPlayer.h"
 #include "CvMessageControl.h"
 #include <functional>
@@ -263,12 +264,15 @@ TEST(a_lost_unit_has_no_effect_anymore)
 		for (const CvPlot* plot : {home, abroad})
 		{
 			const std::vector<int> before = effectsOfUnits(p);
+			std::set<int> others;
+			int loop;
+			for (CvUnit* other = p.firstUnit(&loop); other; other = p.nextUnit(&loop))
+				others.insert(other->getID());
 			CvUnit* unit = p.initUnit((UnitTypes)i, plot->getX(), plot->getY());
 			CHECK(before != effectsOfUnits(p));
 			unit->kill(false);
-			int loop;
 			for (CvUnit* extra = p.firstUnit(&loop); extra; extra = p.nextUnit(&loop))
-				if (extra->plot() == plot && p.getNumUnits() > before[0] && extra->getGameTurnCreated() == GC.getGame().getGameTurn())
+				if (!others.count(extra->getID()))
 					extra->kill(false); // came with the unit, like the aircraft of a Supercarrier
 			const std::vector<int> after = effectsOfUnits(p);
 			for (size_t j = 0; j < before.size(); j++)
