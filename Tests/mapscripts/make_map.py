@@ -50,7 +50,7 @@ def place_resources(seed, path, world, players):
         plot.bonus = numbers[name]
 
 
-def main(seed, path, players="32"):
+def main(seed, path, players="18"):
     seed, players = int(seed), int(players)
     game = fake_civ4.Totestra(seed=seed, size=fake_civ4.WorldSizeTypes.WORLDSIZE_TOTESTRA, players=players)
     game.make_land()
