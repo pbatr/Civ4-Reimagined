@@ -6,7 +6,7 @@ Usage: python3 Tests/arena.py war|full|big EXPERIMENTS ... [--maps N] [--first-m
 
 war   Short wars between finished armies. Fast, but nobody has to build up an army first.
 full  Whole games of 260 turns from the classical era on.
-big   Whole games of 250 turns with 32 civilizations on the biggest Totestra maps, at Emperor difficulty and Online speed and
+big   Whole games of 250 turns with 18 civilizations on the biggest Totestra maps, at Emperor difficulty and Online speed and
       without trading technologies. Half of the civilizations use the experiments. Needs Python 2.7 to make the maps, and
       15 to 30 minutes for each game.
 

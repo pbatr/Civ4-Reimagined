@@ -233,7 +233,7 @@ TEST(arena_game)
 	std::fill(g_experimental.begin(), g_experimental.end(), true);
 }
 
-// The same with 32 civilizations on a map of Tests/mapscripts/make_map.py, whose path is in MAP_FILE.
+// The same with many civilizations on a map of Tests/mapscripts/make_map.py, whose path is in MAP_FILE.
 // BIG_ARENA=1 gives the experiments to the players with odd numbers, BIG_ARENA=0 to the others.
 TEST(big_arena_game)
 {
